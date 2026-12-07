@@ -1700,7 +1700,12 @@ export function createRelay(opts = {}) {
     // would otherwise jump from one to the next, and on the map they vanished and came back
     const cell = z < 8 ? 0.125 * 2 ** (8 - z) : 0, taken = new Set(), rank = { W: 0, N: 1, R: 2, S: 3, H: 4 };
     if (cell) {
-      const shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
+      // (the zoom comes as the page has it, fractions and all: at most 48 of these tables are kept, the one asked
+      // for longest ago dropped first. Kept one per value ever sent, a caller counting the zoom up in small steps
+      // filled the memory with them)
+      const shown = farShown.get(z) || new Map();
+      farShown.delete(z); farShown.set(z, shown);
+      if (farShown.size > 48) farShown.delete(farShown.keys().next().value);
       const kept = (a) => (nowMs - (shown.get(a.hex) || 0) < 120000 ? 0 : 1);
       // (the aircraft whose card is open or that is flown along with, ride=, always stays and takes its cell first: it was
       // dropped when a larger one flew in the same cell, and its card said "no current data" once zoomed out)
@@ -2010,7 +2015,7 @@ export function createRelay(opts = {}) {
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
-  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
+  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); }, _store: store, _farShown: farShown, _boards: boards, _tick: tick, _track: track,
     _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
     _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _learntOf: learntOf, _loadLearnt: loadLearnt, _saveCallsigns: saveCallsigns,
     _metarTick: metarTick, _metars: metars, _metarWanted: metarWanted };
