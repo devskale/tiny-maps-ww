@@ -51,7 +51,7 @@
   .report-view:hover { background: rgb(255 255 255 / .08); }
 }
 @media (max-width: 640px) {
-  .report { left: 0; right: 0; bottom: 0; width: auto; max-height: calc(100% - 60px - env(safe-area-inset-top, 0px)); padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+  .report { left: 0; right: 0; bottom: var(--kb, 0px); width: auto; max-height: calc(100% - 60px - env(safe-area-inset-top, 0px)); padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
   /* (with the keyboard up: no room kept for the home bar under it) */
   body.kb-up .report { padding-bottom: 8px; }
   .report::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
