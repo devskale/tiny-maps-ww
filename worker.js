@@ -159,7 +159,7 @@ const PV_TAGS = (m) => ({ 'meta[property="og:title"]': m.title, 'meta[name="twit
 const pvExtra = (m) => `<meta property="og:image:type" content="image/png">\n<meta name="twitter:description" content="${attr(m.desc)}">\n<meta name="robots" content="noindex">\n`;
 function withPreview(html, m, init) {
   if (typeof HTMLRewriter === "function") {
-    let rw = new HTMLRewriter().on("title", { element(e) { e.setInnerContent(m.title); } })
+    let rw = new HTMLRewriter().on("head > title", { element(e) { e.setInnerContent(m.title); } })
       .on("head", { element(e) { e.append(pvExtra(m), { html: true }); } });
     for (const [sel, v] of Object.entries(PV_TAGS(m))) rw = rw.on(sel, { element(e) { e.setAttribute("content", v); } });
     return rw.transform(new Response(html, init));

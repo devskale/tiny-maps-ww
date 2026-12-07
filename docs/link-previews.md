@@ -51,8 +51,9 @@ The person who opens the link still gets the page in their own language: `hl` on
 What this changes for privacy: before, everything after `#` stayed in the browser. Now the name, the point and for a
 route its line also reach the server when the link is opened, as they reach every messenger the link is pasted into.
 They are not logged (the Worker keeps nothing, the relay logs only failures, without addresses or contents), and a
-route's line, length and time go into a link only when its start was chosen on the map, so no link tells where its
-sender is. The privacy pages (not in this repository) should say that shared links carry their place in the address.
+route's line, length and time go into a link only when its start was chosen on the map, never from the sender's own
+position. (A view or a place shared while the map follows you still names where the map looks, as the hash always
+did.) The privacy pages (not in this repository) should say that shared links carry their place in the address.
 
 ## The Worker (worker.js)
 
@@ -68,7 +69,7 @@ sender is. The privacy pages (not in this repository) should say that shared lin
 - `previewMeta`: title and description from the page's own translations (`site/i18n/<hl>.json`, the strings the share
   menu already uses: "Route nach {goal}", "{place} auf der Karte" ...), German as written, English in `PV_EN`. Without
   `hl`: English on the capitals' pages, German elsewhere. The city comes from the page's own `<title>`.
-- `withPreview`: `<title>`, `og:title`, `og:description`, `og:url` (the shared address itself, so a crawler that
+- `withPreview`: `<title>` (`head > title`), `og:title`, `og:description`, `og:url` (the shared address itself, so a crawler that
   follows it does not fetch the plain page again), `og:image` and its `alt`, width and height, `twitter:title`,
   `twitter:image`, plus `og:image:type`, `twitter:description` and `robots noindex`. HTMLRewriter on Cloudflare; on
   Deno (the portable app, the phone apps' core) the same tags by replacement, from the same values.
@@ -105,6 +106,17 @@ sender is. The privacy pages (not in this repository) should say that shared lin
 - `relay/og-assets/` (not in git) comes from `python3 -I scripts/og_assets.py`: resvg-wasm 2.6.2 from npm, checked
   against its SHA-256, the fonts unpacked from `site/fonts` to TrueType with their licences, their advance widths, and
   the blips from `site/blips.svg`.
+
+## The service worker and the apps
+
+- `site/sw.js`: a shared link `/s/<page>?s=...` is asked from the network; offline, or when the Worker cannot answer
+  (its daily limit reached, an error), the service worker sends it on to `/<page>` itself, which it keeps: the page
+  and its hash open as before. A first visit without the service worker needs the Worker for the redirect: when the
+  daily limit is reached, a shared link of a city page then shows Cloudflare's error, where the old `/wien#...` link
+  opened the file (see "Rolling it out" for a rule that takes the Worker out of that path). The `?s=` query never
+  changes what the page does or what it keeps (the kept page's key has no query).
+- The apps open `/s/<page>` links as the page they name (`apps/links/apple-app-site-association`, the Android
+  manifest's `pathPrefix="/s/"`, `MainActivity.siteUrl`, `WebCoordinator.sharedPage`).
 
 ## Checks
 

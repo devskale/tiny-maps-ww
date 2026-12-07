@@ -346,9 +346,11 @@ export function backdrop(v, got) {
       }
     }
   }
-  if (fills.wood) parts.push(`<path d="${fills.wood}" fill="${C.wood}" fill-rule="evenodd"/>`);
-  if (fills.park) parts.push(`<path d="${fills.park}" fill="${C.park}" fill-rule="evenodd"/>`);
-  if (fills.water) parts.push(`<path d="${fills.water}" fill="${C.water}" fill-rule="evenodd" stroke="${C.shore}" stroke-width="${Math.max(1, 3 * scale)}"/>`);
+  // (nonzero: the tiles' polygons wind outward and their holes inward; where two tiles' edges overlap, the fill stays)
+  if (fills.wood) parts.push(`<path d="${fills.wood}" fill="${C.wood}" fill-rule="nonzero"/>`);
+  if (fills.park) parts.push(`<path d="${fills.park}" fill="${C.park}" fill-rule="nonzero"/>`);
+  // (no outline: it would also trace where each tile cuts the water off)
+  if (fills.water) parts.push(`<path d="${fills.water}" fill="${C.water}" fill-rule="nonzero"/>`);
   if (waterLine) parts.push(`<path d="${waterLine}" fill="none" stroke="${C.water}" stroke-width="${Math.max(1, 4 * scale)}" stroke-linecap="round"/>`);
   if (fills.block) parts.push(`<path d="${fills.block}" fill="${C.block}" stroke="#97A6BB" stroke-width="1"/>`);
   if (rail) parts.push(`<path d="${rail}" fill="none" stroke="${C.rail}" stroke-opacity=".7" stroke-width="${Math.max(1, Math.min(2.5, 1.4 * scale))}" stroke-dasharray="${Math.max(3, Math.min(10, 6 * scale))} ${Math.max(2, Math.min(7, 4 * scale))}"/>`);
@@ -405,7 +407,8 @@ function bigName(name, cx, baseline, maxW) {
   lines = lines.map((t) => { while (!fits(t, size) && [...t].length > 4) t = [...t].slice(0, -2).join("").trimEnd() + "…"; return t; });
   const fam = script ? `font-family="Yellowtail"` : `font-family="Barlow Condensed" font-weight="700"`;
   const stroke = Math.round(size * (script ? 0.095 : 0.08)), step = size * (script ? 0.92 : 0.95);
-  const first = baseline - (lines.length - 1) * step * (lines.length > 1 ? 0.55 : 0);
+  // (two lines: the first clear of the kicker's plate above, which ends at 448)
+  const first = lines.length > 1 ? Math.max(baseline - step * 0.55, 458 + size * 0.72) : baseline;
   let out = "";
   lines.forEach((text, i) => {
     const y = first + i * step;
@@ -451,15 +454,20 @@ function arc(a, b, n = 48) {
   // (across the date line: kept continuous)
   for (let i = 1; i < out.length; i++) while (out[i][0] - out[i - 1][0] > 180) out[i][0] -= 360, 0;
   for (let i = 1; i < out.length; i++) while (out[i - 1][0] - out[i][0] > 180) out[i][0] += 360;
+  // (and on the same side of the date line as the point it starts from)
+  const k = Math.round((a[0] - out[0][0]) / 360);
+  if (k) for (const q of out) q[0] += 360 * k;
   return out;
 }
 const poly = (pts) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
 // The view each kind looks at: the subject in the upper middle, inside the centre square (WhatsApp crops to it)
 const BOX = { x: 370, y: 80, w: 460, h: 230 };
+// (a flight's ends on the aircraft's side of the date line: Tokyo to San Francisco crosses the Pacific, not Europe)
+const near = (q, p) => (q ? [q[0] + 360 * Math.round((p[0] - q[0]) / 360), q[1]] : q);
 export function viewOf(o) {
   if (o.s === "route" && (o.r || o.fp)) return fitView([...(o.r || []), o.p, ...(o.fp ? [o.fp] : [])], BOX, 16);
-  if (o.s === "flight") return fitView([o.p, ...(o.dp ? [o.dp] : []), ...(o.fp ? [o.fp] : [])], BOX, 8, 2);
+  if (o.s === "flight") return fitView([o.p, ...(o.dp ? [near(o.dp, o.p)] : []), ...(o.fp ? [near(o.fp, o.p)] : [])], BOX, 8, 2);
   const z = o.s === "view" ? Math.min(o.z || 14, 17) : 16;
   return fitView([o.p], { x: 600, y: 215, w: 0, h: 0 }, z, z);
 }
@@ -500,6 +508,7 @@ export function ogSvg(o, v, got) {
     name = o.d ? `${w.towards[0].toUpperCase() + w.towards.slice(1)} ${o.d}` : o.l;
     badge = o.l;
   } else if (o.s === "flight") {
+    o = { ...o, fp: near(o.fp, o.p), dp: near(o.dp, o.p) };
     if (o.fp) parts.push(`<path d="${poly(arc(o.fp, o.p).map(at))}" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>`);
     if (o.dp) parts.push(`<path d="${poly(arc(o.p, o.dp).map(at))}" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/>`);
     for (const e of [o.fp, o.dp]) if (e) { const [x, y] = at(e); parts.push(`<circle cx="${x}" cy="${y}" r="9" fill="${C.ink}" stroke="#FFFFFF" stroke-width="4"/>`); }
