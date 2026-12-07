@@ -53,6 +53,8 @@ v1.0.46 on.
   trains' timetable) no longer runs on every frame, and no church models load mid-flight
 
 **Maps**
+- The world view no longer shows Austria's state capitals over all of Europe: they come in like other countries'
+  big cities, once the map is closer
 - Speed cameras on the map can be switched off in the settings (the warning while driving has its own switch)
 - Streets and facades in detail close up are now a setting, off by default
 - Offline maps: "kept for good" shows as a check mark once the browser grants it; the cities fold into a list
