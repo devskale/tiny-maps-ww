@@ -4924,7 +4924,10 @@ function startRide(v) {
     // pixels' side. The gate holds the vehicles' own frames for the camera's next step, see followGate)
     const at0 = Number.isFinite(ts) && ts > 0 ? Math.max(ts, riding.stepAt || 0) : performance.now(), fps = localStorage.getItem("tv-fps");
     if (map.isMoving() || at0 - (riding.pinchAt || -1e9) < 250) riding.handAt = at0;
-    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" || cool() ? 50 : PHONE_COOL ? 33 : 0;
+    // (cool or no longer: the driver's and the side view drawn finer or not from now, see egoSharp)
+    const cold = cool();
+    if (cold !== riding.cold) { riding.cold = cold; if (riding.ego || riding.side) egoSharp(true); }
+    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" || cold ? 50 : PHONE_COOL ? 33 : 0;
     if (riding.stepAt && at0 - riding.stepAt < riding.every - 4) { riding.raf = requestAnimationFrame(step); return; }
     riding.stepAt = at0;
     followGate(true);
@@ -9175,7 +9178,10 @@ function navFrame(ts) {
       // its fastest: the map turned ten degrees and tilted five in the first frame, at thirty frames a second, with
       // the map's own frames drawn in between.) Longer the further it zooms and turns, 1.2 to 2.4 s. The direction
       // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
+      // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
+      // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
       const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: glide.h, t: 0,
+        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(p),
         dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, glide.h)) / 300)) });
       I.t += dt;
       I.h = (I.h + angleTo(I.h, glide.h) * k(0.2) + 360) % 360;
@@ -9201,7 +9207,7 @@ function navFrame(ts) {
     }
   }
   // (through the middle of the flight in the map asks for no new tiles: see navTiles)
-  navTiles(!!glide.intro && glide.intro.t > 0.05 && glide.blend < 0.68);
+  navTiles(!!glide.intro?.hold && glide.intro.t > 0.05 && glide.blend < 0.68);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);

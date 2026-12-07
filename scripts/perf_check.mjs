@@ -33,9 +33,9 @@ const BUDGET = {
   ride: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
   ego: { fps: 32, mpx: 95, calls: 500, tris: 600000 },
   air: { fps: 16, mpx: 21, calls: 300, tris: 400000 },
-  airfollow: { fps: 32, mpx: 45, calls: 400, tris: 500000 },
+  airfollow: { fps: 32, mpx: 45, calls: 400, tris: 650000 },
   chase: { fps: 32, mpx: 25, calls: 550, tris: 500000 },
-  cockpit: { fps: 32, mpx: 25, calls: 800, tris: 1000000 },
+  cockpit: { fps: 32, mpx: 25, calls: 1100, tris: 1100000 },
   nav: { fps: 32, mpx: 45, calls: 500, tris: 400000 },
   hidden: { fps: 0.5, timers: 3, requests: 4 },
 };

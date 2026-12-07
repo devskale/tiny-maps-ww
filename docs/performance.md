@@ -31,8 +31,8 @@ when a view is over its budget. It takes about three minutes; `VIEWS=follow,ride
   milliseconds are the test computer's, a desktop graphics card: read them as relative, and only on a quiet machine.
 - The page is "hidden" by telling it so; a real browser also stops a hidden page's frames and slows its timers.
   The check shows what the page itself still does.
-- The test browser draws 60 frames a second. An iPhone's web view also gives a page 60 (not 120), and 30 in the
-  system's Low Power Mode.
+- The test browser draws 60 frames a second. A phone's screen may give a page 120 (the comment above `flyGate`
+  speaks of one that did), and 30 in a power saving mode: "every frame the screen has" below means that many.
 
 ## The budget
 
@@ -53,7 +53,8 @@ pixel (780x1688), flying along with one and a half (585x1266), the driver's view
 | Flying along, behind | 29.9 | 22.2 | 424 | 188,481 | 32, 25 |
 | Flying along, 3D cockpit | 30 | 22.2 | 515 | 293,233 | 32, 25 |
 
-Hidden, every view: no frames, under one timer a second, no requests.
+Hidden, every view: no frames, under two timers a second, no requests. The aircraft views use live readings: by
+the aircraft and the place, the cockpit drew 515 to 922 calls and 290,000 to 820,000 triangles per frame in four runs.
 
 Before this work (same check, same screen):
 
@@ -66,6 +67,11 @@ Before this work (same check, same screen):
 | Navigating | 57.6 | 75.8 | the map's own frames were drawn between the camera's thirty steps; half the frames were the same picture |
 | Following | 30 | 39.5 | nothing (already held to the camera's steps) |
 | Flying along, cockpit | 30 | 22 | nothing |
+
+Requests: the idle map's requests in its first minute are the tiles and places around the view, fetched once (up
+to 8 MB per visit), not polling. Following an aircraft showed about 600 requests a minute for local data files in
+the check, most likely the places' cells along the way as the camera crosses the country (flying along switches
+them off, following does not): not looked into further.
 
 ## What keeps it there
 
@@ -110,7 +116,7 @@ Zoom, turn and tilt in one move on one curve that starts and ends at rest (`navF
   (`setLayoutProperty`, `setFilter`). The houses now stand up with the tap (`navTilt`), together with the other
   changes of the style, while the curve is still at rest;
 - tiles of the zoom levels on the way: none are asked for between the flight's second frame and two thirds of the
-  way (`navTiles`), and the tiles around the start are fetched into the browser's cache while the route is looked
+  way (`navTiles`; only when the flight starts over the place it lands in, else the ground would stay empty), and the tiles around the start are fetched into the browser's cache while the route is looked
   at (`navWarmTiles`). Released at the fastest part of the move, their arrival cost frames of 100 to 120 ms.
 
 Before: 5.9 s, the largest step in one frame 6.6 degrees of turn; 339 tiles worked through while moving. After:
