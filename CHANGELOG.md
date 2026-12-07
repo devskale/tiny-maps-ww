@@ -89,6 +89,8 @@ v1.0.46 on.
 - Offline maps: "kept for good" shows as a check mark once the browser grants it; the cities fold into a list
 
 **Fixes**
+- Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
+  away and back as it passed over the roofs below, in the side, chase and cockpit views)
 - Twice today an update left the map unable to start: once in the night and once in the morning (the start-up code
   used a value before it was set). Both are fixed.
 - Since then no deploy goes out unless the map starts: every deploy first opens the new site on /wien, /oesterreich

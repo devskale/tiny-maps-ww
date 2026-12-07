@@ -1755,9 +1755,12 @@ function roofHeights() {
 // metres of the point under it (MapLibre's camera stands 1.5 screen heights from the centre, along the tilt). A tower
 // further off is only seen from close by, not entered: the Stephansdom's spire does not keep the whole square far
 function roofZoom(center, zoom, pitch, bearing) {
-  // (a vehicle's camera leads; read safely: the camera moves before those are set up)
+  // (a vehicle's or an aircraft's camera leads; read safely: the camera moves before those are set up. Flying along
+  // the map's middle is up at the aircraft, not on the ground this reckons from: over the houses of a town below, a
+  // cruising aircraft's camera was pushed out by up to five times its distance and back as each roof passed, the
+  // aircraft jumping between a large and a small size in the side, chase and cockpit views)
   let lead = false;
-  try { lead = !!(following || riding); } catch {}
+  try { lead = !!(following || riding || flying); } catch {}
   if (lead || !roofGrid.size || pitch < 8 || zoom < 17) return zoom;
   const lat = center.lat, kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
   const k = (1.5 * map.getCanvasContainer().clientHeight * 40075016.686 * Math.cos((lat * Math.PI) / 180)) / 512;
