@@ -311,7 +311,8 @@ await run("vehicle", async () => {
     // (the n-th nearest vehicle on the street: the map goes there, the vehicle in the upper part of the screen)
     const key = await page.evaluate((n) => {
       const m = window.__tv.map, c = m.getCenter();
-      const v = window.__vehicles().filter((x) => !x.under).sort((a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat))[n];
+      // (a tram with a long way: its list of stops scrolls)
+      const v = window.__vehicles().filter((x) => !x.under && /^(D|O|1|2|5|6|9|18|31|33|37|38|40|41|42|43|44|46|49|52|60|62|71)$/.test(x.line)).sort((a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat))[n];
       if (!v) return null;
       m.jumpTo({ center: [v.x, v.y - 0.0005], zoom: 17, pitch: 0, bearing: 0 });
       return v.key;

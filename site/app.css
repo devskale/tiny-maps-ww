@@ -246,7 +246,14 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .group { padding: 10px 12px 3px; font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 
 /* info card for a place, right side under the camera buttons */
-.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); overflow-y: auto; overflow-x: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); display: flex; flex-direction: column; overflow: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.card[hidden] { display: none; }
+/* head, body, foot (the sheet system, sheet.css): only the body scrolls, over the card's side padding (its scroll bar
+   at the card's edge, a focus ring not cut off); the route button and the ride row are a row of their own under it,
+   so nothing can pass or flash below them */
+.card-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; margin: 0 -14px; padding: 0 14px; }
+.card-foot { flex: none; display: flow-root; }
+.card-foot:not(:has(> #cardRoute:not([hidden]), #cardRide:not([hidden]))) { display: none; }
 .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
 /* the name keeps room for a word: with large text on a narrow phone the buttons move under it together,
    right-aligned, instead of the name breaking inside a word */
@@ -296,7 +303,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-report:hover, .card-report[aria-expanded="true"] { color: var(--fg); }
 .card-report svg { width: 16px; height: 16px; flex: none; }
 /* (on a phone the route button stays at the bottom while the card scrolls; under it this keeps clear of the home bar) */
-@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 640px) { .card-report { min-height: 44px; margin-top: 0; } }
 
 /* the trip to the waypoint, top centre */
 .trip { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); display: flex; flex-direction: column; width: min(480px, calc(100% - 140px)); background: var(--hud-solid); z-index: 4; }
@@ -670,11 +677,14 @@ noscript .notice { z-index: 9; }
   .card:has(#cardRoute[hidden]) .card-deps { padding-left: 4px; padding-right: 4px; }
   /* a normal-height button inside the sheet; the home bar gets the sheet's own colour below it (the border), so the
      label sits in the middle of the purple and not above a padding for the home bar */
-  .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
-    border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box;
-    /* (and a band of the sheet's colour below it too: while the sheet scrolls with momentum or bounces at its end, iOS
-       moves the sticky button a frame behind the content, and what lies under it flashed through below the button) */
-    box-shadow: 0 -10px 0 rgb(9 15 26), 0 120px 0 rgb(9 15 26); }
+  .card-route { margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
+    border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box; }
+  /* (the foot: in the sheet's own colour over the card's full width, it covers the body's end while a finger moves the
+     sheet between half and full) */
+  .card-foot { margin: 0 -14px; padding: 0 14px; background: rgb(9 15 26); }
+  /* while riding along, the next stop's sign hangs under the top bar: the card's full height ends under it (--ride-top:
+     the sign's bottom edge, measured in app.js) */
+  .riding .card.expanded { max-height: calc(100% - var(--ride-top, calc(env(safe-area-inset-top, 0px) + 130px))); }
   /* (with the keyboard up the planner sits on top of it: --kb is the keyboard's height, from visualViewport in app.js) */
   .trip { z-index: 4; max-height: min(60%, calc(100% - var(--kb, 0px) - 64px)); padding-bottom: env(safe-area-inset-bottom, 0px); bottom: var(--kb, 0px); }
   body.kb-up .trip { padding-bottom: 0; }
@@ -787,7 +797,7 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 @media (max-width: 640px) {
   .card, .trip { transition: display .5s allow-discrete; }
   /* (each sheet and the buttons on its bottom edge a layer of their own: the finger moves them without repainting) */
-  .card, .trip, .settings, .card-route, .card-ride-row { will-change: transform; }
+  .settings { will-change: transform; }
   .card[hidden], .trip[hidden] { opacity: 1; translate: none; scale: 1; pointer-events: none; }
   @starting-style { .card, .trip { opacity: 1; translate: none; scale: 1; } }
 }
@@ -1185,12 +1195,12 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .card-ride-row .card-follow[aria-pressed="true"] { background: var(--fg, #F5F8FC); border-color: var(--fg, #F5F8FC); color: rgb(9 15 26); }
 .card-ride-row { margin-top: 12px; }
 /* the ride buttons stay in view at the card's bottom edge however long the list of stops above them is */
-.card-ride-row { position: sticky; bottom: -14px; z-index: 1; padding-bottom: 14px; background: var(--hud-solid); box-shadow: 0 -10px 0 var(--hud-solid); }
+/* (the card's foot, a row of its own under the scrolling body: see .card-foot) */
 .card-ride-row .card-ride { margin-top: 0; }
 .card-ride-row:has(> .card-ride[hidden]) { display: none; }
 @media (max-width: 640px) {
   /* on the phone the row sits at the bottom of the sheet, as the route button does */
-  .card-ride-row { position: sticky; bottom: 0; align-items: stretch; background: rgb(9 15 26); box-shadow: 0 -10px 0 rgb(9 15 26); }
+  .card-ride-row { align-items: stretch; }
   .card-ride-row .card-ride { position: static; box-shadow: none; }
   .card-ego { border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); }
 }
@@ -1202,8 +1212,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
   /* the row of buttons covers the stop list below it completely */
   /* the buttons at their normal height, inside the sheet's side margins (clear of the display's round corners), and
      only just above the home indicator: no tall empty strip under them */
-  .card-ride-row { z-index: 3; margin: 12px 0 0; padding: 0 calc(env(safe-area-inset-bottom, 0px) * .12) max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); gap: 8px;
-    box-shadow: 0 -10px 0 rgb(9 15 26), 0 40px 0 rgb(9 15 26); }
+  .card-ride-row { margin: 12px 0 0; padding: 0 calc(env(safe-area-inset-bottom, 0px) * .12) max(10px, calc(env(safe-area-inset-bottom, 0px) - 4px)); gap: 8px; }
   .card-ride-row .card-ride { border: 0; margin: 0; }
   .card-ride-row .card-ego { border: 1px solid rgba(255, 255, 255, 0.25); margin: 0; }
   /* the row carries the space for the home indicator itself: the card adds none below it (it was counted twice) */
@@ -1612,7 +1621,7 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
    to its own place at the end of the list */
 .riding #cardRoute, .riding #cardReport { display: none !important; }
 /* the ride buttons' band across the whole card, over its side padding (it stopped 14 px short of either edge) */
-.card-ride-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+@media (max-width: 640px) { .card-ride-row { margin-left: 0; margin-right: 0; } }
 
 /* the fly strip's second unit, small under the first (metres under feet, km/h under knots) */
 .fly-vals dd .fly-sub { display: block; margin-top: 2px; font: 600 12px/1 var(--font-ui); color: #C9D3DF; letter-spacing: .02em; }

@@ -7012,7 +7012,7 @@ if (window.visualViewport) {
 }
 /* ---------- phone sheets: site/sheet.mjs moves them (docs/sheets.md; Bogen "tiny vienna", page "Karten-System") ---------- */
 const cardSheet = makeSheet($("card"), {
-  states: ["full", "half", "peek"], close: () => closeCard(), head: ".card-head", foot: ".card-ride-row, #cardRoute", rank: 1,
+  states: ["full", "half", "peek"], close: () => closeCard(), rank: 1,
   get: () => ($("card").classList.contains("peek") ? "peek" : $("card").classList.contains("expanded") ? "full" : "half"),
   set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
 });
@@ -7023,6 +7023,19 @@ makeSheet($("trip"), {
 });
 // (the settings grow and shrink with their groups' folds, which move the sheet themselves)
 makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, esc: false, back: false });
+// while riding along the next stop's sign hangs under the top bar: the card's full height ends under it (app.css
+// --ride-top), however tall the sign is
+{ let seen = null;
+  const fit = () => { const sign = document.querySelector(".ride-sign"); if (sign?.offsetParent) $("card").style.setProperty("--ride-top", Math.ceil(sign.getBoundingClientRect().bottom + 8) + "px"); else $("card").style.removeProperty("--ride-top"); };
+  const watch = new ResizeObserver(fit);
+  new MutationObserver(() => {
+    const sign = document.body.classList.contains("riding") ? document.querySelector(".ride-sign") : null;
+    if (sign === seen) return;
+    if (seen) watch.unobserve(seen);
+    seen = sign; if (sign) watch.observe(sign);
+    fit();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+}
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
