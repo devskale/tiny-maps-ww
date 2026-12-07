@@ -1016,6 +1016,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .find-bar input::-webkit-search-cancel-button { display: none; }
 .find-bar button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: var(--dim); }
 .find-bar button svg { width: 18px; height: 18px; }
+.find-bar button[hidden] { display: none; }
 .find .suggest { position: static; margin-top: 2px; max-height: min(60vh, 460px); overflow-y: auto; }
 #findBtn[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
 @media (max-width: 640px) {

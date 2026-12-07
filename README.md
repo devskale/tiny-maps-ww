@@ -111,7 +111,12 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 - **Live departures** at every station in Vienna, grouped into U-Bahn, tram and bus.
 - **Search by name or address.** Capitals, accents and apostrophes don't matter, chains list every branch with
-  distance and address, and Enter takes the nearest.
+  distance and address, and Enter takes the nearest. A misspelt name still finds its place: the city's names are on
+  the device and compared by letters and by sound ("Weiringergasse" finds the Weyringergasse).
+- **Search by voice.** Tap the microphone in the search field and say a place, an address, a stop or a flight
+  ("Billa in der Nähe", "Flug OS 123"); a short list comes up to tap. The speech is recognised on the phone by a small
+  model (about 30 MB, downloaded only after you say yes, then offline too); no recording leaves the device. In German,
+  English, Spanish, Japanese, Chinese, Vietnamese, Arabic and Filipino ([how](docs/voice-search.md)).
 - **An app on your home screen** for every city, starting full screen like a native app.
 - **Your places at hand.** Mark a place as home, work or a favourite; it stays on your device. Bike stations show
   how many bikes and e-bikes are there.
@@ -231,7 +236,9 @@ docs/img/        the pictures in this file
 ## Privacy
 
 No cookies, no ads, no accounts. Settings live in the link, and the voice switch and the preloaded data stay in the
-browser's own storage. Route and search requests go through the Worker to the services named below.
+browser's own storage. Route and search requests go through the Worker to the services named below. The voice search
+listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
+or stored, and what was heard goes into the search like typed text.
 
 ## Contributing
 
@@ -289,6 +296,9 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in
   [`site/licenses/piper-voices-NOTICE.txt`](site/licenses/piper-voices-NOTICE.txt) and [docs/voices.md](docs/voices.md).
+- Voice search: [Moonshine Streaming](https://huggingface.co/moonshine-ai) tiny by Moonshine AI (MIT), one model per
+  language, in the ONNX export by Masterx (MIT), checked against the official weights and made smaller by
+  [`scripts/asr_models.py`](scripts/asr_models.py) ([docs/voice-search.md](docs/voice-search.md)).
 - MapLibre GL (BSD-3-Clause), polygon-clipping (MIT), ONNX Runtime Web (MIT), Lucide (ISC), Barlow Condensed (OFL),
   Yellowtail (Apache 2.0). Full texts in [`site/licenses/`](site/licenses/).
 - The idea and the colours go back to [tiny.london](https://tiny.london/) by [@ktoya_me](https://x.com/ktoya_me).
