@@ -305,7 +305,8 @@ function place() {
   r.style.left = r.style.top = "";
   // (with a larger text size the sheet has a CSS zoom: its size is measured on screen, its own lengths count in zoom)
   const z = parseFloat(getComputedStyle(r).zoom) || 1, kb = innerWidth <= 640 ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--kb")) || 0 : 0;
-  r.style.maxHeight = Math.floor((innerHeight - kb - (innerWidth <= 640 ? (kb ? 12 : 60) : 24)) / z) + "px";
+  // (as a variable: the sheet's own motion sets and clears the height limits on the element itself, site/sheet.mjs)
+  r.style.setProperty("--report-max", Math.floor((innerHeight - kb - (innerWidth <= 640 ? (kb ? 12 : 60) : 24)) / z) + "px");
   if (innerWidth <= 640) return;
   const box = r.getBoundingClientRect();
   const card = C.card?.(), w = box.width, h = box.height, gap = 10;
