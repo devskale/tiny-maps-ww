@@ -149,6 +149,10 @@ side should know and check on a device (a desktop browser cannot show these):
   question comes again at the next ride.
 - **No accessory bar over the keyboard**: the report's text field is a multi-line field (Return is a new line); the
   keyboard goes with a tap outside the field. An own "done" key would be the app's.
+- **The legal pages** (`/impressum` ...) open in their sheet in the app too, fetched from the bundle through the
+  app's scheme: the web view never navigates to them, so the map is never loaded again for them (the app has no back
+  swipe, and the pages' own "Zur Karte" link was a new load of `/`). The app's address stays the map's while the sheet
+  is open. To look at on a device: the sheet with the app's own legal pages (`~/.config/tiny-maps/legal`).
 
 ## Test
 
