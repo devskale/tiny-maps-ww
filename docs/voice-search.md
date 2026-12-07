@@ -172,7 +172,7 @@ heard. `refine()` in `site/match.mjs` runs after the matching:
 - Candidates: the list's names, each reading's own best name, and the streets or stops of the city that sound like
   the first one: the same Kölner Phonetik and the same vowel-tolerant key (`vkey`: ä and e, ü, ie and i, ai and ei,
   b/p, d/t, g/k, f/v/w, doubled letters, -straße as -str) or one or two letters apart in it. Another street of the
-  same name in another district is not one ("which one?" asks about those). Far off (over 12 km and twice as far as
+  same name in another district is not one ("which one?" asks about those). Far off (over 25 km and twice as far as
   the name heard): not a likely mix-up.
 - Weighed against the recording (the page's own model): the worker keeps the last recording's encoder output and
   `score(texts)` makes the decoder write each candidate in the reading's place ("Bring mich zum Humerweg" against
@@ -197,18 +197,20 @@ the street said; "top 2": it is in the first two; "wrong": the first row is anot
 | | top 1 | top 2 | wrong | asked "A oder B?" (the street said among the two) |
 |---|---|---|---|---|
 | before, all | 72 % | 80 % | 18 % | - |
-| after, all | 72 % | 82 % | 10 % | 23 % (22 %) |
-| before / after, clean | 75 / 76 % | 84 / 86 % | 19 / 9 % | 25 % |
-| before / after, noisy | 66 / 65 % | 71 / 73 % | 17 / 12 % | 19 % |
-| one sound, spelt otherwise | 55 / 55 % | 75 / 76 % | 32 / 10 % | 71 % (70 %) |
+| after, all | 73 % | 83 % | 9 % | 25 % (24 %) |
+| before / after, clean | 75 / 77 % | 84 / 87 % | 19 / 8 % | 27 % |
+| before / after, noisy | 66 / 65 % | 71 / 74 % | 17 / 11 % | 21 % |
+| one sound, spelt otherwise | 55 / 56 % | 75 / 79 % | 32 / 7 % | 76 % (75 %) |
 | a vowel or two apart | 73 / 74 % | 79 / 82 % | 20 / 15 % | 7 % |
-| another ending | 88 / 87 % | 88 / 88 % | 3 / 3 % | 2 % |
+| another ending | 88 / 86 % | 88 / 88 % | 3 / 4 % | 2 % |
 | hard and foreign names | 83 / 86 % | 83 / 86 % | 3 / 1 % | 0 % |
-| iPhone path (not weighed), all | 72 % | 81 % | - | 23 % |
+| iPhone path (not weighed), all | 72 % | 81 % | - | 24 % |
 
 Names of one sound stay a coin toss for the first row (the recording cannot tell them apart); what changes is that
-the map asks instead of guessing. On the bench's 300 held-out clips of random names (none chosen for sounding alike)
-the question comes in 0 to 1 % of turns, the first row is right as often as before (86, 80 and 52 % against 86, 79
+the map asks instead of guessing (spoken in German and English with the map's voice on the device, else the two
+rows). The thresholds were set on these same recordings, with synthetic voices; the held-out names are the check that
+nothing else got worse: on the bench's 300 held-out clips of random names (none chosen for sounding alike) the
+question comes in 0 to 1 % of turns, the first row is right as often as before (86, 80 and 52 % against 86, 79
 and 51 % clean, at 20 and at 10 dB SNR), and names outside the index and noise are never asked about. In 45 % of the
 hard set the name said is in none of the four readings: there only the list and the question help. The evaluation
 is kept in `/mnt/linux-data/tiny-maps-asr/pairs` (`mine.mjs`, `synth.mjs`, `run_asr.mjs`, `eval.mjs`).

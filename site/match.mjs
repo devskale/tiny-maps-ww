@@ -270,7 +270,7 @@ export function swapName(reading, said, name) {
 // likely mix-up). Measured on 774 recordings of close street names of five cities (docs/voice-search.md).
 // w: how much the matching's own score counts beside the recording where the words name nothing as written
 // (log-probability per unit of score)
-export const CLOSE = { margin: 3, clear: 1.5, far: 12000, max: 4, w: 40 };
+export const CLOSE = { margin: 3, clear: 1.5, far: 25000, max: 4, w: 40 };
 const STREETWORD = /(gasse|strasse|str|platz|weg|allee|ring|kai|markt|brucke|zeile|steig|graben|lande|promenade|gurtel)$/;
 // a name as said: without the place the index adds to tell two streets of one name apart ("Kirchengasse Neubau")
 function spoken(e) {
