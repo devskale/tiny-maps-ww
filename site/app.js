@@ -10004,7 +10004,10 @@ if (WORLD) {
     // every capital from the globe view on; how important it is (c.z) only decides who gets the space when it is tight
     for (const c of list) { if (!WORLD && c.c === "AUT") continue; const name = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en; seen.add(name); add({ ...c, name, rank: c.z, z: c.cap ? 1.5 : c.z }); }
     // Austria's Landeshauptstädte too
-    if (WORLD) for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) add({ name: c.name, at: c.start, c: "AUT", cap: 1, z: 5.2 });
+    // (Austria's state capitals not in the list of the world's cities: as the other countries' big cities, small and
+    // only once the map is close enough, not as national capitals over all of Europe; Wien is the country's capital
+    // and comes with the list)
+    if (WORLD) for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) add({ name: c.name, at: c.start, c: "AUT", cap: 0, z: 6.5 });
     place();
   });
   const rad = Math.PI / 180;
