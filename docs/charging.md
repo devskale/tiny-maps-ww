@@ -144,6 +144,11 @@ E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs 
      --allow-read=/opt/charge,/run/credentials /opt/charge/relay/charge.mjs --probe
    ```
 
+   It says first the key's length and whether it has the form of a UUID (the key shown on E-Control's registration
+   page, and in their own apps, is 8-4-4-4-12 hex digits; never the key itself), then per request `KEY ACCEPTED` or
+   `KEY REFUSED: E-Control answered 401. Its text: ...` (their error text, the key cut out), and at the end one line
+   with the verdict; exit code 0 accepted, 3 refused, 2 no verdict. Refused: check that the file holds exactly the
+   key from the e-mail or "Mein Account", and that maps.nenaj.at is among the key's domains (the Referer sent).
    Another call: add its path, e.g. `--probe "/search?latitude=47.0707&longitude=15.4395"`. If `parsed:` says 0
    points with an EVSE id or no positions, the structure above shows which names to add to the parser.
 3. Start and check:

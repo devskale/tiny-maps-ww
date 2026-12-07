@@ -410,8 +410,14 @@ export async function probe(paths, o = {}) {
   const scrub = (s) => (key ? String(s).split(key).join("<key>") : String(s));
   const out = (s) => console.log(scrub(s));
   if (!key) { out("no key: run under the unit's LoadCredential (CREDENTIALS_DIRECTORY) or set CHARGE_KEY_FILE"); return 1; }
+  // (about the key only its length and form, never the key: the key shown on E-Control's registration page has the
+  // form of a UUID, 36 characters)
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
+  console.log(`key: ${key.length} characters, ${uuid ? "in the form of a UUID" : "NOT in the form of a UUID (E-Control's keys look like 8-4-4-4-12 hex digits): check the file"}`);
   const api = (o.api ?? env("CHARGE_API", "https://api.e-control.at/charge/1.0")).replace(/\/$/, "");
   const referer = o.referer ?? env("CHARGE_REFERER", "https://maps.nenaj.at/");
+  out(`Referer sent: ${referer}`);
+  let accepted = null;
   for (const path of (paths.length ? paths : ["/search?latitude=48.20849&longitude=16.37208"]).slice(0, 5)) {
     out(`\n== GET ${path}`);
     let r;
@@ -420,6 +426,15 @@ export async function probe(paths, o = {}) {
     out(`status ${r.status}, ${r.headers.get("content-type") || "no content-type"}`);
     for (const [k, v] of r.headers) if (/rate|limit|retry|remaining/i.test(k)) out(`header ${k}: ${v}`);
     const text = await r.text();
+    // the verdict on the key first: accepted, or refused with E-Control's own error text (the key cut out of it)
+    if (r.status === 401 || r.status === 403) {
+      accepted = false;
+      out(`KEY REFUSED: E-Control answered ${r.status}. Its text: ${text.replace(/\s+/g, " ").trim().slice(0, 400) || "(none)"}`);
+      out("(check: the key file holds the key exactly; the Referer's domain is registered for this key in admin.ladestellen.at, Mein Account)");
+      continue;
+    }
+    if (r.ok) { accepted = true; out("KEY ACCEPTED"); }
+    else out(`no verdict on the key: E-Control answered ${r.status}. Its text: ${text.replace(/\s+/g, " ").trim().slice(0, 300)}`);
     out(`${text.length} bytes`);
     let j;
     try { j = JSON.parse(text); } catch { out("not JSON; the first 300 characters:\n" + text.slice(0, 300)); continue; }
@@ -433,7 +448,8 @@ export async function probe(paths, o = {}) {
     const raw = Array.isArray(j) ? j : Object.values(j || {}).find(Array.isArray) || [];
     out("two records as given:\n" + JSON.stringify(cut(raw.slice(0, 2)), null, 1));
   }
-  return 0;
+  console.log(`\nkey: ${accepted === true ? "ACCEPTED by E-Control" : accepted === false ? "REFUSED by E-Control (see above)" : "no verdict (no answer with 2xx, 401 or 403)"}`);
+  return accepted === true ? 0 : accepted === false ? 3 : 2;
 }
 
 if (import.meta.main) {

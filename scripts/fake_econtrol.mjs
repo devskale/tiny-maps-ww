@@ -54,7 +54,7 @@ export function startFake({ port = 0, stations, key = FAKE_KEY, cap = 50, clock 
     state.requests++;
     const url = new URL(req.url);
     const ref = req.headers.get("Referer") || "";
-    if (req.headers.get("apikey") !== key || !/^https:\/\/(maps|world)\.nenaj\.at\//.test(ref)) return new Response("Zum E-Control Ladestellenverzeichnis ... Registrierung", { status: 401 });
+    if (req.headers.get("apikey") !== key || !/^https:\/\/(maps|world)\.nenaj\.at\//.test(ref)) return new Response(`Zum E-Control Ladestellenverzeichnis ... Registrierung (apikey ${req.headers.get("apikey")}, Referer ${ref})`, { status: 401 });
     if (state.mode === "401") return new Response("no", { status: 401 });
     // (an error page that repeats the key it was sent: the relay must never print it)
     if (state.mode === "500") return new Response("internal error for key " + req.headers.get("apikey"), { status: 500 });

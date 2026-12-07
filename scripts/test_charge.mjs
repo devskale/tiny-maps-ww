@@ -132,10 +132,20 @@ check("31 ids: 400", (await get("?evse=" + Array.from({ length: 31 }, (_, i) => 
   fake.state.mode = "500";
   await probe(["/search?latitude=48.2&longitude=16.37"], { key: FAKE_KEY, api });
   fake.state.mode = "ok";
-  await probe(["/search?latitude=48.2&longitude=16.37"], { key: FAKE_KEY, api });
+  const okCode = await probe(["/search?latitude=48.2&longitude=16.37"], { key: FAKE_KEY, api });
+  // (a short key that E-Control refuses, and whose 401 page repeats it: the verdict and their text, never the key)
+  const short = "Ab3x9Qz";
+  const refused = startFake({ stations, key: short });
+  refused.state.mode = "500";
+  const refusedOut = out.length;
+  const badCode = await probe(["/search?latitude=48.2&longitude=16.37"], { key: short, api: `http://127.0.0.1:${refused.port}`, referer: "https://example.org/" });
+  await refused.close();
   console.log = realLog;
-  const text = out.join("\n");
+  const text = out.join("\n"), bad = out.slice(refusedOut).join("\n");
   check("probe: structure, counts, two records", text.includes("structure:") && /parsed: 50 stations/.test(text) && text.includes("two records as given:") && text.includes("evseId"), text.slice(0, 400));
+  check("probe: accepted said plainly, exit 0", text.includes("KEY ACCEPTED") && text.includes("ACCEPTED by E-Control") && okCode === 0);
+  check("probe: refused said plainly with E-Control's text, exit 3", bad.includes("KEY REFUSED: E-Control answered 401") && bad.includes("Registrierung") && bad.includes("REFUSED by E-Control") && badCode === 3, bad);
+  check("probe: a 7-character key: its length and form, never the key", bad.includes("key: 7 characters, NOT in the form of a UUID") && !bad.includes(short), bad);
   check("probe: the key never printed (an error page repeating it is not shown)", !text.includes(FAKE_KEY));
   check("probe: without a key it says so", await probe([], { key: "" }) === 1);
 }
