@@ -1,6 +1,7 @@
 // The app bundle in a browser, served by local/phone/serve.mjs the way the phone apps serve it. On /wien: vehicles
 // moving by their live times, a station's departures, an address search, a walking route, an Öffi trip and a car
-// route with speed limits, all answered by worker.js inside the page through /__up/; on /welt the links stay in the
+// route with speed limits, each answered by the shared API (api.nenaj.at, asked through /__up/ with the website's Origin)
+// or, where it does not answer, by worker.js inside the page through /__up/; on /welt the links stay in the
 // app and the search covers the planet. No request may reach maps.nenaj.at or world.nenaj.at (each is stopped before
 // it leaves and fails the test), no /api/ request may leave the page, the console stays free of errors, and no
 // service worker registers.
@@ -26,7 +27,8 @@ const app = await (await fetch(base + "/phone/app.json")).json();
   const [wien, austria, world, none, layer, refused, other, post] = await Promise.all([get("/wien"), get("/"), get("/welt/"), get("/nothing-here"),
     get("/phone/layer.mjs"), get("/__up/maps.nenaj.at/api/live2?rbl=1"), get("/__up/example.com/"), get("/__up/photon.komoot.io/api/?q=Wien", { method: "POST" })]);
   check(wien.status === 200 && /data-city="wien" data-app="phone"/.test(wien.text) && wien.text.includes('src="/phone/layer.mjs"'), "/wien is the Wien page, marked as the app's, with the layer");
-  check(austria.status === 200 && austria.text.includes('data-city="oesterreich"') && world.text.includes('data-city="welt"'), "/ is Austria, /welt/ the world");
+  check(austria.status === 200 && austria.text.includes('data-city="welt"') && world.text.includes('data-city="welt"'), "/ and /welt/ are the world");
+  check(wien.text.includes('data-api="/__up/api.nenaj.at"') && app.upstream.origins?.["api.nenaj.at"] === "https://maps.nenaj.at", "the pages ask the shared API through /__up/, with the website's Origin");
   check(none.status === 404 && none.type.startsWith("text/html"), "an unknown path is the not-found page with 404");
   check(layer.type.startsWith("text/javascript"), "module scripts are served as JavaScript");
   check(refused.status === 403 && other.status === 403 && post.status === 405, "/__up/ refuses hosts off the list (403) and anything but GET (405)");
@@ -49,7 +51,10 @@ const watch = (page) => {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text() + (m.location()?.url ? ` (${m.location().url})` : "")); });
   page.on("pageerror", (e) => errors.push("pageerror " + e.message));
 };
-const answered = (page, path) => page.evaluate((p) => window.__phone.answered.filter((a) => a.path === p), path);
+// an /api/ answer: from the shared API through /__up/api.nenaj.at, or from worker.js inside the page (the fallback)
+const relayAnswers = [];
+context.on("response", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/__up/api.nenaj.at/api/")) relayAnswers.push({ path: u.pathname.slice("/__up/api.nenaj.at".length), query: u.search.slice(1), status: r.status() }); });
+const answered = async (page, path) => [...relayAnswers.filter((a) => a.path === path), ...(await page.evaluate((p) => window.__phone.answered.filter((a) => a.path === p), path))];
 const waitFor = (page, fn, arg, timeout, what) => page.waitForFunction(fn, arg, { timeout, polling: 500 }).then(() => true, () => { console.log(`  (waited ${timeout / 1000} s for ${what})`); return false; });
 
 // 1. as the app opens it: the map starts at once, and four seconds after the page has loaded no service worker registers
@@ -115,7 +120,7 @@ await page.click("#cardClose").catch(() => {});
 // an address search: the address search answers while typing, through the layer and Photon
 await page.click("#findBtn");
 await page.fill("#findInput", "Mariahilfer Straße 120");
-await waitFor(page, () => window.__phone.answered.some((a) => a.path === "/api/geocode") && [...document.querySelectorAll("#findList [role=option]")].some((b) => /Mariahilfer/.test(b.textContent)), null, 30000, "search results");
+await waitFor(page, () => [...document.querySelectorAll("#findList [role=option]")].some((b) => /Mariahilfer/.test(b.textContent)), null, 30000, "search results");
 const found = await page.evaluate(() => [...document.querySelectorAll("#findList [role=option]")].map((b) => b.textContent.replace(/\s+/g, " ").trim()).slice(0, 4));
 const geo = await answered(page, "/api/geocode");
 check(geo.some((a) => a.status === 200) && found.some((t) => /Mariahilfer/.test(t)), `search "Mariahilfer Straße 120": ${found.join(" | ")}`);
@@ -126,12 +131,12 @@ const pick = await page.evaluate(() => [...document.querySelectorAll("#findList 
 await page.click(`#findList li:nth-child(${pick + 1}) [role=option]`);
 await page.click("#cardRoute");
 await page.click('#tripModes [data-mode="fuss"]');
-await waitFor(page, () => window.__phone.answered.some((a) => a.path === "/api/route") && /min/.test(document.getElementById("tripDist").textContent), null, 30000, "the walking route");
+await waitFor(page, () => /min/.test(document.getElementById("tripDist").textContent), null, 30000, "the walking route");
 const walk = await page.evaluate(() => document.getElementById("tripDist").textContent);
 const routeAnswers = await answered(page, "/api/route");
 check(routeAnswers.some((a) => a.status === 200 && /profile=foot/.test(a.query)) && /min/.test(walk), `walking route: ${walk}`);
 await page.click('#tripModes [data-mode="oeffi"]');
-await waitFor(page, () => window.__phone.answered.some((a) => a.path === "/api/trip") && !document.getElementById("tripLegs").hidden && document.getElementById("tripLegs").textContent.trim(), null, 30000, "the Öffi trip");
+await waitFor(page, () => !document.getElementById("tripLegs").hidden && document.getElementById("tripLegs").textContent.trim(), null, 30000, "the Öffi trip");
 const trip = await page.evaluate(() => document.getElementById("tripLegs").textContent.replace(/\s+/g, " ").trim().slice(0, 120));
 const tripAnswers = await answered(page, "/api/trip");
 check(tripAnswers.some((a) => a.status === 200) && trip.length > 0, `Öffi trip: ${trip}`);

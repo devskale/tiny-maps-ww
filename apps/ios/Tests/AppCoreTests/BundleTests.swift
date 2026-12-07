@@ -19,7 +19,11 @@ final class BundleTests: XCTestCase {
         let root = try bundle()
         let manifest = try AppManifest.load(bundle: root)
         XCTAssertEqual(Set(manifest.upstream.hosts), ["www.wienerlinien.at", "routing.openstreetmap.de", "valhalla1.openstreetmap.de",
-                                                      "photon.komoot.io", "nominatim.openstreetmap.org", "gbfs.nextbike.net", "data.wien.gv.at"])
+                                                      "photon.komoot.io", "nominatim.openstreetmap.org", "gbfs.nextbike.net", "data.wien.gv.at",
+                                                      "air.nenaj.at", "rail.nenaj.at", "charge.nenaj.at", "api.nenaj.at"])
+        // tiny maps' own relays, the shared API among them, are asked as the website (and nothing else is)
+        XCTAssertEqual(manifest.upstream.origins, ["air.nenaj.at": "https://maps.nenaj.at", "rail.nenaj.at": "https://maps.nenaj.at",
+                                                   "charge.nenaj.at": "https://maps.nenaj.at", "api.nenaj.at": "https://maps.nenaj.at"])
         XCTAssertEqual(manifest.upstream.path, "/__up/")
         XCTAssertFalse(manifest.upstream.userAgent.lowercased().hasPrefix("tiny"))
         let isFile: @Sendable (String) -> Bool = { path in
@@ -32,7 +36,8 @@ final class BundleTests: XCTestCase {
         }
         XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/wien#map=15/48.2/16.37/0/0"), .file(path: "c/wien.html", status: 200))
         XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/welt/"), .file(path: "c/welt.html", status: 200))
-        XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/"), .file(path: "c/oesterreich.html", status: 200))
+        XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/"), .file(path: "c/welt.html", status: 200))
+        XCTAssertEqual(router.answer(method: "GET", url: "tinymaps://app/oesterreich"), .file(path: "oesterreich.html", status: 200))
 
         // every file of the bundle by its own path (a path of the route table goes to its page: /index.html is
         // Austria), with a type of the table (only the models are octet-stream)

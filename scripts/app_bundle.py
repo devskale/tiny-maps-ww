@@ -37,7 +37,7 @@ UPSTREAM = {
 # the website's pages (CORS, and a refusal for any other Origin), and a page on the app's own address is none: so in
 # the apps the page asks them through /__up/ (data-air, data-rail, data-charge on the page), and the app asks them
 # with the website's Origin. Only the relays the website itself uses (site/app.js) go in.
-RELAYS = {"air": "air.nenaj.at", "rail": "rail.nenaj.at", "charge": "charge.nenaj.at"}
+RELAYS = {"air": "air.nenaj.at", "rail": "rail.nenaj.at", "charge": "charge.nenaj.at", "api": "api.nenaj.at"}
 RELAY_ORIGIN = "https://maps.nenaj.at"
 # named in worker.js, never asked by it: its own addresses, its cache keys, the page's security policy
 NOT_ASKED = {"maps.nenaj.at", "world.nenaj.at", "cache.local", "static.cloudflareinsights.com", "cloudflareinsights.com", "tiles.openfreemap.org"}
