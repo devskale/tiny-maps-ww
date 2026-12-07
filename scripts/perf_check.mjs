@@ -3,7 +3,7 @@
 // still runs with the page hidden. Run before deploying anything that draws or polls; the budgets per view are in
 // docs/performance.md, and a view over its budget fails (exit 1).
 //   node scripts/perf_check.mjs <playwright-core index.mjs> <base url, e.g. http://127.0.0.1:9871> [out dir]
-//   VIEWS=idle,vehicles,follow,ride,ego,air,airfollow,chase,cockpit,nav (default: all but those needing live aircraft;
+//   VIEWS=idle,home,vehicles,follow,ride,ego,air,airfollow,chase,cockpit,nav (default: all but those needing live aircraft;
 //         the aircraft views need the local server with its relay on, i.e. without AIR=off)
 //   SECS=6          seconds measured per view
 //   CPU=1           the processor slowed by this factor while measuring (Chromium's own throttle)
@@ -19,13 +19,14 @@ import { launch } from "./browser.mjs";
 const [pw, base, out = ""] = process.argv.slice(2);
 if (!pw || !base) { console.error("usage: node scripts/perf_check.mjs <playwright-core index.mjs> <base url> [out dir]"); process.exit(2); }
 const SECS = Number(process.env.SECS) || 6, CPU = Number(process.env.CPU) || 1, SHOTS = process.env.SHOTS === "1";
-const VIEWS = (process.env.VIEWS || "idle,vehicles,follow,ride,ego,nav").split(",").filter(Boolean);
+const VIEWS = (process.env.VIEWS || "idle,home,vehicles,follow,ride,ego,nav").split(",").filter(Boolean);
 const want = (v) => VIEWS.includes(v);
 
 // the most a view may ask for (docs/performance.md): frames a second, megapixels shaded a second, draw calls and
 // triangles per frame, timer wakeups a second
 const BUDGET = {
   idle: { fps: 1, mpx: 2, timers: 3 },
+  home: { fps: 32, mpx: 45, calls: 400, tris: 500000 },
   vehicles: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
   follow: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
   ride: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
@@ -238,7 +239,7 @@ async function tapVehicle(page, kinds) {
   }
   return false;
 }
-const settle = (page, ms = 3500) => page.waitForTimeout(SHOTS ? 6000 : ms);
+const settle = (page, ms = 3500) => page.waitForTimeout(SHOTS ? Math.max(6000, ms) : ms);
 
 /* ---------- the map alone, nothing moving ---------- */
 if (want("idle")) {
@@ -250,11 +251,15 @@ if (want("idle")) {
   await S.ctx.close();
 }
 /* ---------- the city's vehicles (by the timetable, a Monday at 7:32, the same on every run), following one, riding along ---------- */
-if (["vehicles", "follow", "ride", "ego"].some(want)) {
+if (["home", "vehicles", "follow", "ride", "ego"].some(want)) {
+  // (the timetable's clock from 7:32 on, running as the page's own; stopped there for the pictures)
   const S = await open({ "tv-air": "off" }, SHOTS ? () => { window.__vehPlanOnly = true; window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; window.__vehFreezeAt = 1; }
-    : () => { window.__vehPlanOnly = true; window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; });
+    : () => { const t0 = performance.now(); window.__vehPlanOnly = true; window.__vehClock = { day: 1, get sec() { return 7.5 * 3600 + 120 + (performance.now() - t0) / 1000; } }; });
   const { page } = S;
   await page.waitForFunction(() => window.__vehicles && window.__vehicles().length > 0, null, { timeout: 60000 });
+  // (as the page opens: the whole inner city from above, where most visits stay)
+  await settle(page, 6000);
+  if (want("home")) await measure(S, "home");
   await page.evaluate(() => window.__tv.map.jumpTo({ center: [16.3725, 48.2085], zoom: 16.2, pitch: 50, bearing: -20 }));
   await page.waitForFunction(() => window.__tv.map.loaded(), null, { timeout: 30000 }).catch(() => {});
   await settle(page);
