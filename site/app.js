@@ -2530,6 +2530,13 @@ function pinToFrame(dx, dy, pad) {
 // The radar follows the player arrow, closer in than the big map, flat, as a plain road map.
 function syncRadar() {
   if (!radar || document.body.classList.contains("navigating")) return;
+  // (flying along the camera moves every frame, each a move and a moveend: the radar five times a second is enough, and
+  // not at all where it is hidden)
+  if (flying) {
+    const t = performance.now();
+    if (!radarBox.offsetParent || document.body.classList.contains("in-cockpit") || t - (syncRadar.at || 0) < 200) return;
+    syncRadar.at = t;
+  }
   const bearing = map.getBearing();
   // (flying along: round the aircraft, as far out as its height asks, the airport whole on the ground (zoom 13), the
   // country at cruise; its mark the aircraft's heading. The map's own zoom is the camera's, close up behind the
@@ -2563,12 +2570,7 @@ function syncRadar() {
 }
 // the radar is a second map: it follows every frame the map draws while it moves (at most once a frame), and exactly at the end
 let radarRaf = 0;
-// (flying along the camera moves every frame: the radar five times a second is enough, and not at all where it is hidden)
-map.on("move", () => {
-  if (introMoving || radarRaf) return;
-  if (flying && (!radarBox.offsetParent || document.body.classList.contains("in-cockpit") || performance.now() - (syncRadar.at || 0) < 200)) return;
-  radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar.at = performance.now(); syncRadar(); });
-});
+map.on("move", () => { if (introMoving || radarRaf) return; radarRaf = requestAnimationFrame(() => { radarRaf = 0; syncRadar(); }); });
 map.on("moveend", syncRadar);
 syncRadar();
 
@@ -6710,8 +6712,11 @@ const PHASE_TEXT = { parked: "Parkt", taxi: "Rollt", lineup: "Rollt auf die Star
 function airPhase(s) {
   const gs = s.gs ?? 0, vr = s.vr ?? 0, h = s.h, low = h != null && h < 15;
   if (s.ground || (low && Math.abs(vr) < 600 && !(s.st === "L" && vr < -150))) {
+    if (s.wasAir) return gs > 40 ? "rollout" : gs < 3 ? "parked" : "taxi";
     if (s.roll) return "takeoff";
-    if (gs > 40) return s.wasAir || s.st === "L" || (s.nearTo && !s.nearFrom) ? "rollout" : "takeoff";
+    // (which roll: the route's end it is at first, then the map's own runway logic (landing, or rolling out after its
+    // readings stopped), else a take-off)
+    if (gs > 40) return s.nearFrom !== s.nearTo ? (s.nearTo ? "rollout" : "takeoff") : s.landing || s.st === "L" ? "rollout" : "takeoff";
     if (s.lined) return "lineup";
     return gs < 3 ? "parked" : "taxi";
   }
@@ -6730,7 +6735,9 @@ function flyStrip(a, P) {
   // (flew: drawn clear of the ground once while flown along with; the transponder's own "in the air" is not enough)
   if ((P?.h ?? 0) > 15) f.flew = true;
   const g = air.groundOf?.(f.hex), near = (q) => !!(q && Number.isFinite(q.lat) && gcm(a, q) < 8000);
+  const rs = air.rideState?.(f.hex);
   const ph = f.stripPh = airPhase({ ground: a.ground, gs: a.gs, vr: a.vr, h: P?.h, st, goAround: a.goAround, roll: g?.roll, lined: g?.lined, wasAir: f.flew,
+    landing: !!(rs?.landing || a.coast),
     nearFrom: near(r?.from), nearTo: near(r?.to), prev: f.stripPh });
   const onGround = ["parked", "taxi", "lineup", "takeoff", "rollout"].includes(ph);
   f.phase.textContent = tr("Mitfliegen") + " · " + tr(PHASE_TEXT[ph]) + (type ? " · " + type : "");

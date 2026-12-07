@@ -24,6 +24,10 @@ check("takeoff", { ground: false, gs: 80, h: 0.5, vr: 0 }, "take-off roll, trans
 check("rollout", { ground: false, gs: 120, h: 0, vr: 0, nearTo: true }, "landing roll at the destination, transponder still in the air");
 check("rollout", { ground: true, gs: 100, h: 0, wasAir: true }, "landing roll after flying along");
 check("taxi", { ground: true, gs: 20, h: 0, wasAir: true }, "taxiing in after landing");
+check("rollout", { ground: true, gs: 90, h: 0, landing: true }, "boarded after touchdown, no route: the map's runway logic says landing");
+check("takeoff", { ground: false, gs: 80, h: 0, vr: 0, landing: true, nearFrom: true }, "the runway logic says landing, but it is at its route's start");
+check("rollout", { ground: true, gs: 90, h: 0, nearFrom: true, nearTo: true, st: "L" }, "both ends near (a short hop), the relay says landing");
+check("takeoff", { ground: true, gs: 90, h: 0, nearFrom: true, nearTo: true }, "both ends near, nothing says landing");
 check("climb", { ground: false, gs: 160, h: 8, vr: 2500, nearFrom: true }, "lifting off, climbing fast");
 check("climb", { ground: false, gs: 250, h: 2500, vr: 1800 }, "climbing");
 check("climb", { ground: false, gs: 250, h: 1500, vr: 0, prev: "climb" }, "levelled off for a while in the climb");

@@ -1560,6 +1560,10 @@ body.photo-mode #app > :not(#map):not(#photo) { visibility: hidden !important; }
 .flying .controls, .flying .legend { display: none; }
 .flying .foot > :not(:first-child):not([id^="miniCredit"]) { display: none; }
 .flying .foot { opacity: .75; }
+/* (the sources' panel too, if it was open: its button is gone) */
+body.flying .credit { display: none; }
+/* (Ansicht zurücksetzen floats above the bar: the place's name above it then, where they would meet on a narrow screen) */
+@media (min-width: 641px) { .flying:has(.fly-back:not([hidden])) .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px + var(--fly-ctl-h, 110px) + 60px); } }
 /* (the radar shows the map round the aircraft, see app.js syncRadar; where the bar needs its room, up to 1000 px, and in
    the cockpit, where it is hidden, the bar may use the whole width) */
 @media (max-width: 1000px) and (min-width: 641px) { .flying .radar { display: none; } .flying .fly-ctl { max-width: calc(100% - var(--edge-l) - var(--edge-r)); } .flying .foot { left: var(--edge-l); } }
