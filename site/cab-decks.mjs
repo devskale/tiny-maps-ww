@@ -715,8 +715,8 @@ FAMILIES.talent = {
 // ledge under it with the fan and the round housing, the small box with its red button, the large convex mirror
 // hanging in the middle, the orange partition. From it: the camera's turn and tilt from the own track's vanishing
 // point (about (447, 364): 6.7 degrees right, 1.7 down), 0.28 m right of the track's middle by the two rails' lines
-// (gauge 1.435 m); its height from the glass (the rails' spread says 2.6 m over the track ahead, which lies on a
-// grade in the cutting): the foot 0.205 and the top 0.106 of the focal length under and over the horizon, with the
+// (gauge 1.435 m); its height from the glass (the rails' spread says 2.6 m over the track ahead; a grade there in the
+// cutting would explain the difference, not checked, so the size rests on the glass's assumed heights): the foot 0.205 and the top 0.106 of the focal length under and over the horizon, with the
 // foot taken at 1.75 m and the top at 2.6 m over the rail, put it 2.3 m over the rail and 2.7 m behind the glass, in
 // the doorway. Laid over the photo from there, the items of the right half were placed where the photo has them
 // (docs/vehicles.md gives the scripts/cabs.html line). The driver's desk itself is not in it: laid out after
