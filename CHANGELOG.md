@@ -118,6 +118,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
+  roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
+  camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
+- Tapping a city flies there in 1.6 to 2.4 s by how far it zooms, instead of 3.2 s always
 - Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
   straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
   turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
@@ -205,6 +209,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- London's live buses come through our own server: TfL is asked once for every map together and within its limits,
+  so the buses keep their live times when many people look at London at once
 - Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
   between its heights (title, half, full), goes one step with a flick, gives a little when pulled past its top and
   closes when you swipe it down. That now includes "Stimmt etwas nicht?", the share menu, "Mitnehmen und sichern",
@@ -267,6 +273,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Riding along no longer ends a few seconds after leaving a stop where the vehicle waited: when the live times
+  say it is still standing at its first stop, it stays on the map there and the ride goes on
 - Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
 - "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
 - A tap beside "Stimmt etwas nicht?" on a phone closed it and went on to the map under it as well

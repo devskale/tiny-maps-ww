@@ -1,9 +1,11 @@
 // The train relay (relay/rail.mjs) without the network: a GTFS-Realtime TripUpdate and VehiclePosition made here, a
 // Digitraffic answer, read through a made-up fetch; checks the parser (a train 30 s early), the numbers asked for,
 // the positions in view, that nothing is read while nobody looks, and the answer's form; the delay at the stop still
-// ahead by the update's times, Entur's train numbers from the trip's id.
-//   DENO_DIR=/tmp/deno deno run --allow-env scripts/test_rail_relay.mjs
-import { createRailRelay, FEEDS, gtfsRt } from "../relay/rail.mjs";
+// ahead by the update's times, Entur's train numbers from the trip's id; Oslo's whole feed once for every map; London's
+// stops once each for every map within TfL's minute, the key on the server only, and the page asking the relay first.
+//   DENO_DIR=/tmp/deno deno run -A scripts/test_rail_relay.mjs   (--allow-env alone: all but the key file)
+import { createRailRelay, FEEDS, gtfsRt, tflKey } from "../relay/rail.mjs";
+import { feedFor as rtFeedFor } from "../site/rt.mjs";
 
 const vint = (n) => { const out = []; let v = BigInt.asUintN(64, BigInt(n)); do { let b = Number(v & 0x7fn); v >>= 7n; if (v) b |= 0x80; out.push(b); } while (v); return out; };
 const key = (f, w) => vint(f * 8 + w);
@@ -95,6 +97,135 @@ relay.close();
   // (failed once: the next try after 60 s, not every 30 s)
   check("asked by maps every 10 s for a minute: Entur asked twice, after the backoff", rawAsked.length, 2);
   raw.close();
+}
+// London through the relay (/tfl): TfL's arrivals per stop, one reading a stop for every map together, within TfL's
+// minute, the key (if any) on the server only
+{
+  const tflAsked = [], logs = [];
+  const arrivals = (stop) => [{ naptanId: stop, lineName: "24", vehicleId: "LTZ1001", expectedArrival: new Date(now + 120000).toISOString(), timeToLive: "x" },
+    { naptanId: stop, lineName: "88", vehicleId: "LJ09ABC", expectedArrival: new Date(now + 300000).toISOString() }];
+  const idOf = (url) => decodeURIComponent(url.split("/StopPoint/")[1].split("/")[0]);
+  const mk = (o = {}) => createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 100000, quiet: true, log: (...a) => logs.push(a.join(" ")), tflKey: "",
+    fetch: async (url) => { tflAsked.push(url); return new Response(JSON.stringify(arrivals(idOf(url)))); }, ...o });
+  const stopsN = (n, from = 0) => Array.from({ length: n }, (_, i) => "4900" + (10000 + from + i) + "S");
+  const ask = (r, ids, ip) => r.handle(new Request("http://x/tfl?s=" + ids.join(","), { headers: { Origin: "https://maps.nenaj.at" } }), { remoteAddr: { hostname: ip } });
+  const tfl = mk(), eight = stopsN(8);
+  const many = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(tfl, eight, "10.7.0." + i)));
+  check("London: twenty maps asking the same 8 stops, 8 requests to TfL, one a stop, no key in them", [tflAsked.length, new Set(tflAsked).size, tflAsked.some((u) => u.includes("app_key"))], [8, 8, false]);
+  const a0 = await many[0].json();
+  check("each map gets every stop's buses, [line, vehicle, arrival]", [many[0].status, many[0].headers.get("Access-Control-Allow-Origin"), Object.keys(a0.s).length, a0.s[eight[0]][1]],
+    [200, "https://maps.nenaj.at", 8, [["24", "LTZ1001", now / 1000 + 120], ["88", "LJ09ABC", now / 1000 + 300]]]);
+  for (const r of many.slice(1)) await r.body?.cancel();
+  now += 20000;
+  await (await ask(tfl, eight, "10.7.1.1")).body?.cancel();
+  check("asked again within 30 s: no request to TfL", tflAsked.length, 8);
+  now += 11000;
+  await (await ask(tfl, eight, "10.7.1.2")).body?.cancel();
+  check("after 30 s, asked by a map: each stop read again once", tflAsked.length, 16);
+  now += 200000; await new Promise((r) => setTimeout(r, 20));
+  check("nobody asking: nothing read", tflAsked.length, 16);
+  // (made-up stop ids and too many at once)
+  const bad = await ask(tfl, ["../x", "abc"], "10.7.1.3");
+  check("no stop id: 400", bad.status, 400);
+  await bad.body?.cancel();
+  tfl.close();
+}
+// TfL's minute: maps asking many different stops at once never make the relay ask TfL more than 40 times a minute;
+// one address alone not more than 24
+{
+  const tflAsked = [];
+  const tfl = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 100000, quiet: true, tflKey: "",
+    fetch: async (url) => { tflAsked.push(now); return new Response("[]"); } });
+  const ask = (ids, ip) => tfl.handle(new Request("http://x/tfl?s=" + ids.join(",")), { remoteAddr: { hostname: ip } });
+  const ids = (n, from) => Array.from({ length: n }, (_, i) => "4901" + (10000 + from + i) + "N");
+  for (let m = 0; m < 10; m++) await (await ask(ids(12, m * 12), "10.6.0." + m)).body?.cancel();
+  check("London: 120 stops asked by ten maps in one minute, 40 requests to TfL", tflAsked.length, 40);
+  now += 61000;
+  for (let m = 0; m < 3; m++) await (await ask(ids(12, 200 + m * 12), "10.6.1." + m)).body?.cancel();
+  check("the next minute: more", tflAsked.length, 76);
+  now = Math.ceil((now + 61000) / 60000) * 60000 + 1000;
+  const n0 = tflAsked.length;
+  for (let m = 0; m < 5; m++) { now += 1000; await (await ask(ids(12, 400 + m * 12), "10.6.2.1")).body?.cancel(); }
+  check("one address asking 60 made-up stops in a minute: 24 requests", tflAsked.length - n0, 24);
+  tfl.close();
+}
+// TfL refusing (429, Retry-After 120): nobody asks it for two minutes; maps get the last reading while it is under
+// three minutes old, then "no reading" (503), which the map keeps to (it does not go to TfL itself)
+{
+  const tflAsked = [];
+  let refuse = false;
+  const tfl = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 100000, quiet: true, tflKey: "",
+    fetch: async (url) => { tflAsked.push(url); return refuse ? new Response("Too many", { status: 429, headers: { "Retry-After": "120" } }) : new Response(JSON.stringify([{ naptanId: "490020000S", lineName: "9", vehicleId: "V1", expectedArrival: new Date(now + 60000).toISOString() }])); } });
+  const ask = (ip) => tfl.handle(new Request("http://x/tfl?s=490020000S,490020001S"), { remoteAddr: { hostname: ip } });
+  await (await ask("10.5.0.1")).body?.cancel();
+  refuse = true; now += 31000;
+  const r1 = await ask("10.5.0.2");
+  const n1 = tflAsked.length;
+  check("London: TfL refusing, the last reading handed out", [r1.status, Object.keys((await r1.json()).s)], [200, ["490020000S", "490020001S"]]);
+  for (let i = 0; i < 10; i++) { now += 10000; await (await ask("10.5.1." + i)).body?.cancel(); }
+  check("for its two minutes TfL not asked again", tflAsked.length, n1);
+  now += 120000;
+  const r2 = await ask("10.5.2.1");
+  check("after three minutes without a reading: 503", r2.status, 503);
+  await r2.body?.cancel();
+  tfl.close();
+}
+// the key: in TfL's address only, never in a log line or the health answer; 400 a minute with it; from TFL_APP_KEY
+{
+  const urls = [], logs = [], KEY = "0123456789abcdef0123456789abcdef";
+  const tfl = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 100000, quiet: true, tflKey: KEY, log: (...a) => logs.push(a.join(" ")),
+    fetch: async (url) => { urls.push(url); throw new TypeError("error sending request for url (" + url + ")"); } });
+  await (await tfl.handle(new Request("http://x/tfl?s=490030000S"), { remoteAddr: { hostname: "10.4.0.1" } })).body?.cancel();
+  const health = await (await tfl.handle(new Request("http://x/health"), { remoteAddr: { hostname: "10.4.0.2" } })).text();
+  check("London with a key: sent to TfL as app_key", urls.map((u) => u.split("?")[1]), ["app_key=" + KEY]);
+  check("the key in no log line and not in /health", [logs.length > 0, logs.some((l) => l.includes(KEY)), health.includes(KEY)], [true, false, false]);
+  check("with a key 400 requests a minute", JSON.parse(health).london.perMin, 400);
+  tfl.close();
+  Deno.env.set("TFL_APP_KEY", "fromenv123");
+  check("the key from TFL_APP_KEY", await tflKey(), "fromenv123");
+  Deno.env.delete("TFL_APP_KEY");
+  // (as on the VPS: tfl.key among systemd's credentials; needs --allow-read and --allow-write, else skipped)
+  if ((await Deno.permissions.query({ name: "write" })).state === "granted" && (await Deno.permissions.query({ name: "read" })).state === "granted") {
+    const dir = await Deno.makeTempDir();
+    await Deno.writeTextFile(dir + "/tfl.key", "fromcredential456\n");
+    Deno.env.set("CREDENTIALS_DIRECTORY", dir);
+    check("the key from tfl.key under CREDENTIALS_DIRECTORY", await tflKey(), "fromcredential456");
+    Deno.env.delete("CREDENTIALS_DIRECTORY");
+    await Deno.remove(dir, { recursive: true });
+  } else console.log("skip the key file (run with -A to check it)");
+  const off = createRailRelay({ sources: "fi", tick: 100000, quiet: true, tfl: "off" });
+  check("RAIL_TFL=off: no London", (await off.handle(new Request("http://x/tfl?s=490030000S"), { remoteAddr: { hostname: "10.4.1.1" } })).status, 404);
+  off.close();
+}
+// the page's side (site/rt.mjs): one question to the relay for the stops ahead (here one: the first covers the trip), TfL itself only when the relay cannot
+// be reached or does not know London (404); a refusal of the relay stands
+{
+  const T = { patterns: [{ o: [0, 60, 120, 180, 240] }] };
+  const idx = { sid: ["490040000A", "490040001B", "490040002C", "490040003D", "490040004E"], pre: "", p: [{ s: [0, 1, 2, 3, 4], t: [36000] }] };
+  const F = (relayUrl) => ({ tz: "Europe/London", rt: { kind: "tfl", url: "https://api.tfl.gov.uk/StopPoint/{ids}/Arrivals", relayUrl, perCall: 8 } });
+  const dayStart = 1765065600, at = dayStart + 36000 + 60 + 90;   // (the bus 90 s late at the trip's second stop)
+  const asked = [{ key: 1, pi: 0, k: 0, start: 36000, dayStart, line: "24" }];
+  const own = globalThis.fetch;
+  const run = async (relay, answer) => {
+    const got = [];
+    globalThis.fetch = async (url) => {
+      got.push(String(url));
+      if (String(url).startsWith("https://api.tfl.gov.uk/")) { const id = String(url).split("/StopPoint/")[1].split("/")[0]; return new Response(JSON.stringify(id === "490040001B" ? [{ naptanId: id, lineName: "24", vehicleId: "BUS1", expectedArrival: new Date(at * 1000).toISOString() }] : [])); }
+      return answer();
+    };
+    try { const out = await rtFeedFor(F(relay), T, idx)(asked, {}); return { got, out }; } finally { globalThis.fetch = own; }
+  };
+  const viaRelay = await run("https://rail.example/tfl", () => new Response(JSON.stringify({ now: 0, s: { "490040001B": [0, [["24", "BUS1", at]]] } })));
+  check("page: one question to the relay for the stops ahead, TfL not asked", viaRelay.got, ["https://rail.example/tfl?s=490040001B"]);
+  check("page: the bus 90 s late at the second stop", viaRelay.out, [{ key: 1, ki: 1, sec: 90 }]);
+  const busy = await run("https://rail.example/tfl", () => new Response(JSON.stringify({ error: "no reading" }), { status: 503 }));
+  check("page: the relay has no reading (503), TfL not asked, the reading failed", [busy.got.length, busy.out], [1, null]);
+  const down = await run("https://rail.example/tfl", () => Promise.reject(new TypeError("unreachable")));
+  check("page: the relay unreachable, TfL asked for each stop", [down.got.length, down.got.slice(1).every((u) => u.startsWith("https://api.tfl.gov.uk/StopPoint/")), down.out], [2, true, [{ key: 1, ki: 1, sec: 90 }]]);
+  const old = await run("https://rail.example/tfl", () => new Response("not here", { status: 404 }));
+  check("page: a relay without London (404), TfL asked", old.got.length, 2);
+  const none = await run(undefined, () => new Response("", { status: 500 }));
+  check("page: no relay, TfL asked", none.got.length, 1);
 }
 console.log(ok ? "all ok" : "FAILED");
 if (!ok) Deno.exit(1);

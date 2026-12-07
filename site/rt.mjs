@@ -1,5 +1,6 @@
-// Real time for the cities outside Wien, fetched by the browser straight from the operators (no request of ours
-// in between, so no visitor costs anything against the Worker's daily limit). Three kinds:
+// Real time for the cities outside Wien, fetched by the browser from the operators, or through the train relay where a
+// city's source would be asked by every map on its own (Oslo, London: relay/rail.mjs reads it once for all; never the
+// Worker, so no visitor costs anything against its daily limit). Three kinds:
 // - "gtfsrt-tu": GTFS-Realtime TripUpdates (Oslo, Entur): how late each trip runs at each of its stops
 // - "hfp": HSL's high-frequency positions over MQTT (Helsinki): every vehicle's GPS point about once a second
 // - "tfl": TfL's arrival predictions per stop (London buses): each bus's expected time at the stops ahead
@@ -263,9 +264,31 @@ function hfpFeed(F, idx, trips) {
 // London: TfL's predictions at the stops ahead of the buses in view. TfL answers one stop a request (about 12 KB,
 // every bus of every line on its way there in the next half hour); a line's own answer is all of London, some 200 KB
 // of text per line. So: the stops that the most trips in view reach within their next three stops, at most rt.perCall
-// requests a reading (8 every 45 s: about 11 a minute, under the 50 TfL allows without a key), the stops not asked
-// for longest first. A prediction names the bus (vehicleId), not the timetable's trip: a bus is paired with the trip
-// of its line whose time at that stop is nearest, and stays that trip
+// stops a reading (8 every 45 s), the stops not asked for longest first. Asked of the train relay where the page has
+// one (rt.relayUrl, relay/rail.mjs TFL: one request for all of them, each stop read from TfL at most every 30 s for
+// every map together and all within TfL's limit a minute); straight from TfL (rt.url, one request a stop, about 11 a
+// minute per map, without a key) only when the relay cannot be reached or does not know London (404). Any other answer
+// of the relay stands (busy, no reading now: this reading fails and the buses run on as late as they were): every map
+// asking TfL itself while TfL refuses the relay is what the relay is there to prevent.
+// A prediction names the bus (vehicleId), not the timetable's trip: a bus is paired with the trip of its line whose
+// time at that stop is nearest, and stays that trip
+// (the predictions at these stops: [{ stop, line, veh, t (seconds since 1970) }], or null when there are none now)
+async function tflRows(rt, ask) {
+  if (rt.relayUrl) {
+    const r = await fetch(rt.relayUrl + (rt.relayUrl.includes("?") ? "&" : "?") + "s=" + ask.map(encodeURIComponent).join(","), { signal: timeout(15000) }).catch(() => null);
+    if (r && r.status !== 404) {
+      if (!r.ok) return null;
+      const got = await r.json().catch(() => null), out = [];
+      for (const [stop, [, rows]] of Object.entries(got?.s || {})) for (const [line, veh, t] of rows || []) out.push({ stop, line, veh, t });
+      return out;
+    }
+  }
+  try {
+    const lists = await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)), { signal: timeout(10000) })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("upstream " + r.status))))));
+    return lists.flat().map((r) => ({ stop: r?.naptanId, line: r?.lineName, veh: r?.vehicleId, t: Date.parse(r?.expectedArrival) / 1000 }));
+  } catch { return null; }
+}
 function tflFeed(F, T, gids) {
   const rt = F.rt, byVeh = new Map(), per = rt.perCall || 8, askedAt = new Map();
   return async (asked) => {
@@ -287,19 +310,15 @@ function tflFeed(F, T, gids) {
       want.delete(best); ask.push(best);
     }
     if (!ask.length) return [];
-    let rows;
-    try {
-      rows = (await Promise.all(ask.map((stop) => fetch(rt.url.replace("{ids}", encodeURIComponent(stop)), { signal: timeout(10000) })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("upstream " + r.status))))))).flat();
-    } catch { return null; }
+    const rows = await tflRows(rt, ask);
+    if (!rows) return null;
     const now = Date.now();
     for (const stop of ask) askedAt.set(stop, now);
     if (askedAt.size > 3000) askedAt.clear();
     const lines = new Set(asked.map((a) => a.line)), veh = new Map();
     for (const r of rows) {
-      if (!r?.vehicleId || !lines.has(r.lineName)) continue;
-      const t = Date.parse(r.expectedArrival) / 1000;
-      if (Number.isFinite(t)) (veh.get(r.vehicleId) || veh.set(r.vehicleId, []).get(r.vehicleId)).push({ stop: r.naptanId, t, line: r.lineName });
+      if (!r.veh || !lines.has(r.line) || !Number.isFinite(r.t)) continue;
+      (veh.get(r.veh) || veh.set(r.veh, []).get(r.veh)).push({ stop: r.stop, t: r.t, line: r.line });
     }
     const byKey = new Map(asked.map((a) => [a.key, a]));
     // where on a trip's course a bus's predictions are: its first predicted stop near the trip's place
