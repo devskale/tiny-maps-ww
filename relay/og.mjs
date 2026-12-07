@@ -523,7 +523,7 @@ export function ogSvg(o, v, got) {
   let kt = words.join(" · ");
   while (kt && width("hud-600", kt, 26, 26 * 0.14) > 600 && words.length > 1) { words.pop(); kt = words.join(" · "); }
   if (kt && hudHas(kt)) parts.push(plate(W / 2, 410, kt).svg);
-  parts.push(bigName(name, W / 2, 560, 620));
+  parts.push(bigName(name, W / 2, 560, 580));
   parts.push(`<text x="20" y="${H - 14}" font-family="Barlow Condensed" font-weight="600" font-size="16" fill="#FFFFFF" fill-opacity=".8">OpenStreetMap</text>`);
   void badge;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${parts.join("")}</svg>`;
