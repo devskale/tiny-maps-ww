@@ -1,5 +1,5 @@
 // Trams, buses and the U-Bahn moving over the map, where the timetable says they are right now. Each trip runs from
-// stop to stop along its line's real course (data/<city>/transit.json, cut from the operator's GTFS by
+// stop to stop along its line's real course (data/<city>/transit2.json, cut from the operator's GTFS by
 // scripts/transit.py); between two stops it moves at an even pace. Drawn straight onto the map's own WebGL canvas, so
 // they glide at the screen's pace without the map placing its symbols again:
 // - at every distance: the line's badge riding along (71, D, U3), thinned out far away
