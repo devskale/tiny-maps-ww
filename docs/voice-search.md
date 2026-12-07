@@ -30,8 +30,11 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
    tap. The map never jumps by itself. Without a match the words go to the normal search, as if typed (and from there,
    as typed text does, to the server's address search when the map does not know them). Words that name nothing and
    read like a sentence (four words or more in Latin letters, no number, no word of a street, not beginning with a
-   kind of place such as "Restaurant") are not put into the field: "Nicht verstanden. Tippe aufs Mikrofon und sag den
-   Ort noch einmal." (`sentence()` in `site/voice-search.mjs`).
+   kind of place such as "Restaurant", no "in der Nähe"; a wish to go there, "Navigiere zum ...", left out) are not
+   put into the field: "Nicht verstanden. Tippe aufs Mikrofon und sag den Ort noch einmal." (`sentence()` in
+   `site/voice-search.mjs`; a phrase the model wrote twice counts once). Over the bench's 229 stored readings that
+   name no place it says so to 50: noise, other voices, phrases that are no place ("Wie spät ist es") and names
+   misheard beyond use ("Eis an den Tüchen" for Eissalon Tichy); no place request the search could have found.
 6. Silence and street noise give "nothing heard" and no text: the gate does not open, or the model's first reading is
    one of the phrases speech models write when nobody spoke (Moonshine makes "Herr Präsident, liebe Kolleginnen und
    Kollegen" of street noise, others "Vielen Dank." or "Thank you."), or the model barely believes its reading (below

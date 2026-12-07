@@ -23,10 +23,23 @@ const STREETISH = /(strasse|str|gasse|platz|weg|allee|ring|kai|markt|brucke|zeil
 const NEARISH = /^(nahe|nachste[nrsm]?|naheste[nrsm]?|umgebung|near|nearby|nearest|closest|cerca|cercana|cercano|malapit|pinakamalapit)$/;
 // (a name that begins with its kind is a place's name however long: "Restaurant zum goldenen Hirschen")
 const PLACEISH = /^(restaurant|gasthaus|gasthof|wirtshaus|heuriger|hotel|pension|cafe|kaffee|kaffeehaus|konditorei|bar|pizzeria|museum|kirche|schule|park|bahnhof|flughafen|apotheke|spital|krankenhaus|theater|kino|hospital|church|school|station|airport|museo|iglesia|hostal)$/;
+// a phrase the model wrote twice ("Stephans Platz Stephans Platz", running on into the silence) shown once, without
+// its closing full stop
+export function once(text) {
+  const t = (text || "").trim().replace(/[.!?]+$/, ""), w = t.split(/\s+/), h = w.length / 2;
+  const key = (a) => a.join(" ").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "");
+  return w.length > 1 && Number.isInteger(h) && key(w.slice(0, h)) === key(w.slice(h)) ? w.slice(0, h).join(" ").replace(/[,;:]+$/, "") : t;
+}
+// (a wish to go there is not part of the place: "Navigiere zum Brandenburger Tor" counts as "Brandenburger Tor")
+// (lenient with the verb, which the model often splits or mishears: "Navi Gere zum ...", "Dring mich zur ...")
+const WISH = /^(?:(?:na|ja|also|hey|ok|okay|so|bitte) )*(?:navi\S*|nawi\S*|\S*gier\S*|\S*gir\S*|\S*ring\S*|fuhr\S*|fuehr\S*|leit\S*|wie|route|der weg|ich|take|get|guide|how|navigate|directions)(?: \S+){0,3}? (?:zu[mr]?|nach|in die|ins|an den|auf den|to)(?: the)? /;
 export function sentence(text, lang) {
-  const w = (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
+  const plain = (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+  const w = (plain + " ").replace(WISH, "").split(" ").filter(Boolean);
   if (!w.length || w.some((x) => !/^[a-z0-9]+$/.test(x))) return false;
-  if (w.some((x) => /\d/.test(x) || STREETISH.test(x) || NEARISH.test(x)) || PLACEISH.test(w[0])) return false;
+  // (a street's word at the end of a longer word: "Weyringergasse", "Ring" alone or "bring" are not)
+  const street = (x) => x.length >= 6 && STREETISH.test(x) || /^(strasse|gasse|platz|allee|street|road|avenue|square|calle|plaza)$/.test(x);
+  if (w.some((x) => /\d/.test(x) || street(x) || NEARISH.test(x)) || PLACEISH.test(w[0])) return false;
   return w.length >= (lang === "vi" ? 7 : 4);
 }
 
@@ -248,6 +261,7 @@ export function setup(o) {
       o.log?.({ rec: r, res, found });
       if (!found || found.nothing) { say("info", "", t(16)); return; }
       // (words that name no place and read like a sentence: said so, not put into the field)
+      found.text = once(found.text);
       if (!found.items.length && sentence(found.text, o.lang)) { say("info", "", t(25)); return; }
       quiet();
       o.input.value = found.text;
