@@ -24,6 +24,10 @@ function match(tag) {
 export const LANG = (() => {
   const q = new URLSearchParams(location.search).get("lang");
   if (q && match(q)) return match(q);
+  // (the language picked in the settings is kept on the device and wins over the phone's own, also in the app and
+  // after a link without ?lang=)
+  let kept = null; try { kept = localStorage.getItem("tv-lang"); } catch {}
+  if (kept && match(kept)) return match(kept);
   for (const l of navigator.languages?.length ? navigator.languages : [navigator.language]) { const m = match(l); if (m) return m; }
   return "en";
 })();

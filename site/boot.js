@@ -19,7 +19,8 @@ const TIPS = ["Ein Rechtsklick oder langes Drücken auf die Karte setzt Start od
 const TIPS_EN = ["Right-click or long-press the map to set a start or destination.", "Tap a blip for opening hours, the address and, at stations, the departures.",
   "3D tilts the city; two fingers turn it.", "The filters on the left go into the link, so you can share, say, every tobacconist.",
   "Go starts turn-by-turn navigation once your location is allowed.", "For transit, pick a departure or arrival time and load later connections."];
-const EN = (() => { const q = new URLSearchParams(location.search).get("lang"); if (q) return q === "en"; return !/^de\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "de"); })();
+const KEPT_LANG = (() => { try { return localStorage.getItem("tv-lang") || ""; } catch { return ""; } })();
+const EN = (() => { const q = new URLSearchParams(location.search).get("lang") || KEPT_LANG; if (q) return q !== "de"; return !/^de\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || "de"); })();
 // (only tips for the device in hand: no right-click on a phone, no two-finger turn on a computer without touch)
 const TIP = (() => {
   const mm = (q) => matchMedia(q).matches, touchOnly = !mm("(any-pointer: fine)"), touch = mm("(any-pointer: coarse)");
@@ -48,7 +49,7 @@ for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev
 const V = "20261206015553";
 const DV = "5f2e385c5e6c";
 // any other language: the same tip and the city name once its small language file is here
-if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
+if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || KEPT_LANG || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
   import(`/i18n.js?v=${V}`).then((m) => {
     if (m.LANG === "de" || m.LANG === "en") return;
     document.documentElement.lang = m.LANG;
