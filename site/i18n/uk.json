@@ -652,7 +652,10 @@
   "Als Navigations-App": "Як програма навігації",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Навігація і поїздка далі говорять, навіть коли iPhone у кишені. Музика на мить тихшає.",
   "iPhone-Stimme verwenden": "Голос iPhone",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Замість tiny voca говорить голос Apple. Він звучить інакше й неправильно вимовляє деякі назви місць і вулиць."
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Замість tiny voca говорить голос Apple. Він звучить інакше й неправильно вимовляє деякі назви місць і вулиць.",
+  "Nur Aussicht": "Лише краєвид",
+  "Alles wieder zeigen": "Показати все знову",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Лише краєвид. Торкніться краєвиду, щоб знову все показати."
  },
  "cats": {
   "sehenswert": "Пам’ятки",

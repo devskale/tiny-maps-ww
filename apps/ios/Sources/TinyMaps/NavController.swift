@@ -34,7 +34,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private var lastReroute = Date.distantPast
     private var routing = false
     /// the page's "Ansagen" switch: off, nothing is said (the navigation itself goes on)
-    private var muted = false
+    private(set) var muted = false
+    /// why the navigation ended while the page was not in front (it could not hear nav.ended then)
+    private var endedAsleep: String?
 
     private let location = CLLocationManager()
     private var player: AVAudioPlayer?
@@ -84,6 +86,11 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             muted = !((m["on"] as? Bool) ?? true)
             if muted { stopAudio() }
         case "nav.hello":
+            // (ended while the page slept, by the island's button, Siri or the arrival: the page hears it now)
+            if engine == nil, let why = endedAsleep { toPage?(["kind": "nav.ended", "reason": why]) }
+            endedAsleep = nil
+            // (and whether the island's button switched the announcements meanwhile)
+            if engine != nil { toPage?(["kind": "nav.voice", "on": !muted]) }
             askClips()
             // the page is back in front: the route the app planned meanwhile, so the map shows what is said
             if let r = rerouted, let data = try? JSONEncoder().encode(r), let json = try? JSONSerialization.jsonObject(with: data) {
@@ -108,6 +115,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true)
         engine = NavEngine(route: r, profile: profile, phrases: phrases)
         goal = (m["goal"] as? [NSNumber])?.map(\.doubleValue) ?? (r.line.last ?? [])
+        LiveController.shared.navGoal = m["name"] as? String ?? ""
         lang = m["lang"] as? String ?? "de-AT"
         rerouted = nil
         muted = false
@@ -122,6 +130,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     func stop(_ reason: String?) {
         guard engine != nil else { return }
         engine = nil
+        LiveController.shared.navEnded(arrived: reason == "arrived")
+        endedAsleep = UIApplication.shared.applicationState == .active ? nil : reason
         location.stopUpdatingLocation()
         location.allowsBackgroundLocationUpdates = false
         rerouted = nil
@@ -205,6 +215,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
                     stop("arrived")
                 }
             }
+            // the Dynamic Island and the lock screen (LiveController)
+            if self.engine === engine { LiveController.shared.nav(engine, muted: muted) }
         }
     }
 

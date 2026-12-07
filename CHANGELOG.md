@@ -47,6 +47,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
+  free; "Von oben" opens it again as it was
+- The camera in the cabs sits where a driving game's cockpit camera does, a little behind and below the driver's eyes:
+  the road at a natural height and the speed display in the picture, on an upright phone too
+- The switch between the driver's cab and the passenger room is a seat button in the card's row of buttons, no longer
+  in the middle of the screen
+- Nur Aussicht: one button, top right, hides everything over the view while riding or flying along (the card, the
+  stop sign, the strips, the buttons); a tap on the view brings it all back
 - Riding a Vienna tram in the cab or beside it, the rails ahead stay calm: they no longer flicker, crawl or break
   up toward the horizon, on phones too. They lie at their real gauge and thin out into the street in the distance
 - ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
@@ -225,7 +233,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
-- Riding along with the card pulled up to full height, the next stop's sign no longer covers the card's title
+- Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
+- "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
 - A tap beside "Stimmt etwas nicht?" on a phone closed it and went on to the map under it as well
 - Nothing flashes under "Route hierher" any more while a card scrolls
 - Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place

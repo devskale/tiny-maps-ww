@@ -652,7 +652,10 @@
   "Als Navigations-App": "Navigációs appként",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "A navigáció és az utazás tovább beszél, zsebben lévő iPhone-nal is. A zene egy pillanatra halkabb lesz.",
   "iPhone-Stimme verwenden": "iPhone-hang használata",
-  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "A tiny voca helyett az Apple hangja beszél. Másképp szól, és néhány hely- és utcanevet rosszul mond."
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "A tiny voca helyett az Apple hangja beszél. Másképp szól, és néhány hely- és utcanevet rosszul mond.",
+  "Nur Aussicht": "Csak a kilátás",
+  "Alles wieder zeigen": "Minden újra látszik",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Csak a kilátás. Koppints a képre, és minden újra megjelenik."
  },
  "cats": {
   "sehenswert": "Látnivalók",

@@ -40,7 +40,9 @@ UPSTREAM = {
 RELAYS = {"air": "air.nenaj.at", "rail": "rail.nenaj.at", "charge": "charge.nenaj.at", "api": "api.nenaj.at"}
 RELAY_ORIGIN = "https://maps.nenaj.at"
 # named in worker.js, never asked by it: its own addresses, its cache keys, the page's security policy
-NOT_ASKED = {"maps.nenaj.at", "world.nenaj.at", "cache.local", "static.cloudflareinsights.com", "cloudflareinsights.com", "tiles.openfreemap.org"}
+# (api.nenaj.at: the Worker asks it only where API_RELAY is set, on Cloudflare (wrangler.jsonc), and for its link
+# preview pictures; in the apps worker.js never asks it, the page reaches it through /__up/ like the other relays)
+NOT_ASKED = {"maps.nenaj.at", "world.nenaj.at", "cache.local", "static.cloudflareinsights.com", "cloudflareinsights.com", "tiles.openfreemap.org", "api.nenaj.at"}
 # The app's own name towards those services. Not "tiny-maps-app/...": data.wien.gv.at answers every user agent that
 # begins with "tiny" with an empty error 500 (seen on 2026-12-04), so the roadworks would never load in the apps.
 USER_AGENT = "nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)"
