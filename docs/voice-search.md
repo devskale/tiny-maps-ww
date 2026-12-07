@@ -18,8 +18,10 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
 3. A tap listens, at the device's own sample rate (44.1 or 48 kHz), made 16 kHz on the page: each output sample the
    mean of the input samples it covers. (Until 2026-12-07 the page asked the browser for a 16 kHz context and left the
    conversion of the microphone to it, which browsers do not do alike: the likely cause of whole sentences nobody said
-   on iPhones, not reproduced here without Safari; Firefox refuses such a context. 25 German clips at 44.1 and 48 kHz
-   through the page's own conversion give the same places as at 16 kHz.) An energy gate over 20 ms frames finds the speech: it starts after 80 ms above three times the room's
+   on iPhones, not reproduced here without Safari; Firefox refuses such a context. 50 German clips at 44.1 and 48 kHz
+   through the page's own conversion give the same matched place as at 16 kHz in 48 of 50 at each rate; of the two,
+   one is a full stop, one a different wrong guess for a name the model never gets.) An energy gate over 20 ms frames
+   finds the speech: it starts after 80 ms above three times the room's
    floor and ends 0.8 s after the last loud frame (7 s without speech: "nothing heard"; 15 s at most). A second tap ends
    it at once; closing the search cancels it. The room's floor is the quietest frame of the last 1.5 s, so the gate
    follows a street that grows louder. A level meter shows that the phone hears you.

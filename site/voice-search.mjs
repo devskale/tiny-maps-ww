@@ -231,7 +231,7 @@ export function setup(o) {
     // (the audio context starts within the tap: Safari allows sound only from a gesture. At the device's own rate,
     // 44.1 or 48 kHz, and made 16 kHz here (take, below): a context asked for 16 kHz leaves converting the microphone
     // to the browser, which browsers do not do alike (the likely cause of sentences nobody said on iPhones), and Firefox
-    // refuses it. Measured: 25 clips at 44.1 and 48 kHz through take() give the same places as the 16 kHz clips.
+    // refuses it. Measured: 50 clips at 44.1 and 48 kHz through take() match the same place as at 16 kHz in 48.
     // With the spoken follow-up the map's voice output is unlocked in the same tap, and this context stays open for
     // the answers)
     const ctx = new (self.AudioContext || self.webkitAudioContext)();
