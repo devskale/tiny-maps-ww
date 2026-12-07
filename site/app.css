@@ -82,8 +82,17 @@ html:not([data-map="ready"]) .where { opacity: 0; pointer-events: none; }
 .notice-link { color: #FF9CC8; font-weight: 700; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
-.maplibregl-canvas:focus-visible { outline: 2px solid var(--hot); outline-offset: -2px; }
+/* the focus ring: pink on a dark rim, so it holds on any ground (pink alone is 1.2:1 on the map's land and water) */
+button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; box-shadow: 0 0 0 6px var(--ink); }
+/* (the map's own ring is drawn over it, at the screen's edge: a canvas paints over an inset shadow of its own) */
+.maplibregl-canvas:focus-visible { outline: none; }
+#map:has(.maplibregl-canvas:focus-visible)::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 2px solid var(--hot); box-shadow: inset 0 0 0 2px var(--ink); }
+/* the search and planner fields show it on their bar (the field itself has no edge of its own) */
+.find-bar:has(input:focus-visible), .end:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: -2px; }
+/* a panel that takes the focus when it opens (so a screen reader starts reading there) shows no ring of its own */
+.settings:focus, .card:focus { outline: none; }
+/* text for screen readers only (what a list or a notice says, where the sighted see it anyway) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .maplibregl-marker { position: absolute; left: 0; top: 0; will-change: transform; }
 .maplibregl-canvas-container.maplibregl-interactive { cursor: grab; }
 .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
@@ -130,9 +139,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .legend-list { list-style: none; margin: 0; padding: 4px 0 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; }
 .kind { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 10px 2px 8px; border: 0; background: none; font: 600 16px/1.3 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; text-align: left; }
 .kind:hover { background: rgb(255 255 255 / .08); }
-.kind[aria-pressed="false"] { color: rgb(245 248 252 / .38); }
+.kind[aria-pressed="false"] { color: rgb(245 248 252 / .58); }
 .kind[aria-pressed="false"] img { opacity: .35; filter: grayscale(1); }
-.kind[aria-pressed="false"] .n { color: rgb(174 187 205 / .4); }
+.kind[aria-pressed="false"] .n { color: rgb(174 187 205 / .8); }
 .kind img { width: 22px; height: 22px; flex: none; margin: -2px 0; }
 .kind .dot { width: 22px; flex: none; }
 .kind .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -327,6 +336,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .opt-lines { display: flex; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .opt-lines .line { min-width: 0; padding: 3px 5px; font-size: 13px; }
 .opt-dur { margin-left: auto; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the chosen connection's legs, opened under it in the list */
+.options .trip-legs { max-height: none; overflow: visible; border-top: 0; margin: -2px 0 4px; padding: 6px 10px 6px; background: rgb(166 77 240 / .08); }
 .opt-more { justify-self: start; padding: 6px 2px; border: 0; background: none; color: #FF9CC8; font: 700 14px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
 .go { margin: 0 10px 10px; padding: 12px; border: 0; background: var(--route); color: #fff; font: 700 18px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; }
 /* "Freie Ladestation in der Nähe" (site/charging.mjs, its own charging.css for the rest): in the planner (car) and in the navigation's bottom bar */
@@ -591,7 +602,7 @@ body.taking .trip { display: none !important; }
 /* one small line at the bottom: Impressum, Datenschutz, and the sources behind a tap */
 .foot { position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: var(--foot-b); z-index: 3; display: flex; flex-wrap: wrap; gap: 2px;
   max-width: calc(100% - var(--edge-l) - var(--radar-w) - 12px - var(--edge-r)); }
-.foot a, .foot button { padding: 4px 8px; border: 0; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+.foot a, .foot button { padding: 5px 8px; border: 0; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
 .foot a:hover, .foot button:hover { background: var(--hud-solid); }
 .foot > a, .foot > button { white-space: nowrap; }
 /* the source code's link: the GitHub mark alone, as tall as the words beside it */
@@ -661,7 +672,9 @@ noscript .notice { z-index: 9; }
      label sits in the middle of the purple and not above a padding for the home bar */
   .card-route { position: sticky; bottom: 0; margin: 12px 0 0; width: 100%; padding: 16px 12px; font-size: 16px;
     border-bottom: max(12px, env(safe-area-inset-bottom, 0px)) solid rgb(9 15 26); background-clip: padding-box;
-    box-shadow: 0 -10px 0 rgb(9 15 26); }
+    /* (and a band of the sheet's colour below it too: while the sheet scrolls with momentum or bounces at its end, iOS
+       moves the sticky button a frame behind the content, and what lies under it flashed through below the button) */
+    box-shadow: 0 -10px 0 rgb(9 15 26), 0 120px 0 rgb(9 15 26); }
   /* (with the keyboard up the planner sits on top of it: --kb is the keyboard's height, from visualViewport in app.js) */
   .trip { z-index: 4; max-height: min(60%, calc(100% - var(--kb, 0px) - 64px)); padding-bottom: env(safe-area-inset-bottom, 0px); bottom: var(--kb, 0px); }
   body.kb-up .trip { padding-bottom: 0; }
@@ -679,6 +692,10 @@ noscript .notice { z-index: 9; }
   .trip-modes { order: 5; flex-basis: 100%; }
   .trip-modes button { flex: 1; padding: 11px 8px; font-size: 15px; }
   .trip-legs { max-height: none; flex: 1; padding: 8px 16px 14px; }
+  /* one column that scrolls as a whole: the connections and the chosen one's legs, no box scrolling inside another */
+  .trip { overflow-y: auto; overscroll-behavior: contain; }
+  .options { max-height: none; overflow: visible; }
+  .options .trip-legs { flex: none; padding: 6px 10px; }
   .leg { font-size: 16px; padding: 5px 0; }
   .card-open .where, .card-open .credit, .card-open .trip, .card-open .foot,
   .trip-open .where, .trip-open .credit, .trip-open .foot { display: none; }
@@ -688,7 +705,7 @@ noscript .notice { z-index: 9; }
   .bezirk { font-size: 38px; -webkit-text-stroke-width: 5px; }
   /* centred under the map on a phone */
   .foot { left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - var(--edge-l) - var(--edge-r)); justify-content: center; }
-  .foot a, .foot button { padding: 4px 5px; letter-spacing: .02em; }
+  .foot a, .foot button { padding: 5px 5px; letter-spacing: .02em; }
   /* one row on a phone: the author credit moves into the sources (it opens first there) */
   .foot > .by { display: none; }
   .credit { left: var(--edge-l); right: var(--edge-r); max-width: none; }
@@ -732,9 +749,9 @@ noscript .notice { z-index: 9; }
 .land-drop button:hover, .land-drop button:focus, .land-drop button.hi { background: var(--route); color: #fff; }
 .land-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .land-chips:empty { display: none; }
-.land-chip { padding: 4px 8px; border: 0; background: var(--route); color: #fff; font: 700 13px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.land-chip { padding: 5px 8px; border: 0; background: var(--route); color: #fff; font: 700 13px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 .land-acts { display: flex; gap: 4px; margin-top: 6px; }
-.land-acts button { padding: 4px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 700 12px/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.land-acts button { padding: 6px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 700 12px/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .land-acts button:hover { background: #fff; color: var(--ink); }
 
 /* the world's names, set like a game map */
@@ -744,6 +761,8 @@ noscript .notice { z-index: 9; }
   text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 3px rgb(10 18 30 / .35); }
 .map-county[hidden], .map-continent[hidden] { display: none; }
 .map-county:hover { color: #FF9CC8; }
+/* (a taller place to hit than the name itself; its box, which the map's labels make room for, stays as it is) */
+button.map-county.maplibregl-marker::before { content: ""; position: absolute; inset: -4px 0; }
 /* size comparison: name and area over each moved country */
 .cmp-tag { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .cmp-tag small { font-size: .7em; letter-spacing: .06em; opacity: .9; text-transform: none; }
@@ -1195,6 +1214,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 /* a departure leads to its vehicle */
 .dep.is-link { cursor: pointer; border-radius: 3px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
 .dep.is-link:hover, .dep.is-link:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+.dep.is-link:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 
 /* sharing: the button in a card's head and in the route's row, and the menu with the link, copy and a QR code
    (on a computer beside what it belongs to, on a phone a sheet from below); see share() in app.js */
