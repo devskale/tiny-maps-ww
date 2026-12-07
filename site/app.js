@@ -5416,7 +5416,11 @@ function flyStep(ts) {
   if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
   // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
   if (!P || !a || a.age > 45000) {
-    f.lostAt ||= now;
+    // (gone counts only from fresh answers: after the page stood still (a busy phone, a tab in the background) its
+    // readings are old because none were asked for, not because the aircraft left; the relay always sends the aircraft
+    // flown along with, so two answers without it are the sign)
+    if (!f.lostAt) { f.lostAt = now; f.lostAns = air?.answers?.() ?? 0; }
+    if ((air?.answers?.() ?? 1e9) - (f.lostAns ?? 0) < 2) { f.lostAt = Math.max(f.lostAt, now - 4000); return; }
     // (gone while standing or rolling slowly on the ground: it reached its stand and the crew switched the transponder
     // off, the usual end of a flight, said so; gone in the air: out of range)
     const parked = f.last?.ground && (f.last.gs ?? 0) < 30;

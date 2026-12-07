@@ -815,7 +815,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   let on = true, fpsMode = fps, gl = null;
   const planes = new Map();              // hex -> its state, see newPlane()
   let offset = null;                     // the relay's clock minus ours, in seconds
-  let sources = [], lastOk = 0, failing = 0, apts = [];
+  let sources = [], lastOk = 0, okN = 0, failing = 0, apts = [];
   const apInfo = new Map(), alInfo = new Map();   // ICAO -> { iata, city, name, lat, lon }; airline code -> its name
   const TEST = new URLSearchParams(location.search).has("test");
   const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
@@ -907,7 +907,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const r = await fetch(`${base}?b=${box.join(",")}&z=${z}${extra}`, { signal: ctl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
       if (!r.ok) throw new Error(r.status);
       take(await r.json(), box);
-      lastOk = Date.now(); failing = 0;
+      lastOk = Date.now(); okN++; failing = 0;
     } catch { failing++; }
     finally { busy = false; }
     // (failing: less often, up to once a minute)
@@ -1677,6 +1677,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     sources: () => sources,
     colour: airlineColour, ink: inkOn,
     ok: () => Date.now() - lastOk < 30000,
+    // (how many answers the relay has given so far: "gone" only counts once fresh answers came without it)
+    answers: () => okN,
   };
 }
 
