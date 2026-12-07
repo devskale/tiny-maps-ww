@@ -79,9 +79,6 @@ v1.0.46 on.
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
   trains' timetable) no longer runs on every frame, and no church models load mid-flight
-- In the cockpits with wide screens (787, 737 MAX, A350, A220, E-Jets) the flight display no longer has a squeezed
-  copy of the navigation display beside it, its figures written over each other; the strip there shows the flight,
-  the transponder code and the time, as on the 787, in the 3D and the drawn cockpit
 - The A380 as Airbus draws it: the lower window row runs above the wing instead of behind it, both rows and all
   eight doors where they are, the full width of the fuselage, the belly fairing under the wing, the wing lower at
   the fuselage and bending out to its tips, and wingtip fences that no longer flicker
@@ -110,6 +107,11 @@ v1.0.46 on.
 - Since then no deploy goes out unless the map starts: every deploy first opens the new site on /wien, /oesterreich
   and / with several saved settings and stops when the map does not come up
 - Charging stations brought up to date
+- In the cockpits with wide screens (787, 737 MAX, A350, A220, E-Jets) the flight display no longer has a squeezed
+  copy of the navigation display beside it, its figures written over each other; the strip there shows the flight,
+  the transponder code and the time, as on the 787, in the 3D and the drawn cockpit
+- In the drawn (2D) cockpits the navigation display's top line (ground speed, track, destination) no longer runs
+  together on the narrower screens (Q400, ATR, CRJ and others)
 
 ## 2026-12-06
 
