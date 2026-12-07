@@ -186,8 +186,8 @@ def platforms(out, stops, osm=None):
     in sectors, a platform's two ends): points less than 3.5 m apart across the track and 400 m along it are one
     track. Where two trains going opposite ways would stand on one track at the same time and so near along it that
     they would touch (a long-distance train taken as 210 m, any other as 150 m), the later one (by its time, then its
-    number) moves to the nearest track of the same station that is free then, or with none free, to a track of its
-    own 5 m beside the station's outermost. Trains going the same way may share a track: the one behind stops short of
+    number) moves to the nearest track of the same station that is free then, or with none free, stays on the real
+    track with the fewest trains then (its own where it has no other). Trains going the same way may share a track: the one behind stops short of
     the one in front (site/vehicles.mjs, space), so two run as one coupled train end to end. A train turning at its
     terminus shares its track with the trip it becomes. Per pattern "lo": [[stop, metres to the left of its course],
     ...]; trips of one pattern with different moves split into patterns of their own."""
@@ -285,17 +285,27 @@ def platforms(out, stops, osm=None):
                 pick = (lat, ot, a2)
                 break
         if pick is None:
-            lats = [c[0] for c in cands.values()] + [0]
-            n = 1
-            while any(meets(r, 0, s, a3, ways=False) for s, a3 in taken.get(("beside", t, n), [])):
-                n += 1
-            pick = (max(lats) + 5 * n, ("beside", t, n), 0)
+            # (no track free: it stays on a real one, the station's track with the fewest trains then, its own where
+            # none other is known; it was put on a track of its own 5 m beside the outermost, which is no track at all:
+            # a REX drawn on the ballast beside the station)
+            busy = lambda tr, a: sum(1 for s, a3 in taken.get(tr, []) if meets(r, a, s, a3, ways=False))
+            q = pts[t]
+            opts = [(busy(t, (px - q[1]) * q[3] + (py - q[2]) * q[4]), 0, 0.0, t, at)]
+            for ot, (lat, other) in cands.items():
+                q = pts[ot]
+                a2 = (px - q[1]) * q[3] + (py - q[2]) * q[4]
+                opts.append((busy(ot, a2), abs(lat), lat, ot, a2))
+            _, _, lat, ot, a2 = min(opts, key=lambda o: o[:2])
             beside += 1
             if os.environ.get("RAIL_DEBUG"):
                 besides.append(stops[pts[key][0]][0] if pts[key][0] in stops else pts[key][0])
+            if ot == t:
+                here.append((r, at))
+                continue
+            pick = (lat, ot, a2)
         taken.setdefault(pick[1], []).append((r, pick[2]))
         moved.setdefault((r[3], r[4]), {})[r[5]] = round(pick[0], 1)
-    print(len(moved), "trips moved to another track at", sum(len(v) for v in moved.values()), "stops;", beside, "of those on a track of their own beside the station", flush=True)
+    print(len(moved), "trips moved to another track at", sum(len(v) for v in moved.values()), "stops;", beside, "found no free track (kept on the least busy real one)", flush=True)
     if besides:
         import collections
         print(collections.Counter(besides).most_common(int(os.environ["RAIL_DEBUG"]) if os.environ["RAIL_DEBUG"].isdigit() else 12))
@@ -1044,6 +1054,11 @@ def main():
                 feeds_arg.append((fid, zp, wk or None))
     if not feeds_arg:
         raise SystemExit(__doc__)
+    # (OpenStreetMap's running tracks, for the tracks beside a stop point a train moves to (platforms): by default the
+    # extract beside the tunnels (RAIL_DATA/tracks.json, rail_europe.py's). No build passed them, so a train moved off
+    # its platform went onto a made-up track 5 m beside the station, often on no track at all)
+    if osm_tracks is None and os.environ.get("RAIL_DATA") and os.path.exists(os.path.join(os.environ["RAIL_DATA"], "tracks.json")):
+        osm_tracks = os.path.join(os.environ["RAIL_DATA"], "tracks.json")
     feeds = [read_feed(fid, FEEDS[fid], zp, wk) for fid, zp, wk in feeds_arg]
     stops = {k: v for f in feeds for k, v in f["stops"].items()}
     trips = merge(feeds, stops)

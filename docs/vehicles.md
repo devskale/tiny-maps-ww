@@ -137,12 +137,21 @@ drawing (about +-0.5 m), "photo" off a photo, "unverified" not confirmed by a so
   across the track and 400 m along it are one track. Where two trains would stand on one track at the same time
   going opposite ways, near enough along it to touch (a long-distance train taken as 210 m, any other as 150 m; a
   platform missing, or two given the same one: about 440 trips a day), the later one (by its time, then its number)
-  moves to the station's nearest track that is free then, or with none free to a track of its own 5 m beside the
-  outermost; it is drawn on that track from 170 m before the stop, easing back over the 250 m beyond. Trains going
-  the same way may share a track: the one behind stops short of the one in front (`space` in site/vehicles.mjs). A
-  train turning at its terminus shares its track with the trip it
-  becomes. Two trains meeting going opposite ways on one line of the courses (some double-track stretches and
-  station throats are drawn as one line) each move to their left, 2.25 m, while they pass (`passing`).
+  moves to the station's nearest track that is free then (OpenStreetMap's tracks beside its stop point count, from
+  `RAIL_DATA/tracks.json`), or with none free stays on the real track with the fewest trains then; it is drawn on
+  that track from 170 m before the stop, easing back over the 250 m beyond. Trains going the same way may share a
+  track: the one behind stops short of the one in front (`space` in site/vehicles.mjs). A train turning at its
+  terminus shares its track with the trip it becomes. Two trains meeting going opposite ways stay on their courses
+  (`passing`).
+  Fixed 7 Dec: no build had been given OpenStreetMap's tracks, so a moved train had only the timetable's other stop
+  points and, with none free, "a track of its own 5 m beside the outermost", often no track at all (282 trips a week
+  in Austria and Germany; now 2,963 of 3,260 stop points have OSM tracks beside them, 1,392 trips moved onto real
+  tracks, 169 found none free and stay on a real one). And two trains meeting were each moved 2.25 m to their left
+  while they passed, meant for courses that draw a double track as one line between its tracks; measured in Wien
+  (12:00 to 12:20, every 15 s) most such moves were of trains on two tracks of their own (an R 81 and a Railjet east
+  of Wien Hauptbahnhof, both put on the ballast between, seen on a phone), and of two trains on one course nine in ten
+  stood on a real track before the move and 2 m beside it after (in Wien 82 % of the courses lie within 1.5 m of an
+  OSM track).
 - Coupled trains (`coupled` in scripts/rail.py): the timetable lists each portion of a train that splits or joins on
   its way ("Flügelzug") as a trip of its own with the same times. Two trips on the same day leaving one station from
   the same platform within a minute and reaching the next one so too run together as long as both keep stopping at

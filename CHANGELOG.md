@@ -23,6 +23,8 @@ Trains across Europe begin with Germany, and more of Vienna's vehicles get a dri
 v1.0.46 on.
 
 **Trains**
+- Trains stay on their rails: two trains meeting are no longer pushed aside onto the ballast between the tracks, and
+  a train that finds its platform taken moves to a real track of the station, not beside it
 - Germany's long-distance trains (ICE, IC, EC and the neighbours' trains on German timetables) run beside Austria's;
   a train crossing the border is drawn once, from both timetables
 - Each as the type that really runs it, at its real size and in its colours: ICE 1, 2, 3, 3neo, 4, ICE T and ICE L,
