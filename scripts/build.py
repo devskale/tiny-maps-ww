@@ -309,6 +309,46 @@ def metres(lon1, lat1, lon2, lat2):
     return math.hypot((lon2 - lon1) * 74000, (lat2 - lat1) * 111000)
 
 
+# Two blips of one kind on (nearly) the same spot are mostly one place mapped twice in OpenStreetMap: a point and its
+# building, a bath and the pool inside it, a playground's area and a node in it. On the map they hide each other in
+# turn and a finger got the one without a name, so one stays: the named one, else the one with details, else the first.
+# Places with different names both stay, and so do places of different kinds on one spot (a toilet in a park). Stations
+# and bus stops are merged by their own rules, chargers are separate charging points, the diets repeat a restaurant
+# on purpose. How near counts as the same spot: 15 m; a bath's grounds are larger, its unnamed pools (each basin mapped
+# on its own) go into the named bath up to 150 m away, and into each other up to 60 m
+STACK_SKIP = set(STATIONS) | {"bus", "laden", "vegan", "vegetarisch", "koscher", "halal"}
+STACK_M = {"bad": (150, 60)}  # kind: (a named and an unnamed one, two of the same name or both unnamed)
+
+
+def drop_stacked(pts):
+    """The indices of the points ([kind index, lon, lat, name, detail]) that repeat a blip of the same kind beside them."""
+    g = 0.0025  # grid in degrees, wider than the widest reach above (150 m)
+    grid = {}
+    for i, p in enumerate(pts):
+        grid.setdefault((int(p[1] // g), int(p[2] // g)), []).append(i)
+    gone = set()
+    for i, a in enumerate(pts):
+        k = KEYS[a[0]]
+        if k in STACK_SKIP or i in gone:
+            continue
+        gx, gy = int(a[1] // g), int(a[2] // g)
+        for j in sorted(j for dx in (-1, 0, 1) for dy in (-1, 0, 1) for j in grid.get((gx + dx, gy + dy), ()) if j > i):
+            b = pts[j]
+            if b[0] != a[0] or j in gone:
+                continue
+            na, nb = (a[3] or "").strip(), (b[3] or "").strip()
+            if na and nb and na.casefold() != nb.casefold():
+                continue
+            reach = STACK_M.get(k, (15, 15))[0 if bool(na) != bool(nb) else 1]
+            if metres(a[1], a[2], b[1], b[2]) > reach:
+                continue
+            lose = j if (na and not nb) else i if (nb and not na) else (i if a[4] < 0 <= b[4] else j)
+            gone.add(lose)
+            if lose == i:
+                break
+    return gone
+
+
 def line_order(ref):
     m = re.match(r"([A-Za-z]*)(\d*)(.*)", ref)
     return (m.group(1), int(m.group(2)) if m.group(2) else 0, m.group(3))
@@ -494,6 +534,8 @@ def pois():
             d = len(det)
             det.append(row)
         pts.append([KEYS.index("bus"), round(b["lon"], 5), round(b["lat"], 5), b["name"], d])
+    gone = drop_stacked(pts)  # (one blip per place, see there)
+    pts = [p for i, p in enumerate(pts) if i not in gone]
     counts = {k: 0 for k in KEYS}
     for p in pts:
         counts[KEYS[p[0]]] += 1
@@ -846,6 +888,19 @@ def austria():
         refs.setdefault(ck, []).append(b["oid"])
         counts["bus"] += 1
     print("bus stops", counts["bus"], "in Wien's box", wien_bus, "of them with a stop number", wien_diva)
+    # one blip per place (see drop_stacked): a point dropped from a cell's "p" drops its OSM element from o/ with it, so
+    # both lists keep the same order; its detail row stays unused in d/, the other points' rows keep their numbers
+    stacked = 0
+    for k, v in [("top", top)] + list(cells.items()):
+        gone = drop_stacked(v["p"])
+        if not gone:
+            continue
+        for i in gone:
+            counts[KEYS[v["p"][i][0]]] -= 1
+        v["p"] = [p for i, p in enumerate(v["p"]) if i not in gone]
+        refs[k] = [r for i, r in enumerate(refs.get(k, [])) if i not in gone]
+        stacked += len(gone)
+    print("stacked places dropped (the same place twice on one spot)", stacked)
     # the points in c/, their details (hours, address, lines, station number) apart in d/: the page loads a cell's
     # details only when a card in it opens, so the map itself gets half the data
     for k, v in cells.items():

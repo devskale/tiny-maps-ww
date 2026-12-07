@@ -1141,7 +1141,10 @@ map.on("load", async () => {
   map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",
     filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
     paint: { "circle-radius": 1, "circle-opacity": 0 } });
-  map.addLayer({ id: "pois-hover", type: "symbol", source: "pois", filter: ["==", ["get", "i"], -1],
+  // (the blip under the pointer, drawn larger: one feature in a source of its own. A filter on "pois" made MapLibre lay
+  // out every blip of the city again on each new blip under the pointer, and on a phone after every tap)
+  map.addSource("hover-blip", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({ id: "pois-hover", type: "symbol", source: "hover-blip",
     layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": 1.12, "icon-allow-overlap": true, "icon-ignore-placement": true,
               "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
   if (shown) for (const k of [...shown]) if (!CATS.some((c) => c.key === k)) shown.delete(k);
@@ -1264,12 +1267,25 @@ $("legendToggle").addEventListener("click", () => {
   const open = legend.dataset.open !== "true";
   legend.dataset.open = String(open);
   $("legendToggle").setAttribute("aria-expanded", String(open));
+  // (on a phone the list and the search bar share the top of the screen: one at a time)
+  if (open && innerWidth < 900 && !$("find").hidden) closeFind();
 });
 
 /* ---------- the blip under the pointer: drawn larger, named ---------- */
-function blipAt(point) {
+// finger: a tap on a touch screen. It looks round the finger's spot (a fingertip covers more than a blip), never at the
+// mouse's enlarged blip, which stays on after a tap (no mouseout on a touch screen) and covered the blips beside it.
+// Where several blips are under the finger the named one wins, then the one nearest the spot
+function blipAt(point, finger = false) {
   if (!map.getLayer("pois-0")) return null;
-  const f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
+  let f;
+  if (finger) {
+    const near = (box) => map.queryRenderedFeatures(box, { layers: POI_LAYERS });
+    let hits = near(point);
+    if (!hits.length) hits = near([[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]]);
+    const far = (g) => { if (g.geometry.type !== "Point") return 0; const p = map.project(g.geometry.coordinates); return Math.hypot(p.x - point.x, p.y - point.y); };
+    const named = (g) => !!(g.properties.name || g.properties["name:de"] || g.properties["name:latin"]);
+    f = hits.map((g) => [g, far(g)]).sort((a, b) => named(b[0]) - named(a[0]) || a[1] - b[1])[0]?.[0];
+  } else f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
   if (f && (f.layer.id === "pois-w" || f.layer.id === "flughafen-w")) {
     const key = f.layer.id === "flughafen-w" ? "flughafen" : worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
     if (c < 0) return null;
@@ -1286,23 +1302,33 @@ function showTip(f, point) {
   tip.style.left = point.x + "px"; tip.style.top = point.y + "px";
   tip.hidden = false;
 }
-function setHover(i) {
+function setHover(f) {
+  const i = f ? f.properties.i : -1;
   if (i === hoverI) return;
   hoverI = i;
-  if (map.getLayer("pois-hover")) map.setFilter("pois-hover", ["==", ["get", "i"], i]);
+  map.getSource("hover-blip")?.setData({ type: "FeatureCollection", features: i < 0 ? [] : [{ type: "Feature", geometry: f.geometry, properties: { ...f.properties } }] });
 }
 // while the map is dragged, zoomed or turned no blip is looked up: the name comes once the pointer rests on a blip
 // for a moment (looked up at most once a frame), so sweeping across the map shows no flicker of names
 let hoverAt = null, hoverRaf = 0;
-const clearHover = () => { clearTimeout(tipTimer); setHover(-1); tip.hidden = true; };
+const clearHover = () => { clearTimeout(tipTimer); setHover(null); tip.hidden = true; };
 map.on("dragstart", () => { dragging = true; clearHover(); });
 map.on("dragend", () => { dragging = false; });
 map.on("zoomstart", clearHover);
 map.on("rotatestart", clearHover);
+// a finger has no hover: the mouse events a phone sends after a tap (Safari and Chrome both do) look up no blip, draw
+// none larger and show no name. Before, the name came up over the card the tap had just opened and the enlarged blip
+// stayed (there is no mouseout) over its neighbours; and Safari may skip the click of a tap whose mouse events change
+// what is shown
+let moveBy = "";
+for (const ev of ["pointerdown", "pointermove"]) map.getCanvasContainer().addEventListener(ev, (e) => {
+  moveBy = e.pointerType;
+  if (moveBy === "touch" && (hoverI >= 0 || !tip.hidden)) clearHover();
+}, { capture: true, passive: true });
 map.on("mousemove", (e) => {
   pointer = e.lngLat;
   queueWhere();
-  if (dragging || map.isMoving() || e.originalEvent.buttons) return;
+  if (moveBy === "touch" || dragging || map.isMoving() || e.originalEvent.buttons) return;
   hoverAt = e.point;
   if (hoverRaf) return;
   hoverRaf = requestAnimationFrame(() => {
@@ -1312,14 +1338,14 @@ map.on("mousemove", (e) => {
     // a station dot of a tapped line: its name and the vehicle's time there
     const st = map.getLayer("veh-stops") && map.queryRenderedFeatures([[point.x - 8, point.y - 8], [point.x + 8, point.y + 8]], { layers: ["veh-stops"] })[0];
     if (st) {
-      setHover(-1); map.getCanvas().style.cursor = "";
+      setHover(null); map.getCanvas().style.cursor = "";
       tip.replaceChildren(document.createTextNode(st.properties.name), Object.assign(document.createElement("small"), { textContent: st.properties.t }));
       tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
       return;
     }
     const fav = favAt(point);
     if (fav) {
-      setHover(-1); map.getCanvas().style.cursor = "pointer";
+      setHover(null); map.getCanvas().style.cursor = "pointer";
       tip.replaceChildren(document.createTextNode(fav.properties.name), Object.assign(document.createElement("small"), { textContent: tr(fav.properties.kind === "star" ? "Favorit" : "Gespeichert") }));
       tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
       return;
@@ -1330,13 +1356,13 @@ map.on("mousemove", (e) => {
       // the same blip again: the name follows the pointer; a new one shows after a short rest
       if (f.properties.i === hoverI && !tip.hidden) { showTip(f, point); return; }
       tip.hidden = true;
-      tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f.properties.i); showTip(f, point); } }, 140);
+      tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f); showTip(f, point); } }, 140);
     // (a tram, bus or U-Bahn under the pointer: a click opens it, see vehicles.mjs pick. Not on the world page,
     // whose own pointer rule for the city names sets it back on every move)
-    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && (vehicles?.pick?.(point) || trains?.veh.pick(point)) ? "pointer" : ""; setHover(-1); tip.hidden = true; }
+    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && (vehicles?.pick?.(point) || trains?.veh.pick(point)) ? "pointer" : ""; setHover(null); tip.hidden = true; }
   });
 });
-map.on("mouseout", () => { setHover(-1); tip.hidden = true; pointer = null; queueWhere(); });
+map.on("mouseout", () => { setHover(null); tip.hidden = true; pointer = null; queueWhere(); });
 
 /* ---------- street graph and routes ---------- */
 const SPEED = [25, 19, 14, 12, 11, 9, 8, 4, 12]; // m/s by class, in the order of roads.json "classes"
@@ -1482,6 +1508,7 @@ function clearWaypoint() {
   linkParam("ziel"); linkParam("zn");
   $("tripShare").hidden = true; if (shareFor?.btn === $("tripShare")) closeShare();
   $("goalInput").value = "";
+  $("tripDist").textContent = "";   // (or the last route's time and length waits for the next planner)
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
   transitSeq++;
   clearTransit();
@@ -1627,7 +1654,7 @@ map.on("click", (e) => {
     map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     return;
   }
-  const f = blipAt(e.point);
+  const f = blipAt(e.point, lastPointer === "touch");
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
@@ -2100,7 +2127,7 @@ function shareLink(kind) {
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
   }
-  if (path === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
   u.hash = hashString(p);
   return { url: u.href, title, text };
 }
@@ -6897,6 +6924,7 @@ if (WORLD) {
 if (window.visualViewport) {
   const vv = visualViewport, root = document.documentElement;
   const fit = () => {
+    if (root.dataset.kbNative) return;   // (the iOS app reports the keyboard itself: bridge.js)
     const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
     const up = kb > 80;
     root.style.setProperty("--kb", (up ? kb : 0) + "px");
@@ -7181,7 +7209,11 @@ $("card").addEventListener("click", (e) => {
   cardSheet.go("half");
 }, true);
 /* ---------- phone sheets: the page knows which one is open, and the sources fold away ---------- */
-new MutationObserver(() => document.body.classList.toggle("trip-open", !$("trip").hidden)).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
+// (one search field at a time: the planner closes the search bar)
+new MutationObserver(() => {
+  document.body.classList.toggle("trip-open", !$("trip").hidden);
+  if (!$("trip").hidden && !$("find").hidden) closeFind();
+}).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
 $("creditToggle").addEventListener("click", () => {
   const open = !document.body.classList.contains("credits-open");
   document.body.classList.toggle("credits-open", open);
@@ -7412,6 +7444,7 @@ function openPlanner(focus) {
   graphReady().catch(() => {}); // the street graph comes while you type
   $("trip").hidden = false;
   if (!origin()) $("startInput").value = "";
+  if (!waypoint) $("tripDist").textContent = "";
   syncWhen();
   (focus === "start" ? $("startInput") : $("goalInput")).focus({ preventScroll: true });
 }
@@ -8404,6 +8437,7 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
    a route starts only from the card's own button ---------- */
 function openFind() {
   closeCard(); $("trip").hidden || clearWaypoint();
+  if (innerWidth < 900 && legend.dataset.open === "true") { legend.dataset.open = "false"; $("legendToggle").setAttribute("aria-expanded", "false"); }
   $("find").hidden = false; $("findBtn").setAttribute("aria-expanded", "true");
   $("findInput").value = ""; delete $("findInput").dataset.voice; $("findInput").focus({ preventScroll: true });
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
@@ -10581,7 +10615,7 @@ async function wail() {
   } catch (err) { console.warn("siren", err); }
 }
 // a double click on a blip opens it, it never zooms the map in (quick taps are for the blip's own surprises)
-map.on("dblclick", (e) => { if (blipAt(e.point)) e.preventDefault(); });
+map.on("dblclick", (e) => { if (blipAt(e.point, lastPointer === "touch")) e.preventDefault(); });
 
 /* ---------- a route that leaves Austria: the land over there shows through a dark veil, like a game area you may not enter ---------- */
 let AT_RING = null;

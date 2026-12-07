@@ -594,6 +594,9 @@ body.taking .trip { display: none !important; }
 .foot a, .foot button { padding: 4px 8px; border: 0; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
 .foot a:hover, .foot button:hover { background: var(--hud-solid); }
 .foot > a, .foot > button { white-space: nowrap; }
+/* the source code's link: the GitHub mark alone, as tall as the words beside it */
+.foot .gh { display: inline-flex; align-items: center; padding-inline: 7px; }
+.foot .gh svg { width: 14px; height: 14px; fill: currentColor; display: block; }
 .credit { display: none; position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); z-index: 3; max-width: min(520px, calc(100% - var(--radar-w) - 40px)); margin: 0; padding: 10px 12px; background: var(--hud-solid); color: var(--fg); font: 500 13px/1.45 var(--font-ui); letter-spacing: .02em; }
 .credit a { color: #FF9CC8; }
 /* Miniatur while navigating: the footer is gone, so the map's and the pictures' sources stay in one compact line just
