@@ -4496,6 +4496,7 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  hashQuiet(true);
   followButton();
   // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
@@ -4880,6 +4881,7 @@ function stopRide() {
   const pad = riding.pad;
   riding = null;
   document.body.classList.remove("riding");
+  hashQuiet(false);
   try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   rideBlips(false);
   $("cardRide").textContent = tr("Mitfahren");
@@ -5004,7 +5006,6 @@ function flyQuiet(on) {
       map._update?.(true);
     } catch { /* as above */ }
   };
-  const hash = map._hash;
   // (and the map's own limits, Austria's box and the least zoom of a city page, lifted while flying along: a long
   // flight leaves them, and far out the whole route is the point; put back after)
   try {
@@ -5014,12 +5015,24 @@ function flyQuiet(on) {
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
     flyGate(true); flyPixels(true); flyBlips(true); mini?.fly(true);
-    try { if (hash?._updateHash) map.off("moveend", hash._updateHash); } catch {}
+    hashQuiet(true);
   } else {
     unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
     flyGate(false); flyPixels(false); flyBlips(false); mini?.fly(false);
-    try { if (hash?._updateHash) { map.on("moveend", hash._updateHash); hash._updateHash(); } } catch {}
+    hashQuiet(false);
   }
+}
+// the address bar not rewritten with every frame while a camera of its own moves the map (flying, riding along: the
+// map's hash wrote it three times a second, each a history.replaceState, 1.4 % of a 4x slowed phone's time in the
+// tram's cab); written once when it ends
+function hashQuiet(on) {
+  const hash = map._hash;
+  try {
+    if (!hash?._updateHash || !on === !hashQuiet.off) return;
+    hashQuiet.off = on;
+    if (on) map.off("moveend", hash._updateHash);
+    else { map.on("moveend", hash._updateHash); hash._updateHash(); }
+  } catch { /* an older MapLibre: as before */ }
 }
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
@@ -5273,6 +5286,8 @@ const RA_VOICE = {
 // any failure (no WebGL2, a shader that does not compile) the drawn frame of before (cockpitOverlay below) instead
 const CK3_TEST = new URLSearchParams(location.search).has("test");
 if (CK3_TEST) window.__fly = (hex, view) => startFly(hex, { view });
+// (the look and the aircraft's smoothed heading, for the checks)
+if (CK3_TEST) window.__flyState = () => flying && { lookB: flying.lookB, lookP: flying.lookP, bear: flying.bear ?? 0, back: !flying.back?.hidden, view: flying.view };
 async function cockpit3d(f) {
   if (cockpit3d.failed || deckWanted() === "2d") return false;
   const m = await import(`./cockpit3d.mjs?v=${V}`).catch((e) => { ck3Note(e); return null; }), a = air?.get(f.hex);
@@ -5749,6 +5764,12 @@ function flyStep(ts) {
     // (from the cockpit, looking along its heading, level as the drawn deck's eye looks; where it looks: 300 m ahead. The
     // map's field of view the drawing's (its 900 high units some 70 degrees, more where the phone's controls lengthen it),
     // so the world outside is as large as the deck's windows say and as in the 3D cockpit, not twice as large)
+    // (the head turns back ahead on its own, three seconds after the last drag, in about a second)
+    if (f.cockpit && !f.holding && (f.lookB || f.lookP) && now - (f.dragAt || 0) > 3000) {
+      const k = Math.min(1, dt * 3);
+      f.lookB -= f.lookB * k; f.lookP -= f.lookP * k;
+      if (Math.abs(f.lookB) < 0.1 && Math.abs(f.lookP) < 0.1) { f.lookB = 0; f.lookP = 0; if ((f.ckZoom || 1) <= 1.05) f.back.hidden = true; }
+    }
     const vh = f.cockpit?.vb?.[2] || 900, fv = (2 * Math.atan(vh / 1286) * 180) / Math.PI;
     if (f.cockpit && Math.abs(map.getVerticalFieldOfView() - fv) > 0.05) { f.fov2d0 ??= map.getVerticalFieldOfView(); map.setVerticalFieldOfView(fv); }
     const [lon, lat] = off(P.lat, P.lon, P.hdg, S * 0.42), alt = P.drawnH + S * 0.12 + 1.5, look = f.bear + f.lookB, down = (f.cockpit ? 0 : 4) - f.lookP;
@@ -5830,9 +5851,9 @@ function flyStep(ts) {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) { look = null; pinch = { d: spread(), far: flying.far || 1, zoom: flying.ckZoom || 1 }; e.stopPropagation(); return; }
     if (!e.isPrimary) return;
-    look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; e.stopPropagation();
+    look = { x: e.clientX, y: e.clientY, b: flying.lookB, p: flying.lookP }; flying.holding = true; e.stopPropagation();
   }, true);
-  const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+  const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (e.isPrimary) { look = null; if (flying) { flying.holding = false; flying.dragAt = performance.now(); } } };
   addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
   box.addEventListener("wheel", (e) => {
     if (!flying) return;
@@ -5857,7 +5878,11 @@ function flyStep(ts) {
     // (the drawn cockpit's view is half as wide as the 3D one's: the head turns half as fast, so the panel moving against
     // the look keeps near the finger)
     const zk = flying.view === "cockpit" ? (flying.ckZoom || 1) * (flying.ck3 ? 1 : 2) : 1;
-    flying.lookB = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
+    // (in the cockpit the head turns up to 150 degrees either way, over the shoulder; outside the view goes all round)
+    const lb = look.b + (flying.view === "cockpit" ? 1 : -1) * (e.clientX - look.x) * 0.25 / zk;
+    flying.lookB = flying.view === "cockpit" ? Math.max(-150, Math.min(150, lb)) : lb;
+    // (held at the stop: the way back starts at once, not after the finger has come back past it)
+    if (flying.lookB !== lb) { look.x = e.clientX; look.b = flying.lookB; }
     flying.lookP = Math.max(-40, Math.min(flying.ck3 ? 62 : 20, look.p - (e.clientY - look.y) * 0.15 / zk));
     if (Math.abs(flying.lookB) > 2 || Math.abs(flying.lookP) > 2) flying.back.hidden = false;
   });
@@ -10285,10 +10310,10 @@ if (WORLD) {
   }
   // while the camera moves: placed again at most every 120 ms (not only when it stops), and once more at the end
   let last = 0, pend = 0;
-  // (flying along the camera moves with every frame: then every 700 ms, the tags far below hardly move between)
-  map.on("move", () => { const now = performance.now(), gap = flying ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
-  // (flying along every frame ends a move: then the throttled placing on "move" alone)
-  map.on("moveend", () => { if (!flying) place(); });
+  // (flying or riding along, a vehicle followed, the camera moves with every frame: then every 700 ms)
+  map.on("move", () => { const now = performance.now(), gap = camLed() ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
+  // (then every frame ends a move too: the throttled placing on "move" alone)
+  map.on("moveend", () => { if (!camLed()) place(); });
   document.addEventListener("island", place);
 }
 
