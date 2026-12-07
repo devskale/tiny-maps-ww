@@ -1705,10 +1705,11 @@ function nearCity(pt) {
   }
   return best;
 }
-// (Esc closes the card, then the planner: the sheets' own key, site/sheet.mjs. Left here: a route without its planner)
+// (Esc closes the card, then the planner: the sheets' own key, site/sheet.mjs. Left here: a route whose planner is
+// not on screen, as while navigating: Esc ends it, as before)
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.sheetHandled) return;
-  if (waypoint && $("trip").hidden && $("card").hidden) clearWaypoint();
+  if (waypoint) clearWaypoint();
 });
 // the x closes the planner in one tap, route and all (a field empties with its own clear button or the keyboard)
 $("tripClear").addEventListener("click", clearWaypoint);
@@ -6554,6 +6555,7 @@ function appRideAsk(v) {
   if (localStorage.getItem("tv-ride-asked")) { appRideStart(v); return; }
   const box = $("rideExplain");
   const done = (allow) => {
+    box._later = null;
     box.hidden = true;
     localStorage.setItem("tv-ride-asked", allow ? "yes" : "no");
     if (allow) APP.post({ op: "ride.permission" });
@@ -6561,6 +6563,8 @@ function appRideAsk(v) {
   };
   $("rideAllow").onclick = () => done(true);
   $("rideNoLocation").onclick = () => done(false);
+  // (put away unanswered, by a swipe, Esc or the back step: this ride goes on without the location, asked again next time)
+  box._later = () => { box._later = null; box.hidden = true; appRideStart(v); };
   box.hidden = false;
   $("rideAllow").focus({ preventScroll: true });
 }
@@ -7096,9 +7100,9 @@ makeSheet($("shareMenu"), { kind: "top", outside: true, opener: () => shareFor?.
 makeSheet($("favTake"), { kind: "top", outside: true, head: ".take-head", scrollers: ".gi-list", opener: () => ftk.btn, close: () => closeFavTake() });
 // (the question before a navigation starts: Esc, the back step and a swipe down answer it as its second button does)
 makeSheet($("navTake"), { kind: "top", close: () => $("navTakeClose").click() });
-// (the question before the first ride in the app: Esc, the back step and a swipe down put it away unanswered, the
-// ride does not start and it is asked again next time)
-makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { $("rideExplain").hidden = true; } });
+// (the question before the first ride in the app: Esc, the back step and a swipe down put it away unanswered: the
+// ride goes on without the location and it is asked again next time, see appRideAsk)
+makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = $("rideExplain"); if (b._later) b._later(); else b.hidden = true; } });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");

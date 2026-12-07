@@ -20,10 +20,6 @@
 @keyframes sheet-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .sheet-spin { animation-duration: 2.4s; } .sheet [data-dims] { transition: none; } }
 
-/* something went wrong: said in place, at the top of the body */
-.sheet-error { margin: 0; padding: 12px; background: rgb(255 138 138 / .12); font: 500 16px/1.35 var(--font-ui); }
-.sheet-error b { display: block; margin-bottom: 4px; color: #FF8A8A; }
-
 @media (max-width: 640px) {
   /* from below: sheet.mjs slides it in and out, the display flip waits for the slide out, and a sheet on its way out
      takes no taps. It stands on the keyboard (--kb: its height, from the iOS app or from visualViewport in app.js) */

@@ -336,7 +336,10 @@ export function makeSheet(el, opts = {}) {
 const ALL = [], OPEN = [];
 let seq = 0, scrim = null;
 const above = (a, b) => a.rank - b.rank || a.at - b.at;
-const topOf = (f = () => true) => OPEN.filter(f).sort(above).at(-1);
+// (drawn right now: a sheet the page hides another way, the planner while navigating or under a card on a phone, is
+// open but not there to be closed by a key, the back step or a tap)
+const drawn = (x) => x.el.getClientRects().length > 0;
+const topOf = (f = () => true) => OPEN.filter((x) => drawn(x) && f(x)).sort(above).at(-1);
 export const sheets = { all: ALL, open: OPEN, top: topOf };
 if (new URLSearchParams(location.search).has("test")) window.__sheets = sheets;
 function register(s) {
@@ -348,7 +351,7 @@ function register(s) {
     if (to && s.el.hidden && why !== "outside" && document.contains(to)) to.focus({ preventScroll: true });
   };
   if (s.kind === "top") s.el.addEventListener("keydown", (e) => {
-    if (e.key !== "Tab") return;
+    if (e.key !== "Tab" || s.el.getAttribute("aria-modal") !== "true") return;   // (kept inside only where it is modal: on a phone)
     const f = [...s.el.querySelectorAll('a[href], button, input, textarea, select, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent);
     if (!f.length) return;
     const first = f[0], last = f.at(-1), at = document.activeElement;
@@ -423,7 +426,8 @@ addEventListener("popstate", () => {
   if (stepping) { stepping = false; keepAddress(); syncBack(); return; }
   if (marked()) { href = location.href; return; }   // (forward again: nothing opens by itself)
   const s = topOf(backs);
-  if (!s) { href = location.href; return; }
+  // (none to close, though one is open that the page hides another way: the step is put back, nothing else happens)
+  if (!s) { if (OPEN.some(backs)) { keepAddress(); setTimeout(syncBack, 0); } else href = location.href; return; }
   keepAddress();
   s.dismiss("back");
   setTimeout(syncBack, 0);

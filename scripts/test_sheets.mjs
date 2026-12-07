@@ -183,6 +183,31 @@ await run("card", async () => {
   await tap(cdp, place.x, place.y);
   await rest(page, "#card");
   ok((await goBack(page)) && (await rest(page, "#card")).hidden, "the back step closes the card and stays on the page");
+  // the map moves while the card is open (its place lives in the address): closed by its X, the address and the map stay
+  await tap(cdp, place.x, place.y);
+  await rest(page, "#card");
+  await page.evaluate(() => { const m = window.__tv.map, c = m.getCenter(); m.jumpTo({ center: [c.lng + 0.004, c.lat + 0.002] }); });
+  await sleep(900);
+  const before = await page.evaluate(() => ({ hash: location.hash, c: window.__tv.map.getCenter().toArray().map((v) => +v.toFixed(5)) }));
+  await page.evaluate(() => document.getElementById("cardClose").click());
+  await sleep(1200);
+  const after = await page.evaluate(() => ({ hash: location.hash, c: window.__tv.map.getCenter().toArray().map((v) => +v.toFixed(5)), ready: document.documentElement.dataset.map }));
+  ok(after.ready === "ready" && after.hash === before.hash && after.c.join() === before.c.join() && (await at(page, "#card")).hidden, "closed by its X after the map moved: the address and the map stay as they are", JSON.stringify([before, after]));
+  // Route hierher: the planner takes the card's place; the back step closes the planner, the page stays
+  const again = await tapPlace(page, cdp);
+  if (again) {
+    await page.evaluate(() => document.getElementById("cardRoute").click());
+    await sleep(900);
+    const tr = await rest(page, "#trip");
+    ok(tr.shown && near(tr.bottom, H) && (await at(page, "#card")).hidden, "Route hierher: the planner in the card's place", JSON.stringify(tr));
+    await shot(page, "card-route-planner");
+    ok((await goBack(page)) && (await rest(page, "#trip")).hidden, "the back step closes the planner and stays on the page");
+  }
+  // a narrow phone (360 wide): the card from edge to edge on the bottom edge
+  await page.setViewportSize({ width: 360, height: 740 });
+  await sleep(600);
+  const narrow = await tapPlace(page, cdp);
+  if (narrow) { s = await rest(page, "#card"); await shot(page, "card-360"); ok(s.left === 0 && near(s.bottom, 740) && (await page.evaluate(() => document.getElementById("card").getBoundingClientRect().width)) === 360, "360 wide: the card from edge to edge, on the bottom edge", JSON.stringify(s)); }
   await ctx.close();
 });
 
@@ -311,6 +336,70 @@ await run("trip", async () => {
   await ctx.close();
 });
 
+/* ---------- phone: the planner as Wien runs it, the answer from the network a second late ---------- */
+await run("trip-live", async () => {
+  const ctx = await phone(), page = await ctx.newPage();
+  page.on("pageerror", (e) => { failed++; console.log("FAIL page error", String(e).slice(0, 300)); });
+  // (the Öffi answer: made here, sent late; what it says is set per step)
+  const hm = (plus) => new Date(Date.now() + plus * 60000).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" });
+  const trip = (at, line, n = 2) => ({ duration: "0:2" + n, changes: n - 1, legs: [
+    { walk: true, line: "", from: { name: "Start", time: hm(at) }, to: { name: "Stephansplatz", time: hm(at + 3) }, path: [[16.3725, 48.2085], [16.3731, 48.2082], [16.3722, 48.2079], [16.3716, 48.2075]] },
+    ...Array.from({ length: n }, (_, i) => ({ walk: false, line: i ? "U4" : line, colour: i ? "#319F49" : "#E3000F", from: { name: i ? "Karlsplatz" : "Stephansplatz", time: hm(at + 4 + i * 6) },
+      to: { name: i ? "Pilgramgasse" : "Karlsplatz", time: hm(at + 8 + i * 6) }, path: i ? [[16.3690, 48.2010], [16.3540, 48.1920]] : [[16.3716, 48.2075], [16.3690, 48.2010]] })) ] });
+  let answer = () => ({ status: 200, body: { trips: [trip(6, "U1"), trip(11, "U1"), trip(16, "U1", 1)] } }), wait = 900, asked = 0;
+  await page.route("**/api/trip?*", async (route) => { asked++; const a = answer(); await sleep(wait); await route.fulfill({ status: a.status, contentType: "application/json", body: JSON.stringify(a.body) }).catch(() => {}); });
+  await page.goto(base + "/wien?test#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi", { waitUntil: "load" });
+  await page.waitForFunction(() => document.documentElement.dataset.map === "ready" && window.__tv?.map, null, { timeout: 90000 });
+  await page.waitForSelector("#tripOptions .opt", { timeout: 30000 });
+  await sleep(1500);
+  const s0 = await rest(page, "#trip");
+  ok(s0.shown && near(s0.bottom, H), "the planner with three connections from the network", JSON.stringify(s0));
+  // while the answer is on its way: the sheet where it was, the old list still there and dimmed; after: one move
+  const mid = (sel) => page.evaluate(async (sel) => {
+    const el = document.getElementById("trip"), top0 = Math.round(el.getBoundingClientRect().top);
+    document.querySelector(sel).click();
+    await new Promise((r) => setTimeout(r, 600));
+    const o = document.getElementById("tripOptions");
+    return { top0, top: Math.round(el.getBoundingClientRect().top), dim: el.classList.contains("is-loading"), busy: el.getAttribute("aria-busy"), list: o.querySelectorAll(".opt").length, shown: !o.hidden && o.offsetParent !== null,
+      opacity: +getComputedStyle(o).opacity, spin: !!el.querySelector(".sheet-spin")?.offsetParent };
+  }, sel);
+  const calm = () => page.evaluate(() => { const el = document.getElementById("trip"); return { busy: el.getAttribute("aria-busy"), dim: el.classList.contains("is-loading"), h: el.style.height, tr: el.style.translate }; });
+  for (const [what, sel] of [["Ab", '#tripWhen [data-when="dep"]'], ["Jetzt", '#tripWhen [data-when="now"]'], ["Barrierefrei", "#access"], ["Barrierefrei aus", "#access"]]) {
+    if (!(await page.evaluate((sel) => { const b = document.querySelector(sel); return b && !b.hidden && b.offsetParent; }, sel))) { console.log(`skip ${what} (not shown)`); continue; }
+    const n0 = asked, m = await mid(sel);
+    ok(m.top === m.top0 && m.dim && m.busy === "true" && m.list === 3 && m.shown && m.opacity < 0.6 && m.spin, `${what}, waiting: the sheet where it was, the list still there, dimmed, the spinner on`, JSON.stringify(m));
+    if (what === "Ab") await shot(page, "trip-live-waiting");
+    await sleep(wait + 900);
+    const c = await calm(), s = await rest(page, "#trip");
+    ok(asked > n0 && c.busy === null && !c.dim && !c.h && near(s.bottom, H), `${what}, answered: free again, on the bottom edge`, JSON.stringify([c, s]));
+  }
+  // the whole of it frame by frame: one move at most
+  inPlace(await watch(page, "#trip", wait + 1500, '#tripWhen [data-when="arr"]'), "An: from the click to the answer the planner makes one move at most");
+  inPlace(await watch(page, "#trip", wait + 1500, '#tripWhen [data-when="now"]'), "Jetzt: from the click to the answer the planner makes one move at most");
+  // two taps one after the other: the last one's answer counts, nothing is left locked
+  await page.evaluate(() => { document.querySelector('#tripWhen [data-when="dep"]').click(); setTimeout(() => document.querySelector('#tripWhen [data-when="now"]').click(), 100); });
+  await sleep(wait * 2 + 1200);
+  let c = await calm();
+  ok(c.busy === null && !c.dim && !c.h && (await at(page, "#tripOptions")).shown, "two taps in a row: free again, the list shown", JSON.stringify(c));
+  // no connection, then no answer at all: said in the summary line, the sheet free and on the bottom edge
+  answer = () => ({ status: 200, body: { trips: [] } });
+  inPlace(await watch(page, "#trip", wait + 1500, '#tripWhen [data-when="dep"]'), "no connection found: one move at most");
+  c = await calm();
+  let s = await rest(page, "#trip");
+  await shot(page, "trip-live-none");
+  ok(c.busy === null && !c.dim && !c.h && near(s.bottom, H) && (await page.evaluate(() => document.getElementById("tripDist").textContent.length > 3)), "no connection found: said in the summary, the sheet free", JSON.stringify([c, s]));
+  answer = () => ({ status: 500, body: {} });
+  await page.evaluate(() => document.querySelector('#tripWhen [data-when="now"]').click());
+  await sleep(wait + 1200);
+  c = await calm(); s = await rest(page, "#trip");
+  ok(c.busy === null && !c.dim && !c.h && near(s.bottom, H), "the planner does not answer: the sheet free, on the bottom edge", JSON.stringify([c, s]));
+  // and back to a list
+  answer = () => ({ status: 200, body: { trips: [trip(6, "U1"), trip(11, "U1")] } });
+  inPlace(await watch(page, "#trip", wait + 1500, '#tripWhen [data-when="dep"]'), "connections again: one move at most");
+  ok((await page.evaluate(() => document.querySelectorAll("#tripOptions .opt").length)) === 2, "the new list stands");
+  await ctx.close();
+});
+
 /* ---------- phone: a vehicle's card, its stop list scrolls, then the sheet moves ---------- */
 await run("vehicle", async () => {
   // (a short phone, 390 x 620: the list of stops is longer than the card at full)
@@ -408,6 +497,12 @@ await run("settings", async () => {
   s = await rest(page, "#settings");
   await shot(page, "settings-group");
   ok(s.shown && near(s.bottom, H), "a group unfolded: still on the bottom edge", JSON.stringify(s));
+  // the largest text size: inside the screen, under the title bar's row
+  await page.evaluate(() => { document.body.dataset.text = "xl"; });
+  await sleep(700);
+  s = await rest(page, "#settings");
+  await shot(page, "settings-text-xl");
+  ok(s.shown && near(s.bottom, H) && s.top >= 0, "largest text: the settings on the bottom edge, inside the screen", JSON.stringify(s));
   await ctx.close();
 });
 
@@ -487,6 +582,18 @@ await run("desktop", async () => {
   await sleep(300);
   await page.keyboard.press("Escape");
   ok((await rest(page, "#card")).hidden, "Esc closes the card");
+  // other window widths: the card stays a panel inside the window
+  await tapPlace(page, null, true);
+  for (const w of [641, 1100, 1360]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await sleep(500);
+    const r = await page.evaluate(() => { const b = document.getElementById("card").getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }; });
+    await shot(page, `desk-card-${w}`);
+    ok(r.left >= 0 && r.right <= w && r.top >= 0 && r.bottom <= 800 && r.bottom < 790, `${w} wide: the card is a panel inside the window`, JSON.stringify(r));
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.keyboard.press("Escape");
+  await sleep(400);
   // the settings: moved by their head, Esc closes them
   await page.evaluate(() => document.getElementById("settingsBtn").click());
   let st = await rest(page, "#settings");
