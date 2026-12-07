@@ -150,6 +150,20 @@ FEEDS = {
         "shapes": "measure", "keep": "all", "side": "left",
         "draft": True,
     },
+    # Luxembourg: the national GTFS of all public transport (CC BY 4.0, Administration des transports publics, on
+    # data.public.lu; weekly, a new address each time: api); CFL's trains kept (cats by route_short_name, the rest left
+    # out). Own courses without distances (measured), no platforms; agency_timezone Europe/Berlin (Luxembourg's clock)
+    "lu": {
+        "name": "data.public.lu (CFL)",
+        "api": "https://data.public.lu/api/1/datasets/horaires-et-arrets-des-transport-publics-gtfs/",
+        "page": "https://data.public.lu/fr/datasets/horaires-et-arrets-des-transport-publics-gtfs/",
+        "credit": "Administration des transports publics (Luxembourg)", "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://data.public.lu/fr/datasets/horaires-et-arrets-des-transport-publics-gtfs/",
+        "tz": "Europe/Luxembourg", "country": "LUX", "owner": ["LUX"], "numbers": "short", "cat": "",
+        "cats": {"TGV": "TGV", "TER": "TER", "RE": "RE", "RB": "RB", "IC": "IC"},
+        "shapes": "measure", "keep": "all", "side": "left",
+        "draft": True,
+    },
     # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,
     # transport.data.gouv.fr). Its courses lack distances along them: matched again. Times on Brussels' clock
     "eu": {

@@ -110,6 +110,13 @@ Germany, three Eurostars beside a DB ICE between Aachen, Köln and Essen at the 
 ICE Paris to Frankfurt beside a gtfs.de piece); 254 files, 12.71 MB, 2.70 MB gzipped (largest n/2_48.json, Paris'
 tracks, 896 KB, 181 KB gzipped).
 
+## Luxembourg (draft, 7 Dec)
+
+Test build (Austria, gtfs.de, SNCF, Eurostar, Luxembourg): 1,410 CFL trips in the week, 218 trains merged (14 more,
+CFL's IC and RE with gtfs.de's to Trier and Koblenz and with SNCF's TGV), departures without a train 166 of 45,909
+(149 without Luxembourg); open: CFL's TGV 9877 and 9879 lose Luxembourg Gare Centrale and Bettembourg where SNCF lists
+them (on the own ground), not looked into yet.
+
 ## Far out
 
 From far out (the long-distance trains alone, below zoom 9) the map needs no fine tracks. `rail.py` writes the
@@ -153,6 +160,7 @@ them.
 | Entur: Vy, Flytoget, Go-Ahead Norge, SJ Nord (draft) | NLOD 2.0 | Entur | the per-operator files `rb_vyg`, `rb_flt`, `rb_goa`, `rb_sjn` (marduk-production, nightly; header ET-Client-Name) put together (`parts`); trains only, own courses with distances, stop points per track; no trip_short_name: the line from route_short_name, the number from the trip's id (`numbers: "line"`, `num_re`) |
 | Renfe, long distance (draft) | CC BY 4.0 | Renfe Operadora | `ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip` from Renfe directly (its legal page: "Origen de los datos: Renfe Operadora", no implied endorsement); AVE, AVLO, AVANT, Euromed, Intercity kept (`cats`), Media Distancia left out before pfaedle; Cercanías (shapes, 300 MB unpacked) not yet |
 | NTA, Irish Rail (draft) | CC BY 4.0 | National Transport Authority | `transportforireland.ie/transitData/Data/GTFS_Irish_Rail.zip`, no key; own courses (distances measured: the stop times have none); agency_timezone Europe/London (Dublin's clock) |
+| data.public.lu, CFL's trains (draft) | CC BY 4.0 | Administration des transports publics (Luxembourg) | all of Luxembourg's public transport, weekly, a new address with every upload (`api`: the newest zip of the dataset); the trains kept by route name (`cats`); own courses, distances measured |
 | Eurostar (draft) | Licence Ouverte 2.0 | Eurostar | transport.data.gouv.fr (`gtfs_static_commercial_v2.zip`); its courses have no distances along them: matched again (`redraw`) |
 | opentransportdata.swiss GTFS (timetable year, permalink) | opentransportdata.swiss terms of use | opentransportdata.swiss (SBB) | free use with the source named; the terms ask for the newest data, refreshed at least twice a week (the timer does); all public transport, the trains kept before pfaedle (rail_europe.py rail_only) |
 | courses matched with pfaedle | ODbL 1.0 | © OpenStreetMap contributors | the built files are a database derived from OSM: ODbL, see `SOURCES.txt` |

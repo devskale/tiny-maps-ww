@@ -973,6 +973,12 @@ function pickNo(p) {
   if (/^RE|^RX/.test(line)) return [["N74", 0.5], ["N74x2", 0.5]];
   return [["N74", 0.6], ["N74x2", 0.4]];
 }
+// Luxembourg's trains: CFL's KISS (2300) on its RE, RB and IC (the 2200 and the TER's Régio 2N not modelled: drawn as
+// the KISS, estimate); the TGV by pickFr
+function pickLu(p) {
+  if (!(p.fid || []).includes("lu") || p.cat === "TGV") return null;
+  return [["KISSCFL", 1]];
+}
 // Ireland's trains (docs/vehicles.md, "Ireland's trains: which type where"); estimates, not counted
 function pickIe(p) {
   if (!(p.fid || []).includes("ie")) return null;
@@ -1034,7 +1040,7 @@ function pickFr(p) {
 }
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickFi(p) || pickNo(p) || pickEs(p) || pickIe(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
+  const db = pickFi(p) || pickNo(p) || pickEs(p) || pickIe(p) || pickLu(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {

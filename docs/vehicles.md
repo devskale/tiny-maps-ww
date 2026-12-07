@@ -598,3 +598,9 @@ m). Irish Rail green below and silver; the DART its green; the Enterprise grey o
 two units 40 %, four 60 %; InterCity to Cork the 22000 of 6 or 5 cars, the other InterCity 3 cars 50 %, 6 cars 30 %, 5
 cars 20 %; Dublin to Belfast the Enterprise; the commuter trains the 29000 70 %, a 3-car 22000 30 %. Not modelled: the
 2600 and 2800 railcars, the new DART+ (Alstom), NI Railways' own trains (not in this feed).
+
+# Luxembourg's trains (December 2026)
+
+From the national GTFS on data.public.lu (docs/trains-europe.md): CFL's RE, RB and IC drawn as CFL's KISS (the 2300,
+on the KISS meshes as the IC 37 in Germany); the 2200 (Alstom's Régio 2N) and the TER's Régio 2N from Metz are not
+modelled and drawn as the KISS too (estimate); the TGV from Paris as SNCF's Duplex (`pickFr`).

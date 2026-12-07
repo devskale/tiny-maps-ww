@@ -72,6 +72,12 @@ def fetch(fid, conf):
             except urllib.error.HTTPError as e:
                 log(fid, year, e.code)
         raise RuntimeError(f"{fid}: no timetable file")
+    if conf.get("api"):
+        # (a dataset whose file changes its address with every upload, data.public.lu's: the newest zip it lists)
+        meta = json.loads(urllib.request.urlopen(urllib.request.Request(conf["api"], headers=UA), timeout=60).read())
+        res = sorted((r for r in meta["resources"] if (r.get("url") or "").endswith(".zip")), key=lambda r: r.get("last_modified") or "", reverse=True)
+        download(res[0]["url"], out)
+        return out
     if conf.get("parts"):
         # (one feed from several files of the same publisher, Entur's per operator: their rows put together, a row
         # two of them share (a stop, a calendar day) once)
