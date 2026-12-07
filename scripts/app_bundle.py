@@ -112,7 +112,8 @@ def main():
     stage = out + ".stage"
     shutil.rmtree(stage, ignore_errors=True)
     os.makedirs(os.path.join(stage, "scripts"))
-    for f in ("stamp.py", "pages.py"):
+    # (og_views.py: the views pages.py imports)
+    for f in ("stamp.py", "pages.py", "og_views.py"):
         shutil.copy2(os.path.join(REPO, "scripts", f), os.path.join(stage, "scripts", f))
     for f in ("analytics.json", "worker.js"):
         shutil.copy2(os.path.join(REPO, f), stage)
