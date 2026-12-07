@@ -17,7 +17,15 @@ const SPEED = 0.88;   // this file's ?v= (content version): /tts/ files are kept
 // as long as the old voice said it (the new voices speak more slowly), and `gain` to the old voice's loudness (the new
 // voices differ: their peaks lie between 0.3 and 0.9). Measured on 155 announcements (docs/voices.md).
 // a000 (assistant, female) and nm2 (news, male): the clearest of its voices in the tests there
-const VOICES = { F2: { voice: 'a000', pace: 1.12, gain: 0.63 }, M2: { voice: 'nm2', pace: 1.25, gain: 0.79 } };
+// The other six, picked in the settings (app.js VOICE_PICK), the same way: pace and gain measured on ten announcements
+// against a000 for the female voices and nm2 for the male ones (docs/voices.md). `male`: the German names in their
+// sentences are said by the German male voice
+const OWN = {
+  a000: { pace: 1.12, gain: 0.63 }, am6: { pace: 1.22, gain: 1.4, male: true }, nf2: { pace: 1.13, gain: 2.2 }, nm2: { pace: 1.25, gain: 0.79, male: true },
+  sf1: { pace: 1.52, gain: 1.01 }, sm3: { pace: 1.31, gain: 0.45, male: true }, pf4: { pace: 1.18, gain: 0.42 }, pm2: { pace: 1.18, gain: 1.06, male: true },
+};
+const VOICES = { F2: { voice: 'a000', ...OWN.a000 }, M2: { voice: 'nm2', ...OWN.nm2 } };
+for (const v in OWN) VOICES[v] = { voice: v, ...OWN[v] };
 const voiceOf = (name) => VOICES[name] || { voice: name, pace: 1, gain: 1 };
 const louder = (audio, gain) => { if (gain !== 1) for (let i = 0; i < audio.length; i++) audio[i] *= gain; return audio; };
 
@@ -37,17 +45,18 @@ export async function load() {
     const v = voiceOf(voice);
     return louder(voca.synthesize(ids, stress, { voice: v.voice, speed: speed * v.pace, pitchShift, pitchRange }).audio, v.gain);
   };
-  const english = async (text) => {
+  const english = async (text, voice = 'F2', rate = 1) => {
     const { ids, stress } = phonemizer.phonemize(NOMIX ? text : await germanNames(text, isEnglish));
-    return say(ids, stress, { voice: 'F2', speed: SPEED });
+    return say(ids, stress, { voice, speed: SPEED * rate });
   };
   // the voice counts as ready ("Voice loading" until then) once the German voice is there too, or after 20 s without it
   await mix.waitFor(german.loading, 20000);
   return {
     rate: 24000,
     ready: german.loading,
-    // F2: the female voice, like the German one
-    async synthesize(text, speaker) {
+    // F2: the female voice, like the German one. `pick` (the settings: { voice, rate }) another of the eight voices
+    // and a slower or faster pace, for the announcements with their German names as before
+    async synthesize(text, speaker, pick = null) {
       // a voice of its own for plain English words (the flight deck's callouts in flying along: { voice: 'M2', pitchShift,
       // speed, pitchRange }): no German names, no mix, as asked
       if (speaker && typeof speaker === 'object') {
@@ -58,9 +67,12 @@ export async function load() {
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
       if (!NOMIX && !german.de && germanWords(text, isEnglish).length) await mix.waitFor(german.loading, 8000);
       const parts = german.de ? germanSpans(text, isEnglish) : null;
+      const voice = VOICES[pick?.voice] ? pick.voice : 'F2', rate = pick?.rate > 0 ? pick.rate : 1;
+      // (the voice and the pace in the memory's keys: the same sentence in another voice is another piece)
+      const tag = voice === 'F2' && rate === 1 ? 'en' : `en/${voice}/${rate}`, own = (t) => english(t, voice, rate);
       let audio;
-      if (!parts || parts.length === 1 && !parts[0].de) { audio = mix.remembered('all:' + text); if (!audio) mix.remember('all:' + text, audio = await english(text)); }
-      else audio = await mix.mixed(parts, { rate: 24000, local: english, de: german.de, tag: 'en' });
+      if (!parts || parts.length === 1 && !parts[0].de) { audio = mix.remembered(tag + ':all:' + text); if (!audio) mix.remember(tag + ':all:' + text, audio = await own(text)); }
+      else audio = await mix.mixed(parts, { rate: 24000, local: own, de: german.de, tag, deSpeaker: VOICES[voice].male ? 1 : 0, deRate: rate });
       return { audio: mix.limit(audio), rate: 24000 };
     },
   };
