@@ -2034,14 +2034,23 @@ orbit.addEventListener("click", () => setOrbit(!orbiting));
 for (const ev of ["mousedown", "touchstart", "wheel"]) map.getCanvasContainer().addEventListener(ev, () => orbiting && setOrbit(false), { passive: true });
 // The world zoomed out to the whole globe: it lies flat and north up in the middle of the free space, whole, wherever
 // the 3D button left the camera (tilted, the globe slid down behind the bar and the footer). Tilt and turn follow the
-// zoom, no animation of their own, so nothing pulls against a hand: from GLOBE_TILT out the tilt may be at most a
-// shrinking share of the steepest and the turn of a half turn, none at all at GLOBE_FLAT. Zooming in again brings back
-// the tilt and the turn you had; tilting or turning by hand on the way changes what comes back. The zoom is read as it
-// would be at the equator: the globe is drawn the same size at every latitude, so over Europe the same globe has a
-// lower zoom. (Not while a vehicle, an aircraft or a navigation leads the camera, nor for the flat comparison; the
+// zoom, no animation of their own, so nothing pulls against a hand: from globeTilt out the tilt may be at most a
+// shrinking share of the steepest and the turn of a half turn, none at all from where the flat globe just fits the free
+// space (globeFlat). Zooming in again brings back the tilt and the turn you had; tilting or turning by hand on the way
+// changes what comes back (as far as it can be drawn: tilting up against the limit keeps the tilt you had). The zoom is
+// read as it would be at the equator: the globe is drawn the same size at every latitude, so over Europe the same globe
+// has a lower zoom. (Not while a vehicle, an aircraft or a navigation leads the camera, nor for the flat comparison; the
 // orbit keeps turning.) Out there the radar, a street map of the middle, fades out and rests until you come back in.
 if (WORLD) {
-  const GLOBE_FLAT = 1.35, GLOBE_TILT = 4;
+  // the zoom (at the equator) at which the flat globe fills 85 % of the free space: its radius on screen r for a radius
+  // R in pixels, seen from 1.5 screen heights D, is r = D R / sqrt(D^2 + 2 D R); solved for R
+  const globeFlat = () => {
+    const c = map.getCanvas(), p = map.getPadding(), H = c.clientHeight, D = 1.5 * H;
+    const r = 0.425 * Math.min(c.clientWidth - p.left - p.right, H - p.top - p.bottom);
+    const R = (r * r + r * Math.sqrt(r * r + D * D)) / D;
+    return r > 0 ? Math.max(1.35, Math.log2((R * 2 * Math.PI) / 512)) : 1.35;
+  };
+  const globeTilt = (flat) => Math.max(4, flat + 1.5);
   const before = map._camera?.transformCameraUpdate ?? map.transformCameraUpdate;
   const turn = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
   const far = (zoom, lat) => zoom - Math.log2(Math.cos((lat * Math.PI) / 180));
@@ -2052,20 +2061,24 @@ if (WORLD) {
   let held = null, last = null, seen = [];
   const known = (v, key) => seen.some((o) => Math.abs(turn(v - o[key])) <= 0.01);
   map.on("moveend", () => {
-    if (held && far(map.getZoom(), map.getCenter().lat) >= GLOBE_TILT) held = null;
+    if (held && far(map.getZoom(), map.getCenter().lat) >= globeTilt(globeFlat())) held = null;
     seen = held && last ? [last] : [];
   });
   const globeCam = (s) => {
     const a = (before && before(s)) || {};
     if (led()) { held = null; return a; }
     const zoom = a.zoom ?? s.zoom, pitch = a.pitch ?? s.pitch, bearing = a.bearing ?? s.bearing;
-    const t = Math.min(1, Math.max(0, (far(zoom, (a.center ?? s.center).lat) - GLOBE_FLAT) / (GLOBE_TILT - GLOBE_FLAT))), k = t * t * (3 - 2 * t);
+    const flat = globeFlat(), t = Math.min(1, Math.max(0, (far(zoom, (a.center ?? s.center).lat) - flat) / (globeTilt(flat) - flat))), k = t * t * (3 - 2 * t);
     if (k >= 1 && !held) return a;
+    const capP = map.getMaxPitch() * k, cap = 180 * k * k;
     if (!held) held = { pitch, bearing };
-    else { if (!known(pitch, "pitch")) held.pitch = pitch; if (!known(bearing, "bearing")) held.bearing = bearing; }
-    const cap = 180 * k * k, b = turn(held.bearing);
-    last = { pitch: Math.min(held.pitch, map.getMaxPitch() * k), bearing: orbiting ? bearing : Math.sign(b) * Math.min(Math.abs(b), cap) };
-    if (orbiting) held.bearing = bearing;
+    else {
+      // (beyond what can be drawn here, a hand only presses against the limit: what you had stays)
+      if (!known(pitch, "pitch")) held.pitch = pitch <= capP ? pitch : Math.max(held.pitch, pitch);
+      if (!known(bearing, "bearing") && (orbiting || Math.abs(turn(bearing)) <= cap)) held.bearing = bearing;
+    }
+    const b = turn(held.bearing);
+    last = { pitch: Math.min(held.pitch, capP), bearing: orbiting ? bearing : Math.sign(b) * Math.min(Math.abs(b), cap) };
     seen.push(last);
     return { ...a, ...last };
   };
@@ -2074,7 +2087,7 @@ if (WORLD) {
   map.jumpTo({ pitch: map.getPitch() });
   let away = false;
   const radarRest = () => {
-    const z = far(map.getZoom(), map.getCenter().lat), now = !led() && (away ? z < GLOBE_TILT + 0.1 : z < GLOBE_TILT - 0.1);
+    const z = far(map.getZoom(), map.getCenter().lat), tilt = globeTilt(globeFlat()), now = !led() && (away ? z < tilt + 0.1 : z < tilt - 0.1);
     if (now === away) return;
     away = now; document.body.classList.toggle("globe-far", away);
     if (!away) try { syncRadar(); } catch {}
