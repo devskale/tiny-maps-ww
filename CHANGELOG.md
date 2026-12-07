@@ -138,6 +138,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigating on a phone: the turn card sits on a band across the top, so no street names peek out round it; the
+  houses stand lower (towers and landmarks as they are), so the road ahead is not hidden; a street's name shows once
+  per stretch; and when you look around, an arrow at the edge points to where you are (a tap brings you back)
 - The location button on a computer without GPS (or with the location not allowed) goes to your city instead of
   giving up: the map flies to the city your internet connection belongs to, as Cloudflare knows it, or to your
   country, and says that this is only approximate. No arrow is placed there and no route starts from it; nothing about
@@ -145,6 +148,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
   halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
   radar, the legend, the cards and in link previews
+- Kebab shops have a new blip too, a döner spit in two colours: an orange cone of meat with two brown roasted
+  grooves, the skewer's tip above it and its foot below. It replaces the sandwich, which never read as a kebab, on the
+  map, the radar, the legend, the cards, the list pages and in link previews
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
