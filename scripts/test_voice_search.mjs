@@ -10,7 +10,7 @@
 // asked, how it ended, the card it opened or the route it planned.
 //   node scripts/test_voice_search.mjs <playwright-core index.mjs> <base url> <cases.json>
 // cases.json: [{ "wav": "/path.wav", "want": "list" | "text" | "nothing" | "noplace" | "any", "row": "regex", "lang": "de", "rate": "device",
-//   "turns": ["/answer.wav", ...], "expect": { "asked": "regex", "outcome": "pick" | "route" | "list" | "typed" | "cancel", "card": "regex",
+//   "turns": ["/answer.wav", ...], "tap": row index to tap while the map asks, "expect": { "asked": "regex", "outcome": "pick" | "route" | "list" | "typed" | "cancel", "card": "regex",
 //   "cardKind": "adresse" | "!adresse", "goal": "regex", "mode": "fuss" | "oeffi" | "auto" | "rad", "row": "regex" } }]
 import fs from "node:fs";
 import { launch } from "./browser.mjs";
@@ -119,6 +119,11 @@ async function speak(pg, c) {
   }, Date.now() - t);
   // the spoken follow-up, when there is one: until it has ended, then what it asked and did
   if (await pg.evaluate(() => "vsAsked" in document.querySelector("#find").dataset || "vsTalk" in document.querySelector("#find").dataset)) {
+    // ("tap": a row tapped while the map asks, which ends the dialog as the row's own tap)
+    if (c.tap != null) {
+      await pg.waitForFunction(() => document.querySelector("#find").dataset.vsTalk === "speaking", null, { timeout: 30000 }).catch(() => {});
+      await pg.click(`#findList li:nth-child(${c.tap + 2}) [role="option"]`).catch((err) => errs.push("tap: " + err.message.slice(0, 200)));
+    }
     await pg.waitForFunction(() => !("vsTalk" in document.querySelector("#find").dataset), null, { timeout: 90000 }).catch(() => {});
     await pg.waitForTimeout(400);
     first.talk = await pg.evaluate(() => {

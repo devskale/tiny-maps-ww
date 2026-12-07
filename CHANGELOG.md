@@ -108,6 +108,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Voice search: tap the microphone in the search and say a place or an address, in German, English, Spanish,
   Japanese, Chinese, Vietnamese, Arabic and Filipino. It is recognised on the device; the speech model (about 30 MB)
   loads only after you agree, and the recording is never sent
+- Voice search asks back, in German and English, without another tap: "Stephansplatz: die U-Bahn-Station oder der
+  Platz?" when a name means several places, "Meinst du Plachutta?" when it was not heard clearly, and "Zu Fuß, mit
+  den Öffis oder mit dem Auto?" after "navigiere zum ...", "bring mich zur ..." or "wie komm ich zum ..." (then the
+  route starts). Answer with the word that tells them apart, a number, yes, no, "egal" or "abbrechen"; tapping a row
+  works at any time. Only with the map's voice switched on and already on the device; the microphone is closed while
+  the map speaks and open for one answer
 - The typed search forgives misspellings ("Weiringergasse" finds the Weyringergasse)
 - Cards and sheets on phones can no longer be pulled up and away from the bottom of the screen
 - A country page opened with a saved view that does not show its island now fits the island instead of leaving it

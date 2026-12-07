@@ -43,6 +43,56 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
    In the browser test 20 clips without speech (silence, street, babble of other voices, at -40 to -15 dBFS) are played
    through the page; see scripts/test_voice_search.mjs.
 
+## Asking back (German and English)
+
+Where the map has a voice for the language (German and English: `HAS_VOICE` in `site/i18n.js` and a speech model),
+the voice is switched on (the settings' spoken directions) and it is already on the device (cached by a navigation
+with spoken directions, or loaded in this visit), a short spoken dialog follows the first phrase where it helps. The
+map never downloads its voice for this. Every other language, and a voice not on the device, keeps the list as above.
+`site/voice-dialog.mjs` decides (pure functions, `node scripts/test_voice_dialog.mjs`), `site/voice-search.mjs` speaks
+and listens, the words are in `site/voice-dialog-text.mjs`. Bogen: "Spracheingabe", section "Rückfrage im Gespräch".
+
+1. **Heard right?** From the model's own confidence (mean log-probability per token), the match's score and how close
+   the heard words are to the name (letters): a strong match heard as it is written needs no question; a weaker one is
+   confirmed once, "Meinst du Plachutta?" ("ja": on to step 2, or to the place when it is the only one; "nein": "Sag es
+   bitte nochmal", and the second try counts the first one's names and readings too, the one said no to left out).
+   Real speech the model barely believes (-1.25 to -1.0 per token) that names a place: "Ich hab dich nicht verstanden.
+   Sag es bitte nochmal.", then what was heard goes to the search as typed text. Words the map does not know go on as
+   typed, and silence or noise stay silent, as before: the map does not talk back to people talking nearby.
+2. **Which one?** Two to four places of the same name (a stop and the station of the same name within 400 m are one,
+   bike stations are left out): one question with only what tells them apart, their kind ("Stephansplatz: die
+   U-Bahn-Station oder der Platz?"), else their district or town ("Kirchengasse 5: im siebten oder im zehnten
+   Bezirk?", from the address's postcode, the name's place or the districts of Wien), else their row. The list shows
+   just these, numbered. Answers: the word that tells them apart ("U-Bahn", "Platz", "Neubau", "siebter Bezirk"), a
+   number or an ordinal ("zwei", "der erste"), "ja" (the first), "nein" (the second of two), "egal" (the first) or
+   "abbrechen" (the full list stays). Not understood: "Sag eins oder zwei." once, then the list without a word. More
+   than four: the list as before, nothing read out.
+3. **How?** A wish to go there ("navigiere zum ...", "bring mich zur ...", "wie komm ich zum ...", "take me to ...",
+   "how do I get to ...") and one place: "Zu Fuß, mit den Öffis oder mit dem Auto?" (only the modes the planner offers
+   there; "mit dem Rad" is understood too) and the route is planned with the answer, as from the planner. Without the
+   wish the place shows as before.
+
+At most two questions in a row; with none left the map acts on what it has (the list, or the route in the planner's
+current mode). While the map speaks the microphone is closed (its tracks stopped: no hearing itself); then it listens
+for one answer, ending 0.8 s after the last word, after 4 s without speech, or after 6 s. A tap on a row, the
+microphone, the close button or typing ends the dialog at once; "Ja"/"Nein" and the modes are buttons too. `#find`
+carries `data-vs-talk` (speaking, listening, thinking) while it runs and `data-vs-asked`, `data-vs-outcome` after.
+
+Measured on the bench's stored readings with a user who answers truly (tuned on the "set" clips, reported on the
+held-out names; `sim_dialog.mjs` in `/mnt/linux-data/tiny-maps-asr/bench`):
+
+| held-out | wrong place today | after the dialog | asked "heard right?" | asked "which one?" |
+|---|---|---|---|---|
+| clean | 8 % | 2 % | 9 % | 30 % |
+| 20 dB SNR | 9 % | 3 % | 11 % | 30 % |
+| 10 dB SNR | 13 % | 7 % | 16 % | 14 % |
+
+No question was asked for silence, noise or other voices (0 of 20), nor for names outside the index (0 of 90). The
+matching itself is unchanged on the 706 stored readings of both sets. In the browser test the dialog's answers are
+recordings of the site's own voices, in `/mnt/linux-data/tiny-maps-asr/audio/dialog` (`phrases-dialog.json`,
+`cases-dialog.json`): which one by kind, by number, "egal", "abbrechen", silence twice, "ja" to a confirmation,
+"nein" and a new try, the way there in German and English.
+
 `?asrtest` in the address opens a measuring panel on the phone: each step's time (download, loading, the recording, the
 end of speech, encoder and decoder), the four readings, the list, and the last recording as a WAV to save.
 
@@ -130,7 +180,9 @@ and noise gave no place (0 of 20). These are synthetic voices: real recordings f
 The recording stays in the page's memory and in the worker, and is dropped once it has been recognised; it is never
 sent and never stored. The model comes from this site and stays in the browser's cache. What was heard goes into the
 search like typed text: matched with the names on the device, and only when the map does not know it, to the address
-search on the server, as a typed search does. The microphone is asked for only when the microphone button is tapped
+search on the server, as a typed search does. The spoken follow-up changes nothing here: the map's questions are
+made by its voice on the device, the answers are recognised like the first phrase and dropped, and the microphone is
+open only for each answer, never in between or while the map speaks. The microphone is asked for only when the microphone button is tapped
 (`Permissions-Policy: microphone=(self)` in `site/_headers`; no other site may use it).
 
 Text for the privacy pages (site/datenschutz.html, site/privacy.html):

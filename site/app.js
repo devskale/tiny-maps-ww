@@ -8121,12 +8121,17 @@ async function nameItem(e, nr) {
     for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.03, 0, 0.03]) { const k = adrCell(idx, [e.x + dx, e.y + dy]); if (k) keys.add(k); }
     // (a name the index made unique with its place, "Kirchengasse Neubau", is plain "Kirchengasse" in the register)
     const plain = [e.n, e.n.replace(/\s+\S+$/, ""), e.n.replace(/(\s+\S+){2}$/, "")];
+    // (the house nearest the street's point: two streets of one name in neighbouring places each find their own)
+    let best = null, bd = Infinity;
     for (const key of keys) {
       const cell = await adrLoad(key);
       const si = cell ? plain.map((s) => cell.streets.indexOf(s)).find((x) => x >= 0) ?? -1 : -1;
-      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]], place: cell.places[cell.p[i]] };
+      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) {
+        const dd = dist(e.x, e.y, cell.x[i], cell.y[i]);
+        if (dd < bd) { bd = dd; best = { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]], place: cell.places[cell.p[i]] }; }
+      }
     }
-    return null;
+    return best;
   }
   return { name: e.n, sub: [d, e.k === "stop" ? words[21] : words[22]].filter(Boolean).join(", "), pos: [e.x, e.y] };
 }

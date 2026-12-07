@@ -17,7 +17,12 @@ export const TALK = {
     // the kind of a place, with its article (and without, when another choice in the same question has no article)
     kinds: { ubahn: "die U-Bahn-Station", bahnhof: "der Bahnhof", tram: "die Straßenbahn-Haltestelle", bus: "die Bushaltestelle", stop: "die Haltestelle",
       platz: "der Platz", gasse: "die Gasse", strasse: "die Straße", weg: "der Weg", allee: "die Allee", ring: "der Ring", kai: "der Kai", markt: "der Markt",
-      brucke: "die Brücke", street: "die Straße", city: "die Stadt" },
+      brucke: "die Brücke", street: "die Straße", city: "die Stadt",
+      // a place by its category, where its own word is a plural on the map ("Sehenswürdigkeiten")
+      "cat:sehenswert": "die Sehenswürdigkeit", "cat:museum": "das Museum", "cat:kirche": "die Kirche", "cat:restaurant": "das Restaurant", "cat:kaffeehaus": "das Kaffeehaus",
+      "cat:hotel": "das Hotel", "cat:bar": "die Bar", "cat:theater": "das Theater", "cat:markt": "der Markt", "cat:wirtshaus": "das Wirtshaus", "cat:heuriger": "der Heurige",
+      "cat:spital": "das Spital", "cat:bahnhof": "der Bahnhof", "cat:fernbahnhof": "der Bahnhof", "cat:apotheke": "die Apotheke", "cat:supermarkt": "der Supermarkt", "cat:uni": "die Uni",
+      "cat:park": "der Park", "cat:aussicht": "der Aussichtspunkt", "cat:stadion": "das Stadion", "cat:bad": "das Bad", "cat:kino": "das Kino", "cat:bibliothek": "die Bibliothek" },
     modes: { fuss: "zu Fuß", oeffi: "mit den Öffis", auto: "mit dem Auto", rad: "mit dem Rad" },
     // shown
     listening: "Ich höre zu",
@@ -46,7 +51,11 @@ export const TALK = {
     nth: ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth", "twenty-first", "twenty-second", "twenty-third"],
     kinds: { ubahn: "the underground station", bahnhof: "the railway station", tram: "the tram stop", bus: "the bus stop", stop: "the stop",
       platz: "the square", gasse: "the street", strasse: "the street", weg: "the path", allee: "the avenue", ring: "the ring road", kai: "the embankment", markt: "the market",
-      brucke: "the bridge", street: "the street", city: "the city" },
+      brucke: "the bridge", street: "the street", city: "the city",
+      "cat:sehenswert": "the sight", "cat:museum": "the museum", "cat:kirche": "the church", "cat:restaurant": "the restaurant", "cat:kaffeehaus": "the café",
+      "cat:hotel": "the hotel", "cat:bar": "the bar", "cat:theater": "the theatre", "cat:markt": "the market", "cat:wirtshaus": "the inn", "cat:heuriger": "the wine tavern",
+      "cat:spital": "the hospital", "cat:bahnhof": "the station", "cat:fernbahnhof": "the station", "cat:apotheke": "the pharmacy", "cat:supermarkt": "the supermarket", "cat:uni": "the university",
+      "cat:park": "the park", "cat:aussicht": "the viewpoint", "cat:stadion": "the stadium", "cat:bad": "the pool", "cat:kino": "the cinema", "cat:bibliothek": "the library" },
     modes: { fuss: "on foot", oeffi: "by public transport", auto: "by car", rad: "by bike" },
     listening: "Listening",
     speaking: "The map is asking back. The microphone is off while it speaks.",

@@ -422,7 +422,7 @@ export function setup(o) {
 
     // ----- 1. was it heard right?
     const tr = D.tier({ conf, b: found.b });
-    let f = found;
+    let f = found, confirmed = false;
     const prior = { prior: found.b?.u?.hits || [], priorHyps: nbest };
     if (tr === "confirm") {
       const top = f.items[0];
@@ -430,7 +430,8 @@ export function setup(o) {
       const a = await ask(T.confirm.replace("{name}", top.name), { buttons: [["yes", T.yes], ["no", T.no]], hint: T.hintYes });
       const v = a.tap || D.yesNo(a.readings);
       if (v === "no") f = await again(T.retry, { ...prior, not: found.b.u.hits[0].e });
-      else if (v !== "yes") return finish(v === "cancel" ? "cancel" : "list", () => showList(found.items));
+      else if (v === "yes") confirmed = true;
+      else return finish(v === "cancel" ? "cancel" : "list", () => showList(found.items));
     } else if (tr === "again") {
       f = await again(T.again, prior);
     }
@@ -457,6 +458,9 @@ export function setup(o) {
       await new Promise((r) => setTimeout(r, 700));
       check();
       if (!nav) return finish("pick", () => o.pick(item));
+    } else if (confirmed && ch.n <= 1 && !nav && !f.items[0].plane && !f.items[0].day) {
+      // ("ja" to the one place asked about: there, as a tap on its row would)
+      return finish("pick", () => o.pick(f.items[0]));
     } else if (ch.n > 1 || !nav || f.items[0].plane || f.items[0].day || f.items[0].city) {
       // (several places and no question left, nothing to go to, an aircraft or a city: the list as before)
       return finish("list", () => showList(f.items, f.text));

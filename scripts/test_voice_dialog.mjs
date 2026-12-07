@@ -28,7 +28,8 @@ if (names) {
   eq("Stephansplatz (en): asked", D.choices(rows("Stephansplatz"), { lang: "en" }).say, "Stephansplatz: the underground station or the square?");
   eq("Schwedenplatz: station, tram, stop are one", D.choices(rows("Schwedenplatz"), { lang: "de" }).say, "Schwedenplatz: die U-Bahn-Station oder der Platz?");
   const ra = D.choices(rows("Rathaus"), { lang: "de" });
-  eq("Rathaus: three kinds, without articles", ra.say, "Rathaus: U-Bahn-Station, Sehenswürdigkeit oder Straße?");
+  eq("Rathaus: three kinds", ra.say, "Rathaus: die U-Bahn-Station, die Sehenswürdigkeit oder die Straße?");
+  eq("\"Die Sehenswürdigkeit\"", D.whichOf(["Die Sehenswürdigkeit.", "Die Sehenswürdigkeit"], ra.choices), { pick: 1 });
   const two = [{ name: "Kirchengasse 5", n: "Kirchengasse Neubau", k: "street", score: 0.95, pos: [16.3527, 48.1997], place: "1070 Wien" },
     { name: "Kirchengasse 5", n: "Kirchengasse Favoriten", k: "street", score: 0.9, pos: [16.4039, 48.1374], place: "1100 Wien" }];
   const ki = D.choices(two, { lang: "de", nr: "5" });

@@ -71,6 +71,8 @@ export function choices(items, { lang = "de", district = () => null, nr = null }
   // a stop and the station of the same name, a few hundred metres apart, are one place to go to
   const groups = [];
   for (const it of same) {
+    // (two names of one street that lead to the same house are one place)
+    if (it.k === "street" && groups.some((x) => x.item.k === "street" && metres(x.item.pos, it.pos) < 30)) continue;
     const t = it.k === "stop" ? 0.5 : TRANSIT[it.c];
     const g = t !== undefined && groups.find((x) => x.transit !== undefined && fold(x.item.n) === fold(it.n) && metres(x.item.pos, it.pos) < 400);
     if (g) { if (t > g.transit) { g.item = it; g.transit = t; } continue; }
@@ -92,17 +94,17 @@ export function choices(items, { lang = "de", district = () => null, nr = null }
     const words = [];
     const k = kinds[i], p = placeOf[i];
     let say = null, dim = null;
-    if (unique(kinds, i)) { dim = "kind"; say = k.startsWith("cat:") ? (g.item.label || "").split(",")[0].trim() : T.kinds[k]; }
+    if (unique(kinds, i)) { dim = "kind"; say = T.kinds[k] || (g.item.label || "").split(",")[0].trim(); }
     else if (unique(placeOf, i)) { dim = "place"; say = p.nr ? T.district.replace("{nth}", T.nth[p.nr - 1] || String(p.nr)) : T.in.replace("{place}", p.name); }
     if (!say) { dim = "row"; say = T.row.replace("{n}", T.numbers[i]); }
-    if (k.startsWith("cat:")) words.push(...[g.item.label || "", k.slice(4)].flatMap((w) => fold(w).split(" ").filter((x) => x.length > 2)));
+    if (k.startsWith("cat:")) words.push(...[g.item.label || "", k.slice(4), ...Object.values(TALK).map((x) => (x.kinds[k] || "").replace(/^(der|die|das|the) /i, ""))].flatMap((w) => fold(w).split(" ").filter((x) => x.length > 2)));
     else words.push(...(KIND_WORDS[k] || []));
     if (p?.nr) words.push(`${p.nr} bezirk`, `bezirk ${p.nr}`, `${p.nr}`, `district ${p.nr}`, `${p.nr} district`);
     if (p?.name) words.push(...fold(p.name).split(" ").filter((x) => x.length > 2), fold(p.name));
     return { item: g.item, say, words: [...new Set(words)], district: p?.nr || null, kind: k, dim };
   });
   // (articles only when every choice has one: "die U-Bahn-Station oder der Platz", else "U-Bahn-Station oder Museum")
-  if (out.some((o) => o.dim === "kind" && o.kind.startsWith("cat:"))) for (const o of out) if (o.dim === "kind") o.say = o.say.replace(/^(der|die|das|den|the) /i, "");
+  if (out.some((o) => o.dim === "kind" && !/^(der|die|das|the) /i.test(o.say))) for (const o of out) if (o.dim === "kind") o.say = o.say.replace(/^(der|die|das|den|the) /i, "");
   // "im siebten oder im zehnten Bezirk": the word Bezirk once, at the end
   if (out.every((o) => o.dim === "place" && o.district)) out.forEach((o, i) => { if (i < out.length - 1) o.say = T.districtShort.replace("{nth}", T.nth[o.district - 1]); });
   const head = top.n.split(" ").slice(0, root(top.n).words).join(" ") + (nr ? " " + nr : "");
