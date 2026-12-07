@@ -111,6 +111,9 @@ void main() {
   // (the glass, premultiplied over the map: clear, only the sky's reflection at grazing angles where the sky is behind
   // the pane, at most 4 per cent, by day (u_glass.a))
   if (v_m == 3) {
+    // (the gaps' check, scripts/cockpit-gaps.html, u_glass.a below 0: the glass adds its colour, so the open window
+    // turns white over the outside's magenta and anything outside seen through it gets the glass's full green)
+    if (u_glass.a < 0.0) { o = vec4(u_glass.rgb, 0.0); return; }
     float refl = 0.04 * u_glass.a * smoothstep(0.35, 1.0, fr * 4.0) * smoothstep(-0.05, 0.15, -V.z);
     o = vec4(min(u_skyCol, vec3(1.0)) * refl, refl); return;
   }
@@ -119,6 +122,8 @@ void main() {
     vec3 e = lin(texture(u_disp, v_t).rgb) * u_dispK * 1.3;
     o = vec4(tone(e + u_skyCol * (0.015 + 0.05 * fr) * occ), 1.0); return;
   }
+  // (the backing behind the deck's parts (7): never seen where they meet; orange in the gaps' check)
+  if (v_m == 7 && u_glass.a < 0.0) { o = vec4(1.0, 0.5, 0.0, 1.0); return; }
   vec3 base = v_m == 1 ? lin(texture(u_atlas, v_t).rgb) : v_c.rgb;
   if (v_m == 4) { o = vec4(tone(base * 3.0), 1.0); return; }
   // (the sky through the windows, the sun on what faces it, a little fill; at night the floods and the screens' glow)
@@ -650,7 +655,7 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       gl.uniform3fv(prog.u.u_amb, L.amb); gl.uniform3fv(prog.u.u_flood, L.flood); gl.uniform3fv(prog.u.u_spill, L.spill);
       gl.uniform3f(prog.u.u_hood, spec.glare.lip[0][1], spec.glare.lip[0][2] - spec.glare.h, spec.panel.half + 0.05);
       gl.uniform1f(prog.u.u_backlit, L.backlit); gl.uniform1f(prog.u.u_dispK, L.disp); gl.uniform1f(prog.u.u_expo, L.expo);
-      gl.uniform4f(prog.u.u_glass, 0, 0, 0, L.glass.refl);
+      if (globalThis.__ck3gaps) gl.uniform4f(prog.u.u_glass, 0, 1, 0, -1); else gl.uniform4f(prog.u.u_glass, 0, 0, 0, L.glass.refl);
       const nl = L.spill[2] > 0.06 ? Math.min(8, S.lights.length) : 0;
       gl.uniform1i(prog.u.u_nl, nl);
       if (nl) gl.uniform4fv(prog.u.u_lights, lightArr.subarray(0, nl * 4));
