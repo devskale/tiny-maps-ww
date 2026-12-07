@@ -18,8 +18,12 @@
 //   API_PER_MIN a minute, on top of worker.js's own limits per interface.
 // - Towards the services: one user agent that names tiny maps and its source (Nominatim's policy asks for it; it must
 //   not begin with "tiny": data.wien.gv.at refuses those), a spacing and a cap on parallel requests per service for
-//   everyone together (Nominatim at most one a second), and the same question asked at the same moment goes out once.
-//   worker.js's own spacing (slot()) holds here for every visitor at once, as this is one process.
+//   everyone together (SERVICES: Nominatim at most one a second), a pause for as long as a service asks with a 429
+//   (or a 503 with Retry-After), and the same question asked at the same moment goes out once. This is the one place
+//   where these caps hold for every visitor at once: the Cloudflare Worker hands its /api/ questions here too
+//   (worker.js viaRelay), and worker.js runs here with API_GATE=relay (its own spacing off, its pauses on). A request
+//   the cap turns away fails as "busy", which worker.js answers 429 {"error":"busy"}: the map waits, and does not try
+//   the Worker instead (docs/upstream-limits.md).
 // - Logs: the start, a service failing (its host and status only, never a query) and errors without their URLs.
 //   Nothing per request: no address, no search text, no coordinates.
 // - GET /health: counts only.
@@ -41,18 +45,25 @@ const num = (k, d) => (Number.isFinite(Number(env(k))) && env(k) !== "" ? Number
 export const USER_AGENT = "nenaj-maps-api/1.0 (+https://github.com/marselnenaj/tiny-maps; api.nenaj.at for maps.nenaj.at)";
 
 // What each service gets, for everyone together: at least `gap` ms between two requests, at most `conc` at once.
-// A request that would wait longer than `wait` ms is not sent (worker.js answers it as a failure of the service).
-// Nominatim: one a second at most (its policy). The FOSSGIS servers (routing, Valhalla) and Photon ask for fair use;
-// worker.js already spaces them (a second, a quarter second), this is the ceiling behind it.
+// A request that would wait longer than `wait` ms is not sent: busy (worker.js answers 429, the map waits). The waits
+// of the search stay under the map's 4 s for an answer (site/app.js apiFetch), so a full queue is a "busy", not a
+// timeout that sends the map to the Worker. Policies (links and quotes in docs/upstream-limits.md):
+// - Nominatim: "an absolute maximum of 1 request per second" for the whole application: 1.1 s apart, one at a time.
+// - FOSSGIS OSRM and Valhalla: "One request per second max": a second apart.
+// - Photon: fair use, "extensive usage will be throttled": two a second at most.
+// - Wiener Linien: no number published, but an "Abfragelimit" (messageCode 316, see worker.js): ten a second at most.
+// - nextbike GBFS and Stadt Wien's WFS: answers cached a minute and half an hour, so rare anyway: a second apart.
 export const SERVICES = {
-  "nominatim.openstreetmap.org": { gap: 1000, conc: 1, wait: 6000 },
-  "routing.openstreetmap.de": { gap: 900, conc: 2, wait: 8000 },
-  "valhalla1.openstreetmap.de": { gap: 900, conc: 2, wait: 8000 },
-  "photon.komoot.io": { gap: 200, conc: 4, wait: 5000 },
-  "www.wienerlinien.at": { gap: 0, conc: 8, wait: 8000 },
-  "gbfs.nextbike.net": { gap: 0, conc: 3, wait: 8000 },
-  "data.wien.gv.at": { gap: 0, conc: 2, wait: 8000 },
+  "nominatim.openstreetmap.org": { gap: 1100, conc: 1, wait: 3000 },
+  "routing.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
+  "valhalla1.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
+  "photon.komoot.io": { gap: 500, conc: 2, wait: 2500 },
+  "www.wienerlinien.at": { gap: 100, conc: 4, wait: 3000 },
+  "gbfs.nextbike.net": { gap: 1000, conc: 2, wait: 8000 },
+  "data.wien.gv.at": { gap: 1000, conc: 2, wait: 8000 },
 };
+// a request the cap turns away: worker.js tells it from a service that does not answer by .busy
+const busyError = (host) => Object.assign(new TypeError(`${host} busy`), { busy: true });
 const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "fahrzeug", "live", "live2"]);
 const DEFAULT_ORIGINS = "https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net";
 
@@ -152,13 +163,15 @@ export function memoryCache({ maxBytes = 128 << 20, maxEntries = 50000, dir = ""
 /* ---------- fetch towards the services: user agent, spacing, a cap on parallel requests, one request per question ---------- */
 export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), services = SERVICES, userAgent = USER_AGENT, override = {}, log = () => {}, clock = Date.now } = {}) {
   const state = new Map();   // host -> { next, running, queue: [] }
-  const counts = {};         // host -> { asked, shared, failed, refused, waiting }
+  const counts = {};         // host -> { asked, shared, failed, refused, waiting, paused }
   const flying = new Map();  // GET url -> promise of { status, statusText, headers, body }
-  const count = (host) => counts[host] || (counts[host] = { asked: 0, shared: 0, failed: 0, refused: 0, waiting: 0 });
+  const count = (host) => counts[host] || (counts[host] = { asked: 0, shared: 0, failed: 0, refused: 0, waiting: 0, paused: 0 });
+  const pausedUntil = new Map();   // host -> not before (ms): the service asked us to wait
   const lastFail = new Map();
   // a free place for a request to this host: waits for the spacing and the cap, or throws when it would wait too long
   function enter(host) {
     const rule = services[host];
+    if (pausedUntil.get(host) > clock()) { count(host).refused++; return Promise.reject(busyError(host)); }
     if (!rule) return Promise.resolve(() => {});
     const s = state.get(host) || (state.set(host, { next: 0, running: 0, queue: [] }), state.get(host));
     const c = count(host);
@@ -171,11 +184,11 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
   function pump(host, s, rule, c) {
     while (s.queue.length) {
       const job = s.queue[0], now = clock();
-      if (job.until < now) { s.queue.shift(); c.waiting--; c.refused++; job.reject(new TypeError(`${host} busy`)); continue; }
+      if (job.until < now) { s.queue.shift(); c.waiting--; c.refused++; job.reject(busyError(host)); continue; }
       if (s.running >= rule.conc) return;   // (a request ending calls pump again)
       if (s.next > now) {
         // the start of the queue waits for its turn; refused at once when its turn comes too late
-        if (s.next > job.until) { s.queue.shift(); c.waiting--; c.refused++; job.reject(new TypeError(`${host} busy`)); continue; }
+        if (s.next > job.until) { s.queue.shift(); c.waiting--; c.refused++; job.reject(busyError(host)); continue; }
         if (!s.timer) s.timer = setTimeout(() => { s.timer = 0; pump(host, s, rule, c); }, s.next - now);
         return;
       }
@@ -194,6 +207,13 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       const to = override[host] ? new URL(override[host].replace(/\/+$/, "") + url.pathname + url.search) : url;
       count(host).asked++;
       const res = await realFetch(to, { ...init, headers, redirect: "follow" });
+      // asked to wait (429, or 503 with a Retry-After): nothing more to this service for as long as it says, 10 s to
+      // 10 minutes, a minute when it does not say
+      if (res.status === 429 || (res.status === 503 && res.headers.has("Retry-After"))) {
+        const ra = Number(res.headers.get("Retry-After")), sec = Number.isFinite(ra) && ra > 0 ? Math.min(600, Math.max(10, ra)) : 60;
+        pausedUntil.set(host, Math.max(pausedUntil.get(host) || 0, clock() + sec * 1000));
+        count(host).paused++;
+      }
       if (res.status >= 500 || res.status === 429) {
         count(host).failed++;
         // (one line per host and status a minute at most: a failing service does not fill the journal)
@@ -202,6 +222,7 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       }
       return res;
     } catch (e) {
+      if (e?.busy) throw e;
       count(host).failed++;
       const k = host + "err";
       if (!(lastFail.get(k) > clock() - 60000)) { lastFail.set(k, clock()); log(`${host} failed: ${scrub(e?.name || "error")}`); }
@@ -256,6 +277,8 @@ export function createApiRelay(opts = {}) {
   if (globalThis.caches) Object.defineProperty(globalThis.caches, "default", { value: cache, configurable: true });
   else Object.defineProperty(globalThis, "caches", { value: { default: cache }, configurable: true });
   const ENV = {
+    // (worker.js: its own spacing off, the caps here hold for everyone; never hand a question on to a relay)
+    API_GATE: "relay",
     LIVE_EVERY: opts.liveEvery ?? env("LIVE_EVERY", "120"), LIVE_FRESH: opts.liveFresh ?? env("LIVE_FRESH", "25"),
     // (worker.js reaches its files only for the pages, never for /api/: there are none here)
     ASSETS: { fetch: () => new Response("not here", { status: 404 }) },
