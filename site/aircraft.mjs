@@ -805,7 +805,11 @@ function attitude(p, P, dt) {
   // page opened, missed answers, flown along anew): low on the way down drawn down at once, else up at once)
   const vr = p.base?.air ? p.base.vr ?? p.vz : p.vz, app = !!(p.rw?.target && p.rw.mode === "app");
   const hF = p.near?.m != null && p.base?.air ? Math.max(0, P.h + (p.gnd || 0) - p.near.m) : P.h;
-  const climbing = vr > 1.5 || p.vzS > 1.5, desc = app || p.descT > 3 || (!prev && vr < -1.5);
+  // (climbing: the readings say over 600 ft a minute for over 2 s, or the drawn height rises as fast for a while (an
+  // initial climb or a go-around is 1,500 ft a minute and more); on an approach a runway holds both: one reading's
+  // blip up in the flare (they come, up to 2.5 m/s, and stand for its 15 s when the next is late) does not raise it)
+  p.climbT = up && vr > 3 ? (p.climbT || 0) + dt : 0;
+  const climbing = app ? p.climbT > 2 && p.vzS > 3 : p.climbT > 2 || p.vzS > 3, desc = app || p.descT > 3 || (!prev && vr < -1.5);
   let want;
   if (sp.fixed) want = true;
   else if (!up) want = p.gndT > 2 || p.gearDown !== false;

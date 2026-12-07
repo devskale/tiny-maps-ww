@@ -2,9 +2,10 @@
 // browser: an A320 on the 3 degree path from 3,000 ft above the field to touchdown on VIE 29 (a reading every 2 s and
 // every 15 s), the same approach to a field the map has no runway for (500 m up, the readings' height over it), one
 // first seen already low on final (800 ft), a Cessna 172 (fixed gear), and a take-off from VIE 29 climbing at
-// 2,000 ft a minute. Checks: on the approach the gear is commanded down between 2,300 and 1,300 ft over the field, is
+// 2,000 ft a minute; and the approaches with one reading climbing at 400 ft a minute below 200 ft. Checks: on the approach the gear is commanded down between 2,300 and 1,300 ft over the field, is
 // fully down by 1,000 ft and stays down to the touchdown; first seen low on final it is down at once; after the
-// take-off it goes up with a positive climb between 30 and 200 ft and never comes down again in the climb.
+// take-off it goes up with a positive climb between 30 and 200 ft and never comes down again in the climb; the blip on
+// final leaves it down.
 //   deno run -A scripts/test_air_gear.mjs
 const A = await import(new URL("../site/aircraft.mjs", import.meta.url).href);
 const RUNWAYS = (await import(new URL("../site/runways.mjs", import.meta.url).href)).default;
@@ -26,16 +27,18 @@ const NOWHERE = runway([43.5, 33.0], [43.5, 33.05]);
 // an approach: s metres before the threshold at 70 m/s down the 3 degree path (15 m over the threshold), touchdown,
 // rolled out; readings every `every` s from h0 metres over the field. Returns the heights (over the field, drawn) where
 // the gear was commanded down, fully down, and whether it was up anywhere below 1,000 ft before the touchdown
-function approach({ rw, field, every, h0, type = "A320", cls = "A3", hex = "ge0001" }) {
+function approach({ rw, field, every, h0, type = "A320", cls = "A3", hex = "ge0001", blip = false }) {
   const p = A.newPlane(hex), v = 70, gam = Math.tan(3 * R);
   const s0 = (h0 - 15) / gam, tTd = s0 / v + 15 / (v * gam);
-  let cmdH = null, fullH = null, upLow = false, firstGear = null, td = false, gearAtTd = null;
+  let cmdH = null, fullH = null, upLow = false, firstGear = null, td = false, gearAtTd = null, blipped = false, raised = false;
   for (let i = 0; i <= 30 * (tTd + 45); i++) {
     const t = i / 30, ms = (i * 1000) / 30;
     if (i % (30 * every) === 0) {
       const s = s0 - v * t, air = s > -400, h = air ? Math.max(0, s * gam + 15) : 0, [lat, lon] = rw.at(-s);
       const row = [hex, "TST1", type, "OE-TST", lat, lon, air && h > 1 ? Math.round((h + field) / FT) : null, Math.round((air ? v : Math.max(10, v - 2 * (t - tTd))) / KT),
         Math.round(rw.trk * 10) / 10, air && h > 1 ? Math.round(((-v * gam) / FT) * 60) : 0, 0.3, cls, "", field, 0.3];
+      // (one reading up at 400 ft a minute, the first below 200 ft: a blip in the flare's barometric heights)
+      if (blip && air && h < 200 * FT && h > 1 && !blipped) { row[9] = 400; blipped = true; }
       A.ingest(p, row, t, t, ms, apts);
     }
     A.advance(p, t, ms, 1 / 30);
@@ -45,10 +48,11 @@ function approach({ rw, field, every, h0, type = "A320", cls = "A3", hex = "ge00
     if (!td && h < 0.5 && i > 30) { td = true; gearAtTd = p.gear; }
     if (td) continue;
     if (cmdH == null && p.gearDown) cmdH = h;
+    if (cmdH != null && p.gearDown === false) raised = true;
     if (fullH == null && p.gear >= 0.999) fullH = h;
     if (h < 1000 * FT && p.gear < 0.999) upLow = true;
   }
-  return { cmdH, fullH, upLow, firstGear, gearAtTd, model: p.model };
+  return { cmdH, fullH, upLow, firstGear, gearAtTd, raised, blipped, model: p.model };
 }
 
 for (const [name, rw, field] of [["VIE 29", VIE29, 183], ["a field without runway data", NOWHERE, 500]]) for (const every of [2, 15]) {
@@ -56,6 +60,11 @@ for (const [name, rw, field] of [["VIE 29", VIE29, 183], ["a field without runwa
   check(r.cmdH != null && r.cmdH <= 2300 * FT && r.cmdH >= 1300 * FT, `approach to ${name}, reading every ${every} s: commanded down`, `at ${ft(r.cmdH)}`);
   check(r.fullH != null && r.fullH >= 1000 * FT && !r.upLow && r.gearAtTd >= 0.999, `approach to ${name}, every ${every} s: down by 1,000 ft and at touchdown`,
     `fully down at ${ft(r.fullH)}, at touchdown ${r.gearAtTd?.toFixed(2)}`);
+}
+for (const [name, rw, field] of [["VIE 29", VIE29, 183], ["the field without runway data", NOWHERE, 500]]) for (const every of [2, 15]) {
+  const r = approach({ rw, field, every, h0: 3000 * FT, blip: true, hex: "ge0004" });
+  check(r.blipped && !r.raised && !r.upLow && r.gearAtTd >= 0.999, `one reading climbing 400 ft/min below 200 ft on final to ${name}, every ${every} s: stays down`,
+    r.raised ? "raised" : `stayed down, at touchdown ${r.gearAtTd?.toFixed(2)}`);
 }
 {
   const r = approach({ rw: VIE29, field: 183, every: 2, h0: 800 * FT });

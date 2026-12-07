@@ -205,6 +205,8 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     const dt = tPrev < 0 ? 0 : clamp(t - tPrev, 0, 0.5), tp = tPrev < 0 || t - tPrev > 0.5 || t < tPrev ? t : tPrev;
     tPrev = t; lastMs = nowMs;
     const { drawn, inst, view, sep, z } = ctx, steady = calm.matches;
+    // (the camera, flat map only: which beacon an aircraft shows, see below)
+    const cam = !view.t && camera(view.m);
     n = 0; nFlash = 0;
     if (TEST) states.clear();
     for (const d of drawn) {
@@ -234,8 +236,11 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
         }
         if (L.bcn > 0) {
           const v = pulse(t, tp, L.P, L.ph, L.P * 0.5, 0.07, 0.09, 0.13);
-          // (alternating top and bottom; far out (the planes layered, seen from above) every pulse on the top one)
-          if (sep || !a.belly) bt = v; else if (LAST.k & 1) bb = v; else bt = v;
+          // (alternating top and bottom, where both are seen (from the side); seen from well above only the top one is,
+          // from well below only the belly's: every pulse on that one, so the beacon seen still flashes once a cycle.
+          // Far out, the planes layered and seen from above, on the top one)
+          const el = sep || !a.belly || !cam ? 1 : elev(inst, d.ii);
+          if (el > 0.35) bt = v; else if (el < -0.35) bb = v; else if (LAST.k & 1) bb = v; else bt = v;
         }
       }
       // navigation: red left (y positive), green right, white aft
@@ -281,6 +286,11 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
 
   // the camera's place from the flat view's matrix (its middle moved into it): the point it sends to infinity
   const camV = new Float64Array(3);
+  // (the sine of the camera's height angle seen from an aircraft (its place in inst at i), flat map)
+  function elev(inst, i) {
+    const dx = camV[0] - inst[i], dy = camV[1] - inst[i + 1], dz = camV[2] - inst[i + 2];
+    return dz / (Math.hypot(dx, dy, dz) || 1);
+  }
   function camera(M) {
     const I = invert(M);
     if (!I || Math.abs(I[11]) < 1e-30) return false;
