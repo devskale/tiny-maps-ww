@@ -382,6 +382,7 @@ addEventListener("keydown", (e) => {
   const s = topOf((x) => x.opts.esc !== false);
   if (!s) return;
   if (s.kind === "top") e.stopImmediatePropagation();
+  e.sheetHandled = true;   // (for the page's own Esc handlers after this one: the key closed a sheet)
   s.dismiss("esc");
 });
 // a tap outside: on the scrim, the map, anything that is not the sheet, its button or a sheet above it

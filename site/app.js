@@ -1512,6 +1512,7 @@ function clearWaypoint() {
   $("tripDist").textContent = "";   // (or the last route's time and length waits for the next planner)
   $("tripOptions").hidden = true; $("tripAsk").hidden = true;
   transitSeq++;
+  tripBusy(false);
   clearTransit();
   $("tripLegs").hidden = true;
   wpMarker.remove();
@@ -1577,10 +1578,14 @@ async function osrmRoute(from, to, profile = "car") {
   return d.line?.length > 1 ? { line: d.line, metres: d.metres, seconds: d.seconds, walk: d.walk || [], profile } : null;
 }
 const fmtTime = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+// the planner asks again (another time, mode, start or goal, the half-minute refresh): what it shows stays where it
+// is, dimmed, and the sheet keeps its height until the answer is in; then the new content stands at once and the
+// sheet moves once (site/sheet.mjs loading). Never hidden first and shown again: that was the sheet closing and opening
+function tripBusy(on) { if (!on || (waypoint && !nav.on)) $("trip")._sheet?.loading(on); }
 async function updateRoute() {
   if (!waypoint || nav.on) return;
-  clearTransit();
-  $("tripLegs").hidden = true;
+  tripBusy(true);
+  clearTransit(true);
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
   $("tripCharge").hidden = WORLD || tripMode !== "auto";
@@ -1596,9 +1601,6 @@ async function updateRoute() {
     syncWhen();
   }
   if (tripMode === "oeffi") { transitRoute(); return; }
-  // leaving Öffis: its connection list and time choice go away
-  $("tripOptions").hidden = true;
-  tripList = [];
   const seq = ++carSeq, wp = waypoint;
   const label = wpEl.querySelector(".wp-label");
   await graphReady().catch(() => {});
@@ -1613,7 +1615,10 @@ async function updateRoute() {
     r = await osrmRoute(from, wp.pos, profile).catch(() => null);
   }
   if (seq !== carSeq || waypoint !== wp) return;
-  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); return; }
+  // (the answer is in: an Öffi list and its legs from before go now, in the frame the new route stands)
+  $("tripOptions").hidden = true; $("tripLegs").hidden = true;
+  tripList = [];
+  if (!r) { setRoute(null); label.textContent = tr("kein Weg"); $("tripDist").textContent = dayLimited() ? dayLimitShort() : tr("keine Route gefunden"); tripBusy(false); return; }
   setRoute(r);
   $("navGo").hidden = !!startPick || !player.pos;
   if (!$("navGo").hidden) gpsWarm(true);
@@ -1628,6 +1633,7 @@ async function updateRoute() {
       { padding: phone ? { top: 70, bottom: 240, left: 30, right: 60 } : { top: 90, bottom: 80, left: 280, right: 80 }, duration: reduceMotion ? 0 : 1000, maxZoom: 16 });
   }
   syncRadar();
+  tripBusy(false);
 }
 // a click on a blip sets the waypoint there; a click anywhere else sets it on that spot
 // the world: a click on a city tag flies down into that city, like a game map zooming in
@@ -1694,9 +1700,10 @@ function nearCity(pt) {
   }
   return best;
 }
+// (Esc closes the card, then the planner: the sheets' own key, site/sheet.mjs. Left here: a route without its planner)
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  if (!$("card").hidden) closeCard(); else if (waypoint || !$("trip").hidden) clearWaypoint();
+  if (e.key !== "Escape" || e.sheetHandled) return;
+  if (waypoint && $("trip").hidden && $("card").hidden) clearWaypoint();
 });
 // the x closes the planner in one tap, route and all (a field empties with its own clear button or the keyboard)
 $("tripClear").addEventListener("click", clearWaypoint);
@@ -6572,9 +6579,10 @@ function syncAccess() {
   $("access").hidden = !(tripMode === "fuss" || (tripMode === "oeffi" && !OWN_PLANNER));
   $("access").setAttribute("aria-pressed", String(access));
 }
-$("access").addEventListener("click", () => { access = !access; linkParam("bf", access ? "1" : null); syncAccess(); updateRoute(); });
+$("access").addEventListener("click", () => { tripBusy(true); access = !access; linkParam("bf", access ? "1" : null); syncAccess(); updateRoute(); });
 const accessQuery = (profile) => (access && profile === "foot" ? "&rollstuhl=1" : "");
 for (const b of modeBox.querySelectorAll("button")) b.addEventListener("click", () => {
+  if (waypoint) tripBusy(true);   // (before the row of buttons changes: the sheet moves once, with the answer)
   tripMode = b.dataset.mode;
   linkParam("mit", tripMode === "auto" ? null : tripMode);
   for (const x of modeBox.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
@@ -6588,9 +6596,10 @@ const OWN_PLANNER = CITY.transit && (CITY.slug !== "wien" || new URLSearchParams
 let tripList = [];
 async function transitRoute(later) {
   const seq = ++transitSeq;
-  if (!later) { tripList = []; $("tripOptions").hidden = true; }
+  tripBusy(true);
+  // (the list on screen and the chosen connection's legs stay, dimmed, until the new ones are in)
+  if (!later) tripList = []; else $("tripLegs").hidden = true;
   $("tripDist").textContent = tr("suche...");
-  $("tripLegs").hidden = true;
   setRoute(null);
   let found = [];
   try {
@@ -6616,9 +6625,10 @@ async function transitRoute(later) {
   // "now": the Wiener Linien planner also answers with trips that already began (the walk to the stop started earlier)
   if (whenMode === "now") found = found.filter((t) => !begun(t));
   tripList = later ? tripList.concat(found.filter((t) => !tripList.some((x) => tripKey(x) === tripKey(t)))) : found;
-  if (!tripList.length) { $("tripDist").textContent = dayLimited() && !OWN_PLANNER ? dayLimitShort() : tr("keine Öffi-Verbindung"); return; }
+  if (!tripList.length) { $("tripOptions").hidden = true; $("tripLegs").hidden = true; $("tripDist").textContent = dayLimited() && !OWN_PLANNER ? dayLimitShort() : tr("keine Öffi-Verbindung"); tripBusy(false); return; }
   renderOptions(later ? tripList.length - found.length : 0);
   if (!later) { drawTrip(tripList[0], true); if (OWN_PLANNER) realWalks(tripList[0], seq); }
+  tripBusy(false);
 }
 const tripKey = (t) => t.legs.map((l) => l.line + l.from.time).join("|");
 // an open list for "now" drops what can no longer be reached: once a trip has begun, ask again (not while the day's
@@ -6941,12 +6951,12 @@ if (window.visualViewport) {
 }
 /* ---------- phone sheets: site/sheet.mjs moves them (docs/sheets.md; Bogen "tiny vienna", page "Karten-System") ---------- */
 const cardSheet = makeSheet($("card"), {
-  states: ["full", "half", "peek"], close: () => closeCard(), head: ".card-head", foot: ".card-ride-row, #cardRoute", esc: false, back: false,
+  states: ["full", "half", "peek"], close: () => closeCard(), head: ".card-head", foot: ".card-ride-row, #cardRoute", rank: 1,
   get: () => ($("card").classList.contains("peek") ? "peek" : $("card").classList.contains("expanded") ? "full" : "half"),
   set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
 });
 makeSheet($("trip"), {
-  states: ["full", "half"], close: () => clearWaypoint(), scrollers: ".trip-legs", esc: false, back: false,
+  states: ["full", "half"], close: () => clearWaypoint(), scrollers: ".trip-legs",
   get: () => ($("trip").classList.contains("expanded") ? "full" : "half"),
   set: (st) => $("trip").classList.toggle("expanded", st === "full"),
 });
@@ -7003,13 +7013,13 @@ function dimForTrip(on) {
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
   if (map.getLayer("route-fuss")) map.setPaintProperty("route-fuss", "icon-opacity", on ? 0 : 1);
 }
-function clearTransit() {
+function clearTransit(keepLegs) {
   map.getSource("transit")?.setData(empty);
   map.getSource("transit-stops")?.setData(empty);
   for (const m of badges) m.remove();
   badges = [];
   dimForTrip(false);
-  $("tripLegs").hidden = true;
+  if (!keepLegs) $("tripLegs").hidden = true;   // (kept while the planner asks again: they stay, dimmed, until the answer)
 }
 
 /* ---------- own Öffi planner (RAPTOR) over the city's timetable from the Mobilitätsverbünde / Wiener Linien GTFS ---------- */
@@ -7190,6 +7200,8 @@ function useMyPosition() {
 }
 function askStart() {
   $("trip").hidden = false;
+  $("tripLegs").hidden = true;
+  tripBusy(false);
   $("tripAsk").hidden = false;
   $("tripDist").textContent = "";
   setRoute(null);
@@ -8478,6 +8490,7 @@ function syncWhen() {
   $("whenInput").hidden = whenMode === "now";
 }
 for (const b of $("tripWhen").querySelectorAll("[data-when]")) b.addEventListener("click", () => {
+  if (waypoint) tripBusy(true);   // (before the time field comes or goes: the sheet moves once, with the answer)
   whenMode = b.dataset.when;
   for (const x of $("tripWhen").querySelectorAll("[data-when]")) x.setAttribute("aria-pressed", String(x === b));
   if (whenMode !== "now" && !$("whenInput").value) {

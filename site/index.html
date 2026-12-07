@@ -228,7 +228,7 @@
     <button class="card-report" id="cardReport" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4h11l-2 4 2 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Stimmt etwas nicht?</button>
   </section>
 
-  <div class="trip" id="trip" hidden>
+  <div class="trip sheet" id="trip" hidden>
     <button id="tripClose" class="trip-close" type="button" aria-label="Routenplaner schließen" title="Routenplaner schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     <div class="ends">
       <div class="end"><span class="end-dot is-start" aria-hidden="true"></span>
@@ -249,7 +249,7 @@
         <button type="button" data-mode="auto" aria-pressed="true">Auto</button><button type="button" data-mode="rad" aria-pressed="false">Rad</button><button type="button" data-mode="fuss" aria-pressed="false">Zu Fuß</button><button type="button" data-mode="oeffi" aria-pressed="false">Öffis</button>
       </span>
       <button id="access" class="trip-access" type="button" aria-pressed="false" hidden aria-label="Barrierefrei" title="Barrierefrei: ohne Stufen, Aufzüge statt Treppen, Niederflur-Fahrzeuge"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="11" cy="3.2" r="1.7" fill="currentColor"/><path d="M10.5 6.5v5h4.2l2 4.5M10.5 9h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.4 9.4a4.6 4.6 0 1 0 6.3 5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>Barrierefrei</span></button>
-      <span class="trip-dist" id="tripDist"></span>
+      <span class="sheet-spin" aria-hidden="true"></span><span class="trip-dist" id="tripDist"></span>
     </div>
     <div class="trip-ask" id="tripAsk" hidden>
       <span>Woher?</span>
@@ -261,8 +261,8 @@
       </span>
       <input id="whenInput" type="datetime-local" aria-label="Datum und Uhrzeit" hidden>
     </div>
-    <div class="options" id="tripOptions" hidden></div>
-    <div class="trip-legs" id="tripLegs" hidden></div>
+    <div class="options" id="tripOptions" data-dims hidden></div>
+    <div class="trip-legs" id="tripLegs" data-dims hidden></div>
     <button class="go" id="navGo" type="button" hidden>Los</button>
   </div>
 
