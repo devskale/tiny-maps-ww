@@ -77,7 +77,7 @@ if (RTL) document.body.dir = "auto";
 { // the language, chosen in the settings: every language under its own name; the choice lives in the address
   const sel = document.getElementById("langSelect");
   for (const [code, name] of LANGS) sel.append(Object.assign(document.createElement("option"), { value: code, textContent: name, lang: code, selected: code === LANG }));
-  sel.addEventListener("change", () => { const u = new URL(location.href); u.searchParams.set("lang", sel.value); location.href = u.toString(); });
+  sel.addEventListener("change", () => { try { localStorage.setItem("tv-lang", sel.value); } catch {} const u = new URL(location.href); u.searchParams.set("lang", sel.value); location.href = u.toString(); });
   // the legal pages in English for every language but German
   if (LANG !== "de") {
     for (const l of document.querySelectorAll('a[href="/datenschutz"]')) l.href = "/privacy";
@@ -117,7 +117,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {

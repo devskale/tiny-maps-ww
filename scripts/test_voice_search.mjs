@@ -43,9 +43,14 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
 
 // 1. a fresh visit with the service worker: the question, the download, the cache
 const page = await ctx.newPage(); watch(page, "main");
-await page.goto(`${base}/wien`, { waitUntil: "load" }); await ready(page);
+// (a view in Wien in the address: a page left at the overview of Austria hands over to the Austria page, which has no
+// names of the city to match)
+const WIEN = "#map=14/48.2085/16.3725";
+await page.goto(`${base}/wien${WIEN}`, { waitUntil: "load" }); await ready(page);
 for (let i = 0; i < 60 && !(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated")); i++) await page.waitForTimeout(500);
-await page.reload({ waitUntil: "load" }); await ready(page);
+await page.goto(`${base}/wien${WIEN}`, { waitUntil: "load" }); await page.reload({ waitUntil: "load" }); await ready(page);
+const onWien = (pg) => pg.evaluate(() => document.documentElement.dataset.city === "wien" && location.pathname === "/wien");
+if (!(await onWien(page))) errs.push("main page left Wien: " + page.url());
 step("service worker controls the page: " + (await page.evaluate(() => !!navigator.serviceWorker.controller)));
 await page.click("#findBtn");
 await page.waitForSelector("#findMic:not([hidden])", { timeout: 10000 });
@@ -97,7 +102,8 @@ for (const c of cases) {
   let pg = pages[key];
   if (!pg) {
     pg = await ctx.newPage(); watch(pg, key);
-    await pg.goto(`${base}/wien?lang=${c.lang || "de"}${c.rate ? "&rate=device" : ""}`, { waitUntil: "load" }); await ready(pg);
+    await pg.goto(`${base}/wien?lang=${c.lang || "de"}${c.rate ? "&rate=device" : ""}${WIEN}`, { waitUntil: "load" }); await ready(pg);
+    if (!(await onWien(pg))) errs.push(`${key} page left Wien: ` + pg.url());
     pages[key] = pg;
   }
   const r = await speak(pg, c);

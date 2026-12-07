@@ -15,7 +15,11 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
    when the voice has never been used, ONNX Runtime's WebAssembly (15 MB, shared with the voice). On mobile data (where
    the browser says so) the sheet says that it counts against the data plan. The download shows its progress; then the
    model is kept by the service worker (`sw.js`, cache `asr-<version>`) and works without a network.
-3. A tap listens. An energy gate over 20 ms frames finds the speech: it starts after 80 ms above three times the room's
+3. A tap listens, at the device's own sample rate (44.1 or 48 kHz), made 16 kHz on the page: each output sample the
+   mean of the input samples it covers. (Until 2026-12-07 the page asked the browser for a 16 kHz context and left the
+   conversion of the microphone to it, which browsers do not do alike: the likely cause of whole sentences nobody said
+   on iPhones, not reproduced here without Safari; Firefox refuses such a context. 25 German clips at 44.1 and 48 kHz
+   through the page's own conversion give the same places as at 16 kHz.) An energy gate over 20 ms frames finds the speech: it starts after 80 ms above three times the room's
    floor and ends 0.8 s after the last loud frame (7 s without speech: "nothing heard"; 15 s at most). A second tap ends
    it at once; closing the search cancels it. The room's floor is the quietest frame of the last 1.5 s, so the gate
    follows a street that grows louder. A level meter shows that the phone hears you.
@@ -24,7 +28,10 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
 5. The four readings are matched against the names of the city on the device (`site/match.mjs`, below); the best
    reading that names something known wins. The list under the search field shows "Heard: ..." and up to five rows to
    tap. The map never jumps by itself. Without a match the words go to the normal search, as if typed (and from there,
-   as typed text does, to the server's address search when the map does not know them).
+   as typed text does, to the server's address search when the map does not know them). Words that name nothing and
+   read like a sentence (four words or more in Latin letters, no number, no word of a street, not beginning with a
+   kind of place such as "Restaurant") are not put into the field: "Nicht verstanden. Tippe aufs Mikrofon und sag den
+   Ort noch einmal." (`sentence()` in `site/voice-search.mjs`).
 6. Silence and street noise give "nothing heard" and no text: the gate does not open, or the model's first reading is
    one of the phrases speech models write when nobody spoke (Moonshine makes "Herr Präsident, liebe Kolleginnen und
    Kollegen" of street noise, others "Vielen Dank." or "Thank you."), or the model barely believes its reading (below
