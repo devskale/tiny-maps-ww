@@ -66,7 +66,8 @@ export function inkOn(hex) {
 /* ---------- the models: their types, shapes and liveries are in site/aircraft-shapes.mjs (loaded with this file's
    version: the .mjs files are cached for a year). SPEC per model id its numbers (kind, cls, L, S, sw, lof, fixed ...),
    modelOf an ICAO type code's model ---------- */
-const SHAPES = await import(new URL("./aircraft-shapes.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+// (and their exterior lights, site/aircraft-lights.mjs, fetched alongside)
+const [SHAPES, LIGHTS] = await Promise.all(["./aircraft-shapes.mjs", "./aircraft-lights.mjs"].map((f) => import(new URL(f + new URL(import.meta.url).search, import.meta.url).href)));
 export const { SPEC, modelOf, freighterOf } = SHAPES;
 // the models of site/aircraft-shapes.mjs, and on top: each model's shadow, its outline from above as flat triangles
 // (from its `plans`; the normal's z the strength there), and the strip a route is drawn with (material 10)
@@ -1330,6 +1331,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         };
         if (p.hex === xrayHex && mi < SHADOW) { xrayMi = mi; xrayI = at[mi]; }
         let i = at[mi]++ * ST;
+        d.ii = i;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
         inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = al;
@@ -1436,11 +1438,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         drawMesh(ROUTE, starts[ROUTE], counts[ROUTE]);
         gl.depthMask(true);
         gl.bindVertexArray(null);
+        // their exterior lights over them (site/aircraft-lights.mjs): one draw
+        lights.frame(gl, { drawn, inst, view: V, sep, z, origin, cssW: W0, cssH: H0 });
       }
       prog = full;
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
       // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
-      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
+      // (lights flashing: at least 15 a second, a beacon's pulse in more than two steps)
+      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : lights?.blinking() ? Math.max(fastest, 15) : fastest);
     },
   };
   /* ---------- the aircraft in focus far out: a page element over the map (see MARK_Z) ----------
@@ -1533,7 +1538,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.first * 4, count);
   }
   const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_x", 2, 14], ["i_ll", 3, 16], ["i_lv", 1, 19], ["i_ms", 4, 20]];
-  let planeVb = null, planeIb = null, palTex = null;
+  let planeVb = null, planeIb = null, palTex = null, lights = null;
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
   function dropGl(del) {
@@ -1543,11 +1548,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (vao) gl.deleteVertexArray(vao);
       for (const t of [atlasTex, palTex]) if (t) gl.deleteTexture(t);
     }
+    lights?.drop(del);
     prog = progFar = progTag = vao = instBuf = tagBuf = tagIdx = planeVb = planeIb = atlasTex = palTex = null;
     tagCap = 0; atlasDirty = true;
   }
   function setup() {
     geo ||= geometry();
+    lights ||= LIGHTS.createAircraftLights(geo, SPEC, { TEST });
     stats.verts = geo.v.length / geo.stride;
     counts ||= new Int32Array(geo.meshes.length); starts ||= new Int32Array(geo.meshes.length);
     // (the two programs share the attributes' places, so one vertex array serves both)
@@ -1917,17 +1924,7 @@ ${SURF_GLSL}
 // globe: along east, north and up at i_ll on the unit sphere; while the globe turns into the flat map (u_globe between
 // 0 and 1) blended with the same point on the flat map (Mercator units are the sphere's over 2 pi cos(latitude); i_ll.z
 // the height of i_pos), as MapLibre blends its tiles
-vec4 place(vec3 L) {
-  if (u_globe <= 0.0) return u_matrix * vec4(i_pos.x + L.x, i_pos.y - L.y, i_pos.z + L.z, 1.0);
-  float co = cos(i_ll.x), so = sin(i_ll.x), cl = cos(i_ll.y), sl = sin(i_ll.y);
-  vec3 E = vec3(co, 0.0, -so), N = vec3(-sl * so, cl, -sl * co), U = vec3(so * cl, sl, co * cl);
-  vec4 g = u_matrix * vec4(i_pos + E * L.x + N * L.y + U * L.z, 1.0);
-  if (u_globe >= 0.999) return g;
-  float k = 1.0 / (6.2831853 * cl);
-  vec2 m = vec2(i_ll.x / 6.2831853 + 0.5, 0.5 - log(tan(0.78539816 + i_ll.y * 0.5)) / 6.2831853) - u_morg;
-  vec4 f = u_flat * vec4(m.x + L.x * k, m.y - L.y * k, (i_ll.z + L.z) * k, 1.0);
-  return mix(f, g, u_globe);
-}
+${LIGHTS.PLACE_GLSL}
 void main() {
   vec3 p = a_p, n = a_n;
   v_m = a_m; v_uv = a_p.xy; v_bl = 0.0; v_z = 0.0;
