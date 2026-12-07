@@ -2525,7 +2525,7 @@ async function openCard(f) {
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
   $("cardKind").hidden = !f.properties.name;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardAir"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardAir"]) $(id).hidden = true;
   clearInterval(depTimer); clearInterval(airTimer);
   card.hidden = false;
   placeCard();
@@ -2547,7 +2547,7 @@ async function openCard(f) {
   if (!det || cardPlace !== me) return;
   // (a stop's bus lines apart, at 8: their names alone do not say bus, "62" is a tram in Wien and a bus in Graz)
   // (a taxi rank's operator and number of places at 9 and 10)
-  const [hours, addr, web, phone, cuisine, , lines, diva, buses, operator, places] = det;
+  const [hours, addr, web, phone, cuisine, wheel, lines, diva, buses, operator, places] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
@@ -2562,6 +2562,9 @@ async function openCard(f) {
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
+  // OpenStreetMap's wheelchair tag, in words: yes (or designated), limited, no; nothing where it is not recorded
+  const wheelText = { yes: "Mit dem Rollstuhl zugänglich", designated: "Mit dem Rollstuhl zugänglich", limited: "Mit dem Rollstuhl teilweise zugänglich", no: "Mit dem Rollstuhl nicht zugänglich" }[wheel];
+  if (wheelText) { $("cardAccess").hidden = false; $("cardAccess").textContent = tr(wheelText); }
   if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
@@ -3476,7 +3479,7 @@ function showAircraft(hex) {
     if (s0?.operator) $("cardKind").append(el("small", "air-infer", tr("betrieben von {airline}", { airline: s0.operator })));
   };
   kindLine(a.t);
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const box = $("cardAir"), trip = el("div", "air-trip"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
   // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
@@ -3917,7 +3920,7 @@ async function showDay(hex, o = {}) {
   if (a?.colour || o.colour) { card.classList.add("is-livery"); card.style.setProperty("--livery", a?.colour || o.colour); card.style.setProperty("--livery-ink", air?.ink?.(a?.colour || o.colour) || "#FFFFFF"); }
   $("cardName").textContent = o.name || a?.r || a?.label || hex.toUpperCase();
   $("cardKind").textContent = tr("Tagesverlauf"); $("cardKind").hidden = false;
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
   $("cardAir").replaceChildren(el("p", "day-sum is-wait", tr("Tagesverlauf")));
   $("cardAir").hidden = false;
   card.hidden = false; placeCard(); document.body.classList.add("card-open");
@@ -4275,7 +4278,7 @@ function showVehicle(v) {
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
   // (a train of the ÖBB timetable: its number and type, and that it is drawn by the timetable, not live)
   const veh = vehOf(v.key), train = v.train;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   adLine(v.ad);
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
@@ -6638,6 +6641,8 @@ let chosen = 0;
 function renderOptions(select = 0) {
   const box = $("tripOptions");
   chosen = select;
+  // (the legs live under the chosen connection: back in their own place before the list is made anew)
+  if ($("tripLegs").parentNode === box) box.after($("tripLegs"));
   box.replaceChildren(...tripList.map((t, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "opt"; b.setAttribute("aria-pressed", String(i === chosen));
@@ -6677,6 +6682,9 @@ function drawTrip(t, first = false) {
     return el;
   }));
   legs.hidden = false;
+  // one column: the chosen connection's legs open right under it in the list, not as a second panel below the list
+  const opts = $("tripOptions"), at = opts.hidden ? null : opts.querySelectorAll(".opt")[chosen];
+  if (at) { if (at.nextSibling !== legs) at.after(legs); } else if (legs.parentNode === opts) opts.after(legs);
   noteTripDisruptions(t, legs);
   const features = t.legs.filter((l) => l.path.length > 1).map((l) => ({ type: "Feature", geometry: { type: "LineString", coordinates: l.path },
     properties: { walk: l.walk, colour: l.walk ? "#FFFFFF" : (l.colour || lineColour(l.line)) } }));
@@ -8297,7 +8305,10 @@ function showSuggest(field, items, note) {
   suggestFor = field; suggestItems = items; suggestSel = -1;
   ul.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "option");
+    // (a listbox owns its options directly: the list item between them is layout only; the id is what the field
+    // names as its active row while the arrow keys move through the list)
+    li.setAttribute("role", "presentation");
+    b.type = "button"; b.setAttribute("role", "option"); b.id = `sug-${field}-${i}`; b.setAttribute("aria-selected", "false");
     if (it.cat || it.icon) { const im = document.createElement("img"); im.src = it.icon || svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
     b.append(Object.assign(document.createElement("span"), { className: "s-name", textContent: it.name }), Object.assign(document.createElement("span"), { className: "s-sub", textContent: it.sub || "" }));
     b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -8312,10 +8323,24 @@ function showSuggest(field, items, note) {
     }
     return li;
   }));
-  if (note) ul.append(Object.assign(document.createElement("li"), { className: "s-note", textContent: note }));
+  if (note) { const li = Object.assign(document.createElement("li"), { className: "s-note", textContent: note }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", "true"); li.setAttribute("aria-selected", "false"); ul.append(li); }
   ul.hidden = !items.length && !note;
+  // (named like its field, by the words, not by reference: a reference to a field reads out what is typed in it)
+  if (field !== "find") ul.setAttribute("aria-label", $(field === "start" ? "startInput" : "goalInput").getAttribute("aria-label"));
+  suggestAria();
+  // said to a screen reader once the typing pauses: how many rows there are, or the note alone ("Nichts gefunden.")
+  clearTimeout(showSuggest.say);
+  showSuggest.say = setTimeout(() => { $(field === "find" ? "findStatus" : "suggestStatus").textContent = ul.hidden ? "" : [items.length ? tr("Treffer: {n}", { n: items.length }) : "", note || ""].filter(Boolean).join(". "); }, 600);
 }
-function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; }
+function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; suggestAria(); }
+// the three fields tell assistive technology whether their list is open and which row the arrow keys are on
+function suggestAria() {
+  for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
+    const ul = $(field === "find" ? "findList" : "suggest"), open = suggestFor === field && !ul.hidden, on = open && suggestSel >= 0 ? ul.querySelectorAll('button[role="option"]')[suggestSel] : null;
+    $(id).setAttribute("aria-expanded", String(open));
+    if (on) $(id).setAttribute("aria-activedescendant", on.id); else $(id).removeAttribute("aria-activedescendant");
+  }
+}
 function choose(i) {
   const it = suggestItems[i]; if (!it) return;
   hideSuggest();
@@ -8411,14 +8436,15 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
     if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
   });
   // leaving a field closes its own list only, not the one the other field just opened
-  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) listOf(field).hidden = true; }, 150));
+  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) { listOf(field).hidden = true; suggestAria(); } }, 150));
   el.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = suggestItems.length; if (!n) return;
       listOf(field).hidden = false;
       suggestSel = (suggestSel + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-      [...listOf(field).querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      [...listOf(field).querySelectorAll('button[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      suggestAria();
     } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !listOf(field).hidden) {
       e.preventDefault();
       choose(suggestSel >= 0 ? suggestSel : 0);
@@ -8443,7 +8469,16 @@ function openFind() {
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
   if (asrModel()) voiceSearch().catch(() => {});
 }
-function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
+// a result picked in the search: the focus goes to the card that opens for it (it was on the field, which is gone)
+function focusCardSoon() {
+  const t0 = performance.now();
+  const tick = () => {
+    if (!$("card").hidden) { if (document.activeElement === document.body) $("card").focus({ preventScroll: true }); }
+    else if (performance.now() - t0 < 4000) setTimeout(tick, 150);
+  };
+  setTimeout(tick, 150);
+}
+function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); suggestAria(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
 
@@ -8654,6 +8689,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
+  focusCardSoon();
   // an aircraft the readings no longer hold (parked, out of view): its day, from its trace
   if (it.day && !it.plane) { showDay(it.day, { name: it.dayName, pos: it.pos, seen: it.seen }); return; }
   // an aircraft: the map flies to it and its card opens once the aircraft layer has it, as a shared link does
@@ -8680,7 +8716,7 @@ function showAddress(it) {
   $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
   $("cardName").textContent = it.name;
   $("cardKind").hidden = !it.sub; $("cardKind").textContent = (it.sub || "").replace(/^[\d.,]+\s*k?m,\s*/, "");
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps"]) $(id).hidden = true;
   $("cardRoute").hidden = false;
   card.hidden = false;
   placeCard();
@@ -9859,7 +9895,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
 {
   const panel = $("settings"), btn = $("settingsBtn");
-  const open = (on) => { panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on); };
+  // (opening moves the focus into the panel, closing gives it back to the button unless it has already gone elsewhere)
+  const open = (on) => {
+    const back = !on && !panel.hidden && (panel.contains(document.activeElement) || document.activeElement === document.body);
+    panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on);
+    if (on) panel.focus({ preventScroll: true }); else if (back) btn.focus({ preventScroll: true });
+  };
   btn.addEventListener("click", () => open(panel.hidden));
   $("settingsClose").addEventListener("click", () => open(false));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
