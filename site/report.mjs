@@ -42,12 +42,9 @@ export function setup(ctx) {
   C = ctx;
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css }));
   addEventListener("resize", place);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && sheet && !sheet.root.hidden) { e.stopImmediatePropagation(); close(); C.opener?.()?.focus(); } }, true);
-  document.addEventListener("pointerdown", (e) => {
-    if (!sheet || sheet.root.hidden || e.target.closest(".report") || C.opener?.()?.contains(e.target)) return;
-    // (on a phone the dimmed map around the sheet closes it; on a computer a click elsewhere does too)
-    close();
-  }, true);
+  // (the keyboard coming and going: the room above it is the sheet's)
+  new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  visualViewport?.addEventListener("resize", place);
 }
 
 /* ---------- what this device has sent: [time, [place keys], note id] for the last day ---------- */
@@ -98,19 +95,19 @@ const newNoteUrl = (place) => `${OSM_WEB}/note/new#map=19/${place.pos[1].toFixed
 /* ---------- the sheet ---------- */
 function build() {
   const t = C.tr;
-  const root = el("section", "report");
+  const root = el("section", "report sheet");
   root.hidden = true;
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "false");
   root.id = "report";
-  const head = el("header", "report-head");
+  const head = el("header", "report-head sheet-head");
   const titles = el("div", "report-titles");
   const title = el("h2", null, t("Stimmt etwas nicht?"));
   title.id = "reportTitle";
   const sub = el("p", "report-sub"); sub.dir = "auto";
   titles.append(title, sub);
   const x = el("button", "report-close");
-  x.type = "button"; x.innerHTML = CLOSE; x.setAttribute("aria-label", t("Schließen")); x.title = t("Schließen");
+  x.type = "button"; x.innerHTML = CLOSE; x.setAttribute("aria-label", t("Schließen")); x.title = t("Schließen"); x.dataset.sheetX = "";
   x.addEventListener("click", () => { close(); C.opener?.()?.focus(); });
   head.append(titles, x);
   root.setAttribute("aria-labelledby", "reportTitle");
@@ -150,7 +147,7 @@ function build() {
   const send = el("button", "report-send", t("Notiz senden"));
   send.type = "button";
   send.addEventListener("click", submit);
-  form.append(reasons, words, hint, msg, send);
+  form.append(reasons, words, hint, msg);
 
   // after sending: the note as it now stands on openstreetmap.org
   const done = el("div", "report-done"); done.hidden = true;
@@ -171,8 +168,15 @@ function build() {
   cancel.addEventListener("click", () => { close(); C.opener?.()?.focus(); });
   foot.append(edit, cancel);
 
-  root.append(head, form, done, foot);
+  // head, body, foot (docs/sheets.md): only the body scrolls, the send button and the links stay under it
+  const scroller = el("div", "report-body sheet-body");
+  scroller.append(form, done);
+  const acts = el("div", "report-acts sheet-foot");
+  acts.append(send, foot);
+  root.append(head, scroller, acts);
   document.body.append(root);
+  // one of the page's sheets: it lies on top of the card, with Esc, the back step, a tap outside and a swipe down
+  C.makeSheet?.(root, { kind: "top", outside: true, head: ".report-head", opener: () => C.opener?.(), close: () => close() });
   return { root, title, sub, btns, area, count, hint, msg, send, form, done, cap, body, view, edit, cancel };
 }
 
@@ -194,6 +198,7 @@ function render() {
   }
   s.count.textContent = `${[...(cur.text || "")].length} / ${MAX_TEXT}`;
   s.form.hidden = !!cur.done;
+  s.send.hidden = !!cur.done;
   s.done.hidden = !cur.done;
   s.cancel.hidden = !!cur.done;
   s.title.textContent = t(cur.done ? "Danke, Notiz gesendet" : "Stimmt etwas nicht?");
@@ -299,8 +304,8 @@ function place() {
   const r = sheet.root;
   r.style.left = r.style.top = "";
   // (with a larger text size the sheet has a CSS zoom: its size is measured on screen, its own lengths count in zoom)
-  const z = parseFloat(getComputedStyle(r).zoom) || 1;
-  r.style.maxHeight = Math.floor((innerHeight - (innerWidth <= 640 ? 60 : 24)) / z) + "px";
+  const z = parseFloat(getComputedStyle(r).zoom) || 1, kb = innerWidth <= 640 ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--kb")) || 0 : 0;
+  r.style.maxHeight = Math.floor((innerHeight - kb - (innerWidth <= 640 ? (kb ? 12 : 60) : 24)) / z) + "px";
   if (innerWidth <= 640) return;
   const box = r.getBoundingClientRect();
   const card = C.card?.(), w = box.width, h = box.height, gap = 10;

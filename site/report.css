@@ -1,6 +1,6 @@
 /* "Stimmt etwas nicht?" (site/report.mjs; Bogen "tiny vienna", page "Fehler melden"): beside the card on a computer,
    a sheet from below on a phone, as the share menu */
-.report { position: fixed; z-index: 9; width: 340px; max-height: calc(100% - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); color: var(--fg); font-family: var(--font-ui); overflow-wrap: normal; hyphens: manual; }
+.report { position: fixed; z-index: 9; width: 340px; max-height: calc(100% - 24px); overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); color: var(--fg); font-family: var(--font-ui); overflow-wrap: normal; hyphens: manual; }
 .report[hidden] { display: none; }
 .report-head { display: flex; align-items: flex-start; gap: 12px; }
 .report-titles { flex: 1; min-width: 0; }
@@ -8,6 +8,10 @@
 .report.is-done h2 { color: #7CE6A2; }
 .report-sub { margin: 4px 0 0; font: 600 15px/1.25 var(--font-ui); color: var(--dim); }
 .report-close { display: none; }
+/* head, body, foot (the sheet system, sheet.css): only the body scrolls; the send button and the links stay under it.
+   (the body's side room: a focus ring at its edge is not cut off) */
+.report-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin: -2px; padding: 2px; }
+.report-acts { flex: none; display: flex; flex-direction: column; gap: 12px; }
 .report-form, .report-done { display: flex; flex-direction: column; gap: 12px; }
 .report-form[hidden], .report-done[hidden] { display: none; }
 .report-reasons { display: flex; flex-direction: column; gap: 4px; }
@@ -29,6 +33,7 @@
 .report-msg a, .report-edit { color: #9FD4FF; text-decoration: none; }
 .report-send { padding: 12px; border: 0; background: var(--route); color: #fff; font: 700 17px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .report-send.is-off { background: rgb(255 255 255 / .08); color: var(--dim); cursor: default; }
+.report-send[hidden] { display: none; }
 .report-done-text { margin: 0; font: 500 16px/1.35 var(--font-ui); }
 .report-note { margin: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgb(255 255 255 / .08); }
 .report-note figcaption { font: 600 14px/1.2 var(--font-ui); color: var(--dim); }
@@ -46,7 +51,9 @@
   .report-view:hover { background: rgb(255 255 255 / .08); }
 }
 @media (max-width: 640px) {
-  .report { left: 0; right: 0; bottom: 0; width: auto; max-height: calc(100% - 60px - env(safe-area-inset-top, 0px)); padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 0 0 100vmax rgb(10 18 30 / .35); }
+  .report { left: 0; right: 0; bottom: 0; width: auto; max-height: calc(100% - 60px - env(safe-area-inset-top, 0px)); padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+  /* (with the keyboard up: no room kept for the home bar under it) */
+  body.kb-up .report { padding-bottom: 8px; }
   .report::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .report h2 { font-size: 22px; padding-top: 8px; }
   .report-close { display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; background: none; color: var(--dim); }

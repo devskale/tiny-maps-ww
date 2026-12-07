@@ -2661,7 +2661,7 @@ $("cardRoute").addEventListener("click", () => { if (cardPlace) setWaypoint(card
 /* ---------- "Stimmt etwas nicht?": an anonymous note to OpenStreetMap about the place (site/report.mjs) ---------- */
 function report() {
   return import(`./report.mjs?v=${V}`).then((m) => {
-    m.setup({ tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
+    m.setup({ makeSheet, tr, locale: LOCALE, lang: LANG, css: `/report.css?v=${V}`, card: () => $("card"), opener: () => $("cardReport"),
       host: /(^|\.)nenaj\.at$/.test(location.hostname) ? location.hostname : "maps.nenaj.at" });
     reportMod = m;
     return m;
