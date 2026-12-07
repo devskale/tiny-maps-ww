@@ -328,13 +328,16 @@ See "Quick wins" at the end of this page for what was changed and the numbers be
   Entrance steps, Eurokey and lift states are not in the data either; a row says what the `wheelchair` tag says.
 - **Where it looks.** Around your position when the map's middle is within 400 m of it, else around the middle; 1.5
   km for all kinds (three of each), 3 km for one kind (up to 25), further in a far view (up to 25 km). Outside
-  Austria there is no place list: it says so and asks to move the map.
-- **Quiet updates.** 1.5 s after a move ends, never while following, riding, flying along or navigating. The rows
-  stay as they are while one has the focus. One polite status line (not the list itself) says what is nearest, at
+  Austria there is no place list: it says so ("Die Liste kennt bisher nur Orte in Österreich.").
+- **Quiet updates.** 1.5 s after a move ends, never while following, riding, flying along or navigating. When the rows
+  are made anew the focus stays on the same place's row (or the panel). One polite status line (not the list itself) says what is nearest, at
   most every 10 s and only when that changed. Departures: only the two nearest stations, through the page's own
-  memory of answers (45 s) and its day's limit. Chargers: E-Control's status with their source beside it, asked
+  memory of answers (45 s) and its day's limit, asked again once a minute for three minutes and then dropped, as a
+  station's card does. Chargers: E-Control's status with their source beside it, asked
   again three times when the relay had not read the station yet.
 - **Line badges** whose colour is too light for white letters (U3's orange, 2.8 to 1) get dark letters in the list.
+- **Under the card and the planner.** On a computer the panel lies under a card and the route planner; on a phone
+  it steps aside while either is open and comes back when they close.
 - **Focus.** A row opens the card and the focus goes to it; Esc closes the card and the focus is on the row again;
   Esc again closes the list and the focus is on its button. On a phone the buttons the half sheet would cover are
   hidden while it is open (axe's target-size).
@@ -344,7 +347,10 @@ list open, no violation on either (after two fixes: the U3 badge's contrast and 
 sheet); Playwright's ARIA snapshot (a region "In der Nähe", a group "Arten" of toggle buttons, one list per kind,
 each row a button named "Stephansplatz, U-Bahn, 170 m nördlich, U1, U3, rollstuhlgerecht, U1 Leopoldau in 1 min,
 ..."); the keyboard path (Tab: the skip link first; I opens; Tab to a row, Enter, Esc, Esc); one status change after
-a pan; English and Arabic; widths 320 to 1600 without overflow; the world page, Austria's page and Graz. Not tested:
+a pan; English and Arabic; widths 320 to 1600 without overflow; the world page, Austria's page and Graz; the finger
+on a phone (half to full, back, a flick closes it); the planner and a card over it at 390, 768, 1100 and 1360;
+"around you" with a position near the middle; chargers against the made-up E-Control of `scripts/fake_econtrol.mjs`
+only; a far view (zoom 11.5): picking a kind takes 13 ms. Not tested:
 VoiceOver and TalkBack on a device.
 
 ## Designs
