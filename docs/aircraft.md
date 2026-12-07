@@ -162,6 +162,8 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
 - **Earlier flights today** (`/trace`): adsb.lol's `/1/trace/full/{hex}` (readsb's trace format) through the relay,
   once per card, kept ten minutes, at most `AIR_TRACE_PER_DAY` (400) a day, and never when adsb.lol says fewer than
   100 of the address's 500 are left: the fallback keeps those (`AIR_FALLBACK_PER_DAY` now 100 by default, was 400).
+  All requests to adsb.lol in a day together (fallback, traces, searches) stay within `AIR_LOL_PER_DAY` (450): the
+  three budgets alone add up to 650.
   Each stretch in the air is a flight (split on the trace's new-leg flag or a gap of 20 minutes while low); its
   airports the world airport nearest its last point on the ground before (first after), or its first (last) point
   when low. Checked on one real trace (an A350-1000 in cruise: the stretch before has no airport, so it is left out)
@@ -186,7 +188,7 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
 - **Avinor** (NLOD 2.0): `https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=OSL` per airport, only
   while someone looks at its board, every three minutes at most, kept: planned and new times, cancelled, departed,
   arrived, matched to what the relay saw by callsign (IATA flight number to ICAO by the airlines file). For OSL and
-  Norway's other airports in the world list; each board says "Flight data from Avinor." with a link to avinor.no.
+  Norway's other airports in the world list; each board says "Flydata fra Avinor", the words Avinor's terms ask for, with a link to avinor.no.
 - **METARs** (NOAA Aviation Weather Center, public domain): the airports' QNH for the cockpit's altimeter below the
   transition, when the aircraft sends no pressure of its own (readsb's `nav_qnh`). Not per visitor and not per flight:
   a ride along (`/flight` with `path=2`) marks its start, its destination and the airport its altimeter goes by as

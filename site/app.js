@@ -1554,8 +1554,10 @@ function rounded(line) {
   return pts;
 }
 let routeLine = null;   // the route on screen, for the chargers on the way
+let routeFacts = null;  // its length and time, for a shared link's preview
 function setRoute(r) {
   routeLine = r?.line || null;
+  routeFacts = r ? { metres: r.metres || 0, seconds: r.seconds || 0 } : null;
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
@@ -2041,11 +2043,37 @@ function appTake(it, how) {
    vehicle   #map=...&linie=U6&nach=Siebenhirten&bei=lon,lat&fahrt=7140213
    ride      the same and &mitfahren (&fahrersicht)
    bei is the stop the vehicle was heading for, so a link opened tomorrow still finds the next U6 towards
-   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint. The cities' pages are files
-   without the Worker, so their link preview is the city's own; on "/" (Austria, the world), which the Worker
-   serves anyway, ?at= puts the name into the preview as well. ---------- */
+   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint.
+   The link preview (docs/link-previews.md): what it needs goes into the query as well, where a server sees it (the hash
+   never reaches one): the kind, the name, the point, for a route its line simplified to 32 points, but only from a
+   start someone chose, never from your own position. The cities' pages are files without the Worker, so their links
+   go through /s/<page>, which sends a visitor straight on to the page and its hash; "/" stays "/". ---------- */
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
+// a line for a preview: at most 32 points (Douglas-Peucker, the tolerance grown until it fits), as an encoded polyline
+function previewLine(line) {
+  if (!line || line.length < 2) return "";
+  const kx = Math.cos(line[0][1] * Math.PI / 180);
+  let keep, tol = 0.00002;
+  for (let round = 0; round < 40; round++, tol *= 1.6) {
+    keep = new Uint8Array(line.length); keep[0] = keep[line.length - 1] = 1;
+    const todo = [[0, line.length - 1]];
+    while (todo.length) {
+      const [a, b] = todo.pop(), [ax, ay] = line[a], [bx, by] = line[b], dx = (bx - ax) * kx, dy = by - ay, l = dx * dx + dy * dy;
+      let best = -1, at = 0;
+      for (let i = a + 1; i < b; i++) {
+        const px = (line[i][0] - ax) * kx, py = line[i][1] - ay, t = l ? Math.max(0, Math.min(1, (px * dx + py * dy) / l)) : 0, d = Math.hypot(px - t * dx, py - t * dy);
+        if (d > best) { best = d; at = i; }
+      }
+      if (best > tol) { keep[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    if (keep.reduce((n, k) => n + k, 0) <= 32) break;
+  }
+  let out = "", pa = 0, po = 0;
+  const one = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { out += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  line.forEach(([lon, lat], i) => { if (!keep[i]) return; const a = Math.round(lat * 1e5), o = Math.round(lon * 1e5); one(a - pa); one(o - po); pa = a; po = o; });
+  return out.length <= 400 ? out : "";
+}
 function shareKind() {
   if (flying) return "flight";
   if (nav.on && waypoint) return "nav";
@@ -2066,7 +2094,7 @@ function shareLink(kind) {
   // ?source: the person who opens it gets their own language)
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
-  const now = hashParams(), p = new URLSearchParams();
+  const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
   if (now.get("map")) p.set("map", now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
@@ -2077,6 +2105,8 @@ function shareLink(kind) {
     // (a card can stay open while the map moves on: the link then looks at the place)
     if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
+    pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
+    if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
   } else if (kind === "route") {
     p.set("ziel", `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`);
     const goal = waypoint.name || $("goalInput").value.trim();
@@ -2085,6 +2115,14 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
+    // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
+    if (startPick) {
+      pv.set("fp", p.get("start")); if (startPick.name) pv.set("f", startPick.name.slice(0, 60));
+      if (routeLine && tripMode !== "oeffi") { const r = previewLine(routeLine); if (r) pv.set("r", r); }
+      if (routeFacts?.metres > 0) pv.set("km", String(Math.round(routeFacts.metres / 100) / 10));
+      if (routeFacts?.seconds > 0) pv.set("min", String(Math.max(1, Math.round(routeFacts.seconds / 60))));
+    }
   } else if (kind === "nav") {
     // a running navigation: the goal, the way and step-free, opened on another device it starts from that device's
     // own position. Never this one's: the map looks at the goal, not at where the camera follows you
@@ -2097,6 +2135,7 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     p.set("navi", "");
     title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "nav"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
   } else if (kind === "flight") {
     // flying along: the aircraft's hex and where it is, the view (chase or cockpit); opened elsewhere it flies along too
     const a = air?.get(flying.hex);
@@ -2107,6 +2146,13 @@ function shareLink(kind) {
     const to = flying.info?.route?.to;
     title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
     at = flying.label;
+    const from = flying.info?.route?.from, ll = (x) => (Number.isFinite(x?.lat) && Number.isFinite(x?.lon) ? `${r5(x.lon)},${r5(x.lat)}` : "");
+    if (a) {
+      pv.set("s", "flight"); pv.set("l", String(flying.label || "").slice(0, 12)); pv.set("p", `${r5(a.lon)},${r5(a.lat)}`);
+      if (Number.isFinite(a.trk)) pv.set("h", String(Math.round(a.trk) % 360));
+      if (from && ll(from)) { pv.set("fp", ll(from)); pv.set("f", placeName(from.city || from.name || from.icao || "").slice(0, 60)); }
+      if (to && ll(to)) { pv.set("dp", ll(to)); pv.set("d", placeName(to.city || to.name || to.icao || "").slice(0, 60)); }
+    }
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehOf(key)?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -2120,14 +2166,24 @@ function shareLink(kind) {
       title = text = tr("Mitfahren: {line} Richtung {to}, ab {stop}", { line: v.line, to: v.towards, stop: stop.name });
     } else title = text = what;
     at = what;
+    pv.set("s", kind === "ride" ? "ride" : "veh"); pv.set("l", String(v.line).slice(0, 12)); pv.set("d", String(v.towards || "").slice(0, 60));
+    pv.set("n", String(stop.name || "").slice(0, 60)); pv.set("p", `${r5(stop.pos[0])},${r5(stop.pos[1])}`);
   } else {
     // the view: as the address has it, with the route if one is shown
     // (a start from an earlier route stays in the address: in a link only with a goal)
     for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
+    const c = map.getCenter();
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
   }
-  if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  // (empty values out; the language the link was shared in, for the preview's words)
+  for (const [k, v] of [...pv]) if (!v) pv.delete(k);
+  if (pv.has("s") && pv.has("p")) {
+    pv.set("hl", LANG);
+    if (own !== "/" && /^\/[a-z0-9-]+$/.test(own)) u.pathname = "/s" + own;
+    for (const [k, v] of pv) u.searchParams.set(k, v);
+  } else if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
   u.hash = hashString(p);
   return { url: u.href, title, text };
 }
@@ -2525,7 +2581,7 @@ async function openCard(f) {
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
   $("cardKind").hidden = !f.properties.name;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardAir"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardAir"]) $(id).hidden = true;
   clearInterval(depTimer); clearInterval(airTimer);
   card.hidden = false;
   placeCard();
@@ -2547,7 +2603,7 @@ async function openCard(f) {
   if (!det || cardPlace !== me) return;
   // (a stop's bus lines apart, at 8: their names alone do not say bus, "62" is a tram in Wien and a bus in Graz)
   // (a taxi rank's operator and number of places at 9 and 10)
-  const [hours, addr, web, phone, cuisine, , lines, diva, buses, operator, places] = det;
+  const [hours, addr, web, phone, cuisine, wheel, lines, diva, buses, operator, places] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
@@ -2562,6 +2618,9 @@ async function openCard(f) {
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
+  // OpenStreetMap's wheelchair tag, in words: yes (or designated), limited, no; nothing where it is not recorded
+  const wheelText = { yes: "Mit dem Rollstuhl zugänglich", designated: "Mit dem Rollstuhl zugänglich", limited: "Mit dem Rollstuhl teilweise zugänglich", no: "Mit dem Rollstuhl nicht zugänglich" }[wheel];
+  if (wheelText) { $("cardAccess").hidden = false; $("cardAccess").textContent = tr(wheelText); }
   if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
@@ -3222,7 +3281,8 @@ async function capitalVehicles(slug) {
     now: () => cityClock(F.tz), nowMs,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
-    feed: rt.feedFor(F, T, idx, `?v=${V}`),
+    // (a city whose whole feed the train relay reads for every map together: read there, see site/rt.mjs)
+    feed: rt.feedFor(F.rt?.relay && RAIL_RT ? { ...F, rt: { ...F.rt, relayUrl: RAIL_RT + F.rt.relay } } : F, T, idx, `?v=${V}`),
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
     // (its fleet in its own colours and models: vehicles.mjs, LIVERY)
     city: slug,
@@ -3475,7 +3535,7 @@ function showAircraft(hex) {
     if (s0?.operator) $("cardKind").append(el("small", "air-infer", tr("betrieben von {airline}", { airline: s0.operator })));
   };
   kindLine(a.t);
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const box = $("cardAir"), trip = el("div", "air-trip"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
   // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
@@ -3916,7 +3976,7 @@ async function showDay(hex, o = {}) {
   if (a?.colour || o.colour) { card.classList.add("is-livery"); card.style.setProperty("--livery", a?.colour || o.colour); card.style.setProperty("--livery-ink", air?.ink?.(a?.colour || o.colour) || "#FFFFFF"); }
   $("cardName").textContent = o.name || a?.r || a?.label || hex.toUpperCase();
   $("cardKind").textContent = tr("Tagesverlauf"); $("cardKind").hidden = false;
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
   $("cardAir").replaceChildren(el("p", "day-sum is-wait", tr("Tagesverlauf")));
   $("cardAir").hidden = false;
   card.hidden = false; placeCard(); document.body.classList.add("card-open");
@@ -3991,7 +4051,8 @@ async function showAirBoard(place) {
         kids.push(grid);
       }
       const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
-      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
+      // (Avinor's terms: every page with its data says "Flydata fra Avinor", in those words, linked to avinor.no)
+      p.append(Object.assign(el("a", "", "Flydata fra Avinor"), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
       kids.push(p, airCredit(air?.sources()));
       box.replaceChildren(...kids);
       box.hidden = false;
@@ -4273,7 +4334,7 @@ function showVehicle(v) {
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
   // (a train of the ÖBB timetable: its number and type, and that it is drawn by the timetable, not live)
   const veh = vehOf(v.key), train = v.train;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   adLine(v.ad);
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
@@ -6636,6 +6697,8 @@ let chosen = 0;
 function renderOptions(select = 0) {
   const box = $("tripOptions");
   chosen = select;
+  // (the legs live under the chosen connection: back in their own place before the list is made anew)
+  if ($("tripLegs").parentNode === box) box.after($("tripLegs"));
   box.replaceChildren(...tripList.map((t, i) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "opt"; b.setAttribute("aria-pressed", String(i === chosen));
@@ -6675,6 +6738,9 @@ function drawTrip(t, first = false) {
     return el;
   }));
   legs.hidden = false;
+  // one column: the chosen connection's legs open right under it in the list, not as a second panel below the list
+  const opts = $("tripOptions"), at = opts.hidden ? null : opts.querySelectorAll(".opt")[chosen];
+  if (at) { if (at.nextSibling !== legs) at.after(legs); } else if (legs.parentNode === opts) opts.after(legs);
   noteTripDisruptions(t, legs);
   const features = t.legs.filter((l) => l.path.length > 1).map((l) => ({ type: "Feature", geometry: { type: "LineString", coordinates: l.path },
     properties: { walk: l.walk, colour: l.walk ? "#FFFFFF" : (l.colour || lineColour(l.line)) } }));
@@ -8295,7 +8361,10 @@ function showSuggest(field, items, note) {
   suggestFor = field; suggestItems = items; suggestSel = -1;
   ul.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "option");
+    // (a listbox owns its options directly: the list item between them is layout only; the id is what the field
+    // names as its active row while the arrow keys move through the list)
+    li.setAttribute("role", "presentation");
+    b.type = "button"; b.setAttribute("role", "option"); b.id = `sug-${field}-${i}`; b.setAttribute("aria-selected", "false");
     if (it.cat || it.icon) { const im = document.createElement("img"); im.src = it.icon || svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
     b.append(Object.assign(document.createElement("span"), { className: "s-name", textContent: it.name }), Object.assign(document.createElement("span"), { className: "s-sub", textContent: it.sub || "" }));
     b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -8310,10 +8379,24 @@ function showSuggest(field, items, note) {
     }
     return li;
   }));
-  if (note) ul.append(Object.assign(document.createElement("li"), { className: "s-note", textContent: note }));
+  if (note) { const li = Object.assign(document.createElement("li"), { className: "s-note", textContent: note }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", "true"); li.setAttribute("aria-selected", "false"); ul.append(li); }
   ul.hidden = !items.length && !note;
+  // (named like its field, by the words, not by reference: a reference to a field reads out what is typed in it)
+  if (field !== "find") ul.setAttribute("aria-label", $(field === "start" ? "startInput" : "goalInput").getAttribute("aria-label"));
+  suggestAria();
+  // said to a screen reader once the typing pauses: how many rows there are, or the note alone ("Nichts gefunden.")
+  clearTimeout(showSuggest.say);
+  showSuggest.say = setTimeout(() => { $(field === "find" ? "findStatus" : "suggestStatus").textContent = ul.hidden ? "" : [items.length ? tr("Treffer: {n}", { n: items.length }) : "", note || ""].filter(Boolean).join(". "); }, 600);
 }
-function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; }
+function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; suggestAria(); }
+// the three fields tell assistive technology whether their list is open and which row the arrow keys are on
+function suggestAria() {
+  for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
+    const ul = $(field === "find" ? "findList" : "suggest"), open = suggestFor === field && !ul.hidden, on = open && suggestSel >= 0 ? ul.querySelectorAll('button[role="option"]')[suggestSel] : null;
+    $(id).setAttribute("aria-expanded", String(open));
+    if (on) $(id).setAttribute("aria-activedescendant", on.id); else $(id).removeAttribute("aria-activedescendant");
+  }
+}
 function choose(i) {
   const it = suggestItems[i]; if (!it) return;
   hideSuggest();
@@ -8409,14 +8492,15 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
     if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
   });
   // leaving a field closes its own list only, not the one the other field just opened
-  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) listOf(field).hidden = true; }, 150));
+  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) { listOf(field).hidden = true; suggestAria(); } }, 150));
   el.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = suggestItems.length; if (!n) return;
       listOf(field).hidden = false;
       suggestSel = (suggestSel + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-      [...listOf(field).querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      [...listOf(field).querySelectorAll('button[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      suggestAria();
     } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !listOf(field).hidden) {
       e.preventDefault();
       choose(suggestSel >= 0 ? suggestSel : 0);
@@ -8441,7 +8525,16 @@ function openFind() {
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
   if (asrModel()) voiceSearch().catch(() => {});
 }
-function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
+// a result picked in the search: the focus goes to the card that opens for it (it was on the field, which is gone)
+function focusCardSoon() {
+  const t0 = performance.now();
+  const tick = () => {
+    if (!$("card").hidden) { if (document.activeElement === document.body) $("card").focus({ preventScroll: true }); }
+    else if (performance.now() - t0 < 4000) setTimeout(tick, 150);
+  };
+  setTimeout(tick, 150);
+}
+function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); suggestAria(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
 
@@ -8657,6 +8750,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
+  focusCardSoon();
   // an aircraft the readings no longer hold (parked, out of view): its day, from its trace
   if (it.day && !it.plane) { showDay(it.day, { name: it.dayName, pos: it.pos, seen: it.seen }); return; }
   // an aircraft: the map flies to it and its card opens once the aircraft layer has it, as a shared link does
@@ -8683,7 +8777,7 @@ function showAddress(it) {
   $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
   $("cardName").textContent = it.name;
   $("cardKind").hidden = !it.sub; $("cardKind").textContent = (it.sub || "").replace(/^[\d.,]+\s*k?m,\s*/, "");
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps"]) $(id).hidden = true;
   $("cardRoute").hidden = false;
   card.hidden = false;
   placeCard();
@@ -9862,7 +9956,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
 {
   const panel = $("settings"), btn = $("settingsBtn");
-  const open = (on) => { panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on); };
+  // (opening moves the focus into the panel, closing gives it back to the button unless it has already gone elsewhere)
+  const open = (on) => {
+    const back = !on && !panel.hidden && (panel.contains(document.activeElement) || document.activeElement === document.body);
+    panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on);
+    if (on) panel.focus({ preventScroll: true }); else if (back) btn.focus({ preventScroll: true });
+  };
   btn.addEventListener("click", () => open(panel.hidden));
   $("settingsClose").addEventListener("click", () => open(false));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
