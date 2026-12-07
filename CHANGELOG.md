@@ -138,6 +138,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
   your own server for routes and search instead (see its README)
+- The wanted level is counted in Würstel now: five Wiener Würstel with mustard instead of stars, and the newest one
+  wobbles when the police step it up
 
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
