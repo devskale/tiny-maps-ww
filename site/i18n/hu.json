@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "minden házszám, kapcsolat nélkül is",
   "jeder Gebäudeteil mit echter Höhe": "minden épületrész a valódi magasságában",
   "Straßen und Fassaden im Detail": "Részletes utcák és homlokzatok",
-  "Startet in {n} s": "{n} mp múlva indul"
+  "Startet in {n} s": "{n} mp múlva indul",
+  "Siri und Kurzbefehle": "Siri és Parancsok",
+  "Als Navigations-App": "Navigációs appként",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "A navigáció és az utazás tovább beszél, zsebben lévő iPhone-nal is. A zene egy pillanatra halkabb lesz."
  },
  "cats": {
   "sehenswert": "Látnivalók",

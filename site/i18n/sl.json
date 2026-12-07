@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "vsaka hišna številka, tudi brez povezave",
   "jeder Gebäudeteil mit echter Höhe": "vsak del stavbe v resnični višini",
   "Straßen und Fassaden im Detail": "Podrobne ulice in fasade",
-  "Startet in {n} s": "Začne se čez {n} s"
+  "Startet in {n} s": "Začne se čez {n} s",
+  "Siri und Kurzbefehle": "Siri in Bližnjice",
+  "Als Navigations-App": "Kot aplikacija za navigacijo",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija in vožnja govorita naprej, tudi z iPhonom v žepu. Glasba se za trenutek utiša."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

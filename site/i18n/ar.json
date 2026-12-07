@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "كل رقم بيت، حتى دون اتصال",
   "jeder Gebäudeteil mit echter Höhe": "كل جزء من المبنى بارتفاعه الحقيقي",
   "Straßen und Fassaden im Detail": "شوارع وواجهات مفصّلة",
-  "Startet in {n} s": "يبدأ خلال {n} ث"
+  "Startet in {n} s": "يبدأ خلال {n} ث",
+  "Siri und Kurzbefehle": "Siri والاختصارات",
+  "Als Navigations-App": "كتطبيق الملاحة",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "تستمر الملاحة والمرافقة في الإعلان، حتى والـ iPhone في جيبك. تنخفض الموسيقى لحظة."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

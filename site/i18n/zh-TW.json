@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "每個門牌號碼，沒有網路也可用",
   "jeder Gebäudeteil mit echter Höhe": "每個建築部分都以真實高度顯示",
   "Straßen und Fassaden im Detail": "詳細的街道與建築立面",
-  "Startet in {n} s": "{n} 秒後開始"
+  "Startet in {n} s": "{n} 秒後開始",
+  "Siri und Kurzbefehle": "Siri 與捷徑",
+  "Als Navigations-App": "作為導航 App",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "即使 iPhone 放在口袋裡，導航和隨車播報也會繼續。音樂會短暫調低。"
  },
  "cats": {
   "sehenswert": "景點",

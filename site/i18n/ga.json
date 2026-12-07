@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "gach uimhir tí, gan cheangal fiú",
   "jeder Gebäudeteil mit echter Höhe": "gach cuid d'fhoirgneamh ag a fhíorairde",
   "Straßen und Fassaden im Detail": "Sráideanna agus aghaidheanna mionsonraithe",
-  "Startet in {n} s": "Tosaíonn i gceann {n} s"
+  "Startet in {n} s": "Tosaíonn i gceann {n} s",
+  "Siri und Kurzbefehle": "Siri agus Aicearraí",
+  "Als Navigations-App": "Mar aip loingseoireachta",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Leanann an loingseoireacht agus an turas ag caint, fiú leis an iPhone i do phóca. Íslítear an ceol ar feadh nóiméid."
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

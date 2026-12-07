@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "bawat numero ng bahay, kahit offline",
   "jeder Gebäudeteil mit echter Höhe": "bawat bahagi ng gusali sa tunay nitong taas",
   "Straßen und Fassaden im Detail": "Detalyadong kalye at harapan ng gusali",
-  "Startet in {n} s": "Magsisimula sa {n} s"
+  "Startet in {n} s": "Magsisimula sa {n} s",
+  "Siri und Kurzbefehle": "Siri at Mga Shortcut",
+  "Als Navigations-App": "Bilang navigation app",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Patuloy na nagsasalita ang navigation at pagsakay, kahit nasa bulsa ang iPhone. Saglit na humihina ang musika."
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

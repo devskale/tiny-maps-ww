@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "모든 번지, 연결 없이도",
   "jeder Gebäudeteil mit echter Höhe": "건물의 각 부분을 실제 높이로",
   "Straßen und Fassaden im Detail": "도로와 건물 외관 상세 표시",
-  "Startet in {n} s": "{n}초 후 시작"
+  "Startet in {n} s": "{n}초 후 시작",
+  "Siri und Kurzbefehle": "Siri 및 단축어",
+  "Als Navigations-App": "내비게이션 앱으로",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone이 주머니에 있어도 내비게이션과 동승 안내가 계속 말합니다. 그동안 음악이 잠시 작아집니다."
  },
  "cats": {
   "sehenswert": "명소",

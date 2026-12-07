@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "każdy numer domu, także offline",
   "jeder Gebäudeteil mit echter Höhe": "każda część budynku w prawdziwej wysokości",
   "Straßen und Fassaden im Detail": "Szczegółowe ulice i elewacje",
-  "Startet in {n} s": "Start za {n} s"
+  "Startet in {n} s": "Start za {n} s",
+  "Siri und Kurzbefehle": "Siri i Skróty",
+  "Als Navigations-App": "Jako aplikacja do nawigacji",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Nawigacja i jazda dalej mówią, także z iPhone'em w kieszeni. Muzyka na chwilę cichnie."
  },
  "cats": {
   "sehenswert": "Atrakcje",

@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "jokainen talonumero, myös ilman yhteyttä",
   "jeder Gebäudeteil mit echter Höhe": "jokainen rakennuksen osa todellisessa korkeudessaan",
   "Straßen und Fassaden im Detail": "Yksityiskohtaiset kadut ja julkisivut",
-  "Startet in {n} s": "Alkaa {n} s kuluttua"
+  "Startet in {n} s": "Alkaa {n} s kuluttua",
+  "Siri und Kurzbefehle": "Siri ja Pikakomennot",
+  "Als Navigations-App": "Navigointiappina",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigointi ja kyydissä olo puhuvat edelleen, myös iPhone taskussa. Musiikki hiljenee hetkeksi."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

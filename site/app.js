@@ -1874,6 +1874,14 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
     }
   });
 }
+// the iOS app's own sheets from the settings (group "iPhone", Bogen page "iOS App"): Siri's sentences, and tiny maps
+// as the default navigation app where iOS offers it (the EU: the app marks the page, data-eu)
+if (PHONE_APP && window.webkit?.messageHandlers?.tinymaps) {
+  $("grpPhone").hidden = false;
+  $("rowNavApp").hidden = document.documentElement.dataset.eu !== "1";
+  $("rowSiri").addEventListener("click", () => window.__tinymaps?.post({ op: "app.sheet", which: "siri" }));
+  $("rowNavApp").addEventListener("click", () => window.__tinymaps?.post({ op: "app.sheet", which: "navigation" }));
+}
 /* ---------- a destination by its words, from the app (Siri, other apps through the default navigation app; docs/apps.md):
    #suche=<words>, with &navi a navigation, with &los it starts by itself after three seconds (the app opens the page
    for it, nobody tapped). One clear match is taken at once: a saved place of that name (home and work by their own

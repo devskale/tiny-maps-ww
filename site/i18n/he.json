@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "כל מספר בית, גם בלי חיבור",
   "jeder Gebäudeteil mit echter Höhe": "כל חלק בבניין בגובהו האמיתי",
   "Straßen und Fassaden im Detail": "רחובות וחזיתות מפורטים",
-  "Startet in {n} s": "מתחיל בעוד {n} ש׳"
+  "Startet in {n} s": "מתחיל בעוד {n} ש׳",
+  "Siri und Kurzbefehle": "Siri וקיצורים",
+  "Als Navigations-App": "כאפליקציית ניווט",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "הניווט והנסיעה ממשיכים לדבר, גם כשה-iPhone בכיס. המוזיקה מונמכת לרגע."
  },
  "cats": {
   "sehenswert": "אתרים",

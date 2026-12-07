@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "кожен номер будинку, навіть без мережі",
   "jeder Gebäudeteil mit echter Höhe": "кожна частина будівлі у справжній висоті",
   "Straßen und Fassaden im Detail": "Детальні вулиці та фасади",
-  "Startet in {n} s": "Старт через {n} с"
+  "Startet in {n} s": "Старт через {n} с",
+  "Siri und Kurzbefehle": "Siri і Швидкі команди",
+  "Als Navigations-App": "Як програма навігації",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Навігація і поїздка далі говорять, навіть коли iPhone у кишені. Музика на мить тихшає."
  },
  "cats": {
   "sehenswert": "Пам’ятки",

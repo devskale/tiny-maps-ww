@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "her kapı numarası, bağlantı olmadan da",
   "jeder Gebäudeteil mit echter Höhe": "binanın her parçası gerçek yüksekliğinde",
   "Straßen und Fassaden im Detail": "Ayrıntılı sokaklar ve cepheler",
-  "Startet in {n} s": "{n} sn içinde başlıyor"
+  "Startet in {n} s": "{n} sn içinde başlıyor",
+  "Siri und Kurzbefehle": "Siri ve Kestirmeler",
+  "Als Navigations-App": "Navigasyon uygulaması olarak",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigasyon ve yolculuk, iPhone cebinizdeyken de konuşmaya devam eder. Müzik bir an kısılır."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "हर मकान नंबर, इंटरनेट के बिना भी",
   "jeder Gebäudeteil mit echter Höhe": "इमारत का हर हिस्सा अपनी असली ऊँचाई पर",
   "Straßen und Fassaden im Detail": "विस्तृत सड़कें और अग्रभाग",
-  "Startet in {n} s": "{n} से. में शुरू"
+  "Startet in {n} s": "{n} से. में शुरू",
+  "Siri und Kurzbefehle": "Siri और शॉर्टकट",
+  "Als Navigations-App": "नेविगेशन ऐप के रूप में",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "जेब में iPhone होने पर भी नेविगेशन और साथ चलना बोलते रहते हैं। संगीत थोड़ी देर धीमा होता है।"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

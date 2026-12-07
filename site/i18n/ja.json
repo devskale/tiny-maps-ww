@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "すべての番地、オフラインでも",
   "jeder Gebäudeteil mit echter Höhe": "建物の各部分を実際の高さで",
   "Straßen und Fassaden im Detail": "道路と建物の外観を詳細に",
-  "Startet in {n} s": "{n} 秒後に開始"
+  "Startet in {n} s": "{n} 秒後に開始",
+  "Siri und Kurzbefehle": "Siri とショートカット",
+  "Als Navigations-App": "ナビゲーション App として",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone をポケットに入れていても、ナビと乗車案内は話し続けます。そのとき音楽は少し小さくなります。"
  },
  "cats": {
   "sehenswert": "観光スポット",

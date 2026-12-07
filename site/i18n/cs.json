@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "každé číslo domu, i bez připojení",
   "jeder Gebäudeteil mit echter Höhe": "každá část budovy ve skutečné výšce",
   "Straßen und Fassaden im Detail": "Podrobné ulice a fasády",
-  "Startet in {n} s": "Začne za {n} s"
+  "Startet in {n} s": "Začne za {n} s",
+  "Siri und Kurzbefehle": "Siri a Zkratky",
+  "Als Navigations-App": "Jako navigační aplikace",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigace a jízda mluví dál, i s iPhonem v kapse. Hudba na chvíli ztiší."
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

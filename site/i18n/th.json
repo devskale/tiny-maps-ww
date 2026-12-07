@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "บ้านเลขที่ทุกหลัง แม้ไม่มีการเชื่อมต่อ",
   "jeder Gebäudeteil mit echter Höhe": "อาคารทุกส่วนตามความสูงจริง",
   "Straßen und Fassaden im Detail": "ถนนและด้านหน้าอาคารแบบละเอียด",
-  "Startet in {n} s": "เริ่มใน {n} วินาที"
+  "Startet in {n} s": "เริ่มใน {n} วินาที",
+  "Siri und Kurzbefehle": "Siri และคำสั่งลัด",
+  "Als Navigations-App": "เป็นแอปนำทาง",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "การนำทางและการโดยสารยังพูดต่อ แม้ iPhone อยู่ในกระเป๋า เพลงจะเบาลงครู่หนึ่ง"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

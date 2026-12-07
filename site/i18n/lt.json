@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "kiekvienas namo numeris, ir be ryšio",
   "jeder Gebäudeteil mit echter Höhe": "kiekviena pastato dalis tikruoju aukščiu",
   "Straßen und Fassaden im Detail": "Išsamios gatvės ir fasadai",
-  "Startet in {n} s": "Prasidės po {n} s"
+  "Startet in {n} s": "Prasidės po {n} s",
+  "Siri und Kurzbefehle": "Siri ir Spartieji klavišai",
+  "Als Navigations-App": "Kaip navigacijos programa",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija ir važiavimas toliau kalba, net su iPhone kišenėje. Muzika trumpam patyla."
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

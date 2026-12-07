@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "katrs mājas numurs, arī bez savienojuma",
   "jeder Gebäudeteil mit echter Höhe": "katra ēkas daļa īstajā augstumā",
   "Straßen und Fassaden im Detail": "Detalizētas ielas un fasādes",
-  "Startet in {n} s": "Sāksies pēc {n} s"
+  "Startet in {n} s": "Sāksies pēc {n} s",
+  "Siri und Kurzbefehle": "Siri un Īsceļi",
+  "Als Navigations-App": "Kā navigācijas lietotne",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigācija un brauciens turpina runāt arī ar iPhone kabatā. Mūzika uz brīdi kļūst klusāka."
  },
  "cats": {
   "sehenswert": "Apskates objekti",

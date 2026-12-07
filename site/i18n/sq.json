@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "çdo numër shtëpie, edhe pa rrjet",
   "jeder Gebäudeteil mit echter Höhe": "çdo pjesë ndërtese në lartësinë e vërtetë",
   "Straßen und Fassaden im Detail": "Rrugë dhe fasada të detajuara",
-  "Startet in {n} s": "Nis pas {n} s"
+  "Startet in {n} s": "Nis pas {n} s",
+  "Siri und Kurzbefehle": "Siri dhe Shkurtoret",
+  "Als Navigations-App": "Si aplikacion navigimi",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigimi dhe udhëtimi vazhdojnë të flasin, edhe me iPhone në xhep. Muzika ulet për një çast."
  },
  "cats": {
   "sehenswert": "Pamje turistike",

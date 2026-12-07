@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "kila namba ya nyumba, hata bila mtandao",
   "jeder Gebäudeteil mit echter Höhe": "kila sehemu ya jengo kwa urefu wake halisi",
   "Straßen und Fassaden im Detail": "Barabara na sura za majengo kwa undani",
-  "Startet in {n} s": "Inaanza baada ya sekunde {n}"
+  "Startet in {n} s": "Inaanza baada ya sekunde {n}",
+  "Siri und Kurzbefehle": "Siri na Njia za mkato",
+  "Als Navigations-App": "Kama programu ya urambazaji",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Urambazaji na safari zinaendelea kuzungumza, hata iPhone ikiwa mfukoni. Muziki hupungua kwa muda."
  },
  "cats": {
   "sehenswert": "Vivutio",

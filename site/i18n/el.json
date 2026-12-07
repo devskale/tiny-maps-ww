@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "κάθε αριθμός σπιτιού, και χωρίς σύνδεση",
   "jeder Gebäudeteil mit echter Höhe": "κάθε τμήμα κτιρίου στο πραγματικό του ύψος",
   "Straßen und Fassaden im Detail": "Λεπτομερείς δρόμοι και προσόψεις",
-  "Startet in {n} s": "Ξεκινά σε {n} δ"
+  "Startet in {n} s": "Ξεκινά σε {n} δ",
+  "Siri und Kurzbefehle": "Siri και Συντομεύσεις",
+  "Als Navigations-App": "Ως εφαρμογή πλοήγησης",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Η πλοήγηση και η διαδρομή συνεχίζουν να μιλούν, και με το iPhone στην τσέπη. Η μουσική χαμηλώνει για λίγο."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

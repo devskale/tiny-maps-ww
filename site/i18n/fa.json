@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "هر پلاک، حتی بدون اتصال",
   "jeder Gebäudeteil mit echter Höhe": "هر بخش ساختمان با ارتفاع واقعی‌اش",
   "Straßen und Fassaden im Detail": "خیابان‌ها و نماهای دقیق",
-  "Startet in {n} s": "تا {n} ثانیه دیگر شروع می‌شود"
+  "Startet in {n} s": "تا {n} ثانیه دیگر شروع می‌شود",
+  "Siri und Kurzbefehle": "Siri و میان‌برها",
+  "Als Navigations-App": "به‌عنوان برنامهٔ مسیریابی",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "مسیریابی و همراهی حتی با iPhone در جیب ادامه می‌دهند. موسیقی لحظه‌ای آرام‌تر می‌شود."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

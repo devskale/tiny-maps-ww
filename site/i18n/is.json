@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "hvert húsnúmer, líka án nets",
   "jeder Gebäudeteil mit echter Höhe": "hver hluti byggingar í raunhæð",
   "Straßen und Fassaden im Detail": "Nákvæmar götur og framhliðar",
-  "Startet in {n} s": "Byrjar eftir {n} s"
+  "Startet in {n} s": "Byrjar eftir {n} s",
+  "Siri und Kurzbefehle": "Siri og flýtileiðir",
+  "Als Navigations-App": "Sem leiðsöguforrit",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Leiðsögn og samferð halda áfram að tala, líka með iPhone í vasanum. Tónlistin lækkar augnablik."
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

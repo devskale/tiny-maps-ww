@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "hvert husnummer, også uten nett",
   "jeder Gebäudeteil mit echter Höhe": "hver bygningsdel i sin virkelige høyde",
   "Straßen und Fassaden im Detail": "Detaljerte gater og fasader",
-  "Startet in {n} s": "Starter om {n} s"
+  "Startet in {n} s": "Starter om {n} s",
+  "Siri und Kurzbefehle": "Siri og Snarveier",
+  "Als Navigations-App": "Som navigasjonsapp",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigasjon og medkjøring fortsetter å snakke, også med iPhone i lomma. Musikken dempes et øyeblikk."
  },
  "cats": {
   "sehenswert": "Severdigheter",

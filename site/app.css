@@ -1576,3 +1576,6 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .ride-every small { color: var(--dim); font: 600 14px/1.3 var(--font-ui); }
 .ride-sign.is-exit { background: var(--route); }
 .ride-sign.is-exit small, .ride-sign.is-exit b, .ride-sign.is-exit .ride-text span { color: var(--ink); }
+/* a row that opens one of the iOS app's own sheets (settings, group "iPhone") */
+.set-link { width: 100%; border-width: 1px 0 0; background: none; color: inherit; text-align: start; cursor: pointer; }
+.set-link svg { width: 8px; height: 14px; flex: none; color: var(--dim); }

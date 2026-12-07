@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "iga majanumber, ka ilma võrguta",
   "jeder Gebäudeteil mit echter Höhe": "iga hooneosa tegeliku kõrgusega",
   "Straßen und Fassaden im Detail": "Detailsed tänavad ja fassaadid",
-  "Startet in {n} s": "Algab {n} s pärast"
+  "Startet in {n} s": "Algab {n} s pärast",
+  "Siri und Kurzbefehle": "Siri ja Otseteed",
+  "Als Navigations-App": "Navigeerimisrakendusena",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigeerimine ja kaasasõit räägivad edasi ka siis, kui iPhone on taskus. Muusika vaikib hetkeks."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

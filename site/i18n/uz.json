@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "har bir uy raqami, internetsiz ham",
   "jeder Gebäudeteil mit echter Höhe": "binoning har bir qismi haqiqiy balandligida",
   "Straßen und Fassaden im Detail": "Batafsil koʻchalar va fasadlar",
-  "Startet in {n} s": "{n} soniyadan keyin boshlanadi"
+  "Startet in {n} s": "{n} soniyadan keyin boshlanadi",
+  "Siri und Kurzbefehle": "Siri va Tezkor buyruqlar",
+  "Als Navigations-App": "Navigatsiya ilovasi sifatida",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone cho'ntakda bo'lsa ham navigatsiya va safar gapirishda davom etadi. Musiqa bir lahza pasayadi."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

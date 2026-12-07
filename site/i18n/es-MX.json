@@ -620,7 +620,10 @@
   "jede Hausnummer, auch ohne Netz": "cada número de casa, incluso sin conexión",
   "jeder Gebäudeteil mit echter Höhe": "cada parte de un edificio a su altura real",
   "Straßen und Fassaden im Detail": "Calles y fachadas en detalle",
-  "Startet in {n} s": "Empieza en {n} s"
+  "Startet in {n} s": "Empieza en {n} s",
+  "Siri und Kurzbefehle": "Siri y Atajos",
+  "Als Navigations-App": "Como app de navegación",
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "La navegación y el viaje siguen hablando, también con el iPhone en el bolsillo. La música baja un momento."
  },
  "cats": {
   "sehenswert": "Lugares de interés",
