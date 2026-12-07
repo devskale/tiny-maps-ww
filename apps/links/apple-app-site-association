@@ -13,7 +13,8 @@
           { "/": "/klagenfurt" },
           { "/": "/stpoelten" },
           { "/": "/bregenz" },
-          { "/": "/eisenstadt" }
+          { "/": "/eisenstadt" },
+          { "/": "/s/*", "comment": "shared links (docs/link-previews.md): the app opens the page they name" }
         ]
       }
     ]

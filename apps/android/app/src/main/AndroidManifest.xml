@@ -69,6 +69,8 @@
                 <data android:path="/stpoelten" />
                 <data android:path="/bregenz" />
                 <data android:path="/eisenstadt" />
+                <!-- shared links (docs/link-previews.md): the app opens the page they name -->
+                <data android:pathPrefix="/s/" />
             </intent-filter>
         </activity>
 

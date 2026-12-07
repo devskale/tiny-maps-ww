@@ -25,7 +25,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **56 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
   fountains, garages, stations and taxi ranks. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
   so a shared map shows the same.
-- **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
+- **An info card for each place** with opening hours and "open now", address, phone and website, and whether you get in with a
+  wheelchair where OpenStreetMap records it. Stations list every line.
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
 - **Free chargers.** A charger's card says how many of its points are free right now ("2 von 2 frei") and the price
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
@@ -248,7 +249,7 @@ renders the sound effects. The browser scripts use Playwright's Chromium, or the
 
 ```
 worker.js        the Worker: hosts, APIs, rate limits, link previews
-relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), aircraft, trains, charging
+relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), og.mjs (link preview pictures), aircraft, trains, charging
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
@@ -267,7 +268,9 @@ No cookies, no ads, no accounts. Settings live in the link, and the voice switch
 browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
 does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
-or stored, and what was heard goes into the search like typed text.
+or stored, and what was heard goes into the search like typed text. A shared link carries the shared place (its name and point,
+for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
+carries your own position ([docs/link-previews.md](docs/link-previews.md)).
 
 ## Not affiliated
 
