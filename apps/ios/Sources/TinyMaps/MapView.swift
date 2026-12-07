@@ -11,6 +11,8 @@ final class PageState {
     var night = false
     /// a link to the website opened in the app (onOpenURL), shown by the web view once
     var link: URL?
+    /// one of the app's own sheets (Sheets.swift)
+    var sheet: AppSheet?
 }
 
 /// The one web view of the app, edge to edge
@@ -66,6 +68,13 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         config.userContentController.add(WeakHandler(bridge), name: Bridge.name)
         // the country the world map opens over: online the Worker names the visitor's country on the page
         // (data-country), here the phone's region does, before the page's own scripts read it
+        // the EU, where tiny maps may be the default navigation app: the page's settings offer it there
+        let eu: Set<String> = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU",
+                               "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"]
+        if eu.contains(Locale.current.region?.identifier ?? "") {
+            config.userContentController.addUserScript(WKUserScript(source: "document.documentElement.dataset.eu = '1';",
+                                                                    injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         if let cc = Locale.current.region?.identifier, cc.count == 2, cc.allSatisfy({ $0.isASCII && $0.isUppercase }) {
             config.userContentController.addUserScript(WKUserScript(
                 source: "if (location.pathname === '/' || location.pathname === '/index.html') document.documentElement.dataset.country = '\(cc)';",
@@ -91,6 +100,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         bridge.webView = webView
+        bridge.onSheet = { [weak page] in page?.sheet = $0 }
         // riding along: the ride's messages to this page (the ride itself outlives the page)
         RideController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         // navigating: the app's announcements and its new routes to this page (the navigation outlives the page)

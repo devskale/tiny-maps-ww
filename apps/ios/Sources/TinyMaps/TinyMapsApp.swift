@@ -20,6 +20,7 @@ struct TinyMapsApp: App {
                 .preferredColorScheme(page.night ? .dark : .light)
                 // a link to maps.nenaj.at or world.nenaj.at opens the same view here (universal links)
                 .onOpenURL { page.link = $0 }
+                .sheet(item: Bindable(page).sheet) { SheetView(sheet: $0) }
         }
     }
 }

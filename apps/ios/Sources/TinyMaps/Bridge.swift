@@ -10,6 +10,8 @@ import WebKit
 final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate {
     static let name = "tinymaps"
     weak var webView: WKWebView?
+    /// the app's own sheets (Sheets.swift), asked for by the page's settings
+    var onSheet: ((AppSheet) -> Void)?
 
     private let location = CLLocationManager()
     // the page's position requests still open (getCurrentPosition, watchPosition), by id: whether each wants the
@@ -44,6 +46,8 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
             answer(["kind": "done", "id": id, "ok": true])
         case "awake":
             UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
+        case "app.sheet":
+            if let which = AppSheet(rawValue: body["which"] as? String ?? "") { onSheet?(which) }
         case "favs":
             // the saved places of the map, for Siri (Intents.swift)
             Places.update(body["list"])
