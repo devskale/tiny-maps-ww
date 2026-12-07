@@ -2967,7 +2967,9 @@ const transitAt = (p) => (inWien(p) ? "wien" : Object.keys(FEEDS).find((k) => {
 }) || null);
 // (on every map: Austria, a city page or the world, as soon as you are close above Wien or a capital)
 async function maybeVehicles() {
-  if (vehLoading || !vehOn() || map.getZoom() < 12.5) return;
+  // (no city's Öffis swapped in while flying along: the camera's middle crosses cities at cruise, and each swap is a
+  // city's timetable loaded and decoded mid-flight; the city under the aircraft's end comes after it)
+  if (vehLoading || !vehOn() || flying || map.getZoom() < 12.5) return;
   const at = transitAt(map.getCenter().toArray());
   if (!at || at === vehCity) return;
   // another city's Öffis: the ones before leave the map (their card, a ride along with them end)
@@ -3101,7 +3103,8 @@ function trainKeep(lon, lat) {
   return v;
 }
 async function maybeTrains() {
-  if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || map.getZoom() < TRAINS_FAR) return;
+  // (not started while flying along: the trains' code, index and first files decoded mid-flight; they come after it)
+  if (!trainsGate || trains || trainsLoading || trainsNone || !trainsOn() || flying || map.getZoom() < TRAINS_FAR) return;
   // (the view over Europe, where the timetables lie (scripts/rail_feeds.py; the index says which regions have trains):
   // its middle close up, any part of it far out)
   const c = map.getCenter(), b = map.getBounds();
@@ -3112,7 +3115,7 @@ async function maybeTrains() {
   const start = (base) => rail.startRail(map, maplibregl, {
     vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR, rt: RAIL_RT || null,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
-    now: viennaClock, onTap: showVehicle, paused: () => nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
+    now: viennaClock, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
   }).catch(() => null);
   // (Europe's trains where the deploy has them, site/data/rail-eu; else Austria's alone, from the repository)
