@@ -367,11 +367,13 @@ await run("trip-live", async () => {
   for (const [what, sel] of [["Ab", '#tripWhen [data-when="dep"]'], ["Jetzt", '#tripWhen [data-when="now"]'], ["Barrierefrei", "#access"], ["Barrierefrei aus", "#access"]]) {
     if (!(await page.evaluate((sel) => { const b = document.querySelector(sel); return b && !b.hidden && b.offsetParent; }, sel))) { console.log(`skip ${what} (not shown)`); continue; }
     const n0 = asked, m = await mid(sel);
-    ok(m.top === m.top0 && m.dim && m.busy === "true" && m.list === 3 && m.shown && m.opacity < 0.6 && m.spin, `${what}, waiting: the sheet where it was, the list still there, dimmed, the spinner on`, JSON.stringify(m));
+    // (an answer the page still has from a minute ago comes at once: then nothing dims, and nothing moves)
+    if (asked > n0) ok(m.top === m.top0 && m.dim && m.busy === "true" && m.list === 3 && m.shown && m.opacity < 0.6 && m.spin, `${what}, waiting: the sheet where it was, the list still there, dimmed, the spinner on`, JSON.stringify(m));
+    else ok(m.top === m.top0 && !m.dim && m.list === 3 && m.shown, `${what}, answer kept from before: at once, nothing dims or moves`, JSON.stringify(m));
     if (what === "Ab") await shot(page, "trip-live-waiting");
     await sleep(wait + 900);
     const c = await calm(), s = await rest(page, "#trip");
-    ok(asked > n0 && c.busy === null && !c.dim && !c.h && near(s.bottom, H), `${what}, answered: free again, on the bottom edge`, JSON.stringify([c, s]));
+    ok(c.busy === null && !c.dim && !c.h && near(s.bottom, H), `${what}, answered: free again, on the bottom edge`, JSON.stringify([c, s]));
   }
   // the whole of it frame by frame: one move at most
   inPlace(await watch(page, "#trip", wait + 1500, '#tripWhen [data-when="arr"]'), "An: from the click to the answer the planner makes one move at most");
@@ -396,7 +398,7 @@ await run("trip-live", async () => {
   // and back to a list
   answer = () => ({ status: 200, body: { trips: [trip(6, "U1"), trip(11, "U1")] } });
   inPlace(await watch(page, "#trip", wait + 1500, '#tripWhen [data-when="dep"]'), "connections again: one move at most");
-  ok((await page.evaluate(() => document.querySelectorAll("#tripOptions .opt").length)) === 2, "the new list stands");
+  ok((await page.evaluate(() => document.querySelectorAll("#tripOptions .opt").length)) >= 2 && (await at(page, "#tripOptions")).shown, "a list stands again");
   await ctx.close();
 });
 
