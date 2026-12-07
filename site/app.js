@@ -7053,7 +7053,12 @@ function flyPixels(on) {
   try {
     if (!map.setPixelRatio) return;
     let want;
-    if (on && flying) { const { lo, hi } = flyRatios(); want = Math.max(lo, Math.min(hi, flyPx.cap)); }
+    if (on && flying) {
+      // (another view: its own ratio, counted afresh)
+      if (flyPx.view !== flying.view) { flyPx.view = flying.view; flyPx.cap = Infinity; flyPx.t0 = 0; }
+      const { lo, hi } = flyRatios();
+      want = Math.max(lo, Math.min(hi, flyPx.cap));
+    }
     else {
       want = Math.min(devicePixelRatio || 1, 2);
       if (flyPx.count) map.off("render", flyPx.count);
@@ -7077,8 +7082,6 @@ function flyPace(f, now) {
   const P = flyPx, gap = now - (P.prev || now);
   P.prev = now;
   if (!P.count) map.on("render", (P.count = () => { P.frames++; }));
-  // (another view: its own ratio, counted afresh)
-  if (P.view !== f.view) { P.view = f.view; P.cap = Infinity; P.t0 = 0; }
   if (!(f.every > 0) || gap > 500 || document.hidden) { P.t0 = 0; return; }
   if (!P.t0) P.t0 = now + 4000;
   if (now <= P.t0) { P.frames = 0; return; }
