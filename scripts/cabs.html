@@ -55,7 +55,13 @@ if (q.has("room")) {
     const sp = FAMILIES[id], I = sp.inside, lens = I.sample.lengths, gap = I.sample.gap, bend = +(q.get("bend") || 0);
     let front = 0; const mids = lens.map((l) => { const m = front - l / 2; front -= l + gap; return m; });
     const e = I.eye, ey = mids[e.part] - lens[e.part] / 2 + (e.fromBack ?? lens[e.part] - e.back);
-    const parts = lens.map((len, i) => { const b = bend * Math.max(0, e.part - i); const dn = mids[i] - ey; return { len, gap: i < lens.length - 1 ? gap : 0, bearing: b, x: -e.right + Math.sin(b * Math.PI / 180) * dn, y: dn }; });
+    // (each module ahead of the eye's turned at its joint, the joint in the gap's middle, as a bending vehicle does)
+    const parts = lens.map((len, i) => ({ len, gap: i < lens.length - 1 ? gap : 0, bearing: 0, x: -e.right, y: mids[i] - ey }));
+    for (let i = e.part - 1; i >= 0; i--) {
+      const q = parts[i + 1], bq = q.bearing * Math.PI / 180, b = bend * (e.part - i), br = b * Math.PI / 180, reach = q.len / 2 + gap / 2, out = gap / 2 + lens[i] / 2;
+      const jx = q.x + Math.sin(bq) * reach, jy = q.y + Math.cos(bq) * reach;
+      Object.assign(parts[i], { bearing: b, x: jx + Math.sin(br) * out, y: jy + Math.cos(br) * out });
+    }
     const room = createRoom(gl, { family: id, parts });
     room.sun(sun, az); room.values({ ...vals, doors: q.has("doors") ? 1 : 0 });
     gl.viewport(0, 0, gc.width, gc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

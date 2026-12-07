@@ -185,6 +185,30 @@ const PAINT = {
     g.fillStyle = "#5A5E64"; for (let i = 0; i < 6; i++) g.fillRect(w * 0.08, h * (0.68 + i * 0.04), w * (0.3 + (i % 3) * 0.08), 3);
     legend(g, w * 0.82, h * 0.62, 34, 8);
   },
+  // the Citaro's switch panel (photo 5 through the solved camera; u, v on the panel give x = (u / 0.36 + 0.5) w,
+  // y = (0.5 - v / 0.32) h): the strip of rocker switches top left, the note card and the vent's darker round top
+  // right, the plate behind the drive's keys, light legends by the keys and the round buttons
+  citaroRight(g, w, h) {
+    const X = (u) => (u / 0.36 + 0.5) * w, Y = (v) => (0.5 - v / 0.32) * h;
+    g.fillStyle = "#5A5E64"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#4C5056"; g.fillRect(0, Y(-0.1), w, h - Y(-0.1));
+    g.fillStyle = "#1C1E22"; rr(g, X(-0.18), Y(0.135), X(0.0) - X(-0.18), Y(0.065) - Y(0.135), 6); g.fill();
+    for (let i = 0; i < 6; i++) { g.fillStyle = "#2E3135"; g.fillRect(X(-0.175 + i * 0.029) + 2, Y(0.128), X(0.025) - X(0) - 5, Y(0.072) - Y(0.128)); }
+    g.fillStyle = "#ECEDEA"; g.fillRect(X(-0.012), Y(0.125), X(0.046) - X(0), Y(0.07) - Y(0.125));
+    g.fillStyle = "#6A6E74"; for (let i = 0; i < 5; i++) g.fillRect(X(-0.006), Y(0.115) + i * 9, X(0.034) - X(0), 2);
+    g.fillStyle = "#3E4248"; g.beginPath(); g.arc(X(0.079), Y(0.096), (X(0.066) - X(0)), 0, 7); g.fill();
+    g.fillStyle = "#16181B"; rr(g, X(-0.078), Y(0.04), X(0.096) - X(0), Y(0.0) - Y(0.04), 5); g.fill();
+    g.fillStyle = "#DDE1E5"; for (const u of [-0.06, -0.03, 0.0]) g.fillRect(X(u) - 3, Y(0.022) - 5, 6, 10);
+    for (const [u, v] of [[-0.096, -0.002], [-0.07, -0.002], [0.014, 0.004], [0.051, 0.004], [-0.07, -0.098], [-0.028, -0.095], [0.016, -0.091], [0.061, -0.089]]) legend(g, X(u) - 12, Y(v) - 4, 24, 7);
+    g.fillStyle = "#8E9297"; for (const [x, y] of [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]]) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+  },
+  // the left console's keys: two rows of dark keys with light symbols, a small knob and a switch's plate
+  citaroKeys(g, w, h) {
+    g.fillStyle = "#4C5056"; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) { const x = 150 + i * 36, y = 18 + r * 36; g.fillStyle = "#1C1E22"; rr(g, x, y, 30, 28, 4); g.fill(); g.fillStyle = "#C9CDD1"; g.fillRect(x + 10, y + 12, 10, 4); }
+    g.fillStyle = "#1C1E22"; g.beginPath(); g.arc(80, 48, 16, 0, 7); g.fill(); g.fillStyle = "#9EA3A8"; g.beginPath(); g.arc(80, 48, 7, 0, 7); g.fill();
+    legend(g, 20, 70, 36, 8);
+  },
   // the X's panel right of the screens' hood: dark, a row of keys under its display
   xPanel(g, w, h) {
     g.fillStyle = "#33363B"; g.fillRect(0, 0, w, h);
@@ -210,7 +234,7 @@ function atlas(tiles, size) {
 /* ---------- the screens' pages: per page its canvas size and how often at most it is painted (ms); painted again only
    when what it shows changes ---------- */
 const PAGES = { speed: [384, 288, 100], doors: [384, 288, 200], ibis: [320, 192, 250], mirror: [192, 128, 5000], pax: [512, 128, 250],
-  dial: [256, 256, 100], ubDiag: [352, 224, 200], ubAtc: [384, 200, 250] };
+  dial: [256, 256, 100], ubDiag: [352, 224, 200], ubAtc: [384, 200, 250], busSpeed: [256, 256, 100], busRev: [256, 256, 150], busMid: [256, 192, 250], busPax: [512, 128, 250] };
 // the U-Bahn lines' own colours (the line table, the radio's display)
 const LINE_COL = { U1: "#E3000F", U2: "#A862A4", U3: "#EF7C00", U4: "#00963F", U5: "#4FB3BF", U6: "#9D6930" };
 const FONT = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
@@ -329,6 +353,60 @@ function paintPage(name, g, w, h, s) {
     (s.ahead || []).slice(1, 3).forEach((x, i) => { g.fillStyle = "#8C98A3"; g.font = `600 18px ${FONT}`; g.fillText(fit(g, x, w - 24, 18, 600), 12, 160 + i * 22); });
     return;
   }
+  if (name === "busSpeed" || name === "busRev") {
+    // (the Citaro's cluster: black faces, white ticks and figures, an orange needle. The speedometer 0 to 120 km/h
+    // over 240 degrees; the second dial the engine's turns, 0 to 25 hundred a minute, a green band where it runs
+    // most, its needle from the speed (an automatic gearbox: idling at 6, up with the speed in each gear))
+    const speed = name === "busSpeed", top = speed ? 120 : 25, kmh = clamp(s.kmh || 0, 0, 120);
+    const val = speed ? kmh : kmh < 0.5 ? 6 : 9 + ((kmh % 22) / 22) * 9 + Math.min(4, kmh / 25);
+    const cx = w / 2, cy = h / 2, r = w * 0.46, a = (v) => (150 + (v / top) * 240) * (Math.PI / 180);
+    g.fillStyle = "#08090A"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#111214"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = night ? "#C8CDD2" : "#E6EAEE"; g.fillStyle = g.strokeStyle; g.textAlign = "center"; g.textBaseline = "middle";
+    if (!speed) { g.strokeStyle = "#3FA45A"; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, r * 0.86, a(10), a(16)); g.stroke(); g.strokeStyle = g.fillStyle; }
+    const step = speed ? 10 : 1, big = speed ? 20 : 5;
+    for (let v = 0; v <= top; v += step) {
+      const c = Math.cos(a(v)), sn = Math.sin(a(v)), k = v % big === 0 ? 0.14 : 0.07;
+      g.lineWidth = v % big === 0 ? 3 : 1.5; g.beginPath(); g.moveTo(cx + c * r * 0.95, cy + sn * r * 0.95); g.lineTo(cx + c * r * (0.95 - k), cy + sn * r * (0.95 - k)); g.stroke();
+      if (v % big === 0) { g.font = `600 ${speed ? 24 : 26}px ${FONT}`; g.fillText(String(v), cx + c * r * 0.64, cy + sn * r * 0.64); }
+    }
+    g.font = `600 15px ${FONT}`; g.fillStyle = "#9AA0A6"; g.fillText(speed ? "km/h" : "x100", cx, cy + r * 0.42);
+    const va = a(clamp(val, 0, top));
+    g.strokeStyle = "#F07A1E"; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - Math.cos(va) * r * 0.14, cy - Math.sin(va) * r * 0.14); g.lineTo(cx + Math.cos(va) * r * 0.86, cy + Math.sin(va) * r * 0.86); g.stroke();
+    g.fillStyle = "#2A2C30"; g.beginPath(); g.arc(cx, cy, 13, 0, 7); g.fill();
+    return;
+  }
+  if (name === "busMid") {
+    // (the small display between the dials: the line and the time, the next stop, the doors (amber open), the stop
+    // asked for (a red lamp))
+    g.fillStyle = "#06080A"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#D7DEE4"; g.font = `700 28px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"; g.fillText(fit(g, s.line || "", 110, 28), 12, 26);
+    g.textAlign = "right"; g.fillText(hhmm(s.now), w - 12, 26);
+    g.textAlign = "left"; g.fillStyle = "#F2F4F6"; g.font = `600 26px ${FONT}`; g.fillText(fit(g, s.next || "", w - 24, 26, 600), 12, 84);
+    const open = s.doors > 0.05;
+    g.fillStyle = open ? "#F0A830" : "#2E3B44"; for (let i = 0; i < 4; i++) g.fillRect(14 + i * 34, h - 52, 24, 34);
+    g.fillStyle = s.req ? "#FF3B30" : "#3A1C1E"; g.beginPath(); g.arc(w - 40, h - 35, 18, 0, 7); g.fill();
+    return;
+  }
+  if (name === "busPax") {
+    // (Wiener Linien's display in the bus (Innenanzeige NG265): a light face in a red frame, the line and the
+    // destination on top, the stops after the next one, the next stop white on red at the foot; on the right the red
+    // field whose stop sign lights when someone has asked the bus to stop (a sign, not the words))
+    g.fillStyle = "#C21F2A"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#EEF3F6"; g.fillRect(6, 6, 392, 88);
+    g.fillStyle = "#D9E6EF"; g.fillRect(6, 6, 392, 26);
+    g.fillStyle = "#FFFFFF"; g.fillRect(10, 9, 52, 20); g.fillStyle = "#1D4F91"; g.font = `700 19px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(fit(g, s.line || "", 48, 19), 36, 20);
+    g.fillStyle = "#1E2A36"; g.font = `700 21px ${FONT}`; g.fillText(fit(g, s.dest || "", 320, 21), 230, 20);
+    g.fillStyle = "#C21F2A"; g.fillRect(22, 36, 3, 56);
+    g.textAlign = "left"; g.font = `600 19px ${FONT}`; g.fillStyle = "#1E2A36";
+    (s.ahead || []).slice(1, 3).reverse().forEach((x, i) => { g.fillRect(22, 46 + i * 26, 10, 3); g.fillText(fit(g, x, 350, 19, 600), 40, 48 + i * 26); });
+    g.fillStyle = "#FFFFFF"; g.font = `700 24px ${FONT}`; g.fillText(fit(g, s.next || "", 380, 24), 14, 110);
+    const on = !!s.req, cx = 456, cy = 64;
+    g.fillStyle = on ? "#FF4A3A" : "#8E1720"; g.fillRect(404, 6, 102, 116);
+    g.strokeStyle = on ? "#FFFFFF" : "#C98C90"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy - 12, 24, 0, 7); g.stroke();
+    g.fillStyle = g.strokeStyle; g.fillRect(cx - 3, cy + 12, 6, 34); g.fillRect(cx - 14, cy - 15, 28, 6);
+    return;
+  }
   if (name === "mirror") {
     // (the camera monitor: the side of the tram and the street behind, as a soft picture)
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, night ? "#141820" : "#8FA4B8"); gr.addColorStop(0.55, night ? "#1C1F24" : "#7D8186"); gr.addColorStop(1, night ? "#0D0F12" : "#55595E");
@@ -406,6 +484,9 @@ export function createCab(gl, { family, small = false } = {}) {
     if (name === "dial") return [Math.round((s.kmh || 0) * 2) / 2, s.night > 0.5].join();
     if (name === "ubDiag") return [Math.round(s.kmh), s.line, m, s.doors > 0.05, s.next].join();
     if (name === "ubAtc") return [s.line, s.dest, m, ...(s.ahead || []).slice(0, 3)].join();
+    if (name === "busSpeed" || name === "busRev") return [Math.round((s.kmh || 0) * 2) / 2, s.night > 0.5].join();
+    if (name === "busMid") return [s.line, s.next, m, s.doors > 0.05, !!s.req].join();
+    if (name === "busPax") return [s.line, s.dest, m, !!s.req, ...(s.ahead || []).slice(0, 3)].join();
     return String(s.night > 0.5);
   };
   function paint(now, force) {
@@ -610,8 +691,8 @@ export function createRoom(gl, { family, parts }) {
     draw(heading, yaw, pitch, fovy, aspect, parts, eyeH, now = performance.now()) {
       const t = performance.now();
       if (now - page.at > 250) {
-        const key = [vals.line, vals.dest, vals.next, Math.floor(vals.now.getTime() / 60000)].join();
-        if (key !== page.key) { page.key = key; page.at = now; stats.pagePaints++; paintPage("pax", page.g, TW, TH, vals); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page.cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }
+        const key = [vals.line, vals.dest, vals.next, Math.floor(vals.now.getTime() / 60000), !!vals.req, ...(vals.ahead || []).slice(0, 3)].join();
+        if (key !== page.key) { page.key = key; page.at = now; stats.pagePaints++; paintPage(spec.inside.page || "pax", page.g, TW, TH, vals); gl.bindTexture(gl.TEXTURE_2D, tDisp); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page.cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }
       }
       const ax = axesOf(yaw, pitch), d = ax.d, eye = [0.1 * (d[0] - 1), 0.1 * d[1], 0.08 * d[2]];
       // (the projection, as the cab's: the map's field of view, a near plane 2 cm out)
@@ -713,11 +794,16 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
           st.still = st.kmh < 0.8 ? st.still + dt : 0;
           const want = at.stop < 4 && st.still > 1.2 ? 1 : 0;
           st.doors += Math.max(-dt / 1.2, Math.min(dt / 1.6, want - st.doors));
+          // (a stop asked for: nothing in the data says whether anyone pressed, and the timetable's buses call at every
+          // stop, so it lights from 250 m before each stop the vehicle nears until its doors open there)
+          if (st.doors > 0.5) st.req = false;
+          else if (st.lastStop != null && at.stop < st.lastStop - 0.05 && at.stop < 250 && st.kmh > 2) st.req = true;
+          st.lastStop = at.stop;
           st.last = { lng: at.lng, lat: at.lat, t: now };
         }
       } else st.last = { lng: at.lng, lat: at.lat, t: now };
       const v = r.v || {}, k = r.k ?? -1, stops = v.stops || [];
-      st.vals = { kmh: st.kmh, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, now: new Date(),
+      st.vals = { kmh: st.kmh, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
         doorCount: FAMILIES[fam].doorCount || 6, t: { dir: tr("Richtung"), next: tr("Nächste Haltestelle"), open: tr("Türen frei"), closed: tr("Türen zu") } };
       // (the sun where the vehicle is, every five seconds; the cab takes it only when it has moved enough to be seen)
       if (now - st.sunAt > 5000) { st.sunAt = now; const s = sunAt(at.lat, at.lng, new Date(Date.now() + (globalThis.__cabSun || 0))); st.sun = [s.el, s.az - (r.bear ?? at.bearing)]; }

@@ -13,7 +13,7 @@ const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh }
 /* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
    of its own yet, the driver's view stays as it was) ---------- */
 export const FAMILY_OF = {
-  FLEX: "flexity", ULFA: "ulf", ULFB: "ulf", V: "ubahnV", X: "ubahnX",
+  FLEX: "flexity", ULFA: "ulf", ULFB: "ulf", V: "ubahnV", X: "ubahnX", BUSG: "citaro", BUS12: "citaro", EBUS: "citaro",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
 
@@ -292,26 +292,130 @@ FAMILIES.ubahnX = {
   },
 };
 
+// Mercedes-Benz Citaro C2 (Wien's buses: the articulated Citaro G, NG 265, 230 of them, and the CapaCity drawn as one;
+// the 12 m Citaro and the eCitaro have the same driver's place). The driver sits on the left, 0.75 m left of the
+// bus's middle (mid), on a platform over the low floor, behind the VDV dash: the wheel tilted flat, the cluster's two
+// dials seen through its upper half, the switch panel turned toward the driver on the right, the round air vents at
+// both ends, the left console with its keys along the wall; the glass partition behind the seat; the front double door
+// on the right. No photo from a Wiener Linien bus's driver's seat with a free licence was found: the dash is fitted to
+// three Citaro C2 photos of other operators on Wikimedia Commons (Kev22, CC BY-SA 4.0: "Mercedes-Benz Citaro C2 demo
+// (poste de conduite) - STAR", Canon EOS 1100D at 18 mm; "... n°406 - TUB - Poste de conduite"; "... n°410 - TUB - Poste
+// de conduite"): the three cameras and the dash unit solved together from 10 points picked 28 times, the wheel's rim
+// seen in each as a circle and the posts as uprights: 2.8 px rms on 1280 for the points, 4.6 and 9.6 px for the rims.
+// Forward assumed the way the wheel faces (the side window's long lines disagree by 27 degrees, cause not found: the
+// overlay checks the dash unit, the side wall's place (mid) is the least sure figure, -0.6 to -0.75). The scale rests
+// on the wheel's outer diameter taken as 0.45 m (a bus or truck wheel's usual size; not found for the Citaro in a
+// written source); the round door buttons' rings then come out 27 mm across, about a 22 mm panel button's. What it gives (from
+// the wheel's middle): the wheel 29 degrees from level, the dials 0.30 m ahead and 0.12 m under it and 0.27 m apart,
+// the switch panel's round buttons 0.32 to 0.43 m right, the panel tilted back 40 degrees and turned 31 toward the
+// driver, the right vent 0.50 m right and 0.07 m ahead, the left one 0.27 m left and 0.23 m ahead, the side window's
+// post 0.43 m left. Estimated: the eye (0.55 m behind and 0.52 m over the wheel's middle, 1.90 m over the road, 1.80 m
+// behind the front), the platform (0.58 m over the road, the low floor 0.34), the windscreen and ceiling from the
+// exterior model, the partition, the console, the mirrors' heads from the exterior model's
+FAMILIES.citaro = {
+  name: "Citaro C2",
+  local: true,
+  eye: { back: 1.8, h: 1.9, right: -0.75 },
+  mid: -0.75,
+  rail: -1.9, floor: -1.56, ceil: 0.74, wall: 1.2, rear: -2.6, rest: -8, restUpright: -16,
+  ws: { bot: [1.5, -0.9], top: [1.4, 0.62], halfBot: 1.12, halfTop: 1.1, bow: 0.24, postD: 0.08 },
+  // (left: the driver's window back past the partition; right: the front door's glass leaves, then a window)
+  side: [[null, -2.5, -0.78, 0.55, 1], [null, 0.02, -1.5, 0.62, -1], [-0.1, -2.5, -0.78, 0.55, -1]],
+  mullions: [[0.87, 0.07, 1], [-0.62, 0.07, 1], [0.645, 0.05, -1]],
+  c: { wall: "#C9CCCF", ceil: "#D6D8D9", post: "#1B1D20", seal: "#141619", floor: "#4C5159", desk: "#3A3D42", deskTop: "#2D3034", panel: "#5A5E64",
+    rim: "#8E9297", bezel: "#17191C", seat: "#2F3237", visor: "#C4C6C8", trim: "#505459" },
+  tiles: [["cRight", 384, 340, "citaroRight", 3], ["cLeft", 384, 96, "citaroKeys", 5], ["ibis", 512, 256, "ibisPanel", 7], ["plate", 128, 128, "chequer", 9]],
+  parts: [
+    // the platform the driver's place stands on, over the low floor
+    ["box", { x: [-0.9, 1.45], y: [0.45, -0.62], z: [-1.56, -1.32], c: "floor" }],
+    // the dash: its upper block from the cluster's hood and the panels to the windscreen, the lower one round the
+    // footwell
+    ["desk", { outline: [[1.45, 0.45], [0.62, 0.45], [0.6, 0.2], [0.7, 0.17], [0.95, 0.17], [0.95, -0.31], [0.66, -0.31], [0.47, -0.52], [0.5, -0.66], [1.45, -0.66]], z0: -0.8, z1: -0.47, bevel: 0.03 }],
+    ["desk", { outline: [[1.45, 0.45], [0.55, 0.45], [0.62, 0.24], [1.22, 0.24], [1.22, -0.28], [0.62, -0.3], [0.5, -0.52], [0.52, -0.66], [1.45, -0.66]], z0: -1.32, z1: -0.8, top: "desk", bevel: 0.01 }],
+    // the cluster under its hood: the speedometer on the left, the second dial on the right, the small display between
+    ["box", { x: [0.72, 0.97], y: [0.17, -0.31], z: [-0.52, -0.47], c: "deskTop" }],
+    ["hood", { y: -0.077, w: 0.48, x: 0.86, z0: -0.75, z1: -0.52, tilt: 37, depth: 0.1,
+      screens: [["busSpeed", -0.134, 0.0, 0.105, 0.105], ["busRev", 0.132, 0.0, 0.105, 0.105], ["busMid", 0, -0.004, 0.085, 0.062]] }],
+    // the switch panel (positions on it from photo 5 through the solved camera): the rocker switches' strip, the
+    // drive's keys, the hazard key, the four round door buttons, the vent
+    ["panel", { tile: "cRight", x: 0.607, y: -0.401, z: -0.586, w: 0.36, h: 0.32, tilt: 39.7, turn: -30.6, frame: 0.014, depth: 0.12, rim: "trim", side: "desk", items: [
+      ["push", -0.07, -0.071, 0.014, "#5E6268"], ["button", -0.028, -0.068, 0.013, "#D42A2A"], ["button", 0.016, -0.064, 0.013, "#D42A2A"], ["push", 0.061, -0.062, 0.014, "#5E6268"],
+      ["key", -0.005, -0.021, 0.036, 0.02, "#D93A2E", true], ["key", -0.096, -0.025, 0.018, 0.03, "#1E2024"], ["key", -0.07, -0.028, 0.018, 0.03, "#1E2024"], ["key", 0.014, -0.02, 0.018, 0.03, "#1E2024"], ["key", 0.051, -0.019, 0.018, 0.03, "#1E2024"],
+      ["key", -0.06, 0.02, 0.026, 0.022, "#1E2024"], ["key", -0.03, 0.022, 0.026, 0.022, "#1E2024"], ["key", 0.0, 0.024, 0.026, 0.022, "#1E2024"],
+      ["vent", 0.079, 0.096, 0.055]] }],
+    // the left vent on the dash's left end, the wheel and its column
+    ["vent", { at: [0.777, 0.268, -0.51], r: 0.05 }],
+    ["wheel", { c: [0.55, 0, -0.52], n: [-0.479, 0, 0.878], r: 0.225, t: 0.017 }],
+    // the left console along the wall with its keys, the trim under the window, the window's sliding pane's bar
+    // (the keypad where camera 5's rays meet the console's middle, 0.36 m left: from 0.25 to 0.64 m ahead, 0.73 m
+    // under the eye)
+    ["box", { x: [0.1, 0.7], y: [0.45, 0.28], z: [-1.32, -0.77], c: "desk" }],
+    ["panel", { tile: "cLeft", x: 0.43, y: 0.36, z: -0.755, w: 0.44, h: 0.13, tilt: 78, turn: 90, frame: 0.008, depth: 0.02, rim: "trim", side: "desk" }],
+    ["lining", { sides: [1], x0: -0.62, x1: 1.2, z0: -1.32, z1: -0.8, c: "trim" }],
+    ["rail", { side: 1, x0: -0.62, x1: 0.87, z: -0.47, h: 0.05 }],
+    ["pedal", { x: 1.08, y: -0.13, w: 0.12, z: -1.32 }], ["pedal", { x: 1.08, y: 0.1, w: 0.1, z: -1.32 }],
+    ["seat", { x: -0.22, y: 0, z: -0.86, c: "#2F3237" }],
+    // the partition behind the seat: a light lower panel, glass above in a black frame
+    ["box", { x: [-0.66, -0.62], y: [0.45, -0.5], z: [-1.32, -0.5], c: "wall" }],
+    ["box", { x: [-0.65, -0.63], y: [0.45, -0.5], z: [-0.5, 0.3], glass: true }],
+    ["box", { x: [-0.67, -0.61], y: [0.45, -0.5], z: [0.3, 0.34], c: "post" }], ["box", { x: [-0.67, -0.61], y: [-0.47, -0.53], z: [-1.32, 0.34], c: "post" }],
+    // the on-board computer's terminal over the dash's right end, its display live
+    ["panel", { tile: "ibis", x: 0.6, y: -0.84, z: -0.44, w: 0.22, h: 0.15, tilt: 68, turn: -60, frame: 0.012, depth: 0.07, rim: "bezel", side: "bezel", items: [["screen", 0, 0.01, "ibis", 0.165, 0.1]] }],
+    // the destination display's box over the windscreen, the dome light, the ticket validator by the front door
+    ["visor", { x0: 1.0, x1: 1.42, z0: 0.6, half: 1.18 }],
+    ["dome", { x: -0.2, y: 0, r: 0.1 }],
+    ["validator", { x: -0.15, y: -1.45, z: -0.42 }],
+    // the outside mirrors on their arms from the roof's front corners (the exterior model's: heads 2.10 to 2.55 m
+    // over the road, 0.33 m ahead of the front)
+    ["extMirror", { x: 2.13, y: 0.62, z0: 0.2, z1: 0.65, root: [1.72, 0.47, 1.0] }],
+    ["extMirror", { x: 2.13, y: -2.11, z0: 0.2, z1: 0.65, root: [1.72, -1.97, 1.0] }],
+  ],
+  // the passenger room (Wiener Linien's NG 265, the photos in Commons' "Interiors of Wiener Linien Mercedes-Benz Citaro
+  // C2 G" by Linie29, CC BY-SA 3.0 and CC BY 4.0: Innenansicht NG265, Sitzgruppe NG265, Innenanzeige NG265,
+  // Haltewunschtaste NG265): light grey walls with a red band under the ceiling, red seat shells with grey patterned
+  // cushions facing forward, yellow poles with red hand loops, the stop buttons (dark red) on the poles, the blue
+  // validators by the doors, the display under the ceiling (light, the line and destination, the next three stops,
+  // the red field that lights when a stop is asked for); the low floor 0.34 m over the road; doors on the right (the
+  // exterior model's places); the joint's turntable and black bellows. Laid out by eye from those photos, not solved.
+  // The eye on a left-hand seat of the rear section looking ahead through the joint (a 12 m bus: at its back)
+  inside: {
+    eye: { part: 1, fromBack: 2.3, right: -0.56, h: 1.56 },
+    floor: 0.34, height: 2.3, wall: 1.2, win: [0.72, 2.12], aisle: 0.36, aisleR: 0.36, doorW: 1.25, facing: "forward", pitch: 0.8,
+    page: "busPax", stopButtons: true,
+    modules: (k, n, L) => n === 1 ? { doors: [L - 1.15, L - 6.0, L - 10.85], seatsL: [[0.4, 4.6], [6.9, 9.6]], seatsR: [[2.0, 5.3], [6.7, 10.0]], front: L - 0.35, cab: true, screen: L - 2.6, validators: true }
+      : k === 0 ? { doors: [L - 1.15, L - 6.0], seatsL: [[0.4, 3.6], [6.1, 8.6]], seatsR: [[0.5, 4.0], [5.4, 8.8]], front: L - 0.35, cab: true, screen: L - 2.6, validators: true }
+      : { doors: [L - 1.2, L - 5.85], seatsL: [[0.3, 4.9]], seatsR: [[1.7, 4.9]], screen: L - 0.6, validators: true },
+    // (the joint: a turntable on the floor and the black bellows, half of it with each section, so that a sharp bend
+    // leaves no gap)
+    gangway: { half: 1.12, h: 2.25, wall: "#26282B", ceil: "#2E3034", halves: true, turntable: "#6C7075" },
+    sample: { lengths: [10.7, 6.8], gap: 0.62 },
+    c: { wall: "#D3D6D8", upper: "#B3202A", ceil: "#E3E5E6", floor: "#4F555D", seat: "#625E68", shell: "#C1262E", pole: "#F2C21A", door: "#C9CCCF", portal: "#C9CCCF", strap: "#C3202A" },
+  },
+};
+
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
    (the screens last, so their range is known); the atlas's tiles placed by the renderer and handed in as uv
    rectangles (tiles[id] = [u0, v0, u1, v1]) ---------- */
 export function build(F, { tiles = {} } = {}) {
   const m = new Mesh(), C = (k) => col(F.c[k] || k), screens = [], lights = [];
   const { floor, ceil, wall, rear, ws } = F;
+  // (M: the vehicle's middle line across, y; 0 where the driver sits in the middle, negative where the middle is to
+  // the driver's right (a bus: the driver on the left))
+  const M = F.mid || 0;
   // (where the windscreen's bottom and top edges are at a distance y across: bowed forward in the middle)
   const wsAt = (y, top) => {
-    const h = top ? ws.halfTop : ws.halfBot, k = clamp(Math.abs(y) / h, 0, 1), e = top ? ws.top : ws.bot;
+    const h = top ? ws.halfTop : ws.halfBot, k = clamp(Math.abs(y - M) / h, 0, 1), e = top ? ws.top : ws.bot;
     return [e[0] - ws.bow * k * k, y, e[1]];
   };
   /* the shell: floor, ceiling, rear wall */
-  m.face([[ws.bot[0], wall, floor], [rear, wall, floor], [rear, -wall, floor], [ws.bot[0], -wall, floor]], C("floor"), { n: [0, 0, 1], occ: 0.35, uv: tiles.plate && [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [mix(tiles.plate[0], tiles.plate[2], u), mix(tiles.plate[1], tiles.plate[3], v)]), m: tiles.plate ? 1 : 0 });
-  m.face([[ws.top[0] - 0.02, -wall, ceil], [rear, -wall, ceil], [rear, wall, ceil], [ws.top[0] - 0.02, wall, ceil]], C("ceil"), { n: [0, 0, -1], occ: 0.6 });
-  m.face([[rear, wall, floor], [rear, wall, ceil], [rear, -wall, ceil], [rear, -wall, floor]], C("wall"), { n: [1, 0, 0], occ: 0.45 });
+  m.face([[ws.bot[0], M + wall, floor], [rear, M + wall, floor], [rear, M - wall, floor], [ws.bot[0], M - wall, floor]], C("floor"), { n: [0, 0, 1], occ: 0.35, uv: tiles.plate && [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [mix(tiles.plate[0], tiles.plate[2], u), mix(tiles.plate[1], tiles.plate[3], v)]), m: tiles.plate ? 1 : 0 });
+  m.face([[ws.top[0] - 0.02, M - wall, ceil], [rear, M - wall, ceil], [rear, M + wall, ceil], [ws.top[0] - 0.02, M + wall, ceil]], C("ceil"), { n: [0, 0, -1], occ: 0.6 });
+  m.face([[rear, M + wall, floor], [rear, M + wall, ceil], [rear, M - wall, ceil], [rear, M - wall, floor]], C("wall"), { n: [1, 0, 0], occ: 0.45 });
   /* the windscreen: the glass (only its faint reflection is drawn), the pillars at its corners from the glass's edge
      out to the side walls (bars with depth, their outer edge on the wall), the header over the glass up to the
      ceiling, the nose's inside under it */
   const steps = 8, botL = [], topL = [];
-  for (let i = 0; i <= steps; i++) { botL.push(wsAt(mix(ws.halfBot, -ws.halfBot, i / steps), false)); topL.push(wsAt(mix(ws.halfTop, -ws.halfTop, i / steps), true)); }
+  for (let i = 0; i <= steps; i++) { botL.push(wsAt(M + mix(ws.halfBot, -ws.halfBot, i / steps), false)); topL.push(wsAt(M + mix(ws.halfTop, -ws.halfTop, i / steps), true)); }
   for (let i = 0; i < steps; i++) m.face([botL[i], botL[i + 1], topL[i + 1], topL[i]], [0, 0, 0], { m: 3 });
   for (let i = 0; i < steps; i++) { const a = topL[i], b = topL[i + 1]; m.face([a, [a[0] - 0.08, a[1], ceil], [b[0] - 0.08, b[1], ceil], b], C("visor"), { occ: 0.55 }); }
   for (let i = 0; i < steps; i++) { const a = botL[i], b = botL[i + 1]; m.face([[a[0], a[1], floor], a, b, [b[0], b[1], floor]], C("desk"), { occ: 0.3 }); }
@@ -319,36 +423,38 @@ export function build(F, { tiles = {} } = {}) {
   const back = ws.postBack ?? 0.05, B = [ws.bot[0] - ws.bow - back, ws.bot[1]], T = [ws.top[0] - ws.bow - back, ws.top[1]];
   const pillarX = (z) => mix(B[0], T[0], clamp((z - B[1]) / (T[1] - B[1]), 0, 1));
   for (const s of [1, -1]) {
-    const ib = wsAt(s * ws.halfBot, false), it = wsAt(s * ws.halfTop, true), ob = [B[0], s * wall, B[1]], ot = [T[0], s * wall, T[1]], d = ws.postD;
+    const ib = wsAt(M + s * ws.halfBot, false), it = wsAt(M + s * ws.halfTop, true), ob = [B[0], M + s * wall, B[1]], ot = [T[0], M + s * wall, T[1]], d = ws.postD;
     const toward = (p) => [p[0] - d, p[1] - s * d * 0.4, p[2]];
     // (its face toward the cab, a dark seal along the glass, its side toward the windscreen)
     m.face([toward(ib), toward(it), toward(ot), toward(ob)], C("post"), { occ: 0.55 });
     m.face([ib, it, toward(it), toward(ib)], C("seal"), { occ: 0.5 });
     m.face([ob, ot, toward(ot), toward(ob)], C("post"), { occ: 0.5 });
     // (above and below it, the corner between the glass's edge and the wall)
-    m.face([it, ot, [T[0] - 0.08, s * wall, ceil], [it[0] - 0.08, it[1], ceil]], C("visor"), { occ: 0.55 });
-    m.face([ib, ob, [B[0], s * wall, floor], [ib[0], ib[1], floor]], C("desk"), { occ: 0.3 });
+    m.face([it, ot, [T[0] - 0.08, M + s * wall, ceil], [it[0] - 0.08, it[1], ceil]], C("visor"), { occ: 0.55 });
+    m.face([ib, ob, [B[0], M + s * wall, floor], [ib[0], ib[1], floor]], C("desk"), { occ: 0.3 });
   }
   /* the side walls: in bands of height, each band the wall from the pillar back to the rear wall less the windows
      (a window's front edge on the pillar when it starts there: x0 null), the windows' reveals, mullions and glass */
-  const zs = [...new Set([floor, ceil, B[1], T[1], ...F.side.flatMap((w) => [w[2], w[3]])].filter((z) => z >= floor && z <= ceil))].sort((a, b) => a - b);
+  const zs0 = [...new Set([floor, ceil, B[1], T[1], ...F.side.flatMap((w) => [w[2], w[3]])].filter((z) => z >= floor && z <= ceil))].sort((a, b) => a - b);
   const front = (z) => (z <= B[1] ? B[0] : pillarX(z));
   for (const s of [1, -1]) {
-    const y = s * wall, n = [0, -s, 0], yo = y + s * 0.06;
+    // (a window given for one side only: w[4] 1 the left, -1 the right; a mullion's m[2] likewise)
+    const sideW = F.side.filter((w) => w[4] == null || w[4] === s), zs = zs0;
+    const y = M + s * wall, n = [0, -s, 0], yo = y + s * 0.06;
     const quad = (xa0, xb0, za, xa1, xb1, zb, c = C("wall")) => { if (xa0 - xb0 > 1e-4 || xa1 - xb1 > 1e-4) m.face([[xa0, y, za], [xa1, y, zb], [xb1, y, zb], [xb0, y, za]], c, { n, occ: 0.6 }); };
     for (let i = 0; i + 1 < zs.length; i++) {
       const za = zs[i], zb = zs[i + 1], zm = (za + zb) / 2;
-      const wins = F.side.filter((w) => w[2] <= zm && w[3] >= zm).map((w) => [w[0] == null ? front : () => w[0], w[1]]).sort((p, q) => q[0](zm) - p[0](zm));
+      const wins = sideW.filter((w) => w[2] <= zm && w[3] >= zm).map((w) => [w[0] == null ? front : () => w[0], w[1]]).sort((p, q) => q[0](zm) - p[0](zm));
       let xa = front(za), xb = front(zb);
       for (const [x0, x1] of wins) { quad(xa, x0(za), za, xb, x0(zb), zb); xa = x1; xb = x1; }
       quad(xa, rear, za, xb, rear, zb);
     }
-    for (const w of F.side) {
+    for (const w of sideW) {
       const x0 = (z) => (w[0] == null ? front(z) : w[0]), P = [[x0(w[2]), w[2]], [x0(w[3]), w[3]], [w[1], w[3]], [w[1], w[2]]];
       // (the reveal: the wall's thickness round the opening, dark; the glass at its outer side)
       for (let k = 0; k < 4; k++) { const [a, b] = [P[k], P[(k + 1) % 4]]; m.face([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], yo, b[1]], [a[0], yo, a[1]]], C("seal"), { occ: 0.5 }); }
       m.face(P.map(([x, z]) => [x, yo, z]), [0, 0, 0], { n, m: 3 });
-      for (const [mx, mw] of F.mullions || []) if (mx < x0((w[2] + w[3]) / 2) && mx > w[1]) m.box(frame([mx, y + s * 0.03, (w[2] + w[3]) / 2], [1, 0, 0], [0, 0, 1], [0, -s, 0]), 0, 0, 0, mw / 2, (w[3] - w[2]) / 2, 0.03, C("seal"), { occ: 0.6, bevel: 0.004 });
+      for (const [mx, mw, ms] of F.mullions || []) if ((ms == null || ms === s) && mx < x0((w[2] + w[3]) / 2) && mx > w[1]) m.box(frame([mx, y + s * 0.03, (w[2] + w[3]) / 2], [1, 0, 0], [0, 0, 1], [0, -s, 0]), 0, 0, 0, mw / 2, (w[3] - w[2]) / 2, 0.03, C("seal"), { occ: 0.6, bevel: 0.004 });
     }
   }
 
@@ -367,6 +473,12 @@ function deskFrame(x, y, z, tilt, turn = 0) {
   return frame([x, y, z], u, v, w);
 }
 const uvRect = (r) => r && [r[0], r[1], r[2], r[3]];
+// a round air vent in a frame (w out of it): the bright ring, the dark bowl, its slats across
+function vent(m, F, r) {
+  m.cyl(F, 0, 0, 0, 0.012, r, r * 0.97, col("#C9CDD2"), { occ: 0.85, seg: 24, m: 5 });
+  m.cyl(F, 0, 0, 0.012, 0.014, r * 0.84, r * 0.84, col("#121315"), { occ: 0.5, seg: 24 });
+  for (let i = -2; i <= 2; i++) m.box(F, 0, i * r * 0.28, 0.016, r * 0.8 * Math.sqrt(1 - (i * 0.28) ** 2), 0.003, 0.003, col("#2A2C30"), { occ: 0.6 });
+}
 const PARTS = {
   desk(m, o, { C }) {
     // (the outline is in plan (x, y); built in a frame whose u is x, v is y, w up)
@@ -408,6 +520,18 @@ const PARTS = {
         const [r, c] = a;
         m.cyl(Fi, 0, 0, 0, 0.006, r * 1.3, r * 1.3, col("#B9BDC2"), { occ: 0.8, seg: 12, m: 5 });
         m.cyl(Fi, 0, 0, 0.006, 0.01, r, r, col(c), { occ: 1, seg: 12, m: 4 });
+      } else if (kind === "push") {
+        // (an unlit round push button in its ring)
+        const [r, c] = a;
+        m.cyl(Fi, 0, 0, 0, 0.005, r * 1.35, r * 1.35, C("bezel"), { occ: 0.8, seg: 14 });
+        m.cyl(Fi, 0, 0, 0.005, 0.011, r, r * 0.95, col(c), { occ: 0.9, seg: 14 });
+      } else if (kind === "key") {
+        // (a square key standing out of the panel, w by h, its cap lit or not)
+        const [w, h, c, lit] = a;
+        m.box(Fi, 0, 0, 0.005, w / 2 + 0.003, h / 2 + 0.003, 0.005, C("bezel"), { occ: 0.8, bevel: 0.002 });
+        m.box(Fi, 0, 0, 0.012, w / 2, h / 2, 0.003, col(c), { occ: 0.9, bevel: 0.002, m: lit ? 4 : 0 });
+      } else if (kind === "vent") {
+        vent(m, Fi, a[0]);
       } else if (kind === "knob") {
         const [r] = a;
         m.cyl(Fi, 0, 0, 0, 0.004, r * 1.9, r * 1.9, col("#C9CCD0"), { occ: 0.8, seg: 14 });
@@ -445,9 +569,10 @@ const PARTS = {
   },
   visor(m, o, { C, F }) {
     // (the moulded cover over the windscreen's top: a deep box across, its lower face darker)
-    const Fv = frame([(o.x0 + o.x1) / 2, 0, (o.z0 + F.ceil) / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    const Fv = frame([(o.x0 + o.x1) / 2, F.mid || 0, (o.z0 + F.ceil) / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
     m.box(Fv, 0, 0, 0, (o.x1 - o.x0) / 2, o.half, (F.ceil - o.z0) / 2, C("visor"), { side: C("visor"), bevel: 0.03, occ: 0.6, back: true });
-    m.face([[o.x1 - 0.02, o.half, o.z0 - 0.001], [o.x0 + 0.02, o.half, o.z0 - 0.001], [o.x0 + 0.02, -o.half, o.z0 - 0.001], [o.x1 - 0.02, -o.half, o.z0 - 0.001]], col("#7C8186"), { n: [0, 0, -1], occ: 0.5 });
+    const Mv = F.mid || 0;
+    m.face([[o.x1 - 0.02, Mv + o.half, o.z0 - 0.001], [o.x0 + 0.02, Mv + o.half, o.z0 - 0.001], [o.x0 + 0.02, Mv - o.half, o.z0 - 0.001], [o.x1 - 0.02, Mv - o.half, o.z0 - 0.001]], col("#7C8186"), { n: [0, 0, -1], occ: 0.5 });
   },
   dome(m, o, { F, lights }) {
     m.cyl(frame([o.x, o.y, F.ceil - 0.001], [1, 0, 0], [0, 1, 0], [0, 0, -1]), 0, 0, 0, 0.015, o.r, o.r * 0.9, col("#EEF0F0"), { occ: 1, seg: 18, m: 4 });
@@ -477,7 +602,7 @@ const PARTS = {
     m.tube([at(F, o.w * 0.3, o.h / 2, 0), [o.x + 0.06, o.y - o.w * 0.3, o.z + 0.16]], 0.008, C("bezel"), { occ: 0.6, seg: 5 });
   },
   wallPanel(m, o, { C, tiles, F }) {
-    const y = o.side * F.wall, s = o.side, d = o.depth || 0.015;
+    const y = (F.mid || 0) + o.side * F.wall, s = o.side, d = o.depth || 0.015;
     const Fw = frame([(o.x0 + o.x1) / 2, y - s * d, (o.z0 + o.z1) / 2], [s > 0 ? -1 : 1, 0, 0], [0, 0, 1], [0, -s, 0]);
     m.box(Fw, 0, 0, -d / 2, (o.x0 - o.x1) / 2 * -1, (o.z1 - o.z0) / 2, d / 2, C("panel"), { uv: uvRect(tiles[o.tile]), side: C("trim"), occ: 0.55, bevel: 0.004 });
   },
@@ -491,12 +616,62 @@ const PARTS = {
   // a lining: the lower walls (and the back wall) panelled in the desk's colour, a block standing out from the wall
   lining(m, o, { C, F }) {
     const c = C(o.c || "desk"), d = o.depth || 0.03;
-    for (const s of o.sides || []) m.box(frame([(o.x0 + o.x1) / 2, s * (F.wall - d / 2), (o.z0 + o.z1) / 2], [1, 0, 0], [0, 0, 1], [0, -s, 0]), 0, 0, 0, (o.x1 - o.x0) / 2, (o.z1 - o.z0) / 2, d / 2, c, { occ: 0.5, bevel: 0.006 });
-    if (o.back) m.box(frame([F.rear + d / 2, 0, (F.floor + o.backTop) / 2], [0, -1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, F.wall, (o.backTop - F.floor) / 2, d / 2, c, { occ: 0.45, bevel: 0.006 });
+    for (const s of o.sides || []) m.box(frame([(o.x0 + o.x1) / 2, (F.mid || 0) + s * (F.wall - d / 2), (o.z0 + o.z1) / 2], [1, 0, 0], [0, 0, 1], [0, -s, 0]), 0, 0, 0, (o.x1 - o.x0) / 2, (o.z1 - o.z0) / 2, d / 2, c, { occ: 0.5, bevel: 0.006 });
+    if (o.back) m.box(frame([F.rear + d / 2, F.mid || 0, (F.floor + o.backTop) / 2], [0, -1, 0], [0, 0, 1], [1, 0, 0]), 0, 0, 0, F.wall, (o.backTop - F.floor) / 2, d / 2, c, { occ: 0.45, bevel: 0.006 });
+  },
+  // a block in the cab's own frame: x, y, z its ranges, c its colour (a key of the family's), or glass
+  box(m, o, { C }) {
+    const [x0, x1] = o.x, [y0, y1] = o.y, [z0, z1] = o.z, F = frame([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    m.box(F, 0, 0, 0, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, o.glass ? [0, 0, 0] : C(o.c || "wall"), o.glass ? { m: 3 } : { occ: o.occ ?? 0.55, bevel: o.bevel ?? 0.004 });
+  },
+  // a round air vent standing alone, facing the eye
+  vent(m, o) {
+    const w = norm(mul(o.at, -1)), u = norm(cross(w, [0, 0, 1])), v = cross(w, u);
+    vent(m, frame(o.at, u, v, w), o.r);
+  },
+  // the steering wheel: its rim a ring of the given outer radius r round the middle c in the plane whose normal is n
+  // (toward the driver), four spokes (two across, two down in a V), the hub's padded cover, the column under it
+  wheel(m, o) {
+    const n = norm(o.n), u = norm(cross([0, 0, 1], n)), v = cross(n, u), Fw = frame(o.c, u, v, n), rc = o.r - o.t, ring = [];
+    for (let i = 0; i <= 40; i++) { const a = (i / 40) * 2 * Math.PI; ring.push(at(Fw, Math.cos(a) * rc, Math.sin(a) * rc, 0)); }
+    const dark = col("#1C1D20");
+    m.tube(ring, o.t, dark, { occ: 0.7, seg: 8 });
+    for (const a of [0, 180, 235, 305]) {
+      const c = Math.cos(a * R), s = Math.sin(a * R);
+      m.tube([at(Fw, c * 0.06, s * 0.06, -0.03), at(Fw, c * (rc - 0.01), s * (rc - 0.01), 0)], a < 200 ? 0.016 : 0.012, dark, { occ: 0.65, seg: 6 });
+    }
+    // (the hub: a padded cover a little below the rim's plane, button pads either side of it)
+    m.box(Fw, 0, -0.01, -0.035, 0.085, 0.075, 0.03, col("#202124"), { r: 0.05, bevel: 0.02, occ: 0.6 });
+    for (const sx of [1, -1]) m.box(Fw, sx * 0.12, 0.005, -0.01, 0.035, 0.03, 0.008, col("#2B2D31"), { r: 0.012, bevel: 0.004, occ: 0.7 });
+    // (the column: from under the hub down and forward into the dash)
+    const c0 = at(Fw, 0, 0, -0.07), c1 = add(c0, mul(n, -0.42));
+    m.tube([c0, c1], 0.045, col("#25272B"), { occ: 0.5, seg: 10 });
+  },
+  // a bar along a side wall (the sliding pane's frame), at height z, h high
+  rail(m, o, { F, C }) {
+    const y = (F.mid || 0) + o.side * (F.wall - 0.02);
+    m.box(frame([(o.x0 + o.x1) / 2, y, o.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, 0, (o.x1 - o.x0) / 2, 0.025, o.h / 2, C("post"), { occ: 0.6, bevel: 0.004 });
+  },
+  // the ticket validator on its yellow pole: a blue box, its slot and a green lamp
+  validator(m, o, { F }) {
+    m.tube([[o.x, o.y, F.floor], [o.x, o.y, F.ceil]], 0.018, col("#F2C21A"), { occ: 0.85, m: 5, seg: 8 });
+    const Fv = frame([o.x + 0.06, o.y, o.z], [0, 1, 0], [0, 0, 1], [1, 0, 0]);
+    m.box(Fv, 0, 0, 0, 0.06, 0.1, 0.045, col("#1F4FA8"), { r: 0.02, bevel: 0.008, occ: 0.6 });
+    m.box(Fv, 0, -0.03, 0.046, 0.035, 0.004, 0.002, col("#0C0D0F"), { occ: 0.6 });
+    m.cyl(Fv, 0, 0.055, 0.045, 0.05, 0.008, 0.008, col("#3CD070"), { occ: 1, seg: 10, m: 4 });
+  },
+  // an outside mirror: its arm from the roof's corner, the dark head, the glass toward the driver showing the street
+  // behind (the camera monitor's soft picture)
+  extMirror(m, o, { screens }) {
+    const top = [o.x, o.y, o.z1], dark = col("#141517");
+    m.tube([o.root, [mix(o.root[0], o.x, 0.6), mix(o.root[1], o.y, 0.6), o.root[2] + 0.04], top], 0.022, dark, { occ: 0.6, seg: 6 });
+    const F = frame([o.x, o.y, (o.z0 + o.z1) / 2], [0, -1, 0], [0, 0, 1], [-1, 0, 0]), hw = 0.11, hh = (o.z1 - o.z0) / 2;
+    m.box(F, 0, 0, 0.04, hw + 0.015, hh + 0.015, 0.05, dark, { r: 0.03, bevel: 0.01, occ: 0.6 });
+    screens.push({ page: "mirror", F, x: 0, y: 0, z: 0.092, w: hw * 2, h: hh * 2 });
   },
   // a pedal on the floor (the dead man's pedal): a ribbed grey plate, raised at its back
   pedal(m, o, { F }) {
-    const t = 18 * R, Fp = frame([o.x, o.y, F.floor + 0.05], [Math.cos(t), 0, -Math.sin(t)], [0, 1, 0], [Math.sin(t), 0, Math.cos(t)]);
+    const t = 18 * R, Fp = frame([o.x, o.y, (o.z ?? F.floor) + 0.05], [Math.cos(t), 0, -Math.sin(t)], [0, 1, 0], [Math.sin(t), 0, Math.cos(t)]);
     m.box(Fp, 0, 0, 0, 0.13, o.w / 2, 0.02, col("#8C9095"), { occ: 0.4, bevel: 0.006, m: 5 });
     for (let i = -3; i <= 3; i++) m.box(Fp, i * 0.034, 0, 0.022, 0.006, o.w / 2 - 0.01, 0.004, col("#6E7378"), { occ: 0.4 });
   },
@@ -558,7 +733,7 @@ export function buildRoom(F, parts, { uvOf }) {
           continue;
         }
         m.face([[a, y, 0], [b, y, 0], [b, y, w0], [a, y, w0]], C("wall"), { n: [0, -s, 0], occ: 0.6 });
-        m.face([[a, y, w1], [b, y, w1], [b, y, Hc], [a, y, Hc]], C("wall"), { n: [0, -s, 0], occ: 0.7 });
+        m.face([[a, y, w1], [b, y, w1], [b, y, Hc], [a, y, Hc]], C(I.c.upper ? "upper" : "wall"), { n: [0, -s, 0], occ: 0.7 });
         const n = Math.max(1, Math.round((b - a) / 1.6));
         for (let j = 0; j <= n; j++) { const x = a + ((b - a) * j) / n; box(x - 0.05, x + 0.05, y, y - s * 0.05, w0, w1, C("wall"), { occ: 0.6 }); }
         box(a, b, y, y - s * 0.07, w0 - 0.03, w0, C("wall"), { occ: 0.7 });
@@ -573,8 +748,21 @@ export function buildRoom(F, parts, { uvOf }) {
       box(xb - 0.04, xb + 0.04, y0, y1, 0.46, 1.08, sh, { occ: 0.6 });
       box(xb + facing * 0.04, xb + facing * 0.08, y0 + e, y1 - e, 0.5, 1.02, c, { occ: 0.8, m: 6 });
     };
+    // (the stop button on a pole, at hand height toward the aisle: a dark red oval)
+    const stopBtn = (x, y) => { if (I.stopButtons) m.box(frame([x, y - Math.sign(y) * 0.03, 1.25], [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 0, 0, 0.035, 0.03, 0.05, col("#6E1418"), { r: 0.025, bevel: 0.01, occ: 0.8 }); };
     for (const [list, y0, y1] of [[M.seatsL, W - 0.05, A], [M.seatsR, -W + 0.05, -(I.aisleR ?? A + 0.06)]]) for (const [a0, a1] of list || []) {
-      const x0 = ax(a0), x1 = ax(a1), n = Math.max(1, Math.floor((x1 - x0) / 1.7)), bay = (x1 - x0) / n;
+      const x0 = ax(a0), x1 = ax(a1);
+      if (I.facing === "forward") {
+        // (rows one behind the other, all facing forward, a pole at every second row's aisle side)
+        const n = Math.max(1, Math.floor((x1 - x0) / I.pitch));
+        for (let j = 0; j < n; j++) {
+          const xr = x0 + (j + 0.5) * ((x1 - x0) / n);
+          seatRow(xr, y0, y1, 1);
+          if (j % 2 === 0) { const py = y1 - Math.sign(y1) * 0.04; pole(xr - 0.3, py); stopBtn(xr - 0.3, py); }
+        }
+        continue;
+      }
+      const n = Math.max(1, Math.floor((x1 - x0) / 1.7)), bay = (x1 - x0) / n;
       for (let j = 0; j < n; j++) {
         const b0 = x0 + j * bay, b1 = b0 + bay;
         // (a run too short for a facing pair (under 1.5 m): one row, facing forward)
@@ -582,7 +770,11 @@ export function buildRoom(F, parts, { uvOf }) {
         pole((b0 + b1) / 2, y1 - Math.sign(y1) * 0.04);
       }
     }
-    for (const [d0, d1] of doors) for (const s of I.doorsBoth ? [1, -1] : [-1]) { pole(d0 - 0.08, s * (W - 0.12)); pole(d1 + 0.08, s * (W - 0.12)); }
+    for (const [d0, d1] of doors) for (const s of I.doorsBoth ? [1, -1] : [-1]) {
+      pole(d0 - 0.08, s * (W - 0.12)); pole(d1 + 0.08, s * (W - 0.12)); stopBtn(d0 - 0.08, s * (W - 0.12));
+      // (a ticket validator on the door's front pole: a blue box, a green lamp)
+      if (M.validators) { const Fv = frame([d1 + 0.08, s * (W - 0.12) + s * 0.07, 1.2], [1, 0, 0], [0, 0, 1], [0, s, 0]); m.box(Fv, 0, 0, 0, 0.06, 0.1, 0.045, col("#1F4FA8"), { r: 0.02, bevel: 0.008, occ: 0.7 }); m.cyl(Fv, 0, 0.055, -0.05, -0.045, 0.008, 0.008, col("#3CD070"), { occ: 1, seg: 10, m: 4 }); }
+    }
     // (the rails along the ceiling, a hand strap every 0.6 m)
     for (const s of [1, -1]) {
       m.tube([[back, s * 0.42, Hc - 0.12], [front, s * 0.42, Hc - 0.12]], 0.016, C("pole"), { occ: 0.9, m: 5, seg: 6 });
@@ -590,9 +782,18 @@ export function buildRoom(F, parts, { uvOf }) {
     }
     // (the ends: the cab's bulkhead with its door's window at the front of the first, the back wall of the last;
     // between two modules the joint's portal, a frame round the gangway)
-    if (M.front != null) { m.face([[front, W, 0], [front, -W, 0], [front, -W, Hc], [front, W, Hc]], C("portal"), { n: [-1, 0, 0], occ: 0.5 }); box(front - 0.02, front, -0.25, 0.25, 0.95, 1.7, col("#1C2024"), { occ: 0.5 }); }
+    if (M.front != null && M.cab) {
+      // (a bus: the windscreen open over the dash, the destination display's box over it, the driver's place behind
+      // its partition on the left, the dash across)
+      box(front - 0.55, front, -W, W, 0, 0.72, col("#3A3D42"), { occ: 0.5 });
+      box(front - 0.4, front, -W, W, 2.0, Hc, C("ceil"), { occ: 0.6 });
+      box(front - 2.18, front - 2.14, 0.05, W, 0, 1.1, C("portal"), { occ: 0.55 });
+      box(front - 2.17, front - 2.15, 0.05, W, 1.1, 1.9, [0, 0, 0], { m: 3 });
+      box(front - 2.2, front - 2.12, 0.02, 0.08, 0, 1.94, col("#1B1D20"), { occ: 0.6 });
+      box(front - 1.6, front - 1.0, 0.15, 0.9, 0.3, 0.86, col("#2F3237"), { occ: 0.5 });
+    } else if (M.front != null) { m.face([[front, W, 0], [front, -W, 0], [front, -W, Hc], [front, W, Hc]], C("portal"), { n: [-1, 0, 0], occ: 0.5 }); box(front - 0.02, front, -0.25, 0.25, 0.95, 1.7, col("#1C2024"), { occ: 0.5 }); }
     if (k === parts.length - 1) m.face([[back, W, 0], [back, W, Hc], [back, -W, Hc], [back, -W, 0]], C("portal"), { n: [1, 0, 0], occ: 0.5 });
-    for (const [x, end] of [[back, k > 0], [front, k < parts.length - 1 && M.front == null]]) if (end) {
+    for (const [x, end] of [[back, k > 0 && !I.gangway?.halves], [front, k < parts.length - 1 && M.front == null && !I.gangway?.halves]]) if (end) {
       box(x - 0.04, x + 0.04, 0.72, W, 0, Hc, C("portal"), { occ: 0.5 }); box(x - 0.04, x + 0.04, -W, -0.72, 0, Hc, C("portal"), { occ: 0.5 });
       box(x - 0.04, x + 0.04, -0.72, 0.72, 2.05, Hc, C("portal"), { occ: 0.5 });
     }
@@ -601,8 +802,27 @@ export function buildRoom(F, parts, { uvOf }) {
     // portal is a block the full width: its opening narrow over the wheel housings at the foot, wide at the
     // shoulders, rounded into the lintel (profile: [z, half width] from the floor up), its end faces out to the walls
     // with a dark rubber edge round the opening and a yellow pole at each side
-    const G = I.gangway, gap = pt.gap || 0;
-    if (G && k < parts.length - 1 && gap > 0.05) {
+    const G = I.gangway, gap = pt.gap || 0, gapF = k > 0 ? parts[k - 1].gap || 0 : 0;
+    if (G?.halves) {
+      // (behind this module the half toward the next, before it the half toward the one in front; each 0.35 m longer
+      // than half the gap, so that in a bend they overlap instead of opening)
+      const half = G.half ?? W, top = G.h ?? Hc, wc = C(G.wall || "wall");
+      for (const [x0, x1, on, g] of [[back - gap / 2 - 0.35, back + 0.02, k < parts.length - 1, gap], [front - 0.02, front + gapF / 2 + 0.35, k > 0, gapF]]) {
+        if (!on || g < 0.05) continue;
+        m.face([[x1, half, 0.005], [x0, half, 0.005], [x0, -half, 0.005], [x1, -half, 0.005]], col(G.turntable || "#6C7075"), { n: [0, 0, 1], occ: 0.5 });
+        m.face([[x1, -half, top], [x0, -half, top], [x0, half, top], [x1, half, top]], C(G.ceil || "ceil"), { n: [0, 0, -1], occ: 0.5 });
+        for (const s of [1, -1]) {
+          m.face([[x0, s * half, 0], [x1, s * half, 0], [x1, s * half, top], [x0, s * half, top]], wc, { n: [0, -s, 0], occ: 0.5 });
+          // (the bellows' folds: dark ribs across the wall and the ceiling)
+          for (let x = x0 + 0.06; x < x1; x += 0.12) box(x - 0.015, x + 0.015, s * half, s * (half - 0.03), 0, top, col("#141517"), { occ: 0.5 });
+        }
+        // (the ends of the sections round the opening: the wall from the bellows out to the side walls and down from
+        // the ceiling)
+        const xe = x0 > back - 0.1 ? x0 : x1;
+        if (W > half + 0.01) for (const s of [1, -1]) box(xe - 0.03, xe + 0.03, s * half, s * W, 0, Hc, C("portal"), { occ: 0.5 });
+        if (Hc > top + 0.01) box(xe - 0.03, xe + 0.03, -W, W, top, Hc, C("portal"), { occ: 0.5 });
+      }
+    } else if (G && k < parts.length - 1 && gap > 0.05) {
       const g0 = back - gap - 0.02, g1 = back + 0.02, prof = G.profile || [[0, G.half ?? W], [G.h ?? Hc, G.half ?? W]];
       const [top, ht] = prof[prof.length - 1], wc = C(G.wall || "wall");
       m.face([[g1, prof[0][1], 0], [g0, prof[0][1], 0], [g0, -prof[0][1], 0], [g1, -prof[0][1], 0]], C("floor"), { n: [0, 0, 1], occ: 0.45 });
@@ -623,7 +843,7 @@ export function buildRoom(F, parts, { uvOf }) {
     }
     // (the passenger display hanging from the ceiling: both faces show the page)
     if (M.screen != null) {
-      const x = ax(M.screen), uv = uvOf("pax");
+      const x = ax(M.screen), uv = uvOf(I.page || "pax");
       box(x - 0.03, x + 0.03, -0.36, 0.36, Hc - 0.32, Hc - 0.08, col("#2A2E33"), { occ: 0.6 });
       for (const s of [1, -1]) m.face([[x + s * 0.032, -s * 0.33, Hc - 0.3], [x + s * 0.032, s * 0.33, Hc - 0.3], [x + s * 0.032, s * 0.33, Hc - 0.1], [x + s * 0.032, -s * 0.33, Hc - 0.1]], [0, 0, 0], { n: [s, 0, 0], m: 2, uv: [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]] });
     }
