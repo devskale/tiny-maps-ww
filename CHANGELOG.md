@@ -82,6 +82,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Flying along, the strip says what the aircraft really does: taxiing, lining up, the take-off roll, climbing,
+  cruising, descending, on approach and the landing roll. An aircraft whose transponder already says "in the air" on
+  the runway no longer shows as cruising
+- Flying along, the screen is calmer: the city box at the top and the footer's links step aside (the map's sources
+  stay, small), the buttons are one even row that never breaks a word and stays clear of the radar, and the radar
+  shows the map around the aircraft, the whole airport on the ground and the country from cruise height
+- The flown part of the route lies on the runway and ends behind the tail, instead of floating over the wing and
+  starting in the middle of the aircraft
 - A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
   phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
   another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
@@ -130,6 +138,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigating on a phone: the turn card sits on a band across the top, so no street names peek out round it; the
+  houses stand lower (towers and landmarks as they are), so the road ahead is not hidden; a street's name shows once
+  per stretch; and when you look around, an arrow at the edge points to where you are (a tap brings you back)
 - Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
   halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
   radar, the legend, the cards and in link previews

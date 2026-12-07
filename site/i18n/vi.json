@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Dạng văn bản: danh sách “Gần đây”, phím {key}.",
   "Zur Liste „In der Nähe“": "Đến danh sách “Gần đây”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Hiện danh sách chỉ biết các địa điểm ở Áo.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Hình khối rõ ràng như trong trò chơi điện tử. Tải ít dữ liệu."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Hình khối rõ ràng như trong trò chơi điện tử. Tải ít dữ liệu.",
+  "Startlauf": "Chạy đà cất cánh",
+  "Ausrollen": "Chạy đà sau hạ cánh",
+  "Rollt auf die Startbahn": "Đang vào đường băng"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

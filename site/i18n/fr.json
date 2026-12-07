@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "En texte : la liste « À proximité », touche {key}.",
   "Zur Liste „In der Nähe“": "Aller à la liste « À proximité »",
   "Die Liste kennt bisher nur Orte in Österreich.": "Pour l'instant, la liste ne connaît que des lieux en Autriche.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Des formes nettes comme dans un jeu vidéo. Charge peu de données."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Des formes nettes comme dans un jeu vidéo. Charge peu de données.",
+  "Startlauf": "Course au décollage",
+  "Ausrollen": "Course à l'atterrissage",
+  "Rollt auf die Startbahn": "S'aligne sur la piste"
  },
  "cats": {
   "sehenswert": "À voir",

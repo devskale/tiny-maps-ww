@@ -2521,7 +2521,7 @@ if (matchMedia("(min-width: 641px) and (pointer: fine)").matches) map.once("idle
     setupRadarBlips();
   } catch { radar = null; }
 });
-const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), RW = 232, RH = 150;
+const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), radarBox = radarN.parentNode, RW = 232, RH = 150;
 function pinToFrame(dx, dy, pad) {
   const rx = RW / 2 - pad, ry = RH / 2 - pad;
   const k = Math.min(1, rx / Math.abs(dx || 1e-6), ry / Math.abs(dy || 1e-6));
@@ -2530,9 +2530,29 @@ function pinToFrame(dx, dy, pad) {
 // The radar follows the player arrow, closer in than the big map, flat, as a plain road map.
 function syncRadar() {
   if (!radar || document.body.classList.contains("navigating")) return;
+  // (flying along the camera moves every frame, each a move and a moveend: the radar five times a second is enough, and
+  // not at all where it is hidden)
+  if (flying) {
+    const t = performance.now();
+    if (!radarBox.offsetParent || document.body.classList.contains("in-cockpit") || t - (syncRadar.at || 0) < 200) return;
+    syncRadar.at = t;
+  }
   const bearing = map.getBearing();
-  const here = player.pos || [map.getCenter().lng, map.getCenter().lat];
-  radar.jumpTo({ center: here, zoom: Math.max(12, Math.min(18, map.getZoom() + 0.6)), bearing });
+  // (flying along: round the aircraft, as far out as its height asks, the airport whole on the ground (zoom 13), the
+  // country at cruise; its mark the aircraft's heading. The map's own zoom is the camera's, close up behind the
+  // aircraft: the radar showed a few metres of runway, a grey box)
+  const fp = flying ? air?.poseNow?.(flying.hex, performance.now()) : null;
+  const here = fp ? [fp.lon, fp.lat] : player.pos || [map.getCenter().lng, map.getCenter().lat];
+  const zoom = fp ? Math.max(7, Math.min(13, 13 - Math.log2(Math.max(1, (fp.h || 0) / 150)))) : Math.max(12, Math.min(18, map.getZoom() + 0.6));
+  radar.jumpTo({ center: here, zoom, bearing });
+  if (fp) {
+    radarMe.style.display = ""; radarMe.classList.remove("is-edge");
+    radarMe.style.transform = `translate(0px, 0px) rotate(${fp.hdg - bearing}deg)`;
+    const a = (-bearing * Math.PI) / 180, [nx, ny] = pinToFrame(Math.sin(a) * 999, -Math.cos(a) * 999, 12);
+    radarN.style.transform = `translate(${nx}px, ${ny}px)`;
+    radarWp.hidden = true;
+    return;
+  }
   const c = radar.project(here);
   const mark = (el, pos, pad) => {
     const p = radar.project(pos);
@@ -6267,7 +6287,8 @@ function buildFlyHud() {
   });
   deck.append(lab);
   f.deck = deck;
-  const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
+  // (its word in a span of its own: on a narrow phone in the cockpit, beside the 3D/2D switch, only the dot shows)
+  const rb = el("button", "fly-route"); rb.type = "button"; rb.setAttribute("aria-label", tr("Route")); rb.append(el("span", "fly-dot"), el("span", "fly-word", tr("Route")));
   rb.querySelector(".fly-dot").style.background = f.colour;
   rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
   f.routeBtn = rb;
@@ -6679,13 +6700,47 @@ function typeName(desc, code, model) {
   if (t && /^(b74f|b48f)$/.test(model || "") && !/F$|freighter/i.test(t)) t += "F";
   return t;
 }
-function flyStrip(a) {
+// what the aircraft flown along with does now, for the strip: from its ground flag, speed (kt), height over the ground
+// as drawn (h, m), climb (ft/min), the relay's state at an airport, the ground logic's take-off roll and lining up, and
+// which end of its route is near. A transponder that says "in the air" on the runway (some switch over as the take-off
+// roll begins), at the field's height and level, is on the runway: it rolls, it does not cruise. Which roll: one that
+// flew or comes in at its destination lands, else it takes off. Level and low it keeps what it did before (a climb or
+// a descent levelling off for a while); cruising only from 6 km up or with nothing before. Pure: tested in node
+// (scripts/test_fly_phase.mjs)
+const PHASE_TEXT = { parked: "Parkt", taxi: "Rollt", lineup: "Rollt auf die Startbahn", takeoff: "Startlauf", rollout: "Ausrollen", climb: "Steigflug",
+  cruise: "Reiseflug", descent: "Sinkflug", approach: "Landeanflug", goaround: "Durchstarten" };
+function airPhase(s) {
+  const gs = s.gs ?? 0, vr = s.vr ?? 0, h = s.h, low = h != null && h < 15;
+  if (s.ground || (low && Math.abs(vr) < 600 && !(s.st === "L" && vr < -150))) {
+    if (s.wasAir) return gs > 40 ? "rollout" : gs < 3 ? "parked" : "taxi";
+    if (s.roll) return "takeoff";
+    // (which roll: the route's end it is at first, then the map's own runway logic (landing, or rolling out after its
+    // readings stopped), else a take-off)
+    if (gs > 40) return s.nearFrom !== s.nearTo ? (s.nearTo ? "rollout" : "takeoff") : s.landing || s.st === "L" ? "rollout" : "takeoff";
+    if (s.lined) return "lineup";
+    return gs < 3 ? "parked" : "taxi";
+  }
+  if (s.st === "G" || s.goAround) return "goaround";
+  if (s.st === "L") return "approach";
+  if (vr > 500) return "climb";
+  if (vr < -500) return s.nearTo && h != null && h < 3000 ? "approach" : "descent";
+  if (h != null && h > 6000) return "cruise";
+  return ["climb", "descent", "approach"].includes(s.prev) ? s.prev : "cruise";
+}
+function flyStrip(a, P) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
   const st = /^([LDG]):/.exec(a.st || "")?.[1];
   // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
   const type = typeName(j.desc, a.t, a.model);
-  f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
-    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug")) + (type ? " · " + type : "");
+  // (flew: drawn clear of the ground once while flown along with; the transponder's own "in the air" is not enough)
+  if ((P?.h ?? 0) > 15) f.flew = true;
+  const g = air.groundOf?.(f.hex), near = (q) => !!(q && Number.isFinite(q.lat) && gcm(a, q) < 8000);
+  const rs = air.rideState?.(f.hex);
+  const ph = f.stripPh = airPhase({ ground: a.ground, gs: a.gs, vr: a.vr, h: P?.h, st, goAround: a.goAround, roll: g?.roll, lined: g?.lined, wasAir: f.flew,
+    landing: !!(rs?.landing || a.coast),
+    nearFrom: near(r?.from), nearTo: near(r?.to), prev: f.stripPh });
+  const onGround = ["parked", "taxi", "lineup", "takeoff", "rollout"].includes(ph);
+  f.phase.textContent = tr("Mitfliegen") + " · " + tr(PHASE_TEXT[ph]) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
   // (no route known: the airline and the type, so a freighter's callsign such as CLX8S says who flies it)
   const airline = j.airline?.name || j.airline || a.airline;
@@ -6713,7 +6768,7 @@ function flyStrip(a) {
   if (!f.over.hidden) f.over.style.top = Math.round(f.hud.getBoundingClientRect().bottom + 10) + "px";
   // (as pilots read them: feet and knots, the metres and km/h small under them)
   const two = (big, small) => [document.createTextNode(big), el("small", "fly-sub", small)];
-  if (a.ground) f.vh.replaceChildren(tr("Am Boden"));
+  if (a.ground || onGround) f.vh.replaceChildren(tr("Am Boden"));
   else if (a.alt != null) f.vh.replaceChildren(...two(fmt(Math.round(a.alt / 10) * 10) + " ft", fmt(Math.round(a.alt * 0.3048)) + " m"));
   else f.vh.replaceChildren("–");
   // (in cruise, as the crew flies it: the Mach number the aircraft reports, from about FL 250 up; the ground speed small)
@@ -6899,7 +6954,7 @@ function flyStep(ts) {
     f.sndAt = now;
     f.cabin.listen({ view: f.view, ear: f.ear, hdg: P.hdg, bearing: (f.cam?.bearing ?? f.bear) + f.lookB, pitch: Math.max(0, Math.min(89, (f.cam?.pitch ?? 70) + f.lookP)), v: P.v, size: P.L });
   }
-  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a, P); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
@@ -9805,6 +9860,7 @@ function navFrame(ts) {
   navTiles(!!I?.hold && I.t > 0.05 && !pulse);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
+  navEdge(nav.follow ? null : p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
   // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
   // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
@@ -9826,6 +9882,27 @@ function navTiles(hold) {
   if (!!glide.tilesHeld === hold) return;
   glide.tilesHeld = hold;
   try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
+}
+// (looking around while navigating: when your dot is off the free part of the screen, between the turn card and the
+// bottom bar, a small arrow at its edge points to it; a tap on it brings the camera back, as "Zurück zu mir")
+const navEdgeEl = Object.assign(document.createElement("button"), { type: "button", className: "nav-edge", hidden: true });
+navEdgeEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 15-7-4-7 4z" fill="currentColor"/></svg>';
+navEdgeEl.addEventListener("click", () => $("navRecenter").click());
+document.body.append(navEdgeEl);
+function navEdge(p) {
+  let show = false;
+  if (p) {
+    const cv = map.getCanvas().getBoundingClientRect(), q = map.project(p), m = 30;
+    const top = ($("navTop").hidden ? cv.top : $("navTop").getBoundingClientRect().bottom) + m, bottom = $("navBottom").getBoundingClientRect().top - 90;
+    const x = cv.left + q.x, y = cv.top + q.y, left = cv.left + m, right = cv.right - m;
+    if (x < left || x > right || y < top || y > bottom) {
+      show = true;
+      const cx = Math.max(left, Math.min(right, x)), cy = Math.max(top, Math.min(bottom, y));
+      const ang = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
+      navEdgeEl.style.transform = `translate(${Math.round(cx - 22)}px, ${Math.round(cy - 22)}px) rotate(${Math.round(ang)}deg)`;
+    }
+  }
+  if (navEdgeEl.hidden === show) { navEdgeEl.hidden = !show; navEdgeEl.setAttribute("aria-label", $("navRecenter").textContent); }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -9992,7 +10069,7 @@ async function startNav() {
   Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
-  navTilt = true; setBuildings();
+  navTilt = true; setBuildings(); navLook(true);
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   // (the blips' new filter makes the map work all their tiles through again: after the flight in, see whenLanded)
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null;
@@ -10017,6 +10094,20 @@ async function startNav() {
   navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
 }
+// while navigating the houses stand lower, so the road ahead is not hidden behind them from the camera behind you:
+// up to 20 m at a third of their height, rising to their full height at 60 m (towers and landmarks stay as they
+// are); and a street's name comes once per long stretch (700 px) instead of every 160, so the street you turn into
+// reads once. Set with the tap, together with the houses standing up: the map works their tiles through once for all
+const NAV_H = ["coalesce", ["get", "render_height"], 12], NAV_K = ["interpolate", ["linear"], NAV_H, 20, 0.35, 60, 1];
+function navLook(on) {
+  try {
+    if (map.getLayer("haus-3d")) {
+      map.setPaintProperty("haus-3d", "fill-extrusion-height", on ? ["*", NAV_H, NAV_K] : NAV_H);
+      map.setPaintProperty("haus-3d", "fill-extrusion-base", on ? ["*", ["coalesce", ["get", "render_min_height"], 0], NAV_K] : ["coalesce", ["get", "render_min_height"], 0]);
+    }
+    if (map.getLayer("sn-strasse")) map.setLayoutProperty("sn-strasse", "symbol-spacing", on ? 700 : ["interpolate", ["linear"], ["zoom"], 17, 160, 18.5, 400]);
+  } catch (err) { console.warn("nav look", err); }
+}
 function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
@@ -10035,10 +10126,10 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
-  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false); navLook(false);
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
-  puck.remove(); glide.hidden = true; glide.padTop = null;
+  puck.remove(); glide.hidden = true; glide.padTop = null; navEdge(null);
   showPlayer();
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;

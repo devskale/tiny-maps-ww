@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Текстом: список «Рядом», клавиша {key}.",
   "Zur Liste „In der Nähe“": "К списку «Рядом»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Пока список знает только места в Австрии.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чёткие формы, как в видеоигре. Загружает мало данных."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чёткие формы, как в видеоигре. Загружает мало данных.",
+  "Startlauf": "Разбег",
+  "Ausrollen": "Пробег после посадки",
+  "Rollt auf die Startbahn": "Выруливает на полосу"
  },
  "cats": {
   "sehenswert": "Достопримечательности",
