@@ -9478,7 +9478,8 @@ function navFrame(ts) {
     // (the view chosen with the button over the bar sets the targets: see "the camera's views")
     const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null, headTo = aim.north ? 0 : glide.h, to = fit ? fit.c : p;
     const zoomTo = Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff));
-    glide.padTop ??= navPad().top;
+    // (from the padding the map has: after a navigation it eased back to none)
+    glide.padTop ??= map.getPadding().top;
     glide.padTop += (navPad().top + aim.lift - glide.padTop) * k(0.6);
     let c = to;
     if (glide.blend < 1 && !reduceMotion) {
@@ -9740,7 +9741,7 @@ function stopNav(arrived = false, fromApp = false) {
   nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
-  puck.remove(); glide.hidden = true;
+  puck.remove(); glide.hidden = true; glide.padTop = null;
   showPlayer();
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
@@ -9970,7 +9971,8 @@ function navViews(open) {
   navViewMenu.style.maxHeight = "";
   const r = navViewMenu.getBoundingClientRect(), scale = r.height / (navViewMenu.offsetHeight || 1) || 1;
   if (r.top < 8) navViewMenu.style.maxHeight = Math.floor((r.bottom - 8) / scale) + "px";
-  (navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button"))?.focus({ preventScroll: true });
+  const cur = navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button");
+  cur?.focus({ preventScroll: true }); cur?.scrollIntoView({ block: "nearest" });
 }
 function setNavView(v) {
   navView.v = v; navView.fit = null;
