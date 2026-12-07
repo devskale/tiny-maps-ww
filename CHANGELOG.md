@@ -172,6 +172,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   switched off in the legend are no longer too pale to read.
 - On a phone the place list and the search bar no longer lie on top of each other: opening one closes the other.
 - On a phone the card no longer flashes its content below the "Route hierher" button while it scrolls.
+- Route planner on a phone: the chosen connection's steps open right under it, and the planner scrolls as one column instead of a second panel lying over the list.
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
