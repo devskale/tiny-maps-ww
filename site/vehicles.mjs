@@ -45,16 +45,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
              starts: p.t.map((t) => t[0]), span: p.o[p.o.length - 1], anyLine, fleet: LIVERY[city]?.[kind] || null,
              // (a train moved to another platform at some stops, see scripts/rail.py platforms: [metres along, metres
              // to the left of its course])
-             lat: p.lo?.length ? p.lo.map(([k, o]) => [cum[p.gi[k]], o]) : null, rev: trains ? turnsOf(p.g, cum) : null };
+             lat: p.lo?.length ? p.lo.map(([k, o]) => [cum[p.gi[k]], o]) : null, rev: trains ? turnsOf(p.g, cum, p.gi.map((i) => cum[i])) : null };
   };
-  // (a train's course turning back on itself, where it reverses at a terminus in its track (scripts/rail_osm.py
+  // (a train's course turning back on itself at a stop (within 30 m), where it reverses at a terminus in its track (scripts/rail_osm.py
   // Throats): the metres along it of each such point, see trackAt)
-  function turnsOf(g, cum) {
+  function turnsOf(g, cum, stops) {
     const out = [];
     for (let i = 1; i < g.length - 1; i++) {
       const k = kxAt(g[i][1]), ax = (g[i][0] - g[i - 1][0]) * k, ay = (g[i][1] - g[i - 1][1]) * ky, bx = (g[i + 1][0] - g[i][0]) * k, by = (g[i + 1][1] - g[i][1]) * ky;
       const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
-      if (la > 1e-6 && lb > 1e-6 && (ax * bx + ay * by) / (la * lb) < -0.8) out.push(cum[i]);
+      if (la > 1e-6 && lb > 1e-6 && (ax * bx + ay * by) / (la * lb) < -0.8 && stops.some((s) => Math.abs(s - cum[i]) < 30)) out.push(cum[i]);
     }
     return out.length ? out : null;
   }
