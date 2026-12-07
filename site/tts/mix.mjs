@@ -44,15 +44,16 @@ const rms = (a) => { let t = 0; for (const x of a) t += x * x; return Math.sqrt(
 
 // the sentence in its pieces, as one run of samples at `rate`: `local(text)` makes the other voice's pieces (samples at
 // `rate`), `de` is the German voice; `tag` keeps the memory of two voices apart
-export async function mixed(parts, { rate, local, de, tag }) {
+// (`deSpeaker`: the German voice's male voice for a male voice's sentence; `deRate`: the pace picked in the settings)
+export async function mixed(parts, { rate, local, de, tag, deSpeaker = 0, deRate = 1 }) {
   const pieces = [];
   for (const part of parts) {
     if (!/[\p{L}\p{N}]/u.test(part.text)) continue;
     // the same piece again ("Next stop:", a stop's name) comes from memory: only what is new is made
-    const key = (part.de ? 'de:' : tag + ':') + part.text.trim();
+    const key = (part.de ? (deSpeaker || deRate !== 1 ? `de/${deSpeaker}/${deRate}:` : 'de:') : tag + ':') + part.text.trim();
     let a = remembered(key);
     if (!a) {
-      a = part.de ? resample((await de.synthesize(part.text, 0, { speed: GERMAN_SPEED })).audio, de.rate || 24000, rate) : await local(part.text);
+      a = part.de ? resample((await de.synthesize(part.text, deSpeaker, { speed: GERMAN_SPEED * deRate })).audio, de.rate || 24000, rate) : await local(part.text);
       a = trim(a, rate); remember(key, a);
     }
     pieces.push({ a, de: part.de });

@@ -42,6 +42,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
   The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
+  The settings let you hear each voice and pick one (two in German, eight in English) and the speaking speed.
 - **Voice commands while navigating** (German and English): tap the microphone, or say "Hey Maps" once you have
   switched that on, then "Stopp Tankstelle", "Wie lange noch", "Wo bin ich", "Zu Fuß weiter", "Nach Hause" or
   "Navigation beenden". A stop on the way is a choice of up to three places with their detour, answered by voice or a

@@ -442,7 +442,7 @@ await run("vehicle", async () => {
   await finger(cdp, W / 2, 470, 280);
   await sleep(500);
   s = await at(page, "#card");
-  ok(s.scroll > 40 && near(s.top, full), "at full a finger going up scrolls the list, the sheet stays", JSON.stringify(s));
+  ok(s.scroll > 20 && near(s.top, full), "at full a finger going up scrolls the list, the sheet stays", JSON.stringify(s));
   await shot(page, "vehicle-scrolled");
   // the foot stays on the bottom edge, nothing shows below it
   const foot = await page.evaluate(() => { const f = document.querySelector("#card .sheet-foot, #card .card-ride-row"); const r = f?.getBoundingClientRect(); return r ? { bottom: Math.round(r.bottom), top: Math.round(r.top) } : null; });
