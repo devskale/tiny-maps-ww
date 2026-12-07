@@ -75,6 +75,9 @@ check("no Origin: 403", (await get("?bbox=16.30,48.17,16.33,48.19", "")).r.statu
 check("another site: 403, no CORS", await get("?bbox=16.30,48.17,16.33,48.19", "https://example.com").then(({ r }) => r.status === 403 && !r.headers.get("Access-Control-Allow-Origin")));
 check("world.nenaj.at allowed", (await get("?bbox=16.30,48.17,16.33,48.19", "https://world.nenaj.at")).r.headers.get("Access-Control-Allow-Origin") === "https://world.nenaj.at");
 check("a view over 0.2 degrees: 400", (await get("?bbox=16.1,48.1,16.5,48.2", "https://maps.nenaj.at", "5.5.5.5")).r.status === 400);
+// (an id's beginning is not an id: it would name a whole operator's or the whole country's points at once)
+for (const short of ["AT", "AT*VNA", "AT*VNA*", "AT**E1120570008"])
+  check(`a part of an id (${short}): 400`, (await get("?evse=" + encodeURIComponent(short), "https://maps.nenaj.at", "5.5.5.7")).r.status === 400);
 check("31 ids: 400", (await get("?evse=" + Array.from({ length: 31 }, (_, i) => "AT*A*E" + i).join(","), "https://maps.nenaj.at", "5.5.5.6")).r.status === 400);
 {
   let last = 0;

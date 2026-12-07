@@ -356,14 +356,20 @@ export function createChargeRelay(opts = {}) {
     }
     if (q.has("evse")) {
       const ids = q.get("evse").split(",").map((s) => s.trim()).filter(Boolean);
-      if (!ids.length || ids.length > 30 || ids.some((s) => s.length > 64)) return reply(req, { error: "evse=id,id (at most 30)" }, 60, 400);
-      // (an id is its own point and every point whose id starts with it and "*": "AT*VNA*E1120570008" and "...0008*1")
+      // (an id as a station has it: country, operator and the station's own part, "AT*VNA*E1120570008", as the page
+      // sends them (site/charging.mjs). A shorter one, "AT" or "AT*VNA", would be the beginning of a whole operator's
+      // or the whole country's points, far more than the view a map may ask for)
+      const whole = (s) => { const parts = s.split("*"); return parts.length >= 3 && parts.every(Boolean); };
+      if (!ids.length || ids.length > 30 || ids.some((s) => s.length > 64 || !whole(s))) return reply(req, { error: "evse=id,id (at most 30)" }, 60, 400);
+      // (an id is its own point and every point whose id starts with it and "*": "AT*VNA*E1120570008" and "...0008*1";
+      // at most 60 of those per id, a station's points and no more)
       const found = [];
       for (const id of ids) {
         const own = points.get(id);
         if (own) found.push([id, own]);
         const pre = id + "*";
-        for (const [k, p] of points) if (k.startsWith(pre)) found.push([k, p]);
+        let n = 0;
+        for (const [k, p] of points) if (k.startsWith(pre)) { found.push([k, p]); if (++n >= 60) break; }
       }
       const used = new Set();
       for (const [, p] of found) { const c = p.pos && leafAt(p.pos); if (c) used.add(c); }
