@@ -4247,8 +4247,17 @@ function startFollow(what) {
   if (riding || flying) return false;
   const now = performance.now(), cur = map.getPadding();
   following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
-    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null };
+    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
   followPad = null;
+  // (when the map draws: the vehicles are moved on then, see followAhead; and how long after a step its camera is drawn,
+  // at every frame and at 30 a second, where the gate draws it a frame later)
+  const f = following;
+  f.drawn = () => {
+    const t = performance.now();
+    if (f.stepT) { const k = f.stepGated ? 1 : 0, d = t - f.stepT; if (d >= 0 && d < 120) f.lag[k] = f.lag[k] == null ? d : f.lag[k] + (d - f.lag[k]) * 0.25; f.stepT = 0; }
+    f.drawnAt = t;
+  };
+  map.on("render", f.drawn);
   // (a wheel or a pinch zooms round the middle, where the vehicle is; any move by hand or by an ease (the + and -
   // keys, north) keeps the vehicle there through MapLibre's own camera, see followHold)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
@@ -4326,7 +4335,17 @@ function followAt(f, now) {
   if (next != null) { following = null; const ok = vehicles.open(next); following = f; if (ok) { f.key = next; f.name = followName(shownVehicle) || f.name; followButton(); } }
   // (its next trip not drawn yet: where the timetable has that one, as before)
   const at = vehicles?.where(f.key) || (next != null ? vehicles.where(next) : null);
-  return at ? { lng: at[0], lat: at[1], h: 0 } : null;
+  return at ? followAhead(f, at) : null;
+}
+// (a vehicle where its layer will draw it in the frame this camera is drawn in. Its layer moves it on as it draws, and
+// where() has it as drawn the frame before: the camera was a frame behind, 16 ms at 60 a second and 33 at 30, and as
+// following went from one to the other around a zoom step the vehicle moved by the difference, 1 to 2 px for a train
+// at 15 m/s at zoom 18. On along its way at the pace of its last two frames, to when the step's camera is drawn)
+function followAhead(f, at) {
+  if (f.drawnAt !== f.seenAt) { f.seenAt = f.drawnAt; f.p0 = f.p1; f.p1 = [at[0], at[1], f.drawnAt]; }
+  const a = f.p0, b = f.p1, dt = a && b ? b[2] - a[2] : 0, ahead = performance.now() + (f.lag[f.gated ? 1 : 0] ?? 0) - (b?.[2] ?? 0);
+  if (!(dt > 4 && dt < 150) || !(ahead > 0 && ahead < 100) || b[0] !== at[0] || b[1] !== at[1]) return { lng: at[0], lat: at[1], h: 0 };
+  return { lng: at[0] + ((b[0] - a[0]) * ahead) / dt, lat: at[1] + ((b[1] - a[1]) * ahead) / dt, h: 0 };
 }
 function followStep(ts) {
   const f = following;
@@ -4337,7 +4356,10 @@ function followStep(ts) {
   // (at the frame rate chosen in the settings; every frame while a hand or an ease moves the map)
   const fps = localStorage.getItem("tv-fps"), moving = map.isMoving();
   if (moving) f.handAt = now;
+  // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
+  const was = f.every > 0;
   f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
   f.stepAt = now;
@@ -4361,6 +4383,7 @@ function followStep(ts) {
   const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
   f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
   f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
+  f.stepT = performance.now(); f.stepGated = f.gated;
   // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle, asked again every frame.
   // MapLibre asks only when the hand or the ease changes the camera, and a wheel's zoom stays "moving" for 0.2 s after
   // its last change: the camera stood still that long while the vehicle went on, then jumped to it as the zoom ended
@@ -4380,6 +4403,7 @@ function stopFollow(note = "") {
   const f = following;
   if (!f) return;
   cancelAnimationFrame(f.raf);
+  map.off("render", f.drawn);
   following = null;
   followGate(false);
   map.setTransformCameraUpdate?.(f.camWas ?? null);
@@ -4422,7 +4446,7 @@ function toggleFollow() {
 }
 $("cardFollow")?.addEventListener("click", toggleFollow);
 addEventListener("resize", () => { if (!$("card").hidden) followButton(); });
-if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every };
+if (new URLSearchParams(location.search).has("test")) window.__follow = () => following && { key: following.key, hex: following.hex, want: following.want, center: following.sent?.slice(0, 2) || null, padB: following.padB, padR: following.padR, every: following.every, lag: following.lag };
 // (?test: a key that is drawn nowhere, as a trip that has left the map)
 if (new URLSearchParams(location.search).has("test")) window.__followLose = () => { if (following && !following.hex) following.key = -1; };
 // back to the padding from before following or riding, the picture where it is (the point in the middle of the
