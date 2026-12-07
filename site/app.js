@@ -8568,6 +8568,17 @@ function onFix(pos) {
 }
 // the route from the first position there is (the phone's last known one is good enough to start): the precise
 // fixes follow
+// the town of a far destination when it is not the town you start in, or null (two cached address lookups)
+async function destTown(from, to) {
+  if (!from || !to || dist(from[0], from[1], to[0], to[1]) < 8000) return null;
+  const town = async (at) => {
+    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
+    const a = r?.ok ? await r.json().catch(() => ({})) : {};
+    return (a.place || "").trim() || null;
+  };
+  const [here, there] = await Promise.all([town(from), town(to)]);
+  return there && there !== here ? there : null;
+}
 async function navOrigin(p, acc) {
   if (nav.planning || nav.route || !nav.on) return;
   nav.planning = true;
@@ -8576,9 +8587,17 @@ async function navOrigin(p, acc) {
   nav.planning = false;
   if (!nav.on) return;
   if (!ok) { flash(tr("Keine Route für die Navigation gefunden.")); stopNav(); return; }
-  speak(LANG !== "de"
+  // (a destination in another town than the one you start in is named: "bis zu deinem Ziel in Linz"; the towns from the
+  // address lookup, asked only for routes longer than 8 km and given 1.5 s, else said as before)
+  const town = await destTown(player.pos, waypoint?.pos);
+  if (!nav.on) return;
+  const how = nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : "";
+  speak(LANG === "en" && town
+    ? vt(nav.profile === "foot" ? "Route started. {time} on foot to your destination in {town}." : nav.profile === "bike" ? "Route started. {time} by bike to your destination in {town}." : "Route started. {time} to your destination in {town}.", { time: sayTime(nav.route.seconds), town })
+    : LANG !== "de"
     ? vt(nav.profile === "foot" ? "Route started. {time} on foot to go." : nav.profile === "bike" ? "Route started. {time} by bike to go." : "Route started. {time} to go.", { time: sayTime(nav.route.seconds) })
-    : `Route gestartet. ${sayTime(nav.route.seconds)} ${nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : ""}bis zum Ziel.`, true);
+    : town ? `Route gestartet. ${sayTime(nav.route.seconds)} ${how}bis zu deinem Ziel in ${town}.`
+    : `Route gestartet. ${sayTime(nav.route.seconds)} ${how}bis zum Ziel.`, true);
   nav.fix ??= { p, v: 0, h: null, t: performance.now(), acc, cached: true };
   snapFix(nav.fix);
   if (!nav.fix.h && nav.route.line.length > 1) glide.h = player.heading = bearingOf(nav.route.line[0], nav.route.line[Math.min(2, nav.route.line.length - 1)]);

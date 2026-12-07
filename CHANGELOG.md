@@ -102,6 +102,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigation names a far destination's town when it isn't the one you start in: "Route gestartet. 2 Stunden bis zu
+  deinem Ziel in Linz"
+- Getting off an aircraft keeps it in sight: the view goes as far out as its height needs
 - Voice search: tap the microphone in the search and say a place or an address, in German, English, Spanish,
   Japanese, Chinese, Vietnamese, Arabic and Filipino. It is recognised on the device; the speech model (about 30 MB)
   loads only after you agree, and the recording is never sent
