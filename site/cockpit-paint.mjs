@@ -879,16 +879,35 @@ function rosePfd(g, w, h, s) {
 export function pfd(g, w, h, s, style) {
   // (the CRJ's and the Q400's: the attitude over the compass rose)
   if (style === "rose") { rosePfd(g, w, h, s); return; }
-  // (the Boeings and the decks in their manner: their own flight display; on a wide screen the map beside it)
-  if (style !== "airbus") {
-    if (w > h * 1.15) { const pw = Math.round(h * 1.15); g.save(); g.beginPath(); g.rect(0, 0, pw, h); g.clip(); boeingPfd(g, pw, h, s); g.restore(); g.fillStyle = C.bg; g.fillRect(pw, 0, w - pw, h); boeingNd(g, w - pw, h, s, pw); }
-    else boeingPfd(g, w, h, s);
-    return;
-  }
-  // (Airbus: the square display; on a wide screen the flight display in a square at the left, the map beside it)
-  if (w > h * 1.15) { g.save(); g.beginPath(); g.rect(0, 0, h, h); g.clip(); airbusPfd(g, h, h, s); g.restore(); g.fillStyle = C.bg; g.fillRect(h, 0, w - h, h); nd(g, w - h, h, s, style, h); }
-  else airbusPfd(g, w, h, s);
+  // (the Boeings and the decks in their manner a little wider than high, the Airbuses square; on a wider screen (the
+  // 787's, the A350's, the 737 MAX's ...) the flight display at the left and the strip beside it the auxiliary
+  // display's few lines, never a map: the map there was a second navigation display squeezed into the strip (its
+  // header's figures over each other, next to the real one); a strip too narrow for them stays dark, the display in
+  // the middle)
+  const pw = pfdWidth(w, h, style), side = w - pw >= h * 0.25, x0 = side ? 0 : Math.round((w - pw) / 2);
+  if (pw < w) { g.fillStyle = C.bg; g.fillRect(0, 0, w, h); }
+  g.save(); g.translate(x0, 0); g.beginPath(); g.rect(0, 0, pw, h); g.clip();
+  if (style === "airbus") airbusPfd(g, pw, h, s); else boeingPfd(g, pw, h, s);
+  g.restore();
+  if (side) { g.save(); g.translate(pw, 0); pfdAux(g, w - pw, h, s, style); g.restore(); }
 }
+// the flight display's own width on a screen w by h (the rest of a wide screen is the auxiliary strip)
+export function pfdWidth(w, h, style) {
+  return style === "rose" ? w : Math.min(w, style === "airbus" ? h : Math.round(h * 1.15));
+}
+// the strip beside the flight display on a wide screen, as the 787's auxiliary display: the flight's route, the
+// transponder's code and the time (UTC), laid out from the strip's own width; repainted when one of them changes
+export function pfdAux(g, w, h, s, style) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#2A3036"; g.lineWidth = Math.max(1, h * 0.004); g.beginPath(); g.moveTo(h * 0.01, h * 0.06); g.lineTo(h * 0.01, h * 0.94); g.stroke();
+  const fs = Math.min(h * 0.04, w * 0.12), lab = fs * 0.78, x = h * 0.04 + w * 0.04, val = style === "airbus" ? C.green : C.white;
+  const now = new Date(), utc = `${String(now.getUTCHours()).padStart(2, "0")}${String(now.getUTCMinutes()).padStart(2, "0")}z`;
+  const rows = [["FLT", [s.from?.id, s.to?.id].filter(Boolean).join(" - ") || "----"], ["XPDR", s.squawk || "----"], ["UTC", utc]];
+  // (each line no wider than the strip: a long route in a smaller size)
+  const fit = (t, f) => { g.font = `600 ${f}px ${FONT}`; const m = g.measureText(t).width, room = w - x - h * 0.03; return m > room ? (f * room) / m : f; };
+  rows.forEach(([k, v], i) => { const y = h * 0.1 + i * fs * 3.2; txt(g, k, x, y, lab, C.cyan, "left"); txt(g, v, x, y + fs * 1.3, fit(v, fs), val, "left"); });
+}
+export const pfdAuxKey = (s) => [s.from?.id, s.to?.id, s.squawk, Math.floor(Date.now() / 60000)].join();
 
 // the navigation display: the moving map above (the Airbuses heading up, in their colours and with their corners)
 export function nd(g, w, h, s, style, x0 = 0) {
