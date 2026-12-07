@@ -1612,6 +1612,8 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .card-fold svg { width: 20px; height: 20px; transition: transform .2s; }
 .card.ride-fold .card-fold svg { transform: rotate(180deg); }
 .riding .card.ride-fold .stops, .riding .card.ride-fold .card-status, .riding .card.ride-fold .card-lines, .riding .card.ride-fold .veh-ad { display: none; }
+/* (and what goes with the stops: in the apps the question where to get off and the announcements switch) */
+.riding .card.ride-fold .card-deps { display: none; }
 /* riding along the ride buttons are the card's last row: with "route here" and "report" below them the sticky row slid up
    to its own place at the end of the list */
 .riding #cardRoute, .riding #cardReport { display: none !important; }
@@ -1648,3 +1650,38 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 /* a row that opens one of the iOS app's own sheets (settings, group "iPhone") */
 .set-link { width: 100%; border-width: 1px 0 0; background: none; color: inherit; text-align: start; cursor: pointer; }
 .set-link svg { width: 8px; height: 14px; flex: none; color: var(--dim); }
+/* riding along: the stop sign and the card never over each other (app.js rideSignFit, --ride-sign-b the sign's foot).
+   On a phone the card pulled up to its full height ends 8 px under the sign, and "back to the vehicle" stands under it
+   too; on a computer a card under the sign's width moves down below it */
+@media (max-width: 640px) {
+  .riding .card.expanded { max-height: calc(100% - var(--ride-sign-b, 70px) - 8px); }
+  .riding .ride-recenter { top: calc(var(--ride-sign-b, 124px) + 12px); }
+}
+@media (min-width: 641px) {
+  .riding .card.below-sign { top: calc(var(--ride-sign-b, 84px) + 8px) !important; bottom: auto !important; transform: none !important;
+    max-height: min(70vh, calc(100% - var(--ride-sign-b, 84px) - 64px)); }
+}
+/* the driver's cab or the passenger room: the seat's square in the ride's row (app.js roomButton), pressed in the room */
+.card-room svg { width: 22px; height: 18px; }
+/* "Wo steigst du aus?": the whole row is the button, dot, name and time, at a finger's height; pressed while the
+   finger is on it, a ring when the keyboard is on it */
+.stop.is-choice { min-height: 44px; margin: 0 -8px; padding: 2px 8px; border-radius: 4px; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.stop.is-choice:active { background: rgb(255 255 255 / .14); }
+.stop.is-choice:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+@media (hover: hover) { .stop.is-choice:hover { background: rgb(255 255 255 / .06); } }
+.stop.is-exit.is-choice { box-shadow: none; }
+/* only the view ("Nur Aussicht", app.js setViewOnly): riding or flying along, everything over the view goes but its own
+   button top right, pressed, the one way back (and a tap on the view). The map's sources stay, small, bottom left: the
+   footer's OpenStreetMap and the sources of the look shown, nothing else of it */
+#viewOnly { display: none; }
+.riding #viewOnly, .view-only #viewOnly { display: grid; }
+.view-only :is(.legend, .top-tint, .lights, .wanted, .cheat, .find, .radar, .card, .trip, .where, .credit, .ride-sign, .ride-recenter, .fly-strip, .fly-ctl, .fly-over, .share-menu, .stop-mark, .ctx, .tip) { display: none !important; }
+.view-only .controls > :not(#viewOnly) { display: none !important; }
+.flying.view-only .controls { display: flex; }
+.view-only .foot > :not(:first-child):not([id^="miniCredit"]) { display: none !important; }
+.view-only .foot { display: flex !important; opacity: .75; }
+/* the same button in the flying strip, beside its fold */
+.fly-view-only { margin-left: auto; flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid rgb(255 255 255 / .25); background: transparent; color: #F2F5F8; cursor: pointer; }
+.fly-view-only svg { width: 18px; height: 18px; }
+.fly-view-only + .fly-fold { margin-left: 0; }
+.fly-strip.folded .fly-view-only { order: 3; width: 32px; height: 32px; }
