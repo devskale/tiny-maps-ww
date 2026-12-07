@@ -4379,8 +4379,22 @@ function followSight(lng, lat, h, pitch, bearing) {
 function followHold(s) {
   const w = following?.want;
   if (!w) return {};
-  const [lng, lat] = followSight(w.lng, w.lat, w.h, s?.pitch ?? map.getPitch(), s?.bearing ?? map.getBearing());
-  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] } };
+  const pitch = s?.pitch ?? map.getPitch(), [lng, lat] = followSight(w.lng, w.lat, w.h, pitch, s?.bearing ?? map.getBearing());
+  // (a wheel, a pinch or the + key stops at the aircraft's closest zoom, see followZoomMax)
+  const zMax = followZoomMax(w, pitch);
+  return { center: { lng: lng + w.off[0], lat: lat + w.off[1] }, ...(s?.zoom > zMax ? { zoom: zMax } : {}) };
+}
+// the closest zoom for an aircraft followed up high. The camera stands 1.5 screen heights from the map's middle along
+// the line of sight, the aircraft h/cos(tilt) up the same line: zoomed in past it (a cruising aircraft at a tilt of 45
+// degrees from about 13.2) the aircraft swelled over the screen and was gone, at the camera or behind it. At least three
+// of its lengths stay between them, and half its way up the line: zoomed out it is drawn many times its size (seen from
+// three of its own lengths a cruising aircraft's tail filled the screen), so it grows to three times the size it has
+// from far away at most. As it climbs the camera eases back (a vehicle on the ground: no limit)
+function followZoomMax(w, pitch) {
+  if (!(w?.h > 0.5)) return Infinity;
+  const s = w.h / Math.cos((Math.min(85, pitch) * Math.PI) / 180), m = Math.max(3 * (w.L || 40), s / 2);
+  const C = (40075016.686 * Math.cos((w.lat * Math.PI) / 180)) / 512;
+  return Math.log2((1.5 * map.getCanvasContainer().clientHeight * C) / (s + m));
 }
 // where the followed one is drawn at this frame's moment, or null: an aircraft moved on to the frame's time first, so the
 // camera and the layer agree (as when flying along); a vehicle where its layer drew it last
@@ -4390,7 +4404,7 @@ function followAt(f, now) {
     if (!a || a.age > 45000) return null;
     air.step?.(now);
     const P = air.poseNow?.(f.hex, now);
-    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0) } : null;
+    return P && Number.isFinite(P.lat) ? { lng: P.lon, lat: P.lat, h: Math.max(0, P.drawnH || 0), L: P.L } : null;
   }
   // (turned at its terminus and gone on as its line's next trip: on with that one, its card too; only once its card
   // has opened, the trip is drawn then)
@@ -4445,7 +4459,7 @@ function followStep(ts) {
   // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
   const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
   f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
-  f.want = { lng: T.lng, lat: T.lat, h: T.h, off };
+  f.want = { lng: T.lng, lat: T.lat, h: T.h, L: T.L, off };
   f.stepT = performance.now(); f.stepGated = f.gated;
   // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle, asked again every frame.
   // MapLibre asks only when the hand or the ease changes the camera, and a wheel's zoom stays "moving" for 0.2 s after
@@ -4455,10 +4469,14 @@ function followStep(ts) {
   // and the vehicle a step on in one frame)
   if (moving) { try { map._camera?._adjustMovement?.(); } catch {} if (followGate.held) followPaint(); return; }
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
+  // (an aircraft closer than its closest zoom, as it climbs or as following began: eased out to it in a quarter second)
+  const zMax = followZoomMax(f.want, pitch), z = map.getZoom();
+  let zoom = null;
+  if (z > zMax + 1e-4) { zoom = z - (z - zMax) * Math.min(1, dt * 4); if (zoom - zMax < 0.002) zoom = zMax; }
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (!(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
+  if (zoom != null || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
     f.sent = [center[0], center[1], f.padB, f.padR];
-    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR } }); } catch {}
+    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}) }); } catch {}
   }
   if (followGate.held) followPaint();
 }
