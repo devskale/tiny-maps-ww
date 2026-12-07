@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "يتحدث صوت Apple بدلًا من tiny voca. يبدو مختلفًا وينطق بعض أسماء الأماكن والشوارع بشكل خاطئ.",
   "Nur Aussicht": "المنظر فقط",
   "Alles wieder zeigen": "إظهار كل شيء مجددًا",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "المنظر فقط. المس المنظر لإظهار كل شيء مجددًا."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "المنظر فقط. المس المنظر لإظهار كل شيء مجددًا.",
+  "Hitzeschutz": "الحماية من الحرارة",
+  "Automatisch": "تلقائي",
+  "Nach 30 Min.": "بعد 30 دقيقة",
+  "Aus": "إيقاف"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

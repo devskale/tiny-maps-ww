@@ -53,3 +53,6 @@ site/asr
 site/data/*/names.json
 # the link previews' renderer, fonts and blips (scripts/og_assets.py)
 /relay/og-assets/
+# the geocoder's build and its index files (relay/geocoder, docs/geocoder.md)
+relay/geocoder/target/
+*.idx

@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Labhraíonn guth Apple in áit tiny voca. Fuaimníonn sé difriúil agus deir sé roinnt ainmneacha áite agus sráide mícheart.",
   "Nur Aussicht": "An radharc amháin",
   "Alles wieder zeigen": "Taispeáin gach rud arís",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "An radharc amháin. Tapáil an radharc chun gach rud a thaispeáint arís."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "An radharc amháin. Tapáil an radharc chun gach rud a thaispeáint arís.",
+  "Hitzeschutz": "Cosaint ar theas",
+  "Automatisch": "Uathoibríoch",
+  "Nach 30 Min.": "Tar éis 30 nóim.",
+  "Aus": "As"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

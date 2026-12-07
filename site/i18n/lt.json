@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Vietoj tiny voca kalba Apple balsas. Jis skamba kitaip ir kai kuriuos vietovių bei gatvių pavadinimus taria neteisingai.",
   "Nur Aussicht": "Tik vaizdas",
   "Alles wieder zeigen": "Vėl rodyti viską",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tik vaizdas. Bakstelėkite vaizdą, kad vėl būtų rodoma viskas."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tik vaizdas. Bakstelėkite vaizdą, kad vėl būtų rodoma viskas.",
+  "Hitzeschutz": "Apsauga nuo perkaitimo",
+  "Automatisch": "Automatiškai",
+  "Nach 30 Min.": "Po 30 min.",
+  "Aus": "Išjungta"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

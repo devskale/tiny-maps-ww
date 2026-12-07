@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Zamiast tiny voca mówi głos Apple. Brzmi inaczej i źle wymawia niektóre nazwy miejsc i ulic.",
   "Nur Aussicht": "Tylko widok",
   "Alles wieder zeigen": "Pokaż wszystko ponownie",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tylko widok. Dotknij widoku, aby znów wszystko pokazać."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tylko widok. Dotknij widoku, aby znów wszystko pokazać.",
+  "Hitzeschutz": "Ochrona przed przegrzaniem",
+  "Automatisch": "Automatycznie",
+  "Nach 30 Min.": "Po 30 min",
+  "Aus": "Wyłączona"
  },
  "cats": {
   "sehenswert": "Atrakcje",

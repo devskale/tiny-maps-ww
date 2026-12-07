@@ -697,7 +697,11 @@
   "Ohne Standort, nur bei offener App": "Without location, only while the app is open",
   "Nur Aussicht": "View only",
   "Alles wieder zeigen": "Show everything again",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Just the view. Tap the view to show everything again."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Just the view. Tap the view to show everything again.",
+  "Hitzeschutz": "Heat protection",
+  "Automatisch": "Automatic",
+  "Nach 30 Min.": "After 30 min",
+  "Aus": "Off"
  },
  "cats": {
   "sehenswert": "Sights",

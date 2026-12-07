@@ -118,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -4581,7 +4581,9 @@ let shownVehicle = null;   // the vehicle whose card is open (riding along takes
 // in a piece that does not wrap)
 function adLine(ad) {
   let el = $("cardAd");
-  if (!ad) { if (el) el.hidden = true; return; }
+  // (no line on the card any more: the livery itself says what it is, and the legal notice names it as my own
+  // advertising for my own projects; kept here in case a campaign ever needs its words)
+  if (!ad || !adLine.show) { if (el) el.hidden = true; return; }
   if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
   const text = document.createElement("span");
   for (const bit of tr("Auf dieser Bim fährt {name} mit, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
@@ -5729,6 +5731,8 @@ function rideBlips(on) {
 }
 function stopRide() {
   if (!riding) return;
+  // (getting off ends what the ride was saying, the next stop or the line's notes; a navigation's voice stays)
+  if (!nav.on) stopVoice();
   setView("top");
   $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
   $("cardRide").parentElement.classList.remove("snug", "wrap");
@@ -6007,6 +6011,8 @@ function hashQuiet(on) {
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
+  // (a sentence still being said goes with the flight, unless a navigation runs: its voice is its own)
+  if (!nav.on) stopVoice();
   cancelAnimationFrame(f.raf);
   // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
   let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
@@ -6570,13 +6576,22 @@ function flyStrip(a) {
    - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
      cool: true }; the apps can send it from the system's thermal state), or
    - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
-   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+   "60 fps" chosen in the settings is the visitor's word and stays, and so is the setting "Hitzeschutz" (tv-cool):
+   Automatisch as above, "Nach 30 Min." the same with half an hour instead of ten minutes, Aus never. docs/performance.md */
 function cool() {
-  const now = performance.now();
+  const now = performance.now(), when = localStorage.getItem("tv-cool") || "auto";
   // (asked with every step of such a camera: more than five seconds without one starts the count again)
   if (now - (cool.seen || 0) > 5000) cool.since = now;
   cool.seen = now;
-  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+  if (when === "off") return false;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > (when === "late" ? 1800000 : 600000)));
+}
+{
+  const sel = $("setCool");
+  if (sel) {
+    sel.value = ["auto", "late", "off"].includes(localStorage.getItem("tv-cool")) ? localStorage.getItem("tv-cool") : "auto";
+    sel.addEventListener("change", () => { if (sel.value === "auto") localStorage.removeItem("tv-cool"); else localStorage.setItem("tv-cool", sel.value); });
+  }
 }
 try {
   navigator.getBattery?.().then((b) => {
@@ -8846,7 +8861,9 @@ function suggestWhileTyping(el, field) {
     const items = [...air.items, ...[...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8)];
     // (the day's limit: said under the places this page has too, so it is clear why no address comes)
     showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
-  }, 350);
+    // (Austria's addresses come from our own search, answered in a few milliseconds: a short pause after a key is
+    // enough; the world's still come from komoot's Photon, asked more sparingly, docs/geocoder.md)
+  }, SCOPE ? 350 : 150);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);

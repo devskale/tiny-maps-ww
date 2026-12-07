@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "เสียงของ Apple จะพูดแทน tiny voca ฟังดูต่างออกไปและออกเสียงชื่อสถานที่และถนนบางชื่อผิด",
   "Nur Aussicht": "ดูวิวอย่างเดียว",
   "Alles wieder zeigen": "แสดงทั้งหมดอีกครั้ง",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "ดูวิวอย่างเดียว แตะที่ภาพเพื่อแสดงทั้งหมดอีกครั้ง"
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "ดูวิวอย่างเดียว แตะที่ภาพเพื่อแสดงทั้งหมดอีกครั้ง",
+  "Hitzeschutz": "ป้องกันความร้อน",
+  "Automatisch": "อัตโนมัติ",
+  "Nach 30 Min.": "หลัง 30 นาที",
+  "Aus": "ปิด"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

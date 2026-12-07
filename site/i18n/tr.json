@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca yerine Apple'ın sesi konuşur. Farklı duyulur ve bazı yer ve sokak adlarını yanlış söyler.",
   "Nur Aussicht": "Yalnızca manzara",
   "Alles wieder zeigen": "Her şeyi yeniden göster",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Yalnızca manzara. Her şeyi yeniden göstermek için görüntüye dokun."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Yalnızca manzara. Her şeyi yeniden göstermek için görüntüye dokun.",
+  "Hitzeschutz": "Isınma koruması",
+  "Automatisch": "Otomatik",
+  "Nach 30 Min.": "30 dk sonra",
+  "Aus": "Kapalı"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny vocan sijaan puhuu Applen ääni. Se kuulostaa erilaiselta ja lausuu joitakin paikan- ja kadunnimiä väärin.",
   "Nur Aussicht": "Vain näkymä",
   "Alles wieder zeigen": "Näytä kaikki taas",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Vain näkymä. Napauta näkymää, niin kaikki näkyy taas."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Vain näkymä. Napauta näkymää, niin kaikki näkyy taas.",
+  "Hitzeschutz": "Lämpösuojaus",
+  "Automatisch": "Automaattinen",
+  "Nach 30 Min.": "30 min kuluttua",
+  "Aus": "Pois"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

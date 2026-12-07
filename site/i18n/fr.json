@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "La voix d'Apple parle à la place de tiny voca. Elle sonne différemment et prononce mal certains noms de lieux et de rues.",
   "Nur Aussicht": "Vue seule",
   "Alles wieder zeigen": "Tout réafficher",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Rien que la vue. Touchez la vue pour tout réafficher."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Rien que la vue. Touchez la vue pour tout réafficher.",
+  "Hitzeschutz": "Protection contre la chaleur",
+  "Automatisch": "Automatique",
+  "Nach 30 Min.": "Après 30 min",
+  "Aus": "Désactivé"
  },
  "cats": {
   "sehenswert": "À voir",

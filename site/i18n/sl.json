@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Namesto tiny voca govori Applov glas. Zveni drugače in nekatera imena krajev in ulic izgovori narobe.",
   "Nur Aussicht": "Samo razgled",
   "Alles wieder zeigen": "Spet prikaži vse",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Samo razgled. Tapni razgled, da se spet prikaže vse."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Samo razgled. Tapni razgled, da se spet prikaže vse.",
+  "Hitzeschutz": "Zaščita pred pregrevanjem",
+  "Automatisch": "Samodejno",
+  "Nach 30 Min.": "Po 30 min",
+  "Aus": "Izklopljeno"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

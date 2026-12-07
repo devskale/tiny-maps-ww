@@ -1,0 +1,11 @@
+# Every Tuesday night: GraphHopper publishes the week's Photon export of Austria early on Monday (UTC).
+[Unit]
+Description=tiny maps geocoder: weekly new index
+
+[Timer]
+OnCalendar=Tue *-*-* 03:30:00 UTC
+RandomizedDelaySec=1800
+Persistent=true
+
+[Install]
+WantedBy=timers.target

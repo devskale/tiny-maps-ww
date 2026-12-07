@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Замість tiny voca говорить голос Apple. Він звучить інакше й неправильно вимовляє деякі назви місць і вулиць.",
   "Nur Aussicht": "Лише краєвид",
   "Alles wieder zeigen": "Показати все знову",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Лише краєвид. Торкніться краєвиду, щоб знову все показати."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Лише краєвид. Торкніться краєвиду, щоб знову все показати.",
+  "Hitzeschutz": "Захист від перегріву",
+  "Automatisch": "Автоматично",
+  "Nach 30 Min.": "Через 30 хв",
+  "Aus": "Вимк."
  },
  "cats": {
   "sehenswert": "Пам’ятки",

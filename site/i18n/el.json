@@ -662,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Αντί για το tiny voca μιλά η φωνή της Apple. Ακούγεται διαφορετικά και προφέρει λάθος κάποια ονόματα τόπων και δρόμων.",
   "Nur Aussicht": "Μόνο η θέα",
   "Alles wieder zeigen": "Εμφάνιση όλων ξανά",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Μόνο η θέα. Πάτησε τη θέα για να εμφανιστούν ξανά όλα."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Μόνο η θέα. Πάτησε τη θέα για να εμφανιστούν ξανά όλα.",
+  "Hitzeschutz": "Προστασία από υπερθέρμανση",
+  "Automatisch": "Αυτόματα",
+  "Nach 30 Min.": "Μετά από 30 λεπτά",
+  "Aus": "Ανενεργό"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",
