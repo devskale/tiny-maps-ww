@@ -1594,6 +1594,19 @@ export function createRelay(opts = {}) {
     const o = req.headers.get("Origin");
     return o && O.origins.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" };
   }
+  // What one address may take of the two budgets everyone shares (adsb.lol's day's tracks and its search, see
+  // traceOf and lookup): 40 new tracks and 30 searches an hour. Without it one caller asking for one made-up
+  // aircraft after the other had the day's 400 tracks and 150 searches used up within a minute, for everyone
+  const spent = new Map();
+  function spend(ip, what, max) {
+    const k = what + ip, now = clock();
+    let c = spent.get(k);
+    if (!c || now - c.at > 3600000) c = { at: now, n: 0 };
+    c.n++;
+    spent.delete(k); spent.set(k, c);
+    if (spent.size > 5000) spent.delete(spent.keys().next().value);
+    return c.n <= max;
+  }
   async function reply(req, body, maxAge, status = 200) {
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff",
@@ -1993,13 +2006,16 @@ export function createRelay(opts = {}) {
       const c = (url.searchParams.get("c") || "").split(",").map(Number);
       const q = url.searchParams.get("q") || "", cc = c.length === 2 && c.every(Number.isFinite) ? c : null;
       let r = find(q, cc);
-      if (r.out && await lookup(r)) r = find(q, cc);
+      if (r.out && spend(ip, "find", 30) && await lookup(r)) r = find(q, cc);
       return reply(req, r, 2);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();
       if (!/^[0-9a-f]{6}$/.test(hex)) return reply(req, { error: "hex=" }, 60, 400);
       // (paths=1: the day's map as well, from the same fetch; without it the answer as before)
+      // (a track kept from the last ten minutes costs nothing; a new one counts against the address's share)
+      const had = traces.get(hex);
+      if (!(had && clock() - had.at < 600000) && !spend(ip, "trace", 40)) return reply(req, { hex, legs: null, unavailable: "budget" }, 0);
       const res = await traceOf(hex);
       if (url.searchParams.get("paths") === "1" || !res) return reply(req, res, 60);
       const { day: _d, last: _l, r: _r, t: _t, desc: _x, ...old } = res;
