@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "非法干擾",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} 已超出接收範圍。跟飛已結束。",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} 已抵達停機位，應答機已關閉。隨機飛行已結束。",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} 已降落，應答機現已關閉。隨機飛行已結束。",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "通常：這個航班最近幾天降落時間的中位數，由本服務自己觀測得出（兩週內至少三次，同一航線）。",
   "Verfolger": "後方",
   "Seite": "側面",

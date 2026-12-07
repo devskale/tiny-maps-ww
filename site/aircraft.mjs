@@ -106,6 +106,8 @@ let GROUND = null;
 // (the aircraft flown along with: never started afresh, never faded out for an answer without it)
 let RIDE = null;
 export function useGround(g) { GROUND = g; }
+// (the layer sets it, see ride(); the checks too)
+export function useRide(hex) { RIDE = hex || null; }
 
 export function prepareRunways(list) {
   return (list || []).map((a) => {
@@ -174,6 +176,14 @@ export function predict(b, T, mode = null) {
 export function ingest(p, row, Tans, T, nowMs, apts = []) {
   p.apts = apts;
   const t0 = Tans - (row[10] || 0), lr = p.rx?.[p.rx.length - 1];
+  // (a row the relay carried on (its reading over 15 s old, the place moved on or kept): for the aircraft flown along
+  // with, landing or on the ground, no reading at all. Its guess flew it on at the touchdown's speed and height for
+  // half a minute, or held it where the transponder fell silent; the landing is played on here instead, see rideCoast)
+  const carried = (row[14] ?? 0) > 15;
+  if (carried && p.hex === RIDE && landingish(p)) return false;
+  // (a real reading: the drawn time reaching it is the end of what is known, see rideState)
+  // (a new one ends the landing played on along the runway without a network; the same one sent again does not)
+  if (!carried) { if (p.coastRw && t0 > (p.lastReal ?? -Infinity) + 0.05) p.coastRw = null; p.lastReal = Math.max(p.lastReal ?? -Infinity, t0); }
   if (lr && Math.abs(lr.t0 - t0) < 0.05 && lr.row[4] === row[4] && lr.row[5] === row[5]) return false;
   (p.rx ||= []).push({ row, Tans, t0 });
   while (p.rx.length > 1 && p.rx[0].t0 < t0 - 120) p.rx.shift();
@@ -371,6 +381,42 @@ function assoc(p, b, apts, nowMs) {
 // often say "in the air" for another ten seconds), taking off, or nothing
 const rollMode = (p) => (!(p.rw?.K > 0) ? null : p.rw.mode === "app" ? (p.fol && p.fol.s >= TD ? "out" : null) : p.rw.mode);
 
+// Flying along, the end of a landing whose readings stopped (the transponder switched to standby on the runway, or
+// the aircraft sank below the receivers' reach): it is drawn behind real time on the approach (see ingest), so the
+// readings still to come are played first; once the drawn time has reached the last one and nothing newer came for
+// 12 s (or one and a half times its readings' usual gap), an aircraft drawn on a runway's ground at over 3 m/s rolls
+// on as a crew lands: braking to taxi speed along the centreline, off at the first exit it can take and to a stop clear
+// of the runway (site/ground.mjs coast; without the airport's network braked to a stop on the runway, coastRw). A real
+// reading again ends it from where it is drawn. Only the aircraft flown along with: every other one is as before
+// (landing or on the ground, low on a runway's approach, or rolling out: the relay's carried rows mean nothing there)
+function landingish(p) {
+  if (!p.pose) return false;
+  return !!(p.coastRw || p.gr?.active || (p.base && !p.base.air) || (p.pose.h < 600 && p.rw?.target && (p.rw.mode === "app" || p.rw.mode === "out")));
+}
+function rideCoast(p, T0, T, nowMs) {
+  if (p.coastRw || GROUND?.coastOf?.(p) || !p.pose || p.q?.length || p.spec.kind === "heli" || p.pose.h > 0.5) return;
+  const net = !!p.gr?.active, Td = net ? p.gr.tau : T, last = p.lastReal ?? -Infinity;
+  // (on the network from a second and a half before the last reading's time: it brakes towards that as towards a hold,
+  // and the roll-out dropped to a crawl for a moment before the landing was played on)
+  if (Td < last - (net ? 1.5 : 0.05) || T0 - last < Math.max(12, 1.5 * (net ? p.gr.gap ?? 0 : 0))) return;
+  const v = net ? p.gr.v : p.fol?.v ?? p.vh;
+  if (!(v > 3)) return;
+  // (on a runway: the network has it rolling out along one, or the runway logic holds it on one after the touchdown)
+  const onRw = net ? !!(p.gr.landed && p.gr.rwS != null) : !!(p.fol && p.rw?.K > 0.5 && (p.rw.mode === "out" || (p.rw.mode === "app" && p.fol.s >= TD)));
+  if (!onRw) return;
+  // (from the drawn time of the frame before: this frame moves it on from there)
+  if (GROUND?.coast?.(p, net ? p.gr.tau : p.free?.T ?? T, nowMs)) return;
+  if (!net) p.coastRw = { T: p.free?.T ?? T, v: p.fol.v, done: false };
+}
+// for flying along: { ahead (seconds of real readings still to be played), coast (the landing played on, see above),
+// done (and come to its stop), landing (on a runway's approach low down, the readings over: it flies on down to the
+// runway, see predict's "app") }
+export function rideState(p, T0) {
+  const c = GROUND?.coastOf?.(p) || p.coastRw || null, Td = p.gr?.active ? p.gr.tau : T0 - (p.dly || 0), last = p.lastReal ?? -Infinity;
+  const landing = !c && !!(p.pose && p.rw?.target && p.rw.mode === "app" && p.rw.K > 0.5 && p.pose.h < 600 && (p.onRw?.s ?? -1e9) > -12000 && Td - last < 150);
+  return { ahead: last - Td, coast: !!c, done: !!c?.done, landing };
+}
+
 // every frame: an aircraft's pose (place, height, heading, pitch, bank, gear) at the relay's time T; nowMs is a
 // steady clock in ms, dt the seconds since the last frame
 export function advance(p, T0, nowMs, dt, stats = null) {
@@ -395,11 +441,12 @@ export function advance(p, T0, nowMs, dt, stats = null) {
     p.gr.handRoll = false;
     if (d > 1) holdBack(p, T0, d);
   }
-  delayStep(p, T0, dt);
+  if (!p.coastRw) delayStep(p, T0, dt);
   if (p.gr?.active && (p.dly > 0 || p.q?.length)) { p.dly = 0; while (p.q?.length) { const e = p.q.shift(); apply(p, e.row, e.Tans, T0, nowMs, p.apts || []); } }
   let T = T0 - (p.dly || 0);
   while (p.q?.length && p.q[0].t0 <= T) { const e = p.q.shift(); apply(p, e.row, e.Tans, T, nowMs, p.apts || []); }
   if (!p.base) return;
+  if (p.hex === RIDE) rideCoast(p, T0, T, nowMs);
   const b = p.base, w = p.rw;
   const n = predict(b, T, b.mode ?? (b.air && w?.target && w.mode === "app" ? "app" : null));
   let lat = n.lat, lon = n.lon, h = n.h, hdg = n.hdg;
@@ -584,7 +631,14 @@ function onRunway(p, P, n, dt, nowMs) {
     if (landed) {
       const T = p.free?.T ?? 0, L = p.spec?.L || 38, aB = L > 50 ? 1.5 : L < 25 ? 2.1 : 1.8;
       // (braking towards that at most 3 m/s2: a reading slower than it is drawn is no step down in speed)
-      F.v = Math.max(F.v - 3 * dt, Math.min(F.v, Math.max(TAXI, b.gs - aB * Math.max(0, T - b.t0 - 2))));
+      if (!p.coastRw) F.v = Math.max(F.v - 3 * dt, Math.min(F.v, Math.max(TAXI, b.gs - aB * Math.max(0, T - b.t0 - 2))));
+      else {
+        // (the landing played on without the airport's network, see rideCoast: braking from the drawn speed to taxi
+        // speed, then gently to a stop on the runway)
+        const c = p.coastRw, t = Math.max(0, T - c.T), t1 = Math.max(0, (c.v - TAXI) / aB);
+        F.v = Math.min(F.v, t < t1 ? c.v - aB * t : Math.max(0, Math.min(c.v, TAXI) - 0.7 * (t - t1)));
+        if (F.v <= 0) { F.v = 0; c.done = true; }
+      }
     }
     F.s += F.v * h;
     sR = F.s;
@@ -761,7 +815,8 @@ function moving(p, P, sp, dt, up, first) {
   const mode = p.rw?.mode, agl = Math.max(0, P.h), vz = p.vzS ?? p.vz ?? 0, near = !!(p.near || p.rw);
   // (rolling out: on the ground after the drawn touchdown, the runway still "app" for a moment or "out"; the ground
   // spoilers and reversers go once each, not again when the speed read wobbles round their limits)
-  const rolling = !up && (mode === "out" || mode === "app");
+  // (also while the taxiway network draws it on the runway it landed on: the reversers no longer stowed as it took over)
+  const rolling = !up && (mode === "out" || mode === "app" || !!(p.gr?.active && p.gr.landed && p.gr.rwS != null));
   if (rolling) p.outAt = p.tAcc;
   if (up) p.rollDone = 0;
   else if (rolling) p.rollDone |= (p.vh < 12 ? 1 : 0) | (p.vh < 36 ? 2 : 0);
@@ -981,12 +1036,15 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const T = relayAt(now), dt = Math.min(2, (now - lastPoseAt) / 1000);
     lastPoseAt = now;
     for (const [hex, p] of planes) {
-      const stale = Date.now() - p.seen > 30000 || p.miss >= 2;
+      // (the one flown along with, while readings are still to be played, the landing is played on after they stopped,
+      // or it flies on down a runway's approach: kept and drawn full, however long nothing came; see rideState)
+      const rs = hex === rideHex ? (p.rs = rideState(p, T)) : null, held = !!rs && (rs.ahead > 0 || rs.coast || rs.landing);
+      const stale = (Date.now() - p.seen > 30000 || p.miss >= 2) && !held;
       p.fade = Math.max(0, Math.min(1, p.fade + (stale ? -dt * 2 : dt * 3)));
       if (stale && p.fade <= 0) { planes.delete(hex); continue; }
       // (the older its real reading, the fainter: full for half a minute, then down to 40 % at about four and a half
       // minutes, when the relay lets it go; eased both ways, so a new reading brings it back without a flash)
-      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 ? Math.max(0.3, 1 - (old - 30) / 150) : 1;
+      const old = p.real + (Date.now() - p.seen) / 1000, ageA = old > 30 && !held ? Math.max(0.3, 1 - (old - 30) / 150) : 1;
       p.ageA = p.ageA == null ? ageA : p.ageA + (ageA - p.ageA) * Math.min(1, dt * 0.7);
       p.alpha = p.fade * p.ageA;
       advance(p, T, now, dt, TEST ? stats : null);
@@ -1588,7 +1646,12 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const [f, t] = p.rt && p.rt !== "-" ? p.rt.split("-") : [];
     const place = (icao) => (apInfo.has(icao) ? { icao, ...apInfo.get(icao) } : null);
     const route = f && place(f) && place(t) ? { from: place(f), to: place(t) } : null;
-    return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: p.alt, gs: p.gsKt, vr: p.vrFpm, trk: p.base.trk, ground: !p.base.air,
+    // (the landing played on after its readings stopped (see rideCoast): on the ground at the speed it is drawn with)
+    // (and the one flown along with drawn on the runway after its touchdown while the readings still say "in the air":
+    // the strip said "Reiseflug, 580 ft" for the 15 s of its roll-out drawn behind them)
+    const co = GROUND?.coastOf?.(p) || p.coastRw || null, down = !!co || (p.hex === rideHex && p.base.air && p.tdT != null && p.pose.h < 0.5);
+    return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: down ? null : p.alt, gs: down ? Math.round(((p.vh || 0) / KT) * 10) / 10 : p.gsKt,
+      vr: down ? 0 : p.vrFpm, trk: down ? Math.round(((p.hdg % 360) + 360) % 360) : p.base.trk, ground: down ? true : !p.base.air, coast: !!co,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real,
       route, routeKnown: p.rt === "-" || !!route, airline: (p.cs || p.owner || p.lastCs) ? alInfo.get((p.cs || p.owner || p.lastCs).slice(0, 3)) || null : null,
       lastCs: p.cs ? null : p.lastCs || null, lastCsT: p.cs ? null : p.lastCsT || null, owner: p.owner || null, squawk: p.sq || null,
@@ -1602,14 +1665,17 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, at = new Map(drawn.map((d) => [d.p.hex, [((d.sx + 1) / 2) * W, ((1 - d.sy) / 2) * H]]));
     return [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, t: p.t, model: p.model, st: p.st, pose: p.pose, hdg: p.hdg, trk: p.base?.trk, gs: p.base?.gs,
       pitch: p.pitch, roll: p.roll, gear: p.gear, elev: p.elev, rud: p.rud, ail: p.ail, air: p.base?.air, rw: p.rw ? { ref: p.rw.r.ref, icao: p.rw.r.ap.icao, hd: p.rw.r.hd, mode: p.rw.mode, K: p.rw.K, s: p.onRw?.s, x: p.onRw?.x } : null,
-      screen: at.get(p.hex) || null }));
+      screen: at.get(p.hex) || null, vh: p.vh, rev: p.rev, spoiler: p.spoiler, net: !!p.gr?.active, coast: GROUND?.coastOf?.(p) || p.coastRw || null, rs: p.rs || null }));
   };
   return {
     hit, get,
     show(v) { on = v; if (v) schedule(0); else { clearTimeout(pollTimer); pollTimer = 0; clear(); } map.triggerRepaint(); },
     fps(mode) { fpsMode = mode; map.triggerRepaint(); },
     // (flying along with an aircraft: the relay reads its area before others; null ends it)
-    ride(hex) { rideHex = hex || null; RIDE = rideHex; schedule(0); },
+    ride(hex) { rideHex = hex || null; useRide(rideHex); schedule(0); },
+    // (flying along: whether readings are still to be played, the landing is played on after they stopped, and whether
+    // that has come to its stop; null for any other aircraft. See rideState)
+    rideState(hex) { const p = planes.get(hex); return hex && hex === rideHex && p?.rs ? { ...p.rs } : null; },
     // (the aircraft whose card is open, or null)
     select(hex) { const was = selHex; selHex = hex || null; if (selHex !== was) { schedule(0); map.triggerRepaint(); } },
     // (read only, for the departure's sounds in flying along, site/departure.mjs: where on its airport's taxiway network
@@ -1669,7 +1735,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const dt = Math.max(0, Math.min(0.1, ((at ?? performance.now()) - lastPoseAt) / 1000)), F = p.free, cl = Math.cos(p.pose.lat * R);
       return { lat: p.pose.lat + ((F.vn || 0) * dt) / 111320, lon: p.pose.lon + ((F.ve || 0) * dt) / (111320 * cl), h: p.pose.h + (F.vz || 0) * dt,
         drawnH: drawnHeight(p.pose.h + (F.vz || 0) * dt), hdg: p.hdg + (F.om || 0) * dt, pitch: p.pitch, roll: p.roll, v: Math.hypot(F.ve || 0, F.vn || 0), L: p.spec.L,
-        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air, gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null, steer: p.steer ?? 0,
+        scale: lastScale.get(hex) || 1, alpha: p.alpha ?? 1, air: !!p.base?.air && !(GROUND?.coastOf?.(p) || p.coastRw), gear: p.gear ?? 1, gearDown: p.gearDown ?? true, gearT: p.gearT ?? null, steer: p.steer ?? 0,
         flap: p.flap ?? null, flapDetent: p.flapDetent ?? null, spoiler: p.spoiler ?? null, rev: p.rev ?? null, yawRate: p.om ?? 0 };
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)

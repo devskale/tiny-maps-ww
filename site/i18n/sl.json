@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "nezakonito vmešavanje",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} je izven dosega. Let z njim je končan.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} je na svojem parkirnem mestu, transponder je izklopljen. Skupni let se je končal.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} je pristal, transponder je zdaj izklopljen. Skupni let se je končal.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Običajno: mediana časa pristanka tega leta v zadnjih dneh, kot jo je videla ta storitev sama (vsaj trikrat v dveh tednih, ista pot).",
   "Verfolger": "Od zadaj",
   "Seite": "Od strani",

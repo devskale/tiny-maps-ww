@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "labag sa batas na panghihimasok",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "Wala na sa abot ang {cs}. Tapos na ang pagsabay sa lipad.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "Nasa parking position na ang {cs} at patay na ang transponder. Tapos na ang pagsabay sa lipad.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "Nakalapag na ang {cs} at patay na ngayon ang transponder. Tapos na ang pagsabay sa lipad.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Karaniwan: ang median na oras ng paglapag ng flight na ito nitong mga nakaraang araw, ayon sa sariling nakita ng serbisyong ito (hindi bababa sa tatlong beses sa loob ng dalawang linggo, parehong ruta).",
   "Verfolger": "Mula sa likod",
   "Seite": "Gilid",

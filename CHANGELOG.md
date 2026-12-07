@@ -70,6 +70,12 @@ v1.0.46 on.
   by callsign and weekday, checked against where the aircraft flies (the Porto to Linz cargo flight from take-off);
   in a recording over Central Europe a route or a guess for 91 % of the airliners, was 84 %
 - Flying along no longer ends with "out of range" after the page stood still for a moment
+- Flying along a landing whose transponder goes quiet on the runway: the readings still to come are played first, then
+  it rolls out on the centreline with reversers and spoilers, turns off at the next exit it can make and stops clear
+  of the runway, and the ride ends after the arrival's sounds with "has landed, its transponder is now off" (it ended
+  right after touchdown before); readings that come back take over from where it is drawn
+- At every landing the hand-over from the runway to the taxiways no longer brakes the roll-out to a crawl or holds it
+  still for a moment, turning off the runway no longer steps sideways, and the reversers stay out until 70 knots
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped
   after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go

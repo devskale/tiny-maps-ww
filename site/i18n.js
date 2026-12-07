@@ -52,7 +52,7 @@ const EN = {
   "Verfolger": "Chase", "Cockpit": "Cockpit", "Seite": "Side", "Ton im Flugzeug": "Sound in the aircraft", "Zurück zum Flugzeug": "Back to the aircraft", "Beschriftung": "Labels", "über": "over", "Ansicht zurücksetzen": "Reset view",
   "Streifen einklappen": "Fold the strip", "Streifen ausklappen": "Open the strip", "über {place}": "over {place}",
   "Dieser Flug ist gerade nicht im Empfang.": "This flight is out of range right now.", "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} is out of range. Flying along has ended.", "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} is at its parking position and its transponder is off. Flying along has ended.",
-  "Parkt": "Parked", "Parkt in {place}": "Parked in {place}", "Rollt": "Taxiing", "Rollt in {place}": "Taxiing in {place}",
+  "Parkt": "Parked", "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} has landed and its transponder is now off. Flying along has ended.", "Parkt in {place}": "Parked in {place}", "Rollt": "Taxiing", "Rollt in {place}": "Taxiing in {place}",
   "Steigflug": "Climbing", "Steigflug nach {place}": "Climbing, bound for {place}", "Steigt nach dem Start in {place}": "Climbing after take-off from {place}",
   "Reiseflug": "Cruising", "Sinkflug": "Descending", "Sinkflug nach {place}": "Descending to {place}", "Landeanflug": "Approach", "im Anflug": "on approach",
   "Landet in {place} in {n} min": "Landing in {place} in {n} min", "Durchstarten": "Going around", "Startet durch in {place}": "Going around at {place}",

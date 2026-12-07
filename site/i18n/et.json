@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "ebaseaduslik sekkumine",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} on levialast väljas. Kaasa lendamine lõppes.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} on oma parkimiskohal ja transponder on välja lülitatud. Kaasalendamine lõppes.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} maandus ja transponder on nüüd välja lülitatud. Kaasalendamine lõppes.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Tavaline: selle lennu maandumisaja mediaan viimastel päevadel, nagu see teenus seda ise nägi (vähemalt kolm korda kahe nädala jooksul, sama marsruut).",
   "Verfolger": "Tagant",
   "Seite": "Küljelt",
