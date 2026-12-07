@@ -190,12 +190,19 @@ html[data-bar="clear"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 
   background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
 html[data-bar="clear"][data-map="ready"] .top-tint { opacity: 1; }
 
-/* the wanted level: six stars top right, filled ones white, empty ones grey, a blink when it rises */
+/* the wanted level: five Wiener Würstel top right (app.js WURST). An earned one in colour with a dark rim, so it holds
+   on the light map and on water alike; one not earned yet is a grey silhouette with a faint light rim. The one just
+   earned wobbles once. Bogen: page Fahndungsstufe */
 .wanted { position: absolute; top: calc(var(--top) + 6px); right: calc(var(--edge-r) + 54px); z-index: 5; display: flex; gap: 1px; pointer-events: none; }
-/* small flat stars as in a game HUD: white when earned, a dim grey when not */
-.wanted svg { width: 22px; height: 22px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45)); }
-.wanted .on path { fill: #FFFFFF; stroke: none; }
-.wanted .off path { fill: rgb(40 48 60 / .55); stroke: none; }
+.wanted span { display: block; width: 22px; height: 22px; }
+.wanted svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .45)); }
+.wanted .on .w-end, .wanted .on .w-rim { stroke: #2A1610; }
+.wanted .on .w-skin { stroke: #DB6E40; }
+.wanted .on .w-shine { stroke: #F7C3A0; }
+.wanted .on .w-senf { stroke: #F5C518; }
+.wanted .off .w-end, .wanted .off .w-rim { stroke: rgb(255 255 255 / .5); }
+.wanted .off .w-skin { stroke: #3A4250; }
+.wanted .off .w-shine, .wanted .off .w-senf { stroke: none; }
 /* police lights at the screen edges while you are wanted */
 .lights { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .4s; }
 html.hunted .lights { opacity: 1; animation: lights 0.9s steps(1) infinite; }
@@ -206,9 +213,11 @@ html.hunted .lights { opacity: 1; animation: lights 0.9s steps(1) infinite; }
   75% { box-shadow: inset 70px 0 90px -60px rgb(232 37 75 / .0), inset -70px 0 90px -60px rgb(45 107 255 / .8); }
 }
 @media (prefers-reduced-motion: reduce) { html.hunted .lights { animation: none; box-shadow: inset 0 0 60px -30px rgb(232 37 75 / .5); } }
-.wanted.rise .on path { animation: starblink .5s steps(1) 6; }
-.wanted.fading .on path { animation: starblink .4s steps(1) infinite; }
-@keyframes starblink { 50% { fill: rgb(10 18 30 / .35); stroke: rgb(245 248 252 / .35); } }
+.wanted .new { animation: wobble .7s ease-out; }
+@keyframes wobble { 0% { transform: scale(1.18); } 20% { transform: rotate(-16deg) scale(1.1); } 43% { transform: rotate(13deg); } 66% { transform: rotate(-7deg); } 84% { transform: rotate(3deg); } 100% { transform: none; } }
+/* about to give up the chase (or you are outside the search area): the earned ones blink */
+.wanted.fading .on { animation: wurstblink .4s steps(1) infinite; }
+@keyframes wurstblink { 50% { opacity: .35; } }
 .cheat { position: absolute; right: calc(var(--edge-r) + 52px); top: calc(var(--top) + 40px); z-index: 9; margin: 0; padding: 8px 16px; background: var(--hud-solid); color: var(--fg); font: 700 18px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
 html.hunted .radar { animation: siren 1s steps(1) infinite; }
 @keyframes siren { 0% { border-color: #E8254B; box-shadow: 0 0 18px #E8254B; } 50% { border-color: #2D6BFF; box-shadow: 0 0 18px #2D6BFF; } }
@@ -217,8 +226,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
   .city-name { padding: 2px 4px 3px; font-size: 10px; letter-spacing: .05em; }
   .city-mark { width: 11px; height: 11px; }
 }
-@media (max-width: 640px) { .wanted { right: auto; left: 50%; transform: translateX(-50%); top: 64px; } .wanted svg { width: 26px; height: 26px; } .cheat { right: auto; left: 50%; transform: translateX(-50%); top: 100px; } }
-@media (prefers-reduced-motion: reduce) { .wanted.rise .on path, html.hunted .radar { animation: none; } }
+@media (max-width: 640px) { .wanted { right: auto; left: 50%; transform: translateX(-50%); top: 64px; } .wanted span { width: 26px; height: 26px; } .cheat { right: auto; left: 50%; transform: translateX(-50%); top: 100px; } }
+@media (prefers-reduced-motion: reduce) { .wanted .new, .wanted.fading .on, html.hunted .radar { animation: none; } .wanted.fading .on { opacity: .6; } }
 
 /* legend groups */
 .group { padding: 10px 12px 3px; font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }

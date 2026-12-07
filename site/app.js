@@ -9703,18 +9703,28 @@ if (UNDERLAY_MODE) map.once("idle", () => {
   map.triggerRepaint();
 });
 
-/* ---------- easter egg: the wanted level. Tap a police station five times for a star, every further tap one more;
-   driving over 140 km/h in navigation earns one too. Thirty quiet seconds and the stars blink and are gone. ---------- */
-const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l3.1 6.6 7.2.8-5.4 4.9 1.6 7.1L12 17.4 5.5 21l1.6-7.1L1.7 9l7.2-.8z" stroke-linejoin="miter"/></svg>';
+/* ---------- easter egg: the wanted level, counted in Würstel (five of them). Tap a police station five times for the
+   first, every further tap one more; driving over 140 km/h in navigation earns one too. Two quiet minutes and they
+   blink and are gone. ---------- */
+const WANTED_MAX = 5;
+// a Wiener Würstel with mustard, lying at a slant like the Würstelstand blip: round-capped strokes on one arc (the
+// dark rim, the skin, a shine, a mustard wave) and the two twisted ends, so it stays round at 22 px. app.css colours
+// the parts: an earned one in colour, the others a grey silhouette (Bogen: page Fahndungsstufe)
+const WURST = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path class="w-end" d="M3.7 18.6l-.9.3m15.8-15.2l.3-.9" stroke-width="1.9"/>'
+  + '<path class="w-rim" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="7.2"/><path class="w-skin" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="5.4"/>'
+  + '<path class="w-shine" d="M8.8 15.6Q13.2 13.2 15.6 8.8" stroke-width="1.1"/>'
+  + '<path class="w-senf" d="M10.1 16.1 10.7 16.3 11.2 16.2 11.5 15.8 11.5 15.2 11.6 14.5 11.8 14.1 12.2 14 12.9 14.1 13.5 14.2 14 14 14.2 13.5 14.1 12.9 14 12.2 14.1 11.8 14.5 11.6 15.2 11.5 15.8 11.5 16.2 11.2 16.3 10.7 16.1 10.1" stroke-width="1.1"/>'
+  + '</g></svg>';
 let wanted = 0, wantedT = 0, everWanted = false, wantedAt = null;
 function setWanted(n, msg) {
   const before = wanted;
-  wanted = Math.max(0, Math.min(6, n));
+  wanted = Math.max(0, Math.min(WANTED_MAX, n));
   const box = $("wanted");
   box.hidden = wanted === 0;
-  box.setAttribute("aria-label", tr("Fahndungslevel {n} von 6", { n: wanted }));
-  box.innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="${i < wanted ? "on" : "off"}">${STAR}</span>`).join("");
-  box.classList.remove("rise"); void box.offsetWidth; box.classList.add("rise");
+  box.setAttribute("aria-label", tr("Fahndungsstufe {n} von {max}", { n: wanted, max: WANTED_MAX }));
+  // (the one just earned gets "new" and wobbles once as it is drawn)
+  box.innerHTML = Array.from({ length: WANTED_MAX }, (_, i) => `<span class="${i < wanted ? "on" : "off"}${wanted > before && i === wanted - 1 ? " new" : ""}">${WURST}</span>`).join("");
   document.documentElement.classList.toggle("hunted", wanted > 0);
   siren(wanted > 0 && n > 0, wanted);
   if (wanted > before) radio(wanted);
@@ -9731,12 +9741,12 @@ function setWanted(n, msg) {
   }
 }
 let copTaps = [];
-// five quick taps on a police station for the first star; once you are wanted, every tap adds one more
+// five quick taps on a police station for the first Würstel; once you are wanted, every tap adds one more
 function copTap(at) {
   const now = Date.now();
   if (at) wantedAt = at.slice(); // the search area is centred where the police last saw you
   // once you have been wanted on this visit, a single tap is enough again
-  if (wanted > 0 || everWanted) { setWanted(wanted + 1, wanted + 1 >= 6 ? tr("Fahndungslevel: Maximum") : wanted === 0 ? tr("Gesucht") : ""); return; }
+  if (wanted > 0 || everWanted) { setWanted(wanted + 1, wanted + 1 >= WANTED_MAX ? tr("Fahndungsstufe: Maximum") : wanted === 0 ? tr("Gesucht") : ""); return; }
   if (copTaps.length && now - copTaps[copTaps.length - 1] > 2500) copTaps = [];
   copTaps.push(now);
   if (copTaps.length >= 5) { copTaps = []; setWanted(1, tr("Gesucht")); }
@@ -9897,7 +9907,7 @@ if (new URLSearchParams(location.search).has("perf")) {
   }, 500);
 }
 
-/* ---------- sirens: police cars around you and, from four stars, a helicopter (scripts/sirens.py).
+/* ---------- sirens: police cars around you and, from the fourth Würstel, a helicopter (scripts/sirens.py).
    Each file is a 16 s loop plus its first 0.4 s again; copies are laid end to end and cross over inside that
    repeated part, so the loop has no seam. ---------- */
 const SFX_LOOP = 16;
@@ -9947,7 +9957,7 @@ async function siren(on, level) {
 function duck(on) { const m = sirenState.master; if (m) m.gain.setTargetAtTime(on ? 0.3 : 1, sirenState.ctx.currentTime, 0.15); }
 
 /* ---------- police radio: dispatcher and officer voices made with Qwen3-TTS VoiceDesign (German and English), run through a radio filter.
-   Three lines per level, picked at random without repeats; a line comes a moment after the star, never cuts another
+   Three lines per level, picked at random without repeats; a line comes a moment after the Würstel, never cuts another
    one off, and if the level rose meanwhile the newest level speaks. ---------- */
 const radioState = { el: null, playing: false, want: null, timer: 0, last: "" };
 function radio(key) {
