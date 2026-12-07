@@ -3610,8 +3610,13 @@ function dayFit(only = -1) {
   let w = Infinity, so = Infinity, e = -Infinity, n = -Infinity;
   for (const f of lines.features) if (only < 0 || f.properties.i === only) for (const [x, y] of f.geometry.coordinates) { w = Math.min(w, x); e = Math.max(e, x); so = Math.min(so, y); n = Math.max(n, y); }
   if (!Number.isFinite(w) || !s.hex) return;
-  // (room for the labels under the dots and, on a phone, the map's buttons on the right)
-  const phone = innerWidth <= 640, pad = { top: phone ? 80 : 90, left: 60, right: (phone ? 80 : 60) + deskPad(), bottom: (phone ? cardPad() : 0) + 70 };
+  // (room for the labels under the dots; on a phone for the map's buttons on the right and the card below, on a
+  // computer for the card at the right edge (or over the middle) and the list of places on the left)
+  const phone = innerWidth <= 640, card = $("card"), box = map.getContainer().getBoundingClientRect();
+  const r = !phone && !card.hidden ? card.getBoundingClientRect() : null;
+  const right = phone ? 80 : r && r.left > box.left + box.width / 2 ? box.right - r.left + 24 : 60 + deskPad();
+  const left = !phone && innerWidth >= 900 && box.width - right > 700 ? 280 : 60;
+  const pad = { top: phone ? 80 : 90, left, right, bottom: (phone ? cardPad() : 0) + 70 };
   try { map.fitBounds([[w, so], [e, n]], { padding: pad, maxZoom: 10, pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 1200, essential: true }); } catch { /* the card too high for the map: stays */ }
 }
 function dayDur(a, b) { return a && b && b > a ? fmtTime(b - a) : ""; }
