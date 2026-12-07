@@ -21,6 +21,8 @@ export const FAMILY_OF = {
   // another desk), the double-deck set's cab car)
   // (the Talent: the four-car 4024 alone and coupled, the three-car 4023)
   rlTAL4: "talent", rlTAL4x2: "talent", rlTAL3: "talent",
+  // (the E2 with its trailer c5, Wien's own only)
+  E2C5: "e2",
   rlRJp: "railjet", rlRJ: "taurusRj", rlRJNG: "taurusRj", rlNJ: "taurus", rlNJC: "taurus", rlIC: "taurus", rlDD: "taurus",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
@@ -703,6 +705,98 @@ FAMILIES.talent = {
   },
 };
 
+// E2 (SGP after Duewag's Mannheim type, Wien from 1978, with its trailer c5; high floor, 2.20 m wide): the driver
+// on the left behind a beige desk, a closed cab whose right wall is an orange partition with glass over it; the right
+// half of the front open to the passengers by the first door. No photo from the E2's driver's seat with a free
+// licence was found on Wikimedia Commons (the files the category "Driving cabs of trams in Austria" offers are other
+// types: two of Graz's, the E1, a school car). One photo shows the E2's cab from behind: "Rigardo el tramveturista
+// fenestro" (Tokfo, CC0; E2 4052 on line 60, Canon EOS 500D at 28 mm, f about 1,640 px on 1280), taken standing by
+// the first door, over the partition's right: the right pane of the windscreen with its rounded corner, the grey
+// ledge under it with the fan and the round housing, the small box with its red button, the large convex mirror
+// hanging in the middle, the orange partition. From it: the camera's turn and tilt from the own track's vanishing
+// point (about (447, 364): 6.7 degrees right, 1.7 down), 0.28 m right of the track's middle by the two rails' lines
+// (gauge 1.435 m); its height from the glass (the rails' spread says 2.6 m over the track ahead, which lies on a
+// grade in the cutting): the foot 0.205 and the top 0.106 of the focal length under and over the horizon, with the
+// foot taken at 1.75 m and the top at 2.6 m over the rail, put it 2.3 m over the rail and 2.7 m behind the glass, in
+// the doorway. Laid over the photo from there, the items of the right half were placed where the photo has them
+// (docs/vehicles.md gives the scripts/cabs.html line). The driver's desk itself is not in it: laid out after
+// the E1's ("E1 47xx Fahrerplatz", Linie29, CC BY-SA 4.0: another type of the same operator, taken as the pattern):
+// a black panel of lamp buttons and switches tilted toward the driver (the battery's voltmeter, the doors' lamps,
+// the dead man's amber lamp), the IBIS keypad with its display on a bracket over it, the gooseneck microphone on
+// the left, the controller's lever on the right. Estimated: the eye (2.10 m over the rail, seated, 0.45 m left of
+// the middle, 1.40 m behind the front), the floor (0.90 m over the rail), the windscreen (its foot 1.75 m over the
+// rail, its top 2.6 m: the exterior model's white band at 1.25 to 1.38 m would put the foot under the desk), the
+// walls, the ceiling, the partition. Wien's own only (local)
+FAMILIES.e2 = {
+  name: "E2",
+  local: true,
+  eye: { back: 1.4, h: 2.1, right: -0.45 },
+  mid: -0.45,
+  // (the shell reaches back past the first door, 3.0 m behind the front, the driver's own back wall across the left
+  // half at -0.9; on the right the door's glazed leaves, 1.25 m, from 1.7 m behind the front)
+  rail: -2.1, floor: -1.2, ceil: 0.95, wall: 1.04, rear: -1.6, rest: -12, restUpright: -20,
+  ws: { bot: [1.32, -0.35], top: [1.12, 0.5], halfBot: 0.82, halfTop: 0.78, bow: 0.22, postD: 0.07 },
+  side: [[null, -0.7, -0.33, 0.45, 1], [null, -0.25, -0.33, 0.45, -1], [-0.3, -1.52, -1.1, 0.72, -1]],
+  mullions: [],
+  c: { wall: "#DCD3B8", ceil: "#E6E0CC", post: "#C9C1A8", seal: "#1A1A18", floor: "#55534E", desk: "#D6A632", deskTop: "#A9AEA6", panel: "#1C1D1F",
+    rim: "#B9BDC0", bezel: "#151618", seat: "#5A3A28", visor: "#B4B8AF", trim: "#D6A632", orange: "#E2812C" },
+  tiles: [["e2Panel", 512, 192, "e2Panel", 3], ["e2Key", 256, 160, "e2Keypad", 5], ["plate", 128, 128, "chequer", 7]],
+  parts: [
+    // the driver's desk round the knees (beige-yellow, its top light grey), the grey ledge under the glass the whole
+    // width, the right half's lower front under it (the passengers' side)
+    ["desk", { outline: [[1.32, 0.59], [1.32, -0.42], [0.47, -0.42], [0.42, 0.0], [0.46, 0.38], [0.62, 0.59]], z0: -1.2, z1: -0.55, top: "deskTop", side: "desk", bevel: 0.02 }],
+    ["desk", { outline: [[1.32, 0.59], [1.32, -1.49], [1.04, -1.49], [1.04, 0.59]], z0: -0.55, z1: -0.38, top: "visor", side: "visor", bevel: 0.015 }],
+    ["desk", { outline: [[1.32, -0.42], [1.32, -1.49], [1.0, -1.49], [1.0, -0.42]], z0: -1.2, z1: -0.55, top: "visor", side: "desk", bevel: 0.015 }],
+    // the black panel of lamp buttons tilted toward the driver (the E1's pattern): the doors' lamps (green, blue,
+    // red), the signal and release keys, the rotary switch, the dead man's lamp
+    ["panel", { tile: "e2Panel", x: 0.74, y: 0.02, z: -0.49, w: 0.62, h: 0.22, tilt: 40, frame: 0.0, depth: 0.04, rim: "rim", side: "desk", items: [
+      ["lamp", -0.12, 0.05, 0.016, "#2E8C5A"], ["lamp", -0.07, 0.05, 0.016, "#2E8C5A"], ["lamp", 0.0, 0.05, 0.016, "#2F66C9"], ["lamp", 0.05, 0.05, 0.016, "#2F66C9"],
+      ["lamp", 0.12, 0.05, 0.016, "#D7262B"], ["lamp", 0.17, 0.05, 0.016, "#D7262B"], ["lamp", 0.24, 0.0, 0.013, "#D7262B"],
+      ["push", -0.14, -0.04, 0.01, "#3FA45A"], ["push", -0.08, -0.04, 0.01, "#3FA45A"], ["push", -0.02, -0.04, 0.01, "#D7262B"], ["push", 0.04, -0.04, 0.01, "#2F66C9"], ["push", 0.1, -0.04, 0.01, "#B9BDC0"],
+      ["knob", -0.24, -0.03, 0.018], ["lamp", 0.16, -0.06, 0.012, "#F0A020"], ["push", 0.2, 0.06, 0.012, "#E8C21C"]] }],
+    // the IBIS keypad on its bracket over the panel: its display live (line, route, stops), the keys painted
+    ["panel", { tile: "e2Key", x: 0.98, y: 0.1, z: -0.28, w: 0.26, h: 0.16, tilt: 14, frame: 0.0, depth: 0.05, rim: "panel", side: "panel", items: [["screen", -0.045, 0.045, "ibis", 0.1, 0.045]] }],
+    ["rod", { path: [[0.98, 0.1, -0.38], [0.98, 0.1, -0.36]], r: 0.02 }],
+    // the controller's lever on the right, the microphone's gooseneck on the left
+    ["stick", { y: -0.3, x: 0.52, z: -0.55, len: 0.16, r: 0.012, knob: 0.026 }],
+    ["rod", { path: [[1.05, 0.42, -0.38], [1.0, 0.42, -0.12], [0.92, 0.36, -0.08]], r: 0.009, tip: 0.04 }],
+    // the partition on the driver's right: orange to the shoulder, glass over it; its front post
+    ["box", { x: [-0.9, 0.44], y: [-0.4, -0.44], z: [-1.2, -0.15], c: "orange" }],
+    ["box", { x: [-0.9, 0.44], y: [-0.41, -0.43], z: [-0.15, 0.95], glass: true }],
+    ["box", { x: [0.42, 0.47], y: [-0.39, -0.45], z: [-1.2, 0.95], c: "post" }],
+    ["box", { x: [-0.93, -0.9], y: [0.59, -0.44], z: [-1.2, 0.95], c: "wall" }],
+    // on the ledge of the right half: the fan, the round housing, the small box with its red button (the photo)
+    ["vent", { at: [1.1, -0.95, -0.27], r: 0.07 }],
+    ["vent", { at: [1.12, -1.14, -0.25], r: 0.065 }],
+    ["box", { x: [1.06, 1.14], y: [-1.0, -1.1], z: [-0.38, -0.31], c: "visor" }],
+    // the convex mirror hanging in the middle, the wiper, the dome light, the seat
+    ["mirror", { x: 1.0, y: -0.9, z: 0.36, w: 0.34, h: 0.17 }],
+    ["wiper", { y: 0.3, z0: -0.33, z1: 0.3, gap: 0.05 }],
+    ["dome", { x: -0.4, y: 0.05, r: 0.09 }],
+    ["seat", { x: -0.25, y: 0, z: -0.67, c: "#5A3A28" }],
+  ],
+  // the passenger room (the E2 and its c5): after "Wien WL: Das Innere des Gelenktriebwagens E2 4313" (Vorderteil
+  // and hinterer Teil, Kurt Rasmussen, attribution), "Wenen traminterieur 2016" (Smiley.toerist, CC BY-SA 4.0) and
+  // "Innenraum c5" (My Friend, CC BY-SA 3.0), Wikimedia Commons: ochre lower walls, cream over the windows and on the
+  // ceiling, brown seats in tan plywood shells facing ahead, two abreast on the left and one on the right (the
+  // doors' side), light grey poles at every second row and at the doors, orange loops on the ceiling's rails, blue
+  // validators by the doors. The E2's two halves joined by their wide joint; the c5 a car of its own behind (no way
+  // through: the E2's back and the c5's front are walls). Doors as the exterior model (site/vehicles.mjs: folding,
+  // 1.25 m, on the right). Floor 0.90 m over the rail (estimated). Laid out by eye, not solved
+  inside: {
+    // (standing in the aisle of the E2's rear half, looking ahead through the joint to the driver's partition)
+    eye: { part: 1, fromBack: 3.6, right: 0.2, h: 2.5 },
+    floor: 0.9, height: 2.15, wall: 1.03, win: [0.78, 1.9], aisle: 0.14, aisleR: 0.55,
+    facing: "forward", pitch: 0.82, stopButtons: false, backTop: 0.95,
+    modules: (k, n, L) => k === 0 ? { doors: [1.4, 7.6], seatsL: [[0.4, 7.8]], seatsR: [[2.1, 6.9]], front: L - 1.6, screen: L - 1.75 }
+      : k === 1 ? { doors: [2.0, 8.2], seatsL: [[0.4, 9.2]], seatsR: [[2.7, 7.5]], back: 0 }
+      : { doors: [1.6, 7.3, 13.0], seatsL: [[0.4, 14.2]], seatsR: [[2.3, 6.6], [8.0, 12.3]], front: L, validators: true },
+    gangway: { half: 0.82, h: 2.0, wall: "#3B3A37", ceil: "#3B3A37" },
+    sample: { lengths: [9.9, 9.6, 14.6], gap: 0.3 },
+    c: { wall: "#DDB043", upper: "#E8E1CB", winPost: "#E2DAC2", ceil: "#ECE6D3", floor: "#6B6D6E", seat: "#7A4426", shell: "#B07644", pole: "#AEB3B6", door: "#CFC8B2", portal: "#E4DCC4", strap: "#E5571F" },
+  },
+};
+
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
    (the screens last, so their range is known); the atlas's tiles placed by the renderer and handed in as uv
    rectangles (tiles[id] = [u0, v0, u1, v1]) ---------- */
@@ -1047,8 +1141,10 @@ export function buildRoom(F, parts, { uvOf }) {
         m.face([[a, y, 0], [b, y, 0], [b, y, w0], [a, y, w0]], C("wall"), { n: [0, -s, 0], occ: 0.6 });
         m.face([[a, y, w1], [b, y, w1], [b, y, Hc], [a, y, Hc]], C(I.c.upper ? "upper" : "wall"), { n: [0, -s, 0], occ: 0.7 });
         const n = Math.max(1, Math.round((b - a) / 1.6));
-        for (let j = 0; j <= n; j++) { const x = a + ((b - a) * j) / n; box(x - 0.05, x + 0.05, y, y - s * 0.05, w0, w1, C("wall"), { occ: 0.6 }); }
-        box(a, b, y, y - s * 0.07, w0 - 0.03, w0, C("wall"), { occ: 0.7 });
+        // (the posts and the sill in the wall's colour, or c.winPost where the family has one: the E2's cream posts over ochre walls)
+        const pc = C(I.c.winPost ? "winPost" : "wall");
+        for (let j = 0; j <= n; j++) { const x = a + ((b - a) * j) / n; box(x - 0.05, x + 0.05, y, y - s * 0.05, w0, w1, pc, { occ: 0.6 }); }
+        box(a, b, y, y - s * 0.07, w0 - 0.03, w0, pc, { occ: 0.7 });
       }
     }
     // (the seats: bays of two rows facing each other, about 1.7 m long, two abreast on the left and one on the right;

@@ -42,6 +42,8 @@ v1.0.46 on.
   (Economy, restaurant, First)
 - The Railjet's cab car with its Business compartments: two for four, two for three and two single ones, glass
   walls to the corridor
+- Vienna's E2 tram: the driver's cab in 3D behind its orange partition with the IBIS display live, and the passenger
+  room of the E2 and its c5 trailer
 - The Talent's cab, the live dials and displays, and its passenger room in the red of the refitted trains
 - In a tunnel the cab steps aside for the view from outside and comes back at the portal
 - The U-Bahn's V and X trains above ground: the driver's view from inside the cab in 3D, the speedometer and the
