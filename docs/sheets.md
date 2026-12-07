@@ -101,6 +101,8 @@ are loaded later (report, charging, voice search, "In der Nähe") get `makeSheet
 | Mitnehmen und sichern (`#favTake`) | top | one | swipe, X, Esc, back, tap outside | |
 | Navigation from a link (`#navTake`) | top | one | swipe, Esc, back (as its second button), its buttons | |
 | Ride question in the app (`#rideExplain`) | top | one | swipe, Esc, back (unanswered), its buttons | |
+| Notice before the first navigation (`#navNotice`) | top | one | swipe, Esc, back (= Abbrechen: no navigation), its buttons | once per device; "Verstanden" starts the navigation (`tv-nav-ok`); Bogen page "Hinweise" |
+| Speed camera announcements question (`#camAsk`) | top | one | swipe, Esc, back (= Abbrechen: the switch stays off), its buttons | once per device, the first time the announcements are switched on; "Einschalten" writes `tv-blitzer-ok` |
 | Charging lists (`#chargeSheet`, `#chargeOnly`, charging.mjs) | base, rank 2 | one | swipe, X, Esc, back | |
 | In der Nähe (`#near`, near.mjs) | base | half, full | swipe, X, Esc, back | the map as a list; on a phone out of the way while a card opened from it lies over it, the buttons it would cover hidden; on a computer beside the buttons where the settings sit, moved by its head; Esc on the card returns the focus to the row |
 | Voice search download question (`.vs-sheet`, voice-search.mjs) | top, its own scrim | one | swipe, Esc, back (= no), its buttons | built for one question, `forget()` after |
