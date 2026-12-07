@@ -586,3 +586,15 @@ Granada S-100 50 %, S-112 30 %, S-103 20 %; to Valencia, Alicante and Murcia S-1
 elsewhere S-103 and S-112 40 % each, S-100 20 %; AVLO the S-106; AVANT the S-104; Euromed S-100 60 %, Alvia 40 %;
 Intercity the Alvia. Not modelled: the S-102 (drawn as the S-112, the same train), the S-120 / S-121, the S-114 apart,
 Media Distancia and Cercanías (not in the build yet), Iryo and Ouigo España (no open timetable).
+
+# Ireland's trains (December 2026)
+
+From the NTA's GTFS of Irish Rail (docs/trains-europe.md), modelled in `site/trains.mjs` with `emu` (a multiple unit
+from its totals: car lengths, width, height, floor, door places), Bogen page "Züge Europa", section Ireland. All sizes
+are estimates from the classes' usual totals: 22000 InterCity railcars (CAF; cars about 23.6 and 23.1 m, 2.84 m wide,
+3.84 m high, floor 1.1 m; 3, 5 or two 3-car sets), DART 8100 (2-car units of 2 x 20.7 m, two or four coupled), 29000
+commuter railcars (4 cars of 20.3 m), the Enterprise (a 201, about 20.4 m, and seven De Dietrich coaches of about 23.2
+m). Irish Rail green below and silver; the DART its green; the Enterprise grey over navy. Which type (`pickIe`): DART
+two units 40 %, four 60 %; InterCity to Cork the 22000 of 6 or 5 cars, the other InterCity 3 cars 50 %, 6 cars 30 %, 5
+cars 20 %; Dublin to Belfast the Enterprise; the commuter trains the 29000 70 %, a 3-car 22000 30 %. Not modelled: the
+2600 and 2800 railcars, the new DART+ (Alstom), NI Railways' own trains (not in this feed).

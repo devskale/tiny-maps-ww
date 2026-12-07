@@ -790,6 +790,49 @@ export function define(K) {
   T.S106 = { kind: "rail", label: "Avlo S-106 (Talgo Avril)", short: "S-106", w: 3.2, h: 4.5, parts: talgoSet(AVR_P, 12, AVR_M, 13.3), ...AVLOL };
   /* Avant: the S-104 / S-114 (Alstom, four cars, about 107 m: on the Class 73's meshes, estimate) */
   T.S104 = { ...T.N73, label: "Avant S-104 / S-114 (Alstom)", short: "S-104", ...AVEL };
+
+  /* a multiple unit from a few numbers, for the countries whose trains are known by their totals only: n cars, the end
+     cars o.end and the others o.mid metres over couplers, o.w wide, o.H high, the floor o.fl; doors o.dw wide at
+     o.de (from an end car's front) and o.dm (from a middle car's front); a pantograph on the second car unless
+     o.diesel; o.jakobs: the cars on shared bogies */
+  const emu = (name, o) => {
+    const S = { w: o.w, H: o.H, zb: o.fl > 0.9 ? 0.9 : 0.4, r: 0.55 };
+    const g = o.jakobs ? 0.3 : 0.6, eL = o.end - g, mL = o.mid - g, fl = o.fl;
+    const strips = [[fl + 0.02, MT.DARK], [fl + 0.65, MT.PAINT3], [fl + 1.75, MT.WIN], [o.H - 0.55, MT.PAINT]];
+    const N = nose({ len: o.nose ?? 2.4, plan: 0.24, drop: 0.24, rake: (o.nose ?? 2.4) * 0.5, zw: fl + 0.7, chin: 0.15, curve: 1.1, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+      items: [[-1.0, 1.0, fl + 0.9, fl + 2.45, MT.GLASS, 0.012], [-0.75, 0.75, fl + 2.3, fl + 2.48, MT.SIGN, 0.03], [0.7, 1.08, fl + 0.4, fl + 0.55, MT.LAMP, 0.02]] });
+    const d = (a) => door(a, o.dw ?? 1.3, fl, fl + 2.0, MT.PAINT3);
+    const bog = (L) => (o.jakobs ? [L, 0] : [L / 2 - (L / 2 - 3.2), L / 2 + (L / 2 - 3.2)]);
+    const E = car(name + "E", { ...S, len: eL, strips, front: N, doors: o.de.map((x) => d(eL - x)), roof: [[eL - 4.4, eL - 1.4, 0.9, 0.26]], bogies: o.jakobs ? [eL - 3.0, 0] : bog(eL), base: 2.5, wr: 0.42,
+      sign: [eL - 5.4, eL - 3.9, fl + 2.0, fl + 2.22], tanks: o.diesel ? [[eL / 2, eL / 2 + 0.8, 0.5, o.H + 0.1, 0.12]] : [] });
+    const mid = (k, panto) => car(name + k, { ...S, len: mL, strips, doors: o.dm.map((x) => d(mL - x)), roof: [[3.0, 7.0, 0.9, 0.3]], bogies: o.jakobs ? [0, mL] : bog(mL), base: 2.5, wr: 0.42, panto: panto ? [mL / 2] : [] });
+    const M = mid("M", false), P = mid("P", !o.diesel);
+    const E2 = o.n === 2 && !o.diesel ? car(name + "E2", { ...S, len: eL, strips, front: N, doors: o.de.map((x) => d(eL - x)), roof: [[eL - 4.4, eL - 1.4, 0.9, 0.26]], bogies: o.jakobs ? [eL - 3.0, 0] : bog(eL), base: 2.5, wr: 0.42,
+      panto: [3.0], sign: [eL - 5.4, eL - 3.9, fl + 2.0, fl + 2.22] }) : E;
+    return (first = true, last = true, gapAfter = 0) => unit([[E, eL, { axle: 0.1, gap: g }], ...Array.from({ length: o.n - 2 }, (_, i) => [i === 0 ? P : M, mL, { axle: o.jakobs ? 0 : 0.12, gap: g }]), [E2, eL, { axle: 0.1 }]], first, last, gapAfter);
+  };
+  const two = (f) => [...f(true, false, 1.0), ...f(false, true, 0)];
+
+  /* ---------- Ireland's trains (docs/vehicles.md, "Ireland's trains"; Bogen page "Züge Europa", section Ireland):
+     the 22000 InterCity railcars (CAF), the DART (8100 / 8500), the 29000 commuter railcars (CAF) and the Enterprise
+     (a 201 with De Dietrich coaches); sizes estimated from the classes' totals. Irish Rail green and silver, the DART
+     its green ---------- */
+  const IRL = { c1: L("#D9DDDF"), c2: L("#BFC4C7"), c3: L("#00754A") };
+  const icr = emu("rlIcr", { n: 3, end: 23.6, mid: 23.1, w: 2.84, H: 3.84, fl: 1.1, de: [7.0], dm: [3.5, 19.6], dw: 0.9, diesel: true });
+  T.ICR3 = { kind: "rail", label: "InterCity railcar 22000 (3 cars)", short: "22000", w: 2.84, h: 4.4, parts: icr(), ...IRL };
+  const icr5 = emu("rlIcr5", { n: 5, end: 23.6, mid: 23.1, w: 2.84, H: 3.84, fl: 1.1, de: [7.0], dm: [3.5, 19.6], dw: 0.9, diesel: true });
+  T.ICR5 = { ...T.ICR3, label: "InterCity railcar 22000 (5 cars)", parts: icr5() };
+  T.ICR6 = { ...T.ICR3, label: "InterCity railcar 22000, two 3-car sets", parts: two(icr) };
+  const dart = emu("rlDart", { n: 2, end: 20.7, mid: 20.7, w: 2.9, H: 3.75, fl: 1.0, de: [5.5, 14.0], dm: [], dw: 1.2 });
+  T.DART4 = { kind: "rail", label: "DART (8100, two 2-car units)", short: "DART", w: 2.9, h: 4.4, parts: two(dart), c1: L("#E4E7E4"), c2: L("#C3C8C5"), c3: L("#5DAA2E") };
+  T.DART8 = { ...T.DART4, label: "DART (8100, four 2-car units)", parts: [...dart(true, false, 1.0), ...dart(false, false, 1.0), ...dart(false, false, 1.0), ...dart(false, true, 0)] };
+  const c29 = emu("rlC29", { n: 4, end: 20.3, mid: 20.3, w: 2.84, H: 3.84, fl: 1.1, de: [5.0, 15.0], dm: [5.0, 15.0], dw: 1.2, diesel: true });
+  T.C29 = { kind: "rail", label: "Commuter railcar 29000 (4 cars)", short: "29000", w: 2.84, h: 4.4, parts: c29(), ...IRL };
+  const ENT_CO = car("rlEntCo", { ...CO, w: 2.84, H: 3.9, len: 22.6, strips: coStrips, doors: [door(0.8, 0.8, 1.2, 3.15), door(21.8, 0.8, 1.2, 3.15)], bogies: [22.6 / 2 - 8.0, 22.6 / 2 + 8.0], base: 2.5, under: [6.0, 16.6, 0.6] });
+  const L201 = car("rl201", { ...LOK, w: 2.84, len: 20.4, strips: [[1.45, MT.DARK], [2.3, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], front: LOKF(1.2), back: LOKF(1.2), doors: [door(20.4 - 2.4, 0.7, 1.3, 3.2), door(2.4, 0.7, 1.3, 3.2)],
+    roof: [[4.0, 16.4, 0.85, 0.2]], tanks: [[9.7, 10.7, 0.5, LOK.H + 0.15, 0.14]], bogies: [10.2 - 6.0, 10.2 + 6.0], base: 2.6, wr: 0.55, under: [6.0, 14.4, 0.6] });
+  T.ENT = { kind: "rail", label: "Enterprise (201 and De Dietrich coaches)", short: "Enterprise", w: 2.84, h: 4.4, parts: lokFirst(L201, 20.4, Array.from({ length: 7 }, () => [ENT_CO, 22.6])),
+    c1: L("#D5D8DB"), c2: L("#BCC1C4"), c3: L("#2E3A5C") };
   T.NDI4 = { kind: "rail", label: "Di 4 and coaches (SJ Nord, diesel)", short: "Di 4", w: 3.0, h: CO.H + 0.5, parts: lokFirst(DI4, 20.2, Array.from({ length: 5 }, () => [N_CO, 25.9])), ...SJNL };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
@@ -930,6 +973,15 @@ function pickNo(p) {
   if (/^RE|^RX/.test(line)) return [["N74", 0.5], ["N74x2", 0.5]];
   return [["N74", 0.6], ["N74x2", 0.4]];
 }
+// Ireland's trains (docs/vehicles.md, "Ireland's trains: which type where"); estimates, not counted
+function pickIe(p) {
+  if (!(p.fid || []).includes("ie")) return null;
+  const all = (p.sr || []).map((s) => String(s[0])).join("|") + "|" + String(p.dest || "");
+  if (p.cat === "DART") return [["DART4", 0.4], ["DART8", 0.6]];
+  if (/Belfast/.test(all)) return [["ENT", 1]];
+  if (p.cat === "IC") return /Cork/.test(all) ? [["ICR6", 0.5], ["ICR5", 0.5]] : [["ICR3", 0.5], ["ICR6", 0.3], ["ICR5", 0.2]];
+  return [["C29", 0.7], ["ICR3", 0.3]];
+}
 // Spain's long-distance trains (docs/vehicles.md, "Spain's trains: which type where"): by Renfe's product and the
 // corridor; estimates from Renfe's fleet in 2026, not counted
 function pickEs(p) {
@@ -982,7 +1034,7 @@ function pickFr(p) {
 }
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickFi(p) || pickNo(p) || pickEs(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
+  const db = pickFi(p) || pickNo(p) || pickEs(p) || pickIe(p) || pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {

@@ -19,7 +19,9 @@ const CAT_COLOUR = { S: "#1F6FBF", R: "#58646E", RB: "#58646E", SP: "#58646E", E
   // (Norway: the long-distance trains (F) in Vy's dark green, the airport express in Flytoget's graphite)
   F: "#1F5E45", FLY: "#3B3F45",
   // (Spain: Renfe's AVE and Avant purple, Avlo its violet, Euromed its blue)
-  AVE: "#6D2177", AVANT: "#6D2177", AVLO: "#7B3FA0", EUROMED: "#1F4E8C" };
+  AVE: "#6D2177", AVANT: "#6D2177", AVLO: "#7B3FA0", EUROMED: "#1F4E8C",
+  // (Ireland: the DART its green, Irish Rail's commuter trains its dark green)
+  DART: "#5DAA2E", Commuter: "#00754A" };
 export const railColour = (cat) => CAT_COLOUR[cat] || "#58646E";
 const LAT = 47.6, KY = 110540;
 // (metres per degree of longitude at a latitude: as site/vehicles.mjs measures the trains' courses, segment by

@@ -135,6 +135,21 @@ FEEDS = {
         "shapes": "match", "keep": "all", "side": "right", "filter": "rail",
         "draft": True,
     },
+    # Ireland: the National Transport Authority's GTFS of Irish Rail (CC BY 4.0, "attributed to the National Transport
+    # Authority"; no key). Own courses (their distances measured again: the stop times have none), no platforms. The
+    # product in route_short_name (DART, InterCity, "rail" the commuter and Enterprise trains), Irish Rail's train
+    # code in trip_short_name (A165). Its agency_timezone says Europe/London: the same clock as Dublin's
+    "ie": {
+        "name": "NTA (Irish Rail)",
+        "url": "https://www.transportforireland.ie/transitData/Data/GTFS_Irish_Rail.zip",
+        "page": "https://www.transportforireland.ie/transitData/PT_Data.html",
+        "credit": "National Transport Authority", "licence": "CC BY 4.0", "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "source": "https://www.transportforireland.ie/transitData/PT_Data.html",
+        "tz": "Europe/Dublin", "country": "IRL", "owner": ["IRL"], "numbers": "short", "cat": "",
+        "cats": {"DART": "DART", "InterCity": "IC", "rail": "Commuter"},
+        "shapes": "measure", "keep": "all", "side": "left",
+        "draft": True,
+    },
     # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,
     # transport.data.gouv.fr). Its courses lack distances along them: matched again. Times on Brussels' clock
     "eu": {
