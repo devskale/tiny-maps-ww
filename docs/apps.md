@@ -509,6 +509,113 @@ with `.duckOthers` and `.interruptSpokenAudioAndMixWithOthers`, and deactivates 
 `.notifyOthersOnDeactivation`, so the music comes back up. Only with a voice for the page's language and the
 announcements on.
 
+### Dynamic Island and Live Activities
+
+Design: Bogen file "tiny vienna", page "Dynamic Island" (every activity compact, minimal, expanded and on the lock
+screen, and the plan). Four kinds run now, one activity per kind at most:
+
+| Kind | Starts | Kept current by | Ends |
+| --- | --- | --- | --- |
+| `nav` | a navigation starts | the app, after every position (`NavController` to `LiveController.nav`), also locked | at the destination (its last picture stays two minutes), or with the navigation |
+| `ride` | "Mitfahren" on a vehicle | the app, every second (`RideController` to `LiveController.ride`), also locked | after getting off or at the terminus (stays a minute), or with the ride |
+| `departure` | the pin on a departure of a station's board | nobody has to: the countdown runs in the system; the page sends new times while the board is open | a minute after the last departure it knows, when the app next runs; or with the pin |
+| `flight` | "Folgen" on an aircraft | the page, every ten seconds while it is in front | with "Folgen"; five minutes after landing |
+
+Everything is local: no push, no server, no App Group. `Sources/LiveShared` holds what an activity shows
+(`LiveState`: plain values, only what is on screen, far below the system's 4 KB; tested on Linux) and
+`LiveAttributes`. `Sources/TinyMapsLive` is the widget extension (`PlugIns/TinyMapsLive.appex`, bundle id
+`at.nenaj.tinymaps.LiveActivity`, `LiveActivity/Info.plist`): the island's three sizes, the lock screen in the dark
+HUD look or on paper (the system's light appearance), and the small size for the watch's Smart Stack on iOS 18. It
+carries Barlow Condensed and its English words (`LiveActivity/en.lproj`; German in the source).
+`Sources/TinyMaps/LiveController.swift` starts, updates and ends the activities.
+
+Rules the code follows:
+
+- An update goes out only when what is shown changed, once a second at most (`LiveThrottle`). So the values are
+  rounded before they are compared: metres to 10 below 100 m, to 50 below a kilometre, to 100 above; the arrival to
+  the minute; the way left to 100 m.
+- An activity can only start while the app is in front (a rule of iOS); all four start from a tap in the app. One
+  that could not start is tried again with the next state.
+- The island opens with a sound (an alert) for the stop to get off at, once, and, only with the announcements off,
+  for the move right ahead. With the announcements on the voice says the move and the island stays as it is.
+- What does not come from the app counts by itself: the departure's countdown and the flight's bar are timer views.
+  At the departure time the system draws the view again (`staleDate`), once: the departure after it with its own
+  countdown, or "abgefahren". Without the app running nothing draws it a third time, so that countdown then stays at
+  0:00 until "Nächste" is pressed or the app runs again. A
+  flight's height and speed are shown for 90 seconds after the page's last word, then the landing time takes their
+  place.
+- iOS ends an activity after eight hours and keeps it on the lock screen for four more; a navigation that long gets
+  a new one the next time the app is in front.
+- At the app's start, activities that nothing keeps current any more end (`boot`): a navigation never outlives the
+  app, a ride along does when `RideController` took it up again.
+- The lock screen shows what the island shows (the next street, the stop to get off at, the destination's name) to
+  anyone holding the phone, and has no buttons. Settings, tiny maps, Live Activities switches all of it off; the app
+  then starts none (`areActivitiesEnabled`).
+
+The buttons of the expanded island are App Intents (`LiveActivityIntent`), run by iOS in the app without opening it:
+end the navigation, announcements on or off, end the ride, the next departure, unpin, stop following. Each exists
+twice under the same name, in `Sources/TinyMaps/LiveIntents.swift` (does the work) and
+`Sources/TinyMapsLive/LiveIntents.swift` (gives the button its intent).
+
+Messages (`window.__tinymaps.post`, only when `window.__tinymaps.live` is true, which the Android app and a browser
+do not have):
+
+- `live.start` and `live.update` with `kind: "departure"` (`line`, `colour`, `vehicle` "tram", "bus" or "rail",
+  `towards`, `station`, `at` and up to two `later` in milliseconds, `live`, `late` in minutes) or `kind: "flight"`
+  (`callsign`, `type`, `from`, `to`, `fromCity`, `toCity`, `departed`, `lands`, `phase`, `altitude` in metres,
+  `speed` in km/h, `progress` 0 to 1). `live.end` with the kind. `live.hello` when the page comes to the front.
+- Back, as `tinymaps` events: `live.ended` (`which`) when a button of the island ended it, `live.state` (`running`,
+  `ended`, `allowed`) as the answer to `live.hello`, `nav.voice` (`on`) when the island switched the announcements.
+- `nav.start` carries the destination's `name` for the island.
+
+Building: xtool builds the extension from `xtool.yml` (`extensions`). Two things the build needs that xtool does not
+do by itself:
+
+- An extension starts at Foundation's `NSExtensionMain`, and the linker (`ld64.lld -dead_strip`) then drops every
+  line of the widget, leaving an extension of 49 KB that iOS finds no widget in. `Package.swift` links the target
+  with `-u _main`, which keeps it. Check after a build: `PlugIns/TinyMapsLive.appex/TinyMapsLive` is several hundred
+  KB. For the same reason `LiveController` names the buttons' intents once (`buttons`): nothing else in the app
+  refers to them.
+- The App Intents metadata, for the app as before and for the extension as well (`--module-name TinyMapsLive
+  --bundle-identifier at.nenaj.tinymaps.LiveActivity --output xtool/TinyMaps.app/PlugIns/TinyMapsLive.appex`, the
+  const values of `TinyMapsLive-t.build`).
+
+Signing: `tools/sign-dev.sh` signs `PlugIns/*.appex` before the app and wants a profile per bundle id in its
+development folder, so the extension's App ID has to be registered once (`tools/provision-dev.py --bundle-id
+at.nenaj.tinymaps.LiveActivity`; no capability is needed for Live Activities without push). Without that profile
+`sign-dev.sh` stops with "no profile for at.nenaj.tinymaps.LiveActivity". `LiveActivity/Info.plist` repeats the
+app's version and build: keep them equal.
+
+Tests: `swift test` (`LiveSharedTests`: rounding, the ride's strip, the page's messages, the size of a state, the
+throttle); `node apps/ios/Tests/live.mjs <playwright-core/index.mjs> <address of local/serve.mjs>` (the pin on a
+board, its messages, the navigation's name and the announcements button, no pin in a browser).
+
+Only a phone can show the rest. The checklist for the first build on an iPhone with a Dynamic Island:
+
+1. Start a navigation, go to the home screen: the arrow and the metres are in the island and count down while
+   moving; a long press opens it (street on its blue sign, arrival, the way left, two buttons).
+2. Lock the phone: the same on the lock screen, dark, and on paper with the light appearance; no buttons there.
+3. "Ansagen aus" in the island: the voice stops, the button reads "Ansagen ein", and the page's switch is off when
+   the app is opened again. With the announcements off, the island opens with a sound before a turn.
+4. "Beenden" in the island with the app in the background: the island empties at once; the app, opened again,
+   shows no navigation.
+5. Arrive: the island shows the flag and the destination, and is gone two minutes later.
+6. Ride along on a tram or the U-Bahn: the line's badge in its colour (round for tram and bus), the next stop and
+   its countdown. Pick a stop under "Wo steigst du aus?": the compact island counts down to it; one stop before, the
+   island opens with a sound, "Hier aussteigen". After getting off the activity stays a minute.
+7. Pin a departure on a station's board, close the app: the countdown runs. Wait until it reaches zero: the next
+   departure takes its place (with only one known: "abgefahren"). "Nächste" and "Lösen" work without opening the
+   app.
+8. Follow an aircraft, go to the home screen: callsign, phase, height and speed; after a minute and a half the
+   landing time instead; the bar moves on. "Folgen beenden" ends it, and the app no longer follows when opened.
+9. A navigation and a pinned departure at once: the navigation has the island, the departure is the small circle.
+10. Settings, tiny maps, Live Activities off: nothing appears, the app works as before.
+11. Phone in English: the island's words are English. StandBy (charging, on its side) shows the lock screen view.
+
+What push would add later (needs an APNs key in the developer account and a small sender next to the Worker; not
+set up): a flight's values and a pinned departure's real time kept fresh while the app is closed, the departure
+ended on time, a charging station that becomes free, a disruption on a pinned line. The Bogen page has these drawn.
+
 ### The default navigation app (EU)
 
 In the EU, from iOS 18.4, Settings > Apps > Default Apps > Navigation may name tiny maps. Apple's requirements: the

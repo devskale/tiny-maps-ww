@@ -8,6 +8,11 @@
 	<string>at.nenaj.tinymaps.LiveActivity</string>
 	<key>CFBundleDisplayName</key>
 	<string>tiny maps</string>
+	<!-- the same version and build as the app's Info.plist, always: iOS and the App Store want them equal -->
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>de</string>
 	<key>CFBundleLocalizations</key>
