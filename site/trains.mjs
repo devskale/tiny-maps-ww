@@ -608,7 +608,8 @@ function pickDb(p, n, j) {
 // Switzerland's trains (docs/vehicles.md, "Switzerland's trains: which type where"), by SBB's line (IC1, IR13) and
 // category; estimates from the lines' usual stock in 2026, not counted
 function pickCh(p) {
-  if (!(p.fid || []).includes("ch")) return null;
+  // (a train merged with another feed's, the IC 87 from Stuttgart to Zürich: by that one's rules)
+  if (!(p.fid || []).length || !(p.fid || []).every((f) => f === "ch")) return null;
   const c = p.cat, line = String(p.rs || ""), stops = (p.sr || []).map((s) => String(s[0])).join("|") + "|" + String(p.dest || "");
   const no = Number((line.match(/(\d+)$/) || [])[1]);
   if (c === "EC") return /München|Lindau|St\. Margrethen/.test(stops) ? [["AST", 1]] : [["GIR", 1]];

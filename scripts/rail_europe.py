@@ -12,7 +12,8 @@ and what rail_osm.py makes of it, refreshed when older than OSM_DAYS, 30), site/
 its own; old ones are not deleted, see the docs), last-good.json. Tools: PFAEDLE (the pfaedle binary and pfaedle.cfg
 beside it, default RAIL_HOME/../tools/pfaedle/build/pfaedle), OSMIUM (default the osmium container "podman run --rm
 -v RAIL_HOME/..:RAIL_HOME/.. localhost/osmium osmium"), the Geofabrik extract europe-latest.osm.pbf in RAIL_HOME/../osm.
-FEEDS=at,de-fv picks feeds; WEEK_<feed>=YYYYMMDD fixes a feed's reference week."""
+FEEDS=at,de-fv picks feeds (default: all but those marked draft in rail_feeds.py); WEEK_<feed>=YYYYMMDD fixes a feed's
+reference week."""
 import datetime as dt, json, os, shlex, subprocess, sys, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
@@ -169,7 +170,7 @@ def match(fid, gz):
 
 
 def main():
-    want = [f for f in os.environ.get("FEEDS", ",".join(FEEDS)).split(",") if f]
+    want = [f for f in os.environ.get("FEEDS", ",".join(k for k, c in FEEDS.items() if not c.get("draft"))).split(",") if f]
     try:
         osm()
         args = []

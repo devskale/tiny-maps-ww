@@ -25,19 +25,19 @@ check("vehicle position", vp.map((e) => [e.label, +e.x.toFixed(2), +e.y.toFixed(
 let now = 1765000000000, asked = [];
 const answers = {
   "https://rata.digitraffic.fi/api/v1/train-locations/latest": () => new Response(JSON.stringify([{ trainNumber: 45, timestamp: "2025-12-06T10:00:00Z", location: { type: "Point", coordinates: [24.94, 60.17] } }, { trainNumber: 9, timestamp: "2025-12-06T10:00:00Z", location: { coordinates: [25.5, 65.0] } }])),
-  "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates": () => new Response(feed([tripUpdate("OCESN6201F1234", [["StopA", 420]])])),
+  "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates": () => new Response(feed([tripUpdate("OCESN06201F1234", [["StopA", 420]])])),
 };
 const relay = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi,fr", clock: () => now, tick: 5, quiet: true,
   fetch: async (url, init) => { asked.push([url, init.headers["Digitraffic-User"] || ""]); return (answers[url] || (() => new Response("", { status: 404 })))(); } });
 const get = async (q) => (await relay.handle(new Request("http://x/?" + q, { headers: { Origin: "https://maps.nenaj.at" } }), {})).json();
 await new Promise((r) => setTimeout(r, 30));
 check("nobody looking: no request", asked.length, 0);
-let a = await get("b=24,60,25.5,60.5&n=fr:6201.9999");
+let a = await get("b=24,60,25.5,60.5&n=fr:6201.9999,fi:45");
 check("first answer is empty while the feeds are read", a.t.length, 0);
 await new Promise((r) => setTimeout(r, 60));
 check("the feeds asked for are read once each, Digitraffic told who asks", asked.map(([u, h]) => [u.split("/")[2], h]).sort(), [["proxy.transport.data.gouv.fr", ""], ["rata.digitraffic.fi", "tiny-maps-relay"]]);
-a = await get("b=24,60,25.5,60.5&n=fr:6201.9999");
-check("in view by place, asked by number", a.t.map((x) => x.slice(0, 5)).sort(), [["fi", "45", null, 24.94, 60.17], ["fr", "6201", 420, null, null]]);
+a = await get("b=24,60,25.5,60.5&n=fr:6201.9999,fi:45");
+check("asked by number only, numbers without leading zeros", a.t.map((x) => x.slice(0, 5)).sort(), [["fi", "45", null, 24.94, 60.17], ["fr", "6201", 420, null, null]]);
 check("sources named", Object.keys(a.src).sort(), ["fi", "fr"]);
 const n0 = asked.length;
 now += 5000; await new Promise((r) => setTimeout(r, 30));

@@ -16,6 +16,7 @@ Per feed:
            and the line in route_short_name, "ICE 22", no train numbers: gtfs.de), "desc" (the category in
            route_desc, the number in trip_short_name, the line in route_short_name: "IC" 712 on "IC1", Switzerland)
   filter   "rail": the feed holds all public transport; only its trains go to pfaedle (rail_europe.py)
+  draft    True: left out of the default build (rail_europe.py) until its trains are checked on the map
   shapes   "feed": its own courses (shapes.txt with shape_dist_traveled); "match": none, matched onto
            OpenStreetMap's railways by pfaedle (fetch_rail.py)
   keep     "box": its trains inside box (W, S, E, N) and one stop beyond; "all": every train of the feed
@@ -54,5 +55,7 @@ FEEDS = {
         "source": "https://opentransportdata.swiss/en/",
         "tz": "Europe/Zurich", "country": "CHE", "owner": ["CHE", "LIE"], "numbers": "desc", "shapes": "match",
         "keep": "box", "box": (5.95, 45.81, 10.5, 47.81), "side": "left", "filter": "rail",
+        # (not in the default build until its trains have been checked on the map from 13 December: FEEDS=at,de-fv,ch)
+        "draft": True,
     },
 }

@@ -457,3 +457,25 @@ the curve with the speed just under it, after the stop the next one taken (Wien 
 quiet 5 s 0.43 ms of JavaScript a frame, the DMI painted about eight times a second (41 page paints), the cab from its
 cache (23 copies, one cache pass, one straight draw); a drag 244 straight draws in 251 frames. Two coupled 4746 (six cars) as a room: 18,164
 triangles, of which 6,320 drawn looking ahead from the second car, about 0.3 ms of JavaScript a frame.
+
+# Switzerland's trains (December 2026)
+
+From the timetable year's GTFS of opentransportdata.swiss (docs/trains-europe.md), modelled in `site/trains.mjs`, Bogen
+page "Züge Europa", section Switzerland. Sizes [C1] to [C5] (EPFL's dimensioned type sketches, the makers' sheets, DB's
+rescue sheets for the Giruno; Wikipedia as a cross-check): Re 460 18.5 m with eight IC2000 double-deck cars of 26.80 m
+(232.9 m; the formation varies), 2.825 m wide, 4.595 m high, doors 6.3 and 20.5 m from a car's end; FV-Dosto RABe 502
+8 cars 200.6 m (end cars 25.6 m, middle 24.9 m), 4 cars 101.0 m, 2.80 m, 4.59 m, doors 1.6 m (end car 9.48 and 18.88 m
+from the tip), a pantograph on each end car; ICN RABDe 500 7 cars 188.8 m (end cars 27.05 m), 2.83 m, 3.95 m,
+pantographs on cars 3 and 5; FLIRT RABe 521 / 523 4 cars on shared bogies, 74.08 m (end cars 20.94 m, middle 16.10 m),
+2.88 m, 3.85 m, floor 0.60 m; Giruno and Astoro as above. SBB white, dark window bands, the red front; red doors on the
+double-deck trains, dark ones on the FLIRT. Which type: by SBB's line and category, estimates from the lines' usual
+stock (not counted): IC2 and IC21 Giruno; IC5 and IC51 ICN; IC1 and IC3 IC2000 60 %, FV-Dosto 40 %; other IC the
+IC2000; IR FV-Dosto 60 %, IC2000 40 %; RE and PE FLIRT 70 %, FV-Dosto (4 cars) 30 %; S and R FLIRT; EC to München the
+Astoro, else the Giruno. Not modelled: the Regio-Dosto (RABe 511), the DTZ (RABe 514), the EW IV coaches, the
+narrow-gauge railways.
+
+C1. EPFL, type sketches of SBB rolling stock (dims research 2026-12-07)
+C2. de.wikipedia, SBB Re 460, SBB IC2000: https://de.wikipedia.org/wiki/SBB_Re_460 , https://de.wikipedia.org/wiki/IC2000
+C3. de.wikipedia, SBB RABe 502 (FV-Dosto): https://de.wikipedia.org/wiki/SBB_RABe_502
+C4. de.wikipedia, SBB RABDe 500 (ICN): https://de.wikipedia.org/wiki/SBB_RABDe_500
+C5. Stadler, FLIRT data sheets; de.wikipedia, SBB RABe 521: https://de.wikipedia.org/wiki/SBB_RABe_521
