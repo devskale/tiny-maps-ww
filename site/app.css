@@ -1608,6 +1608,8 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .card-fold svg { width: 20px; height: 20px; transition: transform .2s; }
 .card.ride-fold .card-fold svg { transform: rotate(180deg); }
 .riding .card.ride-fold .stops, .riding .card.ride-fold .card-status, .riding .card.ride-fold .card-lines, .riding .card.ride-fold .veh-ad { display: none; }
+/* (and what goes with the stops: in the apps the question where to get off and the announcements switch) */
+.riding .card.ride-fold .card-deps { display: none; }
 /* riding along the ride buttons are the card's last row: with "route here" and "report" below them the sticky row slid up
    to its own place at the end of the list */
 .riding #cardRoute, .riding #cardReport { display: none !important; }

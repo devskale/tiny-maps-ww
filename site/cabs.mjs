@@ -707,9 +707,16 @@ function paintPage(name, g, w, h, s) {
 
 /* ---------- one cab: made for a family, drawn into the given WebGL2 context ---------- */
 const CACHE_SETTLE = 180, CACHE_PIXELS = 2.1e6, ID4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+/* the cockpit camera: not at the driver's eye itself but 0.35 m behind and 0.08 m under it, as a driving game's cockpit
+   camera sits, so the desk and its speed come into the picture at a natural look (the horizon at about 40 % of the free
+   picture) instead of the look tilted far down from the eye, which read as sitting too high, the speed screens cut at
+   an upright phone's sides. The eye heights stay the measured ones (docs/vehicles.md); a family may set its own (cam) */
+export const CAM = { back: 0.35, down: 0.08 };
+export const camOf = (spec) => ({ ...CAM, ...(spec?.cam || {}) });
 export function createCab(gl, { family, small = false } = {}) {
   const spec = FAMILIES[family];
   if (!spec) throw new Error("no cab for " + family);
+  const cam = camOf(spec);
   const t0 = performance.now();
   const A = atlas(spec.tiles || [], small ? 512 : 1024);
   const { mesh, screens, lights } = build(spec, { tiles: A.tiles });
@@ -820,7 +827,8 @@ export function createCab(gl, { family, small = false } = {}) {
     const y = yaw * R, e = pitch * R, d = [Math.cos(e) * Math.cos(y), -Math.cos(e) * Math.sin(y), Math.sin(e)], r = [-Math.sin(y), -Math.cos(y), 0];
     return { r, u: cross(r, d), d };
   };
-  const eyeOf = (ax) => { const d = ax.d, yaw = Math.atan2(-d[1], d[0]); return [0.1 * (d[0] - 1), 0.1 * d[1] - smooth(0.7, 1.5, Math.abs(yaw)) * 0.07 * Math.sign(yaw), 0.08 * d[2]]; };
+  // (from the cockpit camera's place, behind and under the driver's eye: see CAM)
+  const eyeOf = (ax) => { const d = ax.d, yaw = Math.atan2(-d[1], d[0]); return [0.1 * (d[0] - 1) - cam.back, 0.1 * d[1] - smooth(0.7, 1.5, Math.abs(yaw)) * 0.07 * Math.sign(yaw), 0.08 * d[2] - cam.down]; };
 
   let L = lighting(30, norm([0.4, 0.3, 0.8])), lightV = 0, lastPaint = 0;
   const lightArr = new Float32Array(lights.slice(0, 6).flat());
@@ -1070,7 +1078,9 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false, onMod
       // (a cab that failed to draw: the driver's view as before, the camera ahead of the front)
       if (st.dead) return null;
       const r = ride(), spec = FAMILIES[fam];
-      const p = r && veh?.cabAt?.(r.key, ctl.mode === "inside" && spec.inside ? spec.inside.eye : spec.eye);
+      // (the driver's cab from the cockpit camera's place, behind and under the eye, as createCab draws it)
+      const c = camOf(spec), eye = { ...spec.eye, back: (spec.eye.back || 0) + c.back, h: spec.eye.h - c.down };
+      const p = r && veh?.cabAt?.(r.key, ctl.mode === "inside" && spec.inside ? spec.inside.eye : eye);
       if (!p) return null;
       const f = famOf(p);
       // (the vehicle turned at its terminus into a trip of a type without a cab: the view as before)

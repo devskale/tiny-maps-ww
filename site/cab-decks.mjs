@@ -31,6 +31,11 @@ export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] ||
      eye        where the driver's eye is: back (metres behind the vehicle's front) and h (over the rail or road), the
                 seat's middle across (right: metres right of the middle line)
      rail       the rail's (road's) height under the eye (z)
+     rest       the look's rest in degrees, added to 6 degrees under the horizon (restUpright on an upright screen):
+                from the cockpit camera's place (cam), the horizon at about 40 % of the free picture and the speed
+                on screen above the folded card, landscape and upright (Bogen "Mitfahren: Fahrersicht und nur Aussicht")
+     cam        where the camera sits against the driver's eye, as a driving game's cockpit camera: back and down in
+                metres (default cabs.mjs CAM, 0.35 back and 0.08 down; the eye itself stays the measured one)
      floor      the cab floor's z; ceil the ceiling's z; wall the side walls' y (inside); rear the back wall's x
      ws         the windscreen: bottom and top edge at the middle [x, z], the half width at the bottom and the top,
                 bow (how far the middle stands forward of the corners, plan), the pillars' width and depth
@@ -56,7 +61,7 @@ export const FAMILIES = {};
 FAMILIES.flexity = {
   name: "Flexity Wien",
   eye: { back: 1.75, h: 2.05, right: 0 },
-  rail: -2.05, floor: -1.58, ceil: 0.68, wall: 1.08, rear: -1.2, rest: -12, restUpright: -20,
+  rail: -2.05, floor: -1.58, ceil: 0.68, wall: 1.08, rear: -1.2, rest: -2, restUpright: -8,
   ws: { bot: [1.3, -0.8], top: [1.02, 0.6], halfBot: 0.88, halfTop: 0.95, bow: 0.16, postD: 0.07 },
   side: [[null, -0.3, -0.64, 0.56]],
   mullions: [[0.36, 0.045]],
@@ -135,7 +140,7 @@ FAMILIES.ulf = {
   name: "ULF",
   local: true,
   eye: { back: 1.75, h: 1.95, right: 0 },
-  rail: -1.95, floor: -1.2, ceil: 0.95, wall: 1.08, rear: -0.8, rest: -12, restUpright: -20,
+  rail: -1.95, floor: -1.2, ceil: 0.95, wall: 1.08, rear: -0.8, rest: -2, restUpright: -10,
   ws: { bot: [1.3, -0.95], top: [0.95, 0.8], halfBot: 0.86, halfTop: 0.8, bow: 0.24, postD: 0.08 },
   side: [[null, -0.35, -0.6, 0.62]],
   mullions: [],
@@ -199,7 +204,7 @@ FAMILIES.ubahnV = {
   name: "U-Bahn V",
   local: true,
   eye: { back: 1.35, h: 2.3, right: 0 },
-  rail: -2.3, floor: -1.27, ceil: 0.85, wall: 1.28, rear: -1.45, rest: -10, restUpright: -18,
+  rail: -2.3, floor: -1.27, ceil: 0.85, wall: 1.28, rear: -1.45, rest: -2, restUpright: -8,
   ws: { bot: [0.92, -0.42], top: [0.5, 0.74], halfBot: 1.08, halfTop: 1.02, bow: 0.12, postD: 0.08 },
   side: [[null, -0.95, -0.3, 0.6]],
   mullions: [],
@@ -270,7 +275,7 @@ FAMILIES.ubahnX = {
   name: "U-Bahn X",
   local: true,
   eye: { back: 1.45, h: 2.3, right: 0 },
-  rail: -2.3, floor: -1.28, ceil: 0.85, wall: 1.28, rear: -1.45, rest: -10, restUpright: -18,
+  rail: -2.3, floor: -1.28, ceil: 0.85, wall: 1.28, rear: -1.45, rest: -2, restUpright: -8,
   ws: { bot: [0.98, -0.45], top: [0.45, 0.8], halfBot: 1.12, halfTop: 1.06, bow: 0.16, postD: 0.08 },
   side: [[null, -0.95, -0.3, 0.62]],
   mullions: [],
@@ -327,7 +332,7 @@ FAMILIES.citaro = {
   local: true,
   eye: { back: 1.8, h: 1.9, right: -0.75 },
   mid: -0.75,
-  rail: -1.9, floor: -1.56, ceil: 0.74, wall: 1.2, rear: -2.6, rest: -8, restUpright: -16,
+  rail: -1.9, floor: -1.56, ceil: 0.74, wall: 1.2, rear: -2.6, rest: -2, restUpright: -8,
   ws: { bot: [1.5, -0.9], top: [1.4, 0.62], halfBot: 1.12, halfTop: 1.1, bow: 0.24, postD: 0.08 },
   // (left: the driver's window back past the partition; right: the front door's glass leaves, then a window)
   side: [[null, -2.5, -0.78, 0.55, 1], [null, 0.02, -1.5, 0.62, -1], [-0.1, -2.5, -0.78, 0.55, -1]],
@@ -430,7 +435,7 @@ FAMILIES.cityjet = {
   name: "Cityjet (Desiro ML)",
   vmax: 160,
   eye: { back: 1.3, h: 2.4, right: 0 },
-  rail: -2.4, floor: -1.2, ceil: 0.64, wall: 1.1, rear: -1.35, rest: -10, restUpright: -18,
+  rail: -2.4, floor: -1.2, ceil: 0.64, wall: 1.1, rear: -1.35, rest: -2, restUpright: -8, cam: { back: 0.2, down: 0.08 },
   ws: { bot: [0.74, -0.17], top: [0.52, 0.29], halfBot: 0.63, halfTop: 0.64, bow: 0.06, postD: 0.08, postBack: 0.02 },
   side: [[-0.15, -1.05, -0.42, 0.4]],
   mullions: [],
@@ -551,7 +556,7 @@ FAMILIES.taurus = {
   name: "Taurus (1116)",
   vmax: 230,
   eye: { back: 2.0, h: 2.8, right: 0 },
-  rail: -2.8, floor: -1.15, ceil: 0.75, wall: 1.38, rear: -1.35, rest: -14, restUpright: -22,
+  rail: -2.8, floor: -1.15, ceil: 0.75, wall: 1.38, rear: -1.35, rest: -2, restUpright: -8,
   ws: { bot: [0.97, -0.345], top: [0.56, 0.58], halfBot: 1.05, halfTop: 0.95, bow: 0.14, postD: 0.08 },
   side: [[-0.2, -0.95, -0.25, 0.5]],
   mullions: [],
@@ -639,7 +644,7 @@ FAMILIES.talent = {
   vmax: 140, gauge: 160,
   eye: { back: 2.0, h: 2.15, right: 0.67 },
   mid: 0.673,
-  rail: -2.15, floor: -1.15, ceil: 0.85, wall: 1.38, rear: -1.2, rest: -12, restUpright: -20,
+  rail: -2.15, floor: -1.15, ceil: 0.85, wall: 1.38, rear: -1.2, rest: -2, restUpright: -8,
   ws: { bot: [1.41, -0.367], top: [0.78, 0.82], halfBot: 1.18, halfTop: 1.1, bow: 0.26, postD: 0.08 },
   side: [[-0.15, -0.9, -0.3, 0.55]],
   mullions: [],
@@ -734,7 +739,7 @@ FAMILIES.e2 = {
   mid: -0.45,
   // (the shell reaches back past the first door, 3.0 m behind the front, the driver's own back wall across the left
   // half at -0.9; on the right the door's glazed leaves, 1.25 m, from 1.7 m behind the front)
-  rail: -2.1, floor: -1.2, ceil: 0.95, wall: 1.04, rear: -1.6, rest: -12, restUpright: -20,
+  rail: -2.1, floor: -1.2, ceil: 0.95, wall: 1.04, rear: -1.6, rest: -2, restUpright: -8,
   ws: { bot: [1.32, -0.35], top: [1.12, 0.5], halfBot: 0.82, halfTop: 0.78, bow: 0.22, postD: 0.07 },
   side: [[null, -0.7, -0.33, 0.45, 1], [null, -0.25, -0.33, 0.45, -1], [-0.3, -1.52, -1.1, 0.72, -1]],
   mullions: [],

@@ -5206,6 +5206,7 @@ async function railsNear(on) {
 }
 if (new URLSearchParams(location.search).has("test")) window.__railsNear = railsNear;
 function setEgo(on) { setView(on ? "ego" : "top"); }
+if (new URLSearchParams(location.search).has("test")) window.__ride = () => riding && { key: riding.key, lost: riding.lost, ego: !!riding.ego, at: vehOf(riding.key)?.ride(riding.key) || null, st: vehOf(riding.key)?.state(riding.key) || null, turned: vehOf(riding.key)?.turnedInto?.(riding.key) ?? null };
 // the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
 // draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
 // hands back the look's rest (riding.cab.rest). Without one, or on any failure, the driver's view stays as it was
