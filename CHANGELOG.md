@@ -237,6 +237,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
   a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
   a picture of it on the real streets in the map's look, with the name in the lettering of the district names
+- A city, a country or the world shared as it is gets the same kind of picture: its city map in the map's colours and
+  its name in the middle, with "Stadtplan" or "Karte" above it
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached

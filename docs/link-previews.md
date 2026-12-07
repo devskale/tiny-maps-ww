@@ -118,6 +118,23 @@ did.) The privacy pages (not in this repository) should say that shared links ca
 - The apps open `/s/<page>` links as the page they name (`apps/links/apple-app-site-association`, the Android
   manifest's `pathPrefix="/s/"`, `MainActivity.siteUrl`, `WebCoordinator.sharedPage`).
 
+## A page as a whole (the "city" kind)
+
+A page shared as it is (maps.nenaj.at/wien, a country, the world) and a shared view of a whole city get the same look
+(Bogen "Link-Vorschau", artboards "Stadt", "Land", "Welt"): the city's streets around its centre at zoom 14 (a
+country fitted into the middle, the world at zoom 2), no marker, the plate "STADTPLAN" (cities, capitals) or "KARTE"
+(countries, the world), the name centred in the district lettering, the address and the credit. `s=city` with
+`t=stadt|land|welt`; a `view` whose name is the city's own is drawn the same way.
+
+- The cities, Austria, the world and the capitals with live public transport keep a static picture, `site/og-<page>.jpg`,
+  drawn by the same renderer at build time: `scripts/og_pages.py` (what each shows: `scripts/og_views.py`; drawing:
+  `scripts/og_render.mjs`; run by `scripts/deploy.sh` before `stamp.py`). A file is rewritten only when its picture
+  changed, so its `?v=` stays. These pages name their file as before: no Worker, no relay, also at the daily limit.
+- The other 241 countries and 192 capitals name the relay's picture through the Worker
+  (`/og/1/city.png?s=city&pg=<page>&...`, `scripts/pages.py` `og_drawn`); with the relay away the Worker answers with
+  the world's static picture.
+- (`scripts/og.mjs`, the earlier 3D screenshots, is no longer used for these files.)
+
 ## Checks
 
 ```
