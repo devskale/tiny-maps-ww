@@ -856,7 +856,8 @@ function bkmUpdate() {
   Promise.all(want.map((k) => loadCell(bkmCells, k, `/data/wien/bkm/${k}.json?v=${DV}`, withIds(k)))).then(show);
   show();
 }
-map.on("moveend", bkmUpdate);
+// (a camera of its own ends a move with every frame: then once a second)
+map.on("moveend", () => { if (camLed()) { const t = performance.now(); if (t - (bkmUpdate.at || 0) < 1000) return; bkmUpdate.at = t; } bkmUpdate(); });
 map.once("idle", bkmUpdate);
 
 /* ---------- the U-Bahn's viaducts (the Gürtel's Stadtbahnbögen and the others): deck, piers and arches as blocks,
@@ -917,6 +918,8 @@ let roofT = 0;
 function roofBlips() {
   clearTimeout(roofT);
   roofT = setTimeout(() => {
+    // (while a camera of its own leads, the navigation's too, at most every 3 s: it reads every house in view)
+    if (camLed()) { const t = performance.now(); if (t - (roofBlips.at || 0) < 3000) return; roofBlips.at = t; }
     const src = map.getSource("pois");
     if (!src?.updateData || map.getZoom() < 15 || map.getPitch() < 8) return;
     const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), no = b.getNorth();
@@ -1781,8 +1784,10 @@ function onViewIdle(fn) {
     last = k; at = t; fn();
   });
 }
-// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up)
-function camLed() { try { return !!(flying || riding || following); } catch { return false; } }
+// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up). The
+// navigation's camera too while it follows you: its jumpTo ends a move about 30 times a second, and the street under
+// the cross, the place tags and the work on "idle" ran with each (a phone's zoom while driving stuttered)
+function camLed() { try { return !!(flying || riding || following || (nav.on && nav.follow)); } catch { return false; } }
 onViewIdle(updateWhere);
 
 /* ---------- the camera above the roofs: zoomed in all the way and tilted, the camera came down among the houses
@@ -8458,7 +8463,9 @@ puckEl.innerHTML = PLAYER_SVG.replace('id="c"', 'id="puckc"').replace("url(#c)",
 // (a marker, not the map's own layer: a layer's data reaches the screen a frame or two after it is set, the marker
 // in the same frame as the camera, so the dot sits still on the screen while the city moves under it)
 const puck = new maplibregl.Marker({ element: puckEl, rotationAlignment: "map", pitchAlignment: "map", subpixelPositioning: true });
-const navPad = () => (innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+// (kept until the window changes: read in every frame, the window's width made the browser lay the page out first)
+const navPad = () => (navPad.v ??= innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+addEventListener("resize", () => { navPad.v = null; });
 const angleTo = (from, to) => ((to - from + 540) % 360) - 180;
 function stepGlide(dt, now) {
   const f = nav.fix;
@@ -8728,6 +8735,8 @@ async function startNav() {
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
+  hashQuiet(true);
   navMenu(false); navFit(true); document.fonts?.ready.then(() => { if (nav.on) { navFit(true); fitWords($("navStreet"), 16, true); } });
   clearTransit();
   // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
@@ -8748,7 +8757,7 @@ function stopNav() {
   nav.on = false;
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
-  navKinds = null; applyFilters(); navMenu(false);
+  navKinds = null; applyFilters(); navMenu(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
