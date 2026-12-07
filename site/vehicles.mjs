@@ -1397,13 +1397,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // by), which way it points (ux, uy) and the distance along at its middle (for the heights on a ramp). Kept from call
   // to call, nothing made new in a frame
   const poses = [];
-  // A bus's course is its street's axis from OpenStreetMap: a corner there is a few points 2 to 5 m apart, each a
-  // kink of 10 to 30 degrees, and on a straight stretch the points zigzag a little. Followed as it is, a model turns
-  // in small jolts at every kink. Its models follow the course smoothed instead: every metre along it the course's
-  // point there, averaged with its neighbours up to 6 m ahead and behind (weighted as a bell, 2.5 m wide; at the ends
-  // over fewer, so a terminus stays where it is). Each smoothed point belongs to the same distance along the course
-  // as before, so a bus still stands at its stop (in a corner the smoothed line runs up to half a metre inside the
-  // drawn one). In metres from the course's first point, made when a model first needs it
+  // A bus's course is its street's axis from OpenStreetMap, a tram's its track: a corner there is a few points 2 to
+  // 5 m apart, each a kink of 10 to 30 degrees, and on a straight stretch the points zigzag a little. Followed as it
+  // is, a model turns in small jolts at every kink. A city's models follow the course smoothed instead (see
+  // smoothCourse: a bus's over 6 m each way, a track's over 4 m, and eased where it turns tighter than the vehicle
+  // can); each smoothed point belongs to the same distance along the course as before, so a vehicle still stands at
+  // its stop. In metres from the course's first point, made when a model first needs it
   // Where a bus course has another one running the other way on the same street axis (within 2.6 m, a bus's width:
   // most courses are the street's middle line), both keep to their own lane: the smoothed course moved 1.6 m to the right of its
   // way (London: to the left), eased in and out over 15 m. A grid of every bus course's pieces in 20 m cells, made
@@ -3137,7 +3136,8 @@ const MIDI = shape("midi8", (G) => {
 // per type: its parts from the front ([shape, length, the gap behind it, where its axles are (a share of its length
 // in from its ends), its axles' middle moved forward (shift), turned round (rev), showing the display (sign), a cab
 // coupled to the next unit (inner: its lamps off), the joint in the gap behind it, a section pulled at that joint on
-// one axle this far from its front (trail, see placeBus)]), width and height, its colours (c1 body, c2 second colour and roof, c3 third: doors, bands)
+// one axle this far from its front (trail; its joint's stop in degrees), what carries it (run and sup, see articulate)]),
+// width and height, its colours (c1 body, c2 second colour and roof, c3 third: doors, bands)
 const part = (mesh, len, o = {}) => ({ mesh, len, gap: o.gap ?? 0, axle: o.axle ?? 0.17, shift: o.shift ?? 0, rev: !!o.rev, sign: !!o.sign && !o.inner, inner: !!o.inner,
   joint: o.joint ?? null, trail: o.trail ?? null, detail: SHAPES.has(mesh + ".d") ? mesh + ".d" : null,
   run: o.run ?? (o.trail != null ? "trail" : "two"), sup: o.sup ?? null, stop: o.stop ?? null });

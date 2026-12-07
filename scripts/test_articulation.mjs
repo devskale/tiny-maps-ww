@@ -2,6 +2,7 @@
 // curves (its own network's: the trams', the articulated buses', the U-Bahn's, found on the smoothed courses) and
 // through drawn arcs at the tightest radii a real one takes (tram 18 and 15 m, bus 10 and 8 m on its course), every
 // 10 cm, placed by DEPOT.articulate on the course the map draws them on (DEPOT.smoothCourse). Per frame:
+//   - neighbours meet in their joint (where each one's end puts the joint's middle);
 //   - no two parts overlap: each part's outline from above (the convex hull of its built shape, without its shadow:
 //     its real end shape, rounded where it meets a joint), the ULF's portals as rigid bodies of their own;
 //   - no bellows folds inside out (its inner side shorter than nothing);
@@ -182,7 +183,7 @@ function outlines(D) {
     return r;
   };
 }
-// ---- convex polygons: placed, their overlap (depth by separating axes, area by clipping) ----
+// ---- convex polygons: placed, and how deep they overlap (by separating axes) ----
 const place = (poly, X, Y, ux, uy) => poly.map(([a, s]) => [X + ux * a - uy * s, Y + uy * a + ux * s]);
 function depth(A, B) {
   let best = Infinity;
@@ -197,21 +198,6 @@ function depth(A, B) {
     best = Math.min(best, o);
   }
   return best;
-}
-function area(P) { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - a[1] * b[0]; } return Math.abs(s) / 2; }
-function clip(A, B) {
-  // (Sutherland-Hodgman, both counter-clockwise)
-  let out = A;
-  for (let i = 0; i < B.length && out.length; i++) {
-    const p = B[i], q = B[(i + 1) % B.length], inside = (v) => (q[0] - p[0]) * (v[1] - p[1]) - (q[1] - p[1]) * (v[0] - p[0]) >= 0, inp = out;
-    out = [];
-    for (let j = 0; j < inp.length; j++) {
-      const c = inp[j], d = inp[(j + 1) % inp.length], ci = inside(c), di = inside(d);
-      if (ci) out.push(c);
-      if (ci !== di) { const x1 = q[0] - p[0], y1 = q[1] - p[1], x2 = d[0] - c[0], y2 = d[1] - c[1], den = x1 * y2 - y1 * x2; if (Math.abs(den) > 1e-12) { const t = (x1 * (c[1] - p[1]) - y1 * (c[0] - p[0])) / den; out.push([c[0] + x2 * t, c[1] + y2 * t]); } }
-    }
-  }
-  return out.length >= 3 ? area(out) : 0;
 }
 const ccw = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - a[1] * b[0]; } return s < 0 ? P.slice().reverse() : P; };
 function distTo(C, x, y) {
@@ -228,7 +214,7 @@ function distTo(C, x, y) {
 // ---- one type through its courses ----
 function drive(D, name, old) {
   const V = D.TYPES[name], kind = RUNS[name], O = outlines(D), parts = V.parts.map(O), n = V.parts.length;
-  const st = { frames: 0, bad: 0, area: 0, depth: 0, where: "", bend: 0, folds: 0, fold: Infinity, dev: 0, devAt: "", yaw: 0, yawAt: "", nan: 0 };
+  const st = { frames: 0, bad: 0, apart: 0, depth: 0, where: "", bend: 0, folds: 0, fold: Infinity, dev: 0, devAt: "", yaw: 0, yawAt: "", nan: 0 };
   for (const course of COURSES[kind]) {
     const { C } = course;
     const at = old ? (V.kind === "bus" ? sampler(oldSmooth(C.rx, C.ry)) : rawSampler(C)) : sampler(D.smoothCourse(Float32Array.from(C.rx), Float32Array.from(C.ry), V.kind === "bus" ? "bus" : "rail"));
@@ -251,12 +237,17 @@ function drive(D, name, old) {
         }
         if (part.joint && k < n - 1) st.bend = Math.max(st.bend, Math.abs(ps[k].bend) / R);
       }
-      let worst = 0, wa = 0, pair = "";
+      let worst = 0, pair = "";
       for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) {
         const d = depth(polys[i].P, polys[j].P);
-        if (d > 0.005) { if (d > worst) { worst = d; pair = `parts ${polys[i].k} and ${polys[j].k}`; } wa = Math.max(wa, clip(polys[i].P, polys[j].P)); }
+        if (d > 0.005 && d > worst) { worst = d; pair = `parts ${polys[i].k} and ${polys[j].k}`; }
       }
-      if (worst > 0) { st.bad++; if (worst > st.depth) { st.depth = worst; st.where = `${pair}, ${course.name}`; } st.area = Math.max(st.area, wa); }
+      if (worst > 0) { st.bad++; if (worst > st.depth) { st.depth = worst; st.where = `${pair}, ${course.name}`; } }
+      // (two parts at a joint (a bellows between them): where each one's end says the joint's middle is)
+      for (let k = 0; k < n - 1; k++) if (V.parts[k].joint) {
+        const a = ps[k], b = ps[k + 1], g = V.parts[k].gap, lb = V.parts[k + 1].len;
+        st.apart = Math.max(st.apart, Math.hypot(a.X - a.ux * g / 2 - (b.X + b.ux * (lb + g / 2)), a.Y - a.uy * g / 2 - (b.Y + b.uy * (lb + g / 2))));
+      }
       // the bellows' inner side: its two ends' distance along the joint's middle way (the fan of CAR_VS)
       if (!old) for (let k = 0; k < n - 1; k++) {
         const part = V.parts[k], hw = parts[k].hwb;
@@ -303,7 +294,7 @@ function ends(D) {
   return { bad, n };
 }
 
-const fmt = (st) => `frames ${st.frames}, overlapping ${st.bad} (deepest ${st.depth.toFixed(3)} m${st.where ? " in " + st.where : ""}, largest ${st.area.toFixed(3)} m²), joint bend up to ${st.bend.toFixed(1)}°, `
+const fmt = (st) => `frames ${st.frames}, overlapping ${st.bad} (deepest ${st.depth.toFixed(3)} m${st.where ? " in " + st.where : ""}), joints apart up to ${st.apart.toFixed(2)} m, joint bend up to ${st.bend.toFixed(1)}°, `
   + (st.fold < Infinity ? `bellows inner side at least ${st.fold.toFixed(3)} m (${st.folds} inside out), ` : "")
   + `yaw step up to ${st.yaw.toFixed(2)}°/5 cm (${st.yawAt}), ` + (st.dev ? `supports off the drawn course up to ${st.dev.toFixed(2)} m (${st.devAt}), ` : "") + `NaN ${st.nan}`;
 let failed = 0;

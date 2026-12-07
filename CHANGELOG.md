@@ -46,6 +46,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   timetable ends on 12 December and the 2027 one is not published yet
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
+**Trams and buses in bends**
+- Articulated trams and buses bend as the real ones do: the ULF's modules hang between its portals, which turn
+  halfway with the bend; the Flexity's modules 1, 3 and 5 ride on their bogies with 2 and 4 hung between them; the E2's
+  halves share a bogie under the joint; the articulated bus's rear section is pushed round its turntable. Neighbours
+  always meet in their joint, their ends are rounded, and the bellows stretch on the outside of a bend and fold on the
+  inside, so no module runs into the next one any more. Trams also run on a smoothed track (no jolts at the points of
+  the course), lean a little in fast bends, and show their wheels close up
+
 **Driver's cabs**
 - Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
   free; "Von oben" opens it again as it was
