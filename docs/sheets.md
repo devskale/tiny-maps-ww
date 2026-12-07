@@ -1,0 +1,133 @@
+# Sheets: one behaviour for every card, list and dialog
+
+Every surface that lies over the map (a place's card, the route planner, the settings, "Stimmt etwas nicht?", the
+share menu ...) is a sheet of one system: `site/sheet.mjs` moves it and knows which one is on top, `site/sheet.css`
+holds what they share. The design is in Bogen, file "tiny vienna", page "Karten-System" (the motion's first spec:
+page "Sheets motion").
+
+## What a sheet does
+
+On a phone (up to 640 px wide):
+
+- It comes from below and stands on the bottom edge, or on the keyboard while one is up.
+- **Stops.** peek (its head only), half (62 % of the screen), full (to 70 px under the top, `--sheet-full`). A
+  surface names the stops it has; a sheet with one stop is as tall as its content, at most full.
+- **The finger.** The grip and the head always move the sheet. The body moves it once its content is at its top; a
+  finger going up grows the sheet while it has a taller stop, and at the tallest stop the content scrolls. A text
+  field never starts a drag.
+- **Letting go.** It glides to the stop nearest to where 100 ms of the finger's speed would carry it. A flick faster
+  than 0.45 px/ms goes to the next stop in its direction, and the glide starts at the finger's speed. Below the
+  lowest stop is "closed".
+- **Past the top** it gives at most 28 px and springs back.
+- **Motion.** Only `translate`, as Web Animations timed by the clock (60 and 120 Hz alike), curve
+  `cubic-bezier(.32, .72, 0, 1)`, 260 to 500 ms by distance, 180 to 500 ms after a flick. `will-change` only while a
+  finger moves it. Reduced motion: every stop at once; the finger still moves the sheet.
+- **New content** slides the sheet up by what came, or down by what went, once.
+- **Loading in place** (`sheet.loading(true)` ... `loading(false)`): the height is locked, after 250 ms the parts
+  marked `data-dims` go to 45 % and a `.sheet-spin` turns, `aria-busy` is set. When the new content stands, the lock
+  goes and the sheet makes one glide to its height. Never hide the old content first and show the new one later:
+  that is the sheet closing and opening.
+- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from the iOS app (apps/ios bridge.js,
+  `html[data-kb-native]`) or from `visualViewport` in app.js. A field that gets the focus is scrolled into view
+  inside the sheet's body. The page itself never scrolls.
+
+On a computer the same parts are a floating panel without stops. A panel with `drag: true` can be moved by its head
+and stays inside the window until it closes. (The place's card has its own, older moving and remembers its place.)
+
+Everywhere:
+
+- **Esc** and **the back step** (the browser's back button, Android's back gesture) close the sheet on top, then the
+  next one. One step of the browser's history stands for "a sheet is open"; the address (the map's place, the route)
+  is kept as it is.
+- **A tap outside** closes a sheet that asks for it (`outside: true`).
+- **On top.** A sheet is `base` (beside the map: a card, the planner, the settings, a list) or `top` (a question, the
+  report, the share menu). A top sheet gets a scrim on a phone (nothing under it takes the tap), `aria-modal`, the
+  focus, Tab kept inside, and gives the focus back to the button that opened it.
+- A question asked in the browser's own `<dialog>` keeps Esc to itself.
+
+## Parts
+
+```html
+<section class="card sheet" hidden>
+  <header class="card-head sheet-head">...</header>   <!-- with the grip above it: the handle -->
+  <div class="card-body sheet-body">...</div>          <!-- the only part that scrolls -->
+  <div class="card-foot sheet-foot">...</div>          <!-- its action: a row of its own, nothing passes below it -->
+</section>
+```
+
+A sheet is opened and closed by its `hidden` attribute, as before: the engine watches it and slides the sheet in and
+out. Add `sheet-grip` for the shared grip where a surface draws none.
+
+## API (`site/sheet.mjs`)
+
+```js
+const s = makeSheet(el, {
+  states: ["full", "half", "peek"],   // tallest first; default ["open"]: as tall as its content
+  get: () => "half", set: (st) => {}, // the surface keeps its state (classes); not needed for one stop
+  close: (why) => {},                 // closes it: "esc", "back", "outside", or a swipe
+  kind: "base" | "top", rank: 0,      // top: over everything, with a scrim; the higher rank is on top
+  outside: false,                     // a tap outside closes it
+  opener: () => button,               // gets aria-expanded and the focus back
+  head: ".sheet-head", foot: ".sheet-foot", scrollers: ".sheet-body",
+  drag: false,                        // a computer: moved by its head
+  fixed: false,                       // the surface animates its own height changes (the settings' folds)
+  esc: true, back: true, scrim: true,
+});
+s.go("full"); s.loading(true); s.change(() => { /* content that gets shorter */ }); s.dismiss("x"); s.forget();
+```
+
+`sheets.top()`, `sheets.open`, `sheets.all` and the `sheetchange` event on `document` say what is open. Modules that
+are loaded later (report, charging, voice search) get `makeSheet` from app.js in their setup: importing
+`sheet.mjs` themselves would make a second copy with its own list of sheets.
+
+## Every surface
+
+| Surface | Kind | Stops | Closes by | Notes |
+|---|---|---|---|---|
+| Place, stop, charger, vehicle, aircraft card (`#card`) | base, rank 1 | peek, half, full | swipe, X, Esc, back, a tap on the free map | head, body, foot; while riding along full ends under the next stop's sign |
+| Route planner (`#trip`) | base | half, full | swipe, X, Esc, back | stands on the keyboard; asks again in place (`tripBusy`) |
+| Settings (`#settings`) | base | one | swipe, X, Esc, back, tap outside | folds animate themselves (`fixed`); moved by its head on a computer |
+| Stimmt etwas nicht? (`#report`, report.mjs) | top | one | swipe, X, Esc, back, tap outside | head, body, foot; stands on the keyboard |
+| Share menu (`#shareMenu`) | top | one | swipe, X, Esc, back, tap outside | |
+| Mitnehmen und sichern (`#favTake`) | top | one | swipe, X, Esc, back, tap outside | |
+| Navigation from a link (`#navTake`) | top | one | swipe, Esc, back (as its second button), its buttons | |
+| Ride question in the app (`#rideExplain`) | top | one | swipe, Esc, back (unanswered), its buttons | |
+| Charging lists (`#chargeSheet`, `#chargeOnly`, charging.mjs) | base, rank 2 | one | swipe, X, Esc, back | |
+| Voice search download question (`.vs-sheet`, voice-search.mjs) | top, its own scrim | one | swipe, Esc, back (= no), its buttons | built for one question, `forget()` after |
+
+Not sheets, and why:
+
+- The search bar and its results (`#find`): they hang from the top bar; the keyboard is under them, not over.
+- The legend with the list of saved places: a column that folds, part of the map's furniture.
+- The context menu (`#ctx`), the navigation's banners and bars, the next stop's sign, toasts.
+- The photo mode and the polar view: modes of the whole screen with their own Esc.
+- The offline download question (`dialog.off-ask`): the browser's own modal dialog (top layer, focus kept inside,
+  Esc); it sits at the bottom on a phone but is not moved by a finger.
+- The question in a toast before an import (`.notice-ask`).
+
+## Entdeckt (branch worktree-agent-a53660fc99dfcb949)
+
+That branch brings two surfaces of its own with their own grip, Esc and shade. To join:
+
+- The panel: `ctx.makeSheet(panel, { states: ["full", "peek"], get: () => panel.dataset.size, set: (st) => { panel.dataset.size = st; }, close: () => view(false), head: ".ex-grip, .ex-peek" })`,
+  class `sheet` on it, and its own pointer swipe on the grip and its Esc listener go.
+- The first-run question: `ctx.makeSheet(sheet, { kind: "top", outside: true, close: () => answer(false) })`; the
+  engine's scrim stands in for `.ex-shade`, and its `pointerdown` stop for the settings is not needed (a tap in a sheet
+  that lies above never closes the one below).
+- app.js passes `makeSheet` in `exploredLoad()`'s setup object.
+
+## The iOS app
+
+The page relies on what the app already does: `--kb` in px and `body.kb-up` with `html[data-kb-native="1"]`, the
+document not scrolling, `env(safe-area-inset-bottom)`. See "native side" in the migration's report for what the app
+should check (the back swipe, the home bar's first swipe, 120 Hz).
+
+## Test
+
+```sh
+node scripts/test_sheets.mjs <playwright-core index.mjs> <base url> [pictures folder] [only: card,report,trip,vehicle,settings,others,desktop]
+```
+
+It drives each sheet on a phone (390 x 844, real touch input) and on a computer: open, drag to each stop, a flick
+to close, the content scrolling before the sheet moves, the keyboard, asking again in place, Esc, the back step and
+a tap outside, and checks where the sheet stands after every step. Pictures of each step go to the folder given.
