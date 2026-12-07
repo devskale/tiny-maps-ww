@@ -118,6 +118,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
+  roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
+  camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
+- Tapping a city flies there in 1.6 to 2.4 s by how far it zooms, instead of 3.2 s always
 - Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
   straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
   turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
