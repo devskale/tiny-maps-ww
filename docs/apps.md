@@ -535,7 +535,11 @@ Rules the code follows:
   rounded before they are compared: metres to 10 below 100 m, to 50 below a kilometre, to 100 above; the arrival to
   the minute; the way left to 100 m.
 - An activity can only start while the app is in front (a rule of iOS); all four start from a tap in the app. One
-  that could not start is tried again with the next state.
+  that could not start is tried again with the next state. Only `live.start` starts one of the page's: a
+  `live.update` for an activity that a button of the island ended meanwhile is dropped.
+- The expanded island may be 160 points high: with its buttons it has three rows at most (the navigation's progress
+  line is on the lock screen only).
+- A board gives minutes, not seconds: a pinned departure's countdown can be up to a minute off.
 - The island opens with a sound (an alert) for the stop to get off at, once, and, only with the announcements off,
   for the move right ahead. With the announcements on the voice says the move and the island stays as it is.
 - What does not come from the app counts by itself: the departure's countdown and the flight's bar are timer views.
@@ -565,7 +569,9 @@ do not have):
   (`callsign`, `type`, `from`, `to`, `fromCity`, `toCity`, `departed`, `lands`, `phase`, `altitude` in metres,
   `speed` in km/h, `progress` 0 to 1). `live.end` with the kind. `live.hello` when the page comes to the front.
 - Back, as `tinymaps` events: `live.ended` (`which`) when a button of the island ended it, `live.state` (`running`,
-  `ended`, `allowed`) as the answer to `live.hello`, `nav.voice` (`on`) when the island switched the announcements.
+  `ended`, `allowed`) as the answer to `live.hello`, `nav.voice` (`on`) when the island switched the announcements
+  and again with `nav.hello`, as is a `nav.ended` the page slept through.
+- Not hooked yet: flying along with an aircraft (the cockpit) has no activity, only "Folgen" has.
 - `nav.start` carries the destination's `name` for the island.
 
 Building: xtool builds the extension from `xtool.yml` (`extensions`). Two things the build needs that xtool does not

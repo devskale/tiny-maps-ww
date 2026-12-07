@@ -31,6 +31,8 @@ final class LiveController {
     private var alerted: [LiveKind: String] = [:]
     /// ended with a button of the island while the page slept: told to the page when it is back (live.hello)
     private var pressedEnd = Set<LiveKind>()
+    /// the aircraft followed has landed and its activity was ended for that
+    private var landed = false
     private var ops: [@MainActor () async -> Void] = []
     private var pumping = false
     private var sweeper: Timer?
@@ -89,7 +91,9 @@ final class LiveController {
     /* ---------- start, update, end ---------- */
 
     /// Shows this state: starts the kind's activity when there is none (only possible in front), else updates it
-    private func set(_ kind: LiveKind, _ state: LiveState, stale: Date?, urgent: Bool = false, alert: (title: String, body: String)? = nil) {
+    /// (`mayStart` false: an update from the page for an activity a button of the island has ended meanwhile is dropped)
+    private func set(_ kind: LiveKind, _ state: LiveState, stale: Date?, urgent: Bool = false, mayStart: Bool = true,
+                     alert: (title: String, body: String)? = nil) {
         guard allowed else { return }
         let now = Date()
         guard let s = throttle[kind, default: LiveThrottle()].take(state, now: now, urgent: urgent || alert != nil) else { return }
@@ -99,7 +103,7 @@ final class LiveController {
             let score: Double = kind == .flight ? 20 : kind == .departure ? 60 : 100
             if await Self.update(kind, s, stale: stale, score: score, alert: alert) {
                 // (updated)
-            } else if UIApplication.shared.applicationState == .active {
+            } else if mayStart, UIApplication.shared.applicationState == .active {
                 do {
                     _ = try Activity<LiveAttributes>.request(attributes: LiveAttributes(kind: kind),
                                                              content: ActivityContent(state: s, staleDate: stale, relevanceScore: score), pushType: nil)
@@ -169,7 +173,7 @@ final class LiveController {
             guard let s = throttle[kind]?.due(now: now) else { continue }
             // (taken out of the throttle already: sent as it is)
             throttle[kind]?.reset()
-            set(kind, s, stale: staleDate(kind, s))
+            set(kind, s, stale: staleDate(kind, s), mayStart: kind == .nav || kind == .ride)
         }
     }
 
@@ -252,20 +256,21 @@ final class LiveController {
         let kind = LiveKind(rawValue: m["kind"] as? String ?? "")
         switch m["op"] as? String {
         case "live.start", "live.update":
-            let now = Date()
+            let now = Date(), start = m["op"] as? String == "live.start"
             switch kind {
             case .departure:
                 guard let d = LiveState.Departure(page: m), d.ahead(at: now) != nil else { end(.departure); return }
                 let s = LiveState(departure: d)
-                set(.departure, s, stale: staleDate(.departure, s))
+                set(.departure, s, stale: staleDate(.departure, s), mayStart: start)
             case .flight:
                 guard let f = LiveState.Flight(page: m, now: now) else { return }
-                if f.phase == "landed", shown[.flight]?.flight?.phase != "landed" {
-                    // landed: the last picture stays for five minutes
-                    end(.flight, last: LiveState(flight: f), linger: 300)
-                } else if f.phase != "landed" {
+                if start { landed = false }
+                if f.phase == "landed" {
+                    // landed: the last picture stays for five minutes (ended once, though the page goes on telling)
+                    if !landed, shown[.flight] != nil { landed = true; end(.flight, last: LiveState(flight: f), linger: 300) }
+                } else if !landed {
                     let s = LiveState(flight: f)
-                    set(.flight, s, stale: staleDate(.flight, s))
+                    set(.flight, s, stale: staleDate(.flight, s), mayStart: start)
                 }
             default: break   // a navigation and a ride are the app's own
             }

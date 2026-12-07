@@ -258,7 +258,7 @@ struct ExpandedLead: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if r.alert { Text("Hier aussteigen").font(Look.font(15)).foregroundStyle(paper ? Look.routeOnPaper : Look.route) }
                         else { Text("Richtung \(r.towards)").font(Look.font(15)).foregroundStyle(.secondary).lineLimit(1) }
-                        Text(r.next).font(Look.font(r.alert ? 28 : 22, bold: r.alert)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(r.next).font(Look.font(r.alert ? 24 : 22, bold: r.alert)).lineLimit(1).minimumScaleFactor(0.7)
                     }
                 }
             }
@@ -274,7 +274,7 @@ struct ExpandedLead: View {
             }
         case .flight:
             if let f = state.flight {
-                VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(f.callsign).font(Look.font(22, bold: true)).lineLimit(1)
                     if !f.type.isEmpty { Text(f.type).font(Look.font(15)).foregroundStyle(.secondary).lineLimit(1) }
                 }
@@ -323,7 +323,8 @@ struct ExpandedBottom: View {
     let buttons: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
+        // (with its buttons the expanded island comes close to the 160 points it may be high: tighter rows there)
+        VStack(spacing: buttons ? 6 : 8) {
             switch kind {
             case .nav: if let n = state.nav { nav(n) }
             case .ride: if let r = state.ride { ride(r) }
@@ -349,9 +350,12 @@ struct ExpandedBottom: View {
                 if let s = n.thenStreet, !s.isEmpty, n.street.count + s.count < 34 { Text(s).font(Look.font(15)).lineLimit(1) }
             }
         }
-        HStack(spacing: 8) {
-            ProgressView(value: n.progress).tint(paper ? Look.routeOnPaper : Look.route)
-            if !n.goal.isEmpty { Text(n.goal).font(Look.font(15)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 150, alignment: .trailing) }
+        if !buttons {
+            // (the lock screen only: the expanded island may be 160 points high, and its buttons need the row)
+            HStack(spacing: 8) {
+                ProgressView(value: n.progress).tint(paper ? Look.routeOnPaper : Look.route)
+                if !n.goal.isEmpty { Text(n.goal).font(Look.font(15)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 150, alignment: .trailing) }
+            }
         }
         if buttons {
             HStack(spacing: 8) {
@@ -466,7 +470,7 @@ struct Pill: View {
             Text(text).font(Look.font(15))
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, minHeight: 32)
+        .frame(maxWidth: .infinity, minHeight: 30)
         .background(action ? AnyShapeStyle(Look.route) : AnyShapeStyle(.white.opacity(0.14)), in: Capsule())
         .contentShape(Capsule())
     }

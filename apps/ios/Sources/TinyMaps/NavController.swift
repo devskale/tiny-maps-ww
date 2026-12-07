@@ -89,6 +89,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             // (ended while the page slept, by the island's button, Siri or the arrival: the page hears it now)
             if engine == nil, let why = endedAsleep { toPage?(["kind": "nav.ended", "reason": why]) }
             endedAsleep = nil
+            // (and whether the island's button switched the announcements meanwhile)
+            if engine != nil { toPage?(["kind": "nav.voice", "on": !muted]) }
             askClips()
             // the page is back in front: the route the app planned meanwhile, so the map shows what is said
             if let r = rerouted, let data = try? JSONEncoder().encode(r), let json = try? JSONSerialization.jsonObject(with: data) {
