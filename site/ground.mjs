@@ -463,14 +463,14 @@ export function createGround(load) {
     if (st?.active && st.G === G) {
       if (st.coast) return true;
       // (from where the network draws it: the way beyond and the keys after the drawn time given up)
-      st.keys = st.keys.filter((k) => k.t <= st.tau + 1e-3);
-      if (!st.keys.length) st.keys = [{ t: st.tau, s: st.s, v: st.v }];
-      cutTo(st, G, st.s);
       const a = at(st.path, Math.max(0, st.s - 3)), z = at(st.path, st.s), l = Math.hypot(z[0] - a[0], z[1] - a[1]);
       ux = l > 0.5 ? (z[0] - a[0]) / l : Math.sin((st.hdg ?? p.hdg) * R); uy = l > 0.5 ? (z[1] - a[1]) / l : Math.cos((st.hdg ?? p.hdg) * R);
       from = snap(G, z[0], z[1], 8, Math.atan2(ux, uy) / R);
-      v0 = Math.max(0, st.v || 0); s0 = st.s;
       if (!from || G.cls[from.e] !== 3) return false;
+      st.keys = st.keys.filter((k) => k.t <= st.tau + 1e-3);
+      if (!st.keys.length) st.keys = [{ t: st.tau, s: st.s, v: st.v }];
+      cutTo(st, G, st.s);
+      v0 = Math.max(0, st.v || 0); s0 = st.s;
       const lk = st.keys.at(-1);
       if (lk.t < st.tau - 1e-3 || lk.s < s0 - 0.01) st.keys.push({ t: st.tau, s: s0, v: v0 });
       else Object.assign(lk, { s: s0, v: v0, soft: false });
@@ -606,7 +606,7 @@ export function createGround(load) {
     cutTo(st, G, st.s);
     const lk = st.keys.at(-1);
     if (lk.t < st.tau - 1e-3) st.keys.push({ t: st.tau, s: st.s, v: Math.max(0, st.v || 0) });
-    st.coast = null; st.r = 1; st.re = 1; st.coastEnd = true;
+    st.coast = null; st.r = 1; st.re = 1;
   }
 
   function reading(p, b, nowMs) {
@@ -783,12 +783,9 @@ export function createGround(load) {
       // drawn behind is blended, not replayed): the drawn time moves on by the difference, up to 6 s, rather than
       // the roll-out braking hard to keep to it)
       else if (st.landed && !push && prev.v > 8 && s > prev.s && st.tau >= prev.t - 0.05) {
-        // (after the landing played on (see coast), the first reading again: by all the difference, the played way braked
-        // sooner than the real one)
-        const tc = prev.t + (2 * (s - prev.s)) / (prev.v + Math.max(v, 0)), d = Math.min(tk - tc, st.coastEnd ? 30 : 6, b.t0 - 1 - st.tau);
+        const tc = prev.t + (2 * (s - prev.s)) / (prev.v + Math.max(v, 0)), d = Math.min(tk - tc, 6, b.t0 - 1 - st.tau);
         if (d > 0.2) { prev.t += d; st.tau = Math.max(st.tau, prev.t); }
       }
-      st.coastEnd = false;
       st.keys.push({ t: tk, s, v, rev: push, line: lineOf(G, to.e, b), stand, rt: b.t0 });
       st.lost = 0;
     };

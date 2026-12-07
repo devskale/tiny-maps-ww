@@ -1647,9 +1647,11 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const place = (icao) => (apInfo.has(icao) ? { icao, ...apInfo.get(icao) } : null);
     const route = f && place(f) && place(t) ? { from: place(f), to: place(t) } : null;
     // (the landing played on after its readings stopped (see rideCoast): on the ground at the speed it is drawn with)
-    const co = GROUND?.coastOf?.(p) || p.coastRw || null;
-    return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: co ? null : p.alt, gs: co ? Math.round(((p.vh || 0) / KT) * 10) / 10 : p.gsKt,
-      vr: co ? 0 : p.vrFpm, trk: co ? Math.round(((p.hdg % 360) + 360) % 360) : p.base.trk, ground: co ? true : !p.base.air, coast: !!co,
+    // (and the one flown along with drawn on the runway after its touchdown while the readings still say "in the air":
+    // the strip said "Reiseflug, 580 ft" for the 15 s of its roll-out drawn behind them)
+    const co = GROUND?.coastOf?.(p) || p.coastRw || null, down = !!co || (p.hex === rideHex && p.base.air && p.tdT != null && p.pose.h < 0.5);
+    return { hex, cs: p.cs, t: p.t, r: p.r, cls: p.cls, model: p.model, st: p.st, alt: down ? null : p.alt, gs: down ? Math.round(((p.vh || 0) / KT) * 10) / 10 : p.gsKt,
+      vr: down ? 0 : p.vrFpm, trk: down ? Math.round(((p.hdg % 360) + 360) % 360) : p.base.trk, ground: down ? true : !p.base.air, coast: !!co,
       lat: p.pose.lat, lon: p.pose.lon, colour: p.colour, label: p.label, age: Date.now() - p.seen, real: p.real,
       route, routeKnown: p.rt === "-" || !!route, airline: (p.cs || p.owner || p.lastCs) ? alInfo.get((p.cs || p.owner || p.lastCs).slice(0, 3)) || null : null,
       lastCs: p.cs ? null : p.lastCs || null, lastCsT: p.cs ? null : p.lastCsT || null, owner: p.owner || null, squawk: p.sq || null,
