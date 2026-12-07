@@ -224,6 +224,17 @@ name), read every 30 s for every map together while a map asked in the last minu
 waits for the reading (12 s at most). Each map read it every minute straight from Entur before, every one under the
 same `ET-Client-Name` (`site/data/feeds.json` "relay", `site/rt.mjs`); now only when the relay does not answer.
 
+London's buses (`GET /tfl?s=<stop>,...`, `TFL` in `relay/rail.mjs`, off with `RAIL_TFL=off`): TfL's arrival
+predictions answer one stop a request (two ids in one are a 404) and are kept 30 s by TfL. Every London map asked TfL
+itself for 8 stops every 45 s, without a key. Now a map asks the relay once per reading for those stops; the relay
+reads a stop only when a map asks for it and its reading is 30 s old, once for every map together, all stops within
+40 requests a minute (TfL's anonymous limit is 50; 400 with a free app key, whose limit is 500), at most 24 a minute
+caused by one address, and pauses on a 429 for as long as TfL says. It hands out a stop's reading up to three minutes
+old as `[line, vehicle, expected arrival]` rows (`site/rt.mjs` `tflRows`); none at all is a 503, which the map keeps
+to (that reading fails, the buses run on as late as they were). A map asks TfL directly only when the relay cannot be
+reached or answers 404. The key, when the owner registers one: `TFL_APP_KEY`, `TFL_KEY_FILE`, or `tfl.key` under
+systemd's `$CREDENTIALS_DIRECTORY`; it goes only into TfL's address, never into a log line (scrubbed) or `/health`.
+
 Checked by day on 7 Dec at 12:16, one request per address: Fintraffic 145 trains with positions (100 of them numbers
 of the build; the rest freight and works trains); Entur 90 vehicles (Vy 66, Flytoget 15, Go-Ahead 9): Vy's vehicle id
 is the train ("2234-2026-12-07" beside the trip "VYG:ServiceJourney:2234_905608-R"), Flytoget's and Go-Ahead's name
@@ -270,7 +281,7 @@ Environment=RAIL_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at
 Environment=RAIL_TRUST_PROXY=1
 Environment=DENO_DIR=/var/cache/rail-relay
 CacheDirectory=rail-relay
-ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,127.0.0.1:8792 --allow-env=RAIL_PORT,RAIL_HOST,RAIL_ORIGINS,RAIL_SOURCES,RAIL_TRUST_PROXY,RAIL_CLIENT,RAIL_ENTUR_CLIENT --allow-read=/opt/rail /opt/rail/relay/rail.mjs
+ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,api.tfl.gov.uk,127.0.0.1:8792 --allow-env=RAIL_PORT,RAIL_HOST,RAIL_ORIGINS,RAIL_SOURCES,RAIL_TRUST_PROXY,RAIL_CLIENT,RAIL_ENTUR_CLIENT --allow-read=/opt/rail /opt/rail/relay/rail.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
@@ -310,6 +321,11 @@ WantedBy=multi-user.target
    starts it). `curl -s 127.0.0.1:8792/health` then shows fi read, the others not.
 5. Then the site (the CSP names `https://rail.nenaj.at` already): relay first, so the map's questions do not fail
    meanwhile (they fail quietly, the trains stay by timetable).
+6. London with a TfL app key, once the owner has registered one (not done; without it the relay keeps to 40 a
+   minute): the key in `/etc/rail/tfl.key` (root, 600), and in the unit `LoadCredential=tfl.key:/etc/rail/tfl.key`,
+   `CREDENTIALS_DIRECTORY` added to `--allow-env` and `/run/credentials` to `--allow-read` (a missing key file stops
+   the unit from starting, so the line goes in only with the file); `systemctl daemon-reload`, restart.
+   `/health` then shows `london.perMin` 400.
 
 ## Possible later, with an account or a key (not done)
 

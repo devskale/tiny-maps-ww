@@ -30,7 +30,8 @@ Tests: `scripts/test_upstream_limits.mjs` (relay: a full Nominatim queue is 429 
 does not spill onto Nominatim, 316 is busy, no retry after a refusal; Worker: questions go to the relay, its 429 and
 502 are passed on, the services only when the relay is unreachable, never Nominatim, Photon a second apart),
 `scripts/test_api_relay.mjs`, `scripts/test_relay_limits.mjs` (adsb.lol's shared day budget),
-`scripts/test_rail_relay.mjs` (Oslo's feed once for twenty maps).
+`scripts/test_rail_relay.mjs` (Oslo's feed once for twenty maps; London's stops once each for every map, 40 a minute
+to TfL at most, a refusal pausing it, the key on the server only, the page asking the relay first).
 
 ## Services asked at run time
 
@@ -53,7 +54,7 @@ does not spill onto Nominatim, 316 is busy, no retry after a refusal; Worker: qu
 | Fintraffic Digitraffic (rata.digitraffic.fi) | train relay | [instructions](https://www.digitraffic.fi/en/support/instructions/): 60 a minute per address without `Digitraffic-User`, more with it; gzip mandatory; CC BY 4.0 | every 15 s, header and gzip | unchanged | ok | none |
 | Renfe (gtfsrt.renfe.com), SNCF via transport.data.gouv.fr, Eurostar | train relay | no request rules found (transport.data.gouv.fr's catalogue API: "sans authentification ni quota", which does not name the GTFS-RT proxy); licences in docs/trains-europe.md | 30 s, 60 s, 60 s for everyone while wanted, backoff to 10 minutes | unchanged | ok (unverified) | none |
 | HSL high-frequency positions (mqtt.hsl.fi) | every Helsinki visitor's browser (MQTT) | [Digitransit terms](https://digitransit.fi/en/developers/apis/7-terms-of-use/): CC BY 4.0; "Digitransit APIs require registration."; "Digitransit reserves a right to use rate limiting"; [HFP page](https://digitransit.fi/en/developers/apis/5-realtime-api/vehicle-positions/high-frequency-positioning/): no limit for the broker found; the broker takes connections without a key | per map at most 36 squares, 3 s of every 10 s, closed after 2 minutes unused | unchanged | **needs decision** (unverified) | Ask HSL/Digitransit whether the open MQTT broker falls under the registration; if so, register and run Helsinki through a relay as Oslo |
-| TfL Unified API (api.tfl.gov.uk), London buses | every London visitor's browser, no key | [API portal](https://api-portal.tfl.gov.uk/): "To use the Unified API, it is recommended to register for an account."; [FAQ](https://api-portal.tfl.gov.uk/faq): with a key "500 Requests per min"; no anonymous limit published (unverified); "Powered by TfL Open Data" credit shown | per map at most 8 requests every 45 s | unchanged | **needs decision** | Register a free key and read London through a relay (key on the server, one reading per stop for everyone), as for Oslo |
+| TfL Unified API (api.tfl.gov.uk), London buses | train relay (`/tfl`) for every London map together; a map's browser itself only when the relay cannot be reached | [API portal](https://api-portal.tfl.gov.uk/): "To use the Unified API, it is recommended to register for an account."; [FAQ](https://api-portal.tfl.gov.uk/faq): with a key "500 Requests per min"; 50 a minute without one (as stated for this change; not published on a page read today, unverified); TfL keeps an answer 30 s (`max-age=30`, checked 7 Dec); one stop a request (two ids are a 404, checked 7 Dec); "Powered by TfL Open Data" credit shown | every map's browser 8 requests every 45 s, no key: N maps, N times that | the relay reads a stop only when a map asks for it, at most every 30 s for everyone, all stops together at most 40 a minute (400 with a key, `TFL_PER_MIN`), one address causing at most 24 a minute; a 429 pauses TfL as long as it says; readings handed out up to 3 minutes old; the key (`TFL_APP_KEY` or `LoadCredential` tfl.key) only in TfL's address | fixed (after the rail relay is updated); key **needs decision** | Registering a free key is the owner's step; the code takes it when the unit hands it over |
 | E-Control Ladestellenverzeichnis (api.e-control.at) | charging relay, with the API key | 2,500 requests an hour per the registration documents (behind the login; not readable publicly, unverified) | at most `CHARGE_PER_HOUR` 1,500, never over 2,400; pause 5 minutes on 429/503; key and Referer server-side | unchanged | ok (unverified) | none |
 | OpenFreeMap (tiles.openfreemap.org) | every visitor's browser | [openfreemap.org](https://openfreemap.org/): public instance "there are no limits on the number of map views or requests"; "Attribution is required"; offline downloads at most 3,000 tiles, 50 MB, 4 at once | map tiles as MapLibre asks; the background fill one tile at a time, 25 MB in all and 8 MB a visit; offline packages built by ourselves (Planetiler) | unchanged | ok | none |
 | OpenStreetMap API (api.openstreetmap.org), notes | the visitor's browser, "Stimmt etwas nicht?" | [OSM API policy](https://operations.osmfoundation.org/policies/api/): "Valid User-Agent identifying application and version"; no number for notes | anonymous notes, at most 5 an hour and one per place a day per device; the browser's own user agent, the note names the app | unchanged | ok | none (a browser cannot set its user agent; the note text identifies the app) |
@@ -92,7 +93,8 @@ None of the fetched terms forbids showing them on a free public website; no laye
 1. **Photon**: an own instance (recommended) or the public one within the caps above.
 2. **Wiener Linien routing** (`ogd_routing`): confirm it is open for a public site; ask for the realtime limit.
 3. **adsb.fi "non-commercial"**: confirm with adsb.fi for a site under a company imprint.
-4. **TfL**: a free key and a relay for London, as done for Oslo.
+4. **TfL**: the relay for London is in place (40 a minute without a key); whether to register a free key (500 a minute,
+   an account at api-portal.tfl.gov.uk) is open.
 5. **EOX**: which of its two licence pages holds for the 2016 layer, and that `s2cloudless_3857` is that layer.
 6. **HSL**: whether the open MQTT broker falls under Digitransit's registration.
 7. Credits that need translated page text: Valhalla beside "FOSSGIS OSRM"; EOX's "2016 & 2017".
@@ -102,10 +104,14 @@ None of the fetched terms forbids showing them on a free public website; no laye
 1. API relay (VPS): copy `relay/api.mjs` and `worker.js` to `/opt/api` as for every update, restart
    `api-relay.service`. No new environment variables (`API_GATE=relay` is set in the code), `--allow-net` unchanged.
    Check `/health`: `upstream.<host>.paused` and `refused` exist.
-2. Train relay (VPS): copy `relay/rail.mjs` to `/opt/rail/relay/`, restart `rail-relay.service`. No new variables
-   (`RAIL_RAW=off` would switch the Oslo feed off; it is not in the unit's `--allow-env`, so it stays on).
-   `api.entur.io` is already in `--allow-net`. Check: `curl -sI -H 'Origin: https://maps.nenaj.at'
-   https://rail.nenaj.at/raw/no-rut` gives 200 `application/x-protobuf`, and `/health` lists `raw.no-rut`.
+2. Train relay (VPS): copy `relay/rail.mjs` to `/opt/rail/relay/`, add `api.tfl.gov.uk` to the unit's
+   `--allow-net` (London), `systemctl daemon-reload`, restart `rail-relay.service`. No new variables needed
+   (`RAIL_RAW=off` and `RAIL_TFL=off` would switch Oslo or London off; they are not in the unit's `--allow-env`, so
+   both stay on). `api.entur.io` is already in `--allow-net`. Check: `curl -sI -H 'Origin: https://maps.nenaj.at'
+   https://rail.nenaj.at/raw/no-rut` gives 200 `application/x-protobuf`, `curl -s
+   'https://rail.nenaj.at/tfl?s=490000077E'` gives JSON with `s`, and `/health` lists `raw.no-rut` and `london`.
+   A TfL key later (docs/trains-europe.md, "Deploying the train relay"): the key file, `LoadCredential`, the
+   `--allow-env`/`--allow-read` additions, restart.
 3. Air relay (VPS): copy `relay/air.mjs`, restart. `AIR_LOL_PER_DAY` is optional (450 by default).
 4. Then the site (`scripts/deploy.sh`): the Worker gets `API_RELAY` from `wrangler.jsonc`. In this order, nothing
    breaks in between (a map asking `/raw/no-rut` before step 2 gets a 404 and reads Entur as before).

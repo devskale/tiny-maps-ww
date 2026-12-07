@@ -194,6 +194,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- London's live buses come through our own server: TfL is asked once for every map together and within its limits,
+  so the buses keep their live times when many people look at London at once
 - Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
   between its heights (title, half, full), goes one step with a flick, gives a little when pulled past its top and
   closes when you swipe it down. That now includes "Stimmt etwas nicht?", the share menu, "Mitnehmen und sichern",
