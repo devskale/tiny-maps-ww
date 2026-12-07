@@ -40,6 +40,9 @@ const TEXT = {
     home: "Nach Hause.", work: "Zur Arbeit.", noHome: "Du hast noch kein Zuhause gespeichert.", noWork: "Du hast noch keine Arbeit gespeichert.", goFail: "Keine Route dorthin gefunden.",
     help: "Stopp Tankstelle, Supermarkt, Apotheke, WC, Bankomat, Ladestation. Wie lange noch. Wo bin ich. Nochmal. Zu Fuß weiter. Nach Hause. Stimme aus. Navigation beenden.",
     charge: "Freie Ladestationen am Weg.",
+    wakeTitle: "Mit „Hey Maps“ ohne Hände", wakeText: "Sag während der Fahrt „Hey Maps“ und dann, was du brauchst: einen Stopp bei der Tankstelle, wie lange es noch dauert, Navigation beenden.",
+    wakeList: ["Das Mikrofon ist nur offen, solange die Navigation läuft.", "Alles wird auf diesem Gerät erkannt. Nichts wird aufgenommen oder gesendet.", "Dein Gerät zeigt dabei das Mikrofon-Zeichen. In den Einstellungen schaltest du es jederzeit ab."],
+    wakeNo: "Nein danke", wakeYes: "Einschalten", micOpen: "Sprachbefehl. „Hey Maps“ hört zu",
   },
   en: {
     mic: "Voice command", listening: "Listening", thinking: "One moment",
@@ -67,6 +70,9 @@ const TEXT = {
     home: "Going home.", work: "Going to work.", noHome: "You have not saved a home yet.", noWork: "You have not saved a workplace yet.", goFail: "No route there.",
     help: "Stop at a gas station, supermarket, pharmacy, toilet, ATM, charger. How long. Where am I. Repeat. Continue on foot. Take me home. Voice off. Stop navigation.",
     charge: "Free chargers on the way.",
+    wakeTitle: "Hands-free with “Hey Maps”", wakeText: "While you drive, say “Hey Maps” and then what you need: a stop at a gas station, how long it still takes, stop navigation.",
+    wakeList: ["The microphone is open only while the navigation runs.", "Everything is recognised on this device. Nothing is recorded or sent.", "Your device shows its microphone sign meanwhile. You can switch it off in the settings at any time."],
+    wakeNo: "No thanks", wakeYes: "Switch on", micOpen: "Voice command. “Hey Maps” is listening",
   },
 };
 export const kindLabels = (lang) => (TEXT[lang] || TEXT.en).kind;
@@ -92,8 +98,10 @@ export function setup(o) {
   const state = (s) => { panel.dataset.state = s; o.bar.dataset.vc = s; mic.classList.toggle("is-live", s === "listening"); };
   const close = () => {
     run++; clearTimeout(timer); rec?.cancel(); rec = null; pending?.(null); pending = null;
+    const was = !panel.hidden;
     panel.hidden = true; panel.replaceChildren(); delete o.bar.dataset.vc; mic.classList.remove("is-live");
     o.hold(false);
+    if (was) o.onClose?.();
     if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
     ctx = null;
   };
@@ -146,6 +154,8 @@ export function setup(o) {
   // the microphone: a tap listens for one command; a tap while it listens ends the phrase, any other time closes
   async function wake(fromWord = false) {
     if (!canHear) return;
+    // (woken by the word while a command is already on: nothing new)
+    if (fromWord && (rec || !panel.hidden)) return;
     if (rec) { rec.stop(); return; }
     if (!panel.hidden) { close(); return; }
     const mine = ++run;
@@ -306,5 +316,23 @@ export function setup(o) {
     open(head, chips, el("p", "vc-hint", T.kindsHint));
   }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { e.stopImmediatePropagation(); close(); mic.focus(); } }, true);
-  return { wake, kinds, stop, close, text: T, get open() { return !panel.hidden; }, get listening() { return !!rec; } };
+  // "Hey Maps", asked once (Bogen "Komfort"): what it does, when the microphone is open, that nothing leaves the device
+  function askWake() {
+    return new Promise((done) => {
+      const sheet = el("div", "vc-sheet"); sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-labelledby", "vcWakeTitle");
+      const box = el("div"), head = el("div", "vc-sheet-head"), ico = el("span"), h = el("h2", "", T.wakeTitle), ul = el("ul"), acts = el("div", "vc-sheet-acts");
+      ico.innerHTML = MIC; h.id = "vcWakeTitle"; head.append(ico, h);
+      for (const line of T.wakeList) { const li = el("li"); li.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; li.append(el("span", "", line)); ul.append(li); }
+      const no = el("button", "no", T.wakeNo), yes = el("button", "go", T.wakeYes);
+      no.type = yes.type = "button"; acts.append(no, yes);
+      box.append(el("span", "vc-grip"), head, el("p", "", T.wakeText), ul, acts); sheet.append(box);
+      const end = (v) => { sheet.remove(); removeEventListener("keydown", esc, true); done(v); };
+      const esc = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); end(false); } };
+      addEventListener("keydown", esc, true);
+      no.addEventListener("click", () => end(false)); yes.addEventListener("click", () => end(true));
+      document.body.append(sheet); yes.focus({ preventScroll: true });
+    });
+  }
+  const micOpen = (on) => { mic.classList.toggle("is-open", !!on); mic.setAttribute("aria-label", on ? T.micOpen : T.mic); mic.title = on ? T.micOpen : T.mic; };
+  return { wake, kinds, stop, close, askWake, micOpen, hears: canHear, text: T, get open() { return !panel.hidden; }, get listening() { return !!rec; } };
 }

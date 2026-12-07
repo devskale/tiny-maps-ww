@@ -3,7 +3,9 @@
 // so nothing leaves this computer), voice commands without a microphone (?test: what was "heard" is handed to the
 // page as text), a stop on the way by voice and by tap, the destination kept behind it across a reload, arriving at
 // the stop, the search's quick choices. Screenshots of the states go to SHOTS (a folder), when it is set.
-//   node scripts/test_nav_comfort.mjs <playwright-core index.mjs> <base url>
+// With KWS (the work folder of scripts/kws_train.py) also "Hey Maps": the question asked once, then a held-out
+// recording of the wake word played into the page as its microphone wakes the command.
+//   [SHOTS=folder] [KWS=folder] node scripts/test_nav_comfort.mjs <playwright-core index.mjs> <base url>
 import fs from "node:fs";
 import { launch } from "./browser.mjs";
 const [pw, base] = process.argv.slice(2);
@@ -28,7 +30,8 @@ function route(url) {
 }
 async function open(lang, hash, settings = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: lang === "en" ? "en-GB" : "de-AT", geolocation: { longitude: START[0], latitude: START[1], accuracy: 8 }, permissions: ["geolocation"] });
-  await ctx.addInitScript((o) => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, v); window.__vcHeard = []; }, { "tv-voice": "off", "tv-veh": "off", "tv-air": "off", ...settings });
+  await ctx.addInitScript((o) => { for (const [k, v] of Object.entries(o)) if (v == null) localStorage.removeItem(k); else if (localStorage.getItem("tv-test-" + k) == null) { localStorage.setItem(k, v); localStorage.setItem("tv-test-" + k, "1"); } window.__vcHeard = []; },
+    { "tv-voice": "off", "tv-veh": "off", "tv-air": "off", "tv-wake": "off", ...settings });
   await ctx.route("**/api/route*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(route(r.request().url())) }));
   const page = await ctx.newPage();
   const errors = [];
@@ -195,6 +198,86 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
   if (await page.isVisible("#navMore")) await page.click("#navMore");
   check("French: the stop button", await page.isVisible("#navStop"));
   check("no page errors (French)", !errors.length, errors.join(" | "));
+  await ctx.close();
+}
+/* without the voice: a long press adds a stop, the parking spot is kept at the destination, the empty search */
+{
+  const { ctx, page, errors } = await open("de", navLink);
+  await drive(page);
+  const box = await page.locator("#map").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.4, { button: "right" });
+  await page.waitForSelector("#ctx:not([hidden]) #ctxStop:not([hidden])");
+  check("long press while navigating: add as a stop, no start", await page.isHidden("#ctxStart"));
+  await shot(page, "08-lang-druecken");
+  await page.click("#ctxStop");
+  await page.waitForFunction(() => window.__tv.navAfter?.name === "Westbahnhof", null, { timeout: 10000 });
+  check("long press: the spot is the stop, the destination comes after", true);
+  const skip = await page.evaluate(() => window.__tv.navAfter.pos);
+  await page.evaluate(() => { window.__vcHeard.length = 0; });
+  await say(page, "Stopp überspringen");
+  await said(page); await shut(page);
+  await ctx.setGeolocation({ longitude: skip[0], latitude: skip[1], accuracy: 5 });
+  await page.waitForFunction(() => !window.__tv.nav.on, null, { timeout: 20000 });
+  const parked = await page.evaluate(() => JSON.parse(localStorage.getItem("tv-parked") || "null"));
+  check("arrived by car: the parking spot is kept on the device", parked && Math.abs(parked.pos[0] - skip[0]) < 0.001, JSON.stringify(parked));
+  // the empty search
+  await page.evaluate(() => window.__tv.map.jumpTo({ center: [16.3725, 48.201], zoom: 15 }));
+  await page.keyboard.press("Escape");
+  await page.click("#findBtn");
+  await page.waitForSelector("#findList .s-chip");
+  const chips = await page.$$eval("#findList .s-chip", (l) => l.map((x) => x.textContent));
+  check("empty search: the parking spot and kinds of place", /^Parkplatz von \d\d:\d\d$/.test(chips[0]) && chips.length >= 3, chips.join(" | "));
+  await shot(page, "09-suche-leer");
+  await page.click("#findList .s-chip:nth-child(3)");
+  await page.waitForSelector('#findList [role="option"] .s-name');
+  const name = await page.$eval('#findList [role="option"] .s-name', (x) => x.textContent);
+  await page.click('#findList [role="option"]');
+  await page.waitForSelector("#card:not([hidden])");
+  await page.keyboard.press("Escape");
+  if (await page.isHidden("#find")) await page.click("#findBtn");
+  await page.waitForSelector("#findList .s-chip");
+  const rows = await page.$$eval('#findList [role="option"]', (l) => l.map((x) => x.textContent));
+  check("empty search: the place chosen last is offered", rows.some((r) => r.includes(name) && /zuletzt/.test(r)), rows.join(" | "));
+  await shot(page, "10-suche-zuletzt");
+  check("no page errors (search)", !errors.length, errors.join(" | "));
+  await ctx.close();
+}
+
+/* "Hey Maps": asked once; switched on, the word wakes the microphone (a recording as the page's microphone) */
+if (process.env.KWS) {
+  const K = process.env.KWS, list = JSON.parse(fs.readFileSync(`${K}/synth/list.json`, "utf8")), clip = list.find((e) => e.kind === "pos" && e.voice === "de1-s1.12-p0");
+  const pcm = fs.readFileSync(`${K}/synth/${clip.file}`).subarray(44), lead = Buffer.alloc(16000 * 2 * 4), tail = Buffer.alloc(16000 * 2 * 6), data = Buffer.concat([lead, pcm, tail]);
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVE", 8); head.write("fmt ", 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(16000, 24); head.writeUInt32LE(32000, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(data.length, 40);
+  const { ctx, page, errors } = await open("de", navLink, { "tv-wake": null });
+  await ctx.route("**/__wake.wav", (r) => r.fulfill({ contentType: "audio/wav", body: Buffer.concat([head, data]) }));
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ac = new AudioContext(), buf = await ac.decodeAudioData(await (await fetch("/__wake.wav")).arrayBuffer());
+      const src = ac.createBufferSource(), dst = ac.createMediaStreamDestination();
+      src.buffer = buf; src.connect(dst); src.start();
+      return dst.stream;
+    };
+  });
+  await drive(page);
+  await page.waitForSelector(".vc-sheet .go", { timeout: 15000 });
+  check("Hey Maps: asked once, nothing listens before", !(await page.evaluate(() => document.body.classList.contains("wake-open"))) && /Nichts wird aufgenommen oder gesendet/.test(await page.textContent(".vc-sheet")));
+  await shot(page, "07-hey-maps-frage");
+  await page.click(".vc-sheet .go");
+  await page.waitForFunction(() => document.body.classList.contains("wake-open"), null, { timeout: 15000 });
+  check("Hey Maps: switched on, the microphone shows it is open", await page.evaluate(() => document.getElementById("navMic").classList.contains("is-open") && localStorage.getItem("tv-wake") === "on" && document.getElementById("setWake").checked));
+  await page.waitForSelector('#vc[data-state="listening"]', { timeout: 20000 });
+  check("Hey Maps: the word wakes the command", (await page.evaluate(() => document.body.dataset.wakeHits)) === "1");
+  await shot(page, "11-hey-maps-geweckt");
+  await page.evaluate(() => window.__vcHeard.push("Wie lange noch"));
+  const s = await said(page);
+  check("Hey Maps: then one command", /^Noch /.test(s), s);
+  await shut(page);
+  await page.click("#navEnd");
+  await page.waitForFunction(() => !document.body.classList.contains("wake-open"), null, { timeout: 5000 });
+  check("Hey Maps: the microphone is shut when the navigation ends", true);
+  check("no page errors (Hey Maps)", !errors.length, errors.join(" | "));
   await ctx.close();
 }
 await b.close();

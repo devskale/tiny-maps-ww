@@ -1,5 +1,17 @@
 {
  "ui": {
+  "Als Stopp hinzufügen": "Add as a stop",
+  "Stopp: {name}. Danach weiter nach {goal}.": "Stop: {name}. Then on to {goal}.",
+  "zuletzt": "recent",
+  "Parkplatz von {t}": "Parked at {t}",
+  "Mein Parkplatz": "My parking spot",
+  "Zuletzt gewählte Orte löschen": "Forget the last places",
+  "Ziel erreicht. Parkplatz gemerkt, du findest ihn in der Suche.": "You have arrived. Your parking spot is kept, you find it in the search.",
+  "Stopp erreicht. Danach geht es weiter nach {goal}.": "Stop reached. Next: {goal}.",
+  "danach weiter nach {goal}": "then on to {goal}",
+  "Auf „Hey Maps“ hören": "Listen for “Hey Maps”",
+  "Sag während der Navigation „Hey Maps“ und dann, was du brauchst. Das Mikrofon ist nur offen, solange die Navigation läuft. Alles wird auf deinem Gerät erkannt, nichts wird aufgenommen oder gesendet.": "While navigating, say “Hey Maps” and then what you need. The microphone is open only while the navigation runs. Everything is recognised on your device, nothing is recorded or sent.",
+  "Das Mikrofon ist für diese Seite gesperrt.": "The microphone is blocked for this page.",
   "3D-Häuser": "3D buildings",
   "Ab": "From",
   "An": "By",

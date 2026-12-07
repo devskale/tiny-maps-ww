@@ -2867,6 +2867,7 @@ function voiceCommands() {
       say: (text) => speakThen(String(text || "").replace(/\s+([.,?])/g, "$1")), hold: voiceHold,
       unlock: () => { if (voice.on) { unlockAudio(); loadVoice(); } },
       onOpen: () => navMenu(false),
+      onClose: () => { if (nav.on && localStorage.getItem("tv-wake") === "on" && wakeMod && !wakeMod.on) wakeWord(true); },
       nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
         share: () => { if (nav.on && waypoint) share("nav", $("navShare")); },
         mode: navSwitchMode, saved: navToSaved, skipStop: navSkipStop, stops: async (kind) => stopsAlong(kind), showStops,
@@ -2889,8 +2890,46 @@ function voiceCommands() {
   b.addEventListener("click", () => voiceCommands().then((v) => v.kinds()).catch(() => {}));
   $("navExtra").append(b);
 }
-// ("Hey Maps": see the wake word below; until it is there nothing listens by itself)
-function wakeWord() {}
+/* ---------- "Hey Maps" (site/wake-word.mjs, docs/wake-word.md): off until switched on (the settings, or the question
+   asked once when a navigation starts where the map can hear commands). On: the microphone is open only while a
+   navigation runs and the page is in front; a tiny model on the audio thread waits for the word, nothing is recorded
+   or sent. Heard: a short tone, then one command as after a tap on the microphone ---------- */
+let wakeMod = null, wakeLoad = null;
+function wakeSetup() {
+  return wakeLoad ??= import(new URL("./wake-word.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => (wakeMod = m.setup({
+    model: `/kws/hey-maps.json?v=${DV}`, threshold: Number(localStorage.getItem("tv-wake-thr")) || undefined,
+    // (not while the map speaks, a command is being heard, or the page is in the background)
+    muted: () => voiceTalking() || !!voiceCmd?.open || document.hidden,
+    onState: (on) => { voiceCmd?.micOpen(on); document.body.classList.toggle("wake-open", on); },
+    onHit: (score) => {
+      if (!nav.on || !voiceCmd || voiceCmd.open) return;
+      document.body.dataset.wakeHits = String(Number(document.body.dataset.wakeHits || 0) + 1);
+      // (in the app without a spotter of its own there is one microphone: the wake word lets go of it for the command)
+      if (window.__tinymaps?.mic && !window.__tinymaps?.kws) wakeMod.stop();
+      try { const c = voice.ctx; if (c && c.state === "running") { const d = c.createBufferSource(); d.buffer = chime(c); d.connect(c.destination); d.start(); } } catch {}
+      voiceCmd.wake(true);
+    } }))).catch((err) => { wakeLoad = null; throw err; });
+}
+async function wakeWord(on) {
+  if (!on) { wakeMod?.stop(); return; }
+  if (!nav.on || !voiceCmd?.hears || document.hidden) return;
+  const want = localStorage.getItem("tv-wake");
+  if (want === "off") return;
+  const w = await wakeSetup().catch(() => null);
+  if (!w || w.on || !(await w.available())) return;
+  if (want !== "on") {
+    const yes = await voiceCmd.askWake();
+    try { localStorage.setItem("tv-wake", yes ? "on" : "off"); } catch {}
+    $("setWake").checked = yes;
+    if (!yes || !nav.on) return;
+  }
+  w.start().catch((err) => {
+    console.warn("wake word", err);
+    if (err?.name === "NotAllowedError" || err?.name === "SecurityError") flash(tr("Das Mikrofon ist für diese Seite gesperrt."));
+  });
+}
+// (in the background the microphone is shut; back in front it opens again)
+document.addEventListener("visibilitychange", () => { if (document.hidden) wakeMod?.stop(); else if (nav.on && localStorage.getItem("tv-wake") === "on") wakeWord(true); });
 function chargeBlips() {
   if (!chargeBase() || WORLD) return;
   const on = !!shown?.has("laden");
@@ -8557,7 +8596,57 @@ async function airFind(q) {
 }
 // while typing: the places this page has at once, addresses from the search after a short pause below them
 let typeTimer = 0, typeSeq = 0;
+/* ---------- the empty search (Bogen "tiny vienna", page "Komfort"): kinds of place as quick choices (the nearest
+   five of a kind), the parking spot kept when a drive ended, the saved places and the five places chosen last. The
+   last places and the parking spot are kept only in this browser ("tv-recent", "tv-parked") ---------- */
+const QUICK = ["tanke", "laden", "supermarkt", "apotheke", "bankomat", "wc"];
+function recentList() {
+  try { const l = JSON.parse(localStorage.getItem("tv-recent") || "[]"); return Array.isArray(l) ? l.filter((x) => x && typeof x.name === "string" && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite)).slice(0, 5) : []; } catch { return []; }
+}
+function recentAdd(it) {
+  if (!it?.pos || !it.name || it.plane || it.day || it.city || it.saved || it.parked) return;
+  const x = { name: String(it.real || it.name).slice(0, 120), pos: it.pos.map((v) => +(+v).toFixed(6)) };
+  if (it.cat?.key) x.k = it.cat.key;
+  try { localStorage.setItem("tv-recent", JSON.stringify([x, ...recentList().filter((q) => !(q.name === x.name && samePlace(q.pos, x.pos)))].slice(0, 5))); } catch {}
+}
+function parkedSpot() {
+  try { const p = JSON.parse(localStorage.getItem("tv-parked") || "null"); return p && Array.isArray(p.pos) && p.pos.every(Number.isFinite) && Date.now() - p.at < 24 * 3600000 ? p : null; } catch { return null; }
+}
+function findEmpty() {
+  const ref = searchRef(), last = recentList().map((x) => {
+    const cat = CATS.find((c) => c.key === x.k), f = cat ? FEATS.find((q) => q.properties.name === x.name && samePlace(q.geometry.coordinates, x.pos)) : null;
+    return { name: x.name, sub: [fmtDist(dist(ref[0], ref[1], x.pos[0], x.pos[1])), tr("zuletzt")].join(", "), pos: x.pos, cat, f };
+  });
+  showSuggest("find", [...savedMatches(""), ...last], "");
+  const ul = $("findList"), li = document.createElement("li"), chip = (text, go) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "s-chip", textContent: text });
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", go);
+    li.append(b);
+  };
+  li.className = "s-chips"; li.setAttribute("role", "presentation");
+  const parked = parkedSpot();
+  if (parked) chip(tr("Parkplatz von {t}", { t: new Date(parked.at).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) }),
+    () => { hideSuggest(); found({ name: tr("Mein Parkplatz"), pos: parked.pos, parked: true }); });
+  for (const k of QUICK) {
+    const c = CATS.findIndex((x) => x.key === k);
+    if (c < 0 || !FEATS.some((f) => f.properties.c === c)) continue;
+    chip(catLabel(k, CATS[c].label), () => {
+      const near = FEATS.filter((f) => f.properties.c === c).map((f) => [f, dist(ref[0], ref[1], ...f.geometry.coordinates)]).sort((a, b) => a[1] - b[1]).slice(0, 5);
+      showSuggest("find", near.map(([f, d]) => ({ name: f.properties.name || catLabel(k, CATS[c].label), sub: [fmtDist(d), catLabel(k, CATS[c].label)].join(", "), pos: f.geometry.coordinates, cat: CATS[c], f })), near.length ? "" : tr("Nichts gefunden."));
+    });
+  }
+  if (li.firstChild) { ul.prepend(li); ul.hidden = false; }
+  if (last.length) {
+    const end = document.createElement("li"), b = Object.assign(document.createElement("button"), { type: "button", className: "s-clear", textContent: tr("Zuletzt gewählte Orte löschen") });
+    end.setAttribute("role", "presentation");
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => { try { localStorage.removeItem("tv-recent"); } catch {} findEmpty(); });
+    end.append(b); ul.append(end);
+  }
+}
 function suggestWhileTyping(el, field) {
+  if (field === "find" && !el.value.trim()) { clearTimeout(typeTimer); typeSeq++; findEmpty(); return; }
   const q = el.value.trim(), mine = savedMatches(q), local = [...mine, ...localMatches(el.value)].slice(0, 8);
   clearTimeout(typeTimer);
   const seq = ++typeSeq;
@@ -8586,7 +8675,7 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
   el.addEventListener("focus", () => {
     if (field === "start" && el.value === "Mein Standort") el.select();
     // an empty field offers the saved places (home, work, marked) at once
-    if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
+    if (!el.value.trim()) { if (field === "find") findEmpty(); else { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); } }
   });
   // leaving a field closes its own list only, not the one the other field just opened
   el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) { listOf(field).hidden = true; suggestAria(); } }, 150));
@@ -8853,6 +8942,7 @@ function found(it) {
   }
   // the world is a page of its own (/), not a city to fly into
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
+  recentAdd(it);
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
   // a saved place opens as its own blip's card (hours, departures), as from the map or the legend
@@ -9104,7 +9194,13 @@ function navUpdate() {
     const mine = navTakeAfter(), next = mine || chargeMod?.arrived();
     if (mine) { speak(LANG === "de" ? "Du hast den Stopp erreicht." : LANG === "en" ? "You have reached your stop." : vt("You have arrived."), true, true); flash(tr("Stopp erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
     else if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
-    else { if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
+    else {
+      if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true);
+      // (by car: where it stands is kept on this device for a day, the search offers it as "Parkplatz von ...")
+      const car = nav.profile === "car";
+      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); } catch {}
+      flash(tr(car ? "Ziel erreicht. Parkplatz gemerkt, du findest ihn in der Suche." : "Ziel erreicht."));
+    }
     stopNav(true);
     if (next) setWaypoint(next.pos, next.name);
     return;
@@ -9661,6 +9757,8 @@ function openCtx(point, lngLat) {
   ctxFound = null;
   ctxLookup = withAddress ? addressAt(point, lngLat).catch(() => null) : null;
   m.classList.toggle("with-addr", withAddress);
+  // (while navigating: the spot as a stop on the way; a start makes no sense then)
+  $("ctxStop").hidden = !nav.on; $("ctxStart").hidden = nav.on;
   $("ctxAddr").hidden = !withAddress;
   showCtxAddress(undefined);
   ctxLookup?.then((a) => { if (seq !== ctxSeq) return; ctxFound = a; showCtxAddress(a); });
@@ -9714,6 +9812,12 @@ $("ctxStart").addEventListener("click", () => {
   const at = ctxAt, found = ctxFound;
   setStart(at, found?.name || tr("Punkt auf der Karte"));
   if (!found) ctxLookup?.then((a) => { if (a && startPick?.pos === at) { startPick.name = a.name; setStartField(a.name); startToLink(); } });
+});
+$("ctxStop").addEventListener("click", async () => {
+  closeCtx();
+  const at = ctxAt, found = ctxFound || (await ctxLookup?.catch(() => null)), name = found?.name || tr("Punkt auf der Karte");
+  const goal = await navAddStop(at, name);
+  if (goal) flash(tr("Stopp: {name}. Danach weiter nach {goal}.", { name, goal }));
 });
 $("ctxGoal").addEventListener("click", () => {
   closeCtx();
@@ -10098,6 +10202,13 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
   $("rowVoice").hidden = $("rowChime").hidden = $("noteVoice").hidden = !HAS_VOICE;
   $("setVoice").checked = voice.on;
   $("setVoice").addEventListener("change", (e) => setVoice(e.target.checked));
+  // "Hey Maps": only where the map can hear commands (German and English with a speech model and a voice)
+  if ((LANG === "de" || LANG === "en") && HAS_VOICE && asrModel()) { $("rowWake").hidden = false; $("noteWake").hidden = false; }
+  $("setWake").checked = localStorage.getItem("tv-wake") === "on";
+  $("setWake").addEventListener("change", (e) => {
+    try { localStorage.setItem("tv-wake", e.target.checked ? "on" : "off"); } catch {}
+    if (e.target.checked) wakeWord(true); else wakeWord(false);
+  });
   $("setChime").checked = voice.chime;
   $("setChime").addEventListener("change", (e) => { voice.chime = e.target.checked; localStorage.setItem("tv-chime", voice.chime ? "on" : "off"); if (voice.chime && voice.engine) { voice.ctx ??= new AudioContext(); const d = voice.ctx.createBufferSource(); d.buffer = chime(voice.ctx); d.connect(voice.ctx.destination); d.start(); } });
   // larger text for the panels (legend, cards, planner, settings, footer); the map's own labels keep their size
