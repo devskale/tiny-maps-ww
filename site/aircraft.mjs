@@ -1439,13 +1439,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.depthMask(true);
         gl.bindVertexArray(null);
         // their exterior lights over them (site/aircraft-lights.mjs): one draw
-        lights.frame(gl, { drawn, inst, view: V, sep, z, origin, cssW: W0, cssH: H0 });
+        exLights.frame(gl, { drawn, inst, view: V, sep, z, origin, cssW: W0, cssH: H0 });
       }
       prog = full;
       if (TEST) { const dt = performance.now() - t0; stats.frames++; stats.ms += dt; stats.max = Math.max(stats.max, dt); }
       // (the fastest moves its pixels; a propeller or rotor close up turns: frames then as the setting allows)
       // (lights flashing: at least 15 a second, a beacon's pulse in more than two steps)
-      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : lights?.blinking() ? Math.max(fastest, 15) : fastest);
+      pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : exLights?.blinking() ? Math.max(fastest, 15) : fastest);
     },
   };
   /* ---------- the aircraft in focus far out: a page element over the map (see MARK_Z) ----------
@@ -1538,7 +1538,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     gl.drawElementsInstanced(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, g.first * 4, count);
   }
   const INST = [["i_pos", 3, 0], ["i_dir", 2, 3], ["i_s", 1, 5], ["i_att", 2, 6], ["i_col", 4, 8], ["i_h", 1, 12], ["i_ph", 1, 13], ["i_x", 2, 14], ["i_ll", 3, 16], ["i_lv", 1, 19], ["i_ms", 4, 20]];
-  let planeVb = null, planeIb = null, palTex = null, lights = null;
+  let planeVb = null, planeIb = null, palTex = null, exLights = null;
   // every GL object of the aircraft: deleted when the layer leaves the map, or only forgotten when the context they
   // were made in is lost (then made anew on first use, see setup and the badges' atlas)
   function dropGl(del) {
@@ -1548,13 +1548,13 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       if (vao) gl.deleteVertexArray(vao);
       for (const t of [atlasTex, palTex]) if (t) gl.deleteTexture(t);
     }
-    lights?.drop(del);
+    exLights?.drop(del);
     prog = progFar = progTag = vao = instBuf = tagBuf = tagIdx = planeVb = planeIb = atlasTex = palTex = null;
     tagCap = 0; atlasDirty = true;
   }
   function setup() {
     geo ||= geometry();
-    lights ||= LIGHTS.createAircraftLights(geo, SPEC, { TEST });
+    exLights ||= LIGHTS.createAircraftLights(geo, SPEC, { TEST });
     stats.verts = geo.v.length / geo.stride;
     counts ||= new Int32Array(geo.meshes.length); starts ||= new Int32Array(geo.meshes.length);
     // (the two programs share the attributes' places, so one vertex array serves both)

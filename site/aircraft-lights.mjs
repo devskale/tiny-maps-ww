@@ -2,7 +2,7 @@
 // the places the real ones have them, switched as crews switch them, one instanced draw for all.
 // - Navigation (position) lights: steady red on the left wingtip, green on the right, white aft (the tail cone; on
 //   Boeings the wingtips' trailing edges), whenever the aircraft is powered (always here). Each shines into its own
-//   sector as the rules have it: red and green from dead ahead to 110 degrees out to their side, white 70 degrees
+//   sector as the rules have it: red and green from dead ahead to 110 degrees out to their side (a few degrees across the nose, softly), white 70 degrees
 //   either side of dead astern; seen from steeply above or below all of them show
 // - Anti-collision beacons, red: on top of the fuselage over the wing and under its belly (on T-tailed turboprops,
 //   regional and business jets, light aircraft and helicopters on top of the fin), on from the first movement
@@ -128,7 +128,7 @@ function sunEl(lat, lon, ms) {
 
 const ease = (v, want, k) => { v += ((want ? 1 : 0) - v) * k; return v < 0.002 ? 0 : v > 0.998 ? 1 : v; };
 // a pulse at `o` seconds into every cycle of P (phase ph): rising over `rise`, held `hold`, fading with `fall`; a pulse
-// that began after the frame before (tp) and is over by now still shows (the frame would miss it). Returns its level;
+// that began after the frame before (tp) and is already fading still shows at its peak (the frame would miss it). Returns its level;
 // LAST.k the cycle it belongs to (for the beacons' alternation)
 const LAST = { k: 0 };
 function pulse(t, tp, P, ph, o, rise, hold, fall) {
@@ -136,7 +136,7 @@ function pulse(t, tp, P, ph, o, rise, hold, fall) {
   LAST.k = k;
   let v = age < rise ? age / rise : age < rise + hold ? 1 : Math.exp(-(age - rise - hold) / fall);
   if (v < 0.03) v = 0;
-  if (v < 0.6 && e > tp) v = 0.85;
+  if (age > rise + hold && v < 0.6 && e > tp) v = 0.85;
   return v;
 }
 
@@ -153,7 +153,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
   function levels(p, t, dt, nowMs) {
     const L = p.lt || (p.lt = { run: null, nav: 1, bcn: 0, strb: 0, land: 0, taxi: 0, logo: 0, sun: 90, sunAt: -1e9, P: 0, ph: 0 });
     if (!L.P) { const h = parseInt(p.hex, 16) || 0; L.P = 1.1 + ((h % 97) / 97) * 0.15; L.ph = ((h % 1013) / 1013) * L.P; L.sunAt = -1e9 - (h % 60000); }
-    const b = p.base, sp = p.spec, air = !!b?.air && p.pose.h > 0.5, gs = b?.gs || 0, moving = air || gs > 0.5 || (p.vh || 0) > 0.7;
+    const b = p.base, sp = p.spec, air = !!b?.air && p.pose.h > 0.5, gs = b?.gs || 0, moving = air || gs > 0.5;
     // (the engines running: from the first movement until three minutes standing on the ground; one first seen
     // standing is taken as parked, its engines off)
     if (moving) L.run = t;
@@ -176,7 +176,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
   // one light into the buffer: a point of the model (its metres) turned with the aircraft (R: the frame's turn), its
   // aim turned the same way
   let n = 0, cur = null;
-  const T = { ux: 0, uy: 1, cp: 1, spn: 0, cr: 1, sr: 0, s: 1, lift: 0, i0: 0, inst: null };
+  const T = { ux: 0, uy: 1, cp: 1, spn: 0, cr: 1, sr: 0, s: 1, lift: 0, i0: 0, inst: null, pk: 1 };
   function put(x, y, z, ax, ay, az, col, int, kind, cosH, size, px, glow) {
     if (int < 0.01) return;
     if ((n + 1) * NF > data.length) { const b = new Float32Array(data.length * 2); b.set(data); data = b; }
@@ -189,9 +189,9 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     data[o + 9] = col[0]; data[o + 10] = col[1]; data[o + 11] = col[2]; data[o + 12] = int;
     y1 = T.cr * ay - T.sr * az; z1 = T.sr * ay + T.cr * az; x2 = T.cp * ax - T.spn * z1; z2 = T.spn * ax + T.cp * z1;
     data[o + 13] = T.ux * x2 - T.uy * y1; data[o + 14] = T.uy * x2 + T.ux * y1; data[o + 15] = z2;
-    data[o + 16] = kind; data[o + 17] = cosH; data[o + 18] = size * T.s; data[o + 19] = px; data[o + 20] = glow;
+    data[o + 16] = kind; data[o + 17] = cosH; data[o + 18] = size * T.s; data[o + 19] = px * T.pk; data[o + 20] = glow;
   }
-  const C55 = Math.cos(55 * R), S55 = Math.sin(55 * R), COS55 = Math.cos(55 * R), COS70 = Math.cos(70 * R), DOWN = Math.sin(3 * R), DC = Math.cos(3 * R);
+  const C55 = Math.cos(50 * R), S55 = Math.sin(50 * R), COS55 = Math.cos(62 * R), COS70 = Math.cos(70 * R), DOWN = Math.sin(3 * R), DC = Math.cos(3 * R);
 
   // the frame: every drawn aircraft's lights (d.ii its instance in `inst`, see aircraft.mjs), then one draw
   // ctx: { drawn, inst, view (V: t, m, g, O), sep, z, origin, cssW, cssH }
@@ -201,7 +201,8 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     let t = nowMs / 1000;
     if (TEST && window.__lightsT != null) t = window.__lightsT;
     if (TEST && window.__airLightsOff) { tPrev = t; return; }
-    const dt = tPrev < 0 ? 0 : clamp(t - tPrev, 0, 0.5), tp = tPrev < 0 ? t : tPrev;
+    // (after a pause, or the clock set anew, no pulse is taken as missed)
+    const dt = tPrev < 0 ? 0 : clamp(t - tPrev, 0, 0.5), tp = tPrev < 0 || t - tPrev > 0.5 || t < tPrev ? t : tPrev;
     tPrev = t; lastMs = nowMs;
     const { drawn, inst, view, sep, z } = ctx, steady = calm.matches;
     n = 0;
@@ -220,9 +221,11 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       // brightness: by night full, by day the strobes still bright, the rest subtle
       const kNav = al * (0.4 + 0.6 * night), kB = al * (0.7 + 0.3 * night), kS = al * (0.9 + 0.1 * night), kL = al * (0.45 + 0.75 * night);
       const glow = 2.4 + 2.6 * night;
+      // (the least size on screen: the map stays light at night, a light must still read as one)
+      T.pk = 1.35 + 0.35 * night;
       // the flashes
       let st = 0, bt = 0, bb = 0;
-      if (steady) { st = 0.45; bt = bb = 0.6; }
+      if (steady) { st = L.strb > 0 ? 0.45 : 0; bt = bb = L.bcn > 0 ? 0.6 : 0; }
       else {
         if (L.strb > 0) {
           st = pulse(t, tp, L.P, L.ph, 0, 0.001, 0.045, 0.035);
@@ -250,8 +253,8 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       // the beacons
       if (L.bcn > 0) {
         const bg = 2.8 + 2.8 * night;
-        if (bt > 0) put(a.top[0], 0, a.top[2], 0, 0, 1, BEACON, bt * L.bcn * kB * 1.2, sep ? OMNI : TOP, 0, 0.4, 1.8, bg);
-        if (bb > 0 && a.belly && !sep) put(a.bot[0], 0, a.bot[2], 0, 0, -1, BEACON, bb * L.bcn * kB * 1.2, BOTTOM, 0, 0.4, 1.8, bg);
+        if (bt > 0) put(a.top[0], 0, a.top[2], 0, 0, 1, BEACON, bt * L.bcn * kB * 1.5, sep ? OMNI : TOP, 0, 0.45, 2.1, bg);
+        if (bb > 0 && a.belly && !sep) put(a.bot[0], 0, a.bot[2], 0, 0, -1, BEACON, bb * L.bcn * kB * 1.5, BOTTOM, 0, 0.45, 2.1, bg);
       }
       // landing lights (both wing roots, or the nose), taxi and runway turn-off lights on the nose gear (gear down)
       if (L.land > 0) {
@@ -293,6 +296,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     gl.uniform2f(prog.u.u_px, 2 / (ctx.cssW || 1), 2 / (ctx.cssH || 1));
     const dirs = !gt && camera(V.m);
     gl.uniform1f(prog.u.u_dirs, dirs ? 1 : 0);
+    gl.uniform1f(prog.u.u_cap, ctx.z < 9 ? 7 : ctx.z < 13 ? 7 + (ctx.z - 9) * 4 : 70);
     if (dirs) gl.uniform3f(prog.u.u_cam, camV[0], camV[1], camV[2]);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
@@ -348,7 +352,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
 // one on the belly only from below and the side. Close up moved a little towards the camera, so the surface it sits
 // on does not cut it
 const VS = `#version 300 es
-uniform mat4 u_matrix; uniform float u_globe; uniform mat4 u_flat; uniform vec2 u_morg; uniform vec2 u_px; uniform vec3 u_cam; uniform float u_dirs;
+uniform mat4 u_matrix; uniform float u_globe; uniform mat4 u_flat; uniform vec2 u_morg; uniform vec2 u_px; uniform vec3 u_cam; uniform float u_dirs; uniform float u_cap;
 in vec2 a_c; in vec3 i_pos; in vec3 i_ll; in vec3 i_off; in vec4 i_col; in vec3 i_aim; in vec2 i_cone; in vec3 i_sz;
 out vec2 v_uv; out vec3 v_c; out float v_i; out float v_g; out float v_soft;
 ${PLACE_GLSL}
@@ -365,8 +369,8 @@ void main() {
       float f = smoothstep(i_cone.y - 0.12, i_cone.y + 0.04, c);
       I *= mix(f, 1.0, smoothstep(0.55, 0.92, abs(v.z)));
     } else if (kind > 1.5 && kind < 2.5) {
-      float f = pow(max(dot(v, i_aim), 0.0), 10.0);
-      I *= 0.3 + 1.1 * f; G *= 1.0 + 2.2 * f;
+      float f = pow(max(dot(v, i_aim), 0.0), 6.0);
+      I *= 0.3 + 1.5 * f; G *= 1.0 + 3.5 * f;
     } else if (kind > 2.5 && kind < 3.5) I *= smoothstep(-0.35, 0.05, v.z);
     else if (kind > 3.5 && kind < 4.5) I *= smoothstep(0.35, -0.05, v.z);
     L += v * i_sz.x * 2.0;
@@ -378,8 +382,8 @@ void main() {
   vec4 a = place(L + vec3(i_sz.x, 0.0, 0.0)), b = place(L + vec3(0.0, 0.0, i_sz.x));
   float pa = a.w > 0.0 ? length((a.xy / a.w - s) / u_px) : 0.0, pb = b.w > 0.0 ? length((b.xy / b.w - s) / u_px) : 0.0;
   float r = max(i_sz.y, max(pa, pb));
-  // (the glow at most 70 px round)
-  float q = min(r * G, 70.0);
+  // (the glow at most u_cap px round: far out a point with a small halo, not a blob over the model)
+  float q = min(r * G, max(u_cap, r * 1.6));
   v_uv = a_c * (q / r);
   v_g = q / r;
   gl_Position = vec4((s + a_c * q * u_px) * c.w, c.z, c.w);
@@ -397,8 +401,10 @@ void main() {
   float core = 1.0 - smoothstep(0.7, 1.15, d), hot = 1.0 - smoothstep(0.0, 0.6, d);
   float halo = (exp(-e * e * 4.0) - 0.018) * 0.75;
   float i = min(v_i, 1.6);
-  vec3 col = mix(v_c, vec3(1.0), hot * 0.55) * core * min(i, 1.0) + v_c * max(halo, 0.0) * i;
-  o = vec4(col, core * min(i, 1.0) * 0.92);
+  float hl = max(halo, 0.0) * min(i, 1.2);
+  vec3 col = mix(v_c, vec3(1.0), hot * 0.55) * core * min(i, 1.0) + v_c * hl * (1.0 - core);
+  // (the halo tints what lies behind as well as adding to it: on the light map a glow, not nothing)
+  o = vec4(col, (core * min(i, 1.0) * 0.92 + hl * 0.45 * (1.0 - core)));
 }`;
 
 function program(gl, vs, fs) {
