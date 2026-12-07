@@ -578,7 +578,9 @@ In the browser:
   track on the navigation display; on a phone cropped round the captain's displays, which end above the buttons); or
   beside it. The map's own drag and zoom are off meanwhile; a drag looks round. A strip at the top (callsign in the airline's
   colour, phase, route with progress and times, height, speed, course), the views, the route switch and Aussteigen at
-  the bottom (Bogen, page "Flugzeuge"). Gone from the readings: out after 4 s with a note.
+  the bottom (Bogen, page "Flugzeuge"). Gone from the readings: out after 4 s with a note; not while readings drawn
+  behind are still to be played, and a landing whose readings stop on the runway is played on to a stop (see "Flying
+  along to the end of a landing").
 
 Measured (made-up world traffic, the relay on a clock of its own, `scripts/test_air_grid.mjs`, 10 minutes each, gap
 2 s): every view at most one request per 2 s (0.50 a second), never closer; nobody looking: none; adsb.fi refusing
@@ -834,6 +836,52 @@ such a re-take.
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
 recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).
+
+#### Flying along to the end of a landing (2026-12-07)
+
+Reported: flying along with BCS238P into Linz, the ride ended on the runway right after touchdown: the transponder
+went to standby (or the aircraft sank below the receivers), the relay carried the aircraft on for 25 s with its
+touchdown speed and height (low near an airport: `MISSING_LOW`), and the page dropped it 30 s after the last answer
+with it. Yet the aircraft is drawn about 20 s behind its readings on the approach, so readings were still to be played.
+Now, for the aircraft flown along with only:
+
+- Gone counts from the playback: while the drawn time has not reached its last real reading (`rideState().ahead`), or
+  it flies on down a runway's approach below 600 m without readings (predict's "app"), the page keeps it, drawn in
+  full, and the ride goes on. In the air elsewhere nothing changed (lost at altitude: out after fresh answers without it).
+- The relay's carried rows (`real` over 15 s) are no readings for it while it lands or is on the ground: their guess
+  flew it on at touchdown speed and held its speed on the runway.
+- Once the drawn time has reached the last reading, nothing newer for 12 s, and it is drawn on a runway's ground at
+  over 3 m/s, the landing is played on (`site/ground.mjs` coast): from where it is drawn and at its drawn speed along
+  the runway's centreline, braking at 1.5 to 2.1 m/s2 (by length) to 21 kt for a rapid exit or 15 kt, off at the first
+  exit it can make within that braking plus 0.4 m/s2 (12 kt through a sharp one), along it on the ways that turn least
+  (at a T towards the stands) until 90 m and half its length from every runway centreline, and to a stop at 0.6 m/s2.
+  The network draws it as any way with keys, at real time; reversers and spoilers as on a roll-out (now also while the
+  network has it on the runway, so they no longer stow at the hand-over), the engines' sound and the strip from the
+  drawn speed. Without the airport's network it brakes to a stop on the runway.
+- A real reading again ends it where the aircraft is drawn (the way beyond cut, a key at the drawn place and speed),
+  and is taken as any other from there.
+- Stopped: the arrival's sounds (engines down, the seat belt sign, the door ...), then "{cs} ist gelandet, der
+  Transponder ist jetzt aus. Mitfliegen beendet." in every language.
+- Every landing, three hand-over glitches of the network found on the way: (1) where it takes the roll-out over from
+  the runway logic with the aircraft drawn ahead of the first ground reading (the drawn touchdown earlier and faster
+  than the real one), its drawn time now starts where the readings put the aircraft at the drawn place (up to 6 s on);
+  (2) the key for the drawn place after the guess along the runway gave way lay 0.1 s after the drawn time and held
+  the aircraft still for three to five frames (at 45 m/s); it now lies at the drawn time; (3) turning off the runway
+  after a roll-out the corners' rounding came back at once, a step of up to half a metre; it is eased in over 40 m.
+  AUA33QJ at VIE 34 (60 fps): the roll-out dropped from 90 to 9 kt and back to 80 within two seconds at the hand-over,
+  now from 90 to about 50 within half a second.
+
+`scripts/test_air_coast.mjs REC.jsonl ICAO HEX CUT [RESUME] [--no-net] [--no-ride]` plays one aircraft of a recording
+as the one flown along with, its readings cut from CUT s on, the relay's carried rows as the relay sends them, at 60
+frames a second. VIE 34 (2026-12-06 recording), cut at the first ground reading of AUA33QJ: the readings in hand
+played to the end, the coast from 110 kt 17.7 s after the last reading, reversers stowed at 70 kt, off by B6 at 16 kt
+(11 kt in its bends), stopped 106 m from the centreline 58 s later. Cut 8 s before touchdown, after two ground
+readings, and RYR73TJ, QTR3M (B788): the same way (B5 or B6, 106 to 114 m from the centreline). Largest step change
+from one frame to the next during the coasts 0.04 m, heading at most 22 deg/s, speed change over a second at most
+3.6 m/s2. Without the network (`--no-net`): braked to a stop on the centreline. Readings back after 24 s: the coast
+gives way where it is drawn, without a step; what follows is the network's catch-up after a gap, the same as without
+this change (in that test it started afresh once, "anchor", slowing hard for a moment). `test_air_real.mjs`,
+`test_air_motion.mjs` and `test_air_ground.mjs`: unchanged.
 
 ### Cockpits in 3D (2026-12-06)
 

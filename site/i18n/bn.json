@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "বেআইনি হস্তক্ষেপ",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} সীমার বাইরে চলে গেছে। সঙ্গে ওড়া শেষ।",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} পার্কিং অবস্থানে আছে এবং ট্রান্সপন্ডার বন্ধ। সঙ্গে ওড়া শেষ।",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} অবতরণ করেছে এবং ট্রান্সপন্ডার এখন বন্ধ। সঙ্গে ওড়া শেষ।",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "স্বাভাবিক: গত কয়েক দিনে এই ফ্লাইটের মধ্যমা অবতরণ সময়, যেমনটা এই পরিষেবা নিজে দেখেছে (দুই সপ্তাহে অন্তত তিনবার, একই রুট)।",
   "Verfolger": "পেছন থেকে",
   "Seite": "পাশ থেকে",

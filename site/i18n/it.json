@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "interferenza illecita",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} è fuori portata. Il volo insieme è finito.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} è alla sua piazzola e il transponder è spento. Il volo insieme è terminato.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} è atterrato e il transponder ora è spento. Il volo insieme è terminato.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Abituale: l'orario mediano di atterraggio di questo volo negli ultimi giorni, come lo ha visto questo servizio (almeno tre volte in due settimane, stessa rotta).",
   "Verfolger": "Dietro",
   "Seite": "Lato",

@@ -555,6 +555,7 @@
   "widerrechtlicher Eingriff": "laiton puuttuminen",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} on kuuluvuuden ulkopuolella. Mukana lentäminen päättyi.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} on pysäköintipaikallaan ja transponderi on pois päältä. Mukana lentäminen päättyi.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} laskeutui ja transponderi on nyt pois päältä. Mukana lentäminen päättyi.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Tavallinen: tämän lennon laskeutumisajan mediaani viime päivinä, kuten tämä palvelu sen itse näki (vähintään kolme kertaa kahdessa viikossa, sama reitti).",
   "Verfolger": "Takaa",
   "Seite": "Sivulta",

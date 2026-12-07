@@ -4931,7 +4931,9 @@ addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(
    brings the view back. A strip at the top in the ride's style (callsign in the airline's colour, the route with its
    progress and times, height, speed and course), the views, the route on the map and Aussteigen at the bottom. The
    relay reads the aircraft's area first while one flies along (air.ride). Gone from the readings: it fades, and the
-   ride ends with a short note. The link (&flug=hex&mitfliegen) opens the same ride */
+   ride ends with a short note; landing, the readings still to come are played first (it is drawn behind them near the
+   ground), and a landing whose readings stopped on the runway rolls on, turns off and stops before the ride ends (see
+   flyStep). The link (&flug=hex&mitfliegen) opens the same ride */
 // (flying: declared at the top, see below)
 function startFly(hex, { info = null, view = "chase" } = {}) {
   const a = air?.get(hex);
@@ -5694,8 +5696,18 @@ function flyStep(ts) {
   air?.step?.(now);
   const P = air?.poseNow(f.hex, now), a = air?.get(f.hex);
   if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
-  // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
-  if (!P || !a || a.age > 45000) {
+  // (the landing played on after its readings stopped, the transponder switched to standby on the runway or the aircraft
+  // below the receivers' reach (site/aircraft.mjs rideCoast): come to its stop clear of the runway, the arrival's sounds
+  // as at a stand (engines down, the seat belt sign, the door), then out with a note)
+  const rs = P && a ? air?.rideState?.(f.hex) : null;
+  if (rs?.done) {
+    f.coastEnd ||= now;
+    if (now - f.coastEnd > 2000 && f.arr && !f.arr.started && flySound()) f.arr.start();
+    if (now - f.coastEnd > 4000 && !(f.arr?.busy() && now - f.coastEnd < 170000)) { stopFly(false, tr("{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.", { cs: f.label })); return; }
+  } else f.coastEnd = 0;
+  // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile). Not while the aircraft
+  // is drawn behind the readings and some are still to be played, nor while its landing is played on to its end
+  if (!P || !a || (a.age > 45000 && !(rs && (rs.ahead > 0 || rs.coast || rs.landing)))) {
     // (gone counts only from fresh answers: after the page stood still (a busy phone, a tab in the background) its
     // readings are old because none were asked for, not because the aircraft left; the relay always sends the aircraft
     // flown along with, so two answers without it are the sign)
