@@ -47,6 +47,8 @@ async function open(worker = "ok") {
   const page = await ctx.newPage(), seen = [], errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
   page.on("request", (r) => { if (r.url().includes("/api/geocode")) seen.push(r.url().startsWith(RELAY) ? "relay" : "worker"); });
+  const all = [];   // every /api/ question: where it went and which interface
+  page.on("request", (r) => { const m = r.url().match(/\/api\/([a-z0-9]+)/); if (m) all.push(`${r.url().startsWith(RELAY) ? "relay" : "worker"}:${m[1]}`); });
   const mode = { worker };
   await page.route(WORKER + "**", (route) => {
     const q = new URL(route.request().url()).searchParams.get("q") || "";
@@ -56,7 +58,7 @@ async function open(worker = "ok") {
   });
   await page.goto(`${base}/wien?test=1`, { waitUntil: "load" });
   await page.waitForFunction(() => document.documentElement.dataset.map === "ready", null, { timeout: 60000 });
-  return { page, ctx, seen, errors, mode };
+  return { page, ctx, seen, all, errors, mode };
 }
 // one address search by hand: a name no place on the map has, so the page asks /api/geocode, while typing (ac=1)
 // and again on Enter: two questions, whose order the checks read
@@ -114,6 +116,10 @@ try {
   const t0 = Date.now();
   r = await search(t, "Slow");
   check(r.by === "worker" && Date.now() - t0 < 9000, "relay slow: the Worker answers after about 4 s", `${JSON.stringify(r)} ${Date.now() - t0} ms`);
+  // (slow at the search is one service being slow, not the server: the other interfaces still go to the relay)
+  const from = t.all.length;
+  await t.page.evaluate(() => window.__apiFetch("/api/stoerungen").then((x) => x.status));
+  check(t.all.slice(from)[0] === "relay:stoerungen", "relay slow at the search: another interface still goes to the relay", JSON.stringify(t.all.slice(from)));
   await t.ctx.close();
   t = await open();
   await t.page.route(RELAY + "/api/geocode**", (route) => route.fulfill({ status: 502, body: "upstream timeout", headers: { "Access-Control-Allow-Origin": "*" } }));

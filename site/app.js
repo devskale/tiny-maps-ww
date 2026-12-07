@@ -202,7 +202,7 @@ const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` :
 
 /* ---------- where /api/ is asked (docs/api-relay.md): online first api.nenaj.at, my own server running the same
    worker.js (relay/api.mjs), so the Worker's daily limit is left to the pages; the Worker's own /api/ when api.nenaj.at
-   gives no answer within a few seconds (then for three minutes) or fails at one interface (then that one for three
+   cannot be reached (then for three minutes), or is slow or fails at one interface (then that one for three
    minutes); and api.nenaj.at again when the Worker answers with its limit. In the apps the page names its way there
    (data-api, through the app's /__up/) and the app's own /api/ is the fallback; on your own computer the program
    answers /api/ itself unless API= names a server. A declaration keeping its state on itself: safe at any moment of
@@ -221,7 +221,10 @@ async function apiFetch(path) {
       // does not know yet sends this one question to the Worker
       if (r.status < 500 && r.status !== 403 && r.status !== 404) return r;
       s.off[name] = now + 180000;
-    } catch { s.down = now + 180000; }
+    } catch (e) {
+      // (slow: one service behind this interface is, not the server; no connection at all: the server)
+      if (e?.name === "TimeoutError") s.off[name] = now + 180000; else s.down = now + 180000;
+    }
     return fetch(path);
   }
   const r = await fetch(path).catch(() => null);
@@ -232,6 +235,7 @@ async function apiFetch(path) {
   if (r) return r;
   throw new TypeError("no answer");
 }
+if (new URLSearchParams(location.search).has("test")) window.__apiFetch = apiFetch;
 
 /* ---------- the server's answers, remembered for a while: the same question asked again costs nothing ---------- */
 const apiMemo = new Map();

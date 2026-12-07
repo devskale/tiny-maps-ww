@@ -7,8 +7,8 @@
 // - caches.default: answers kept in memory for as long as their Cache-Control says (max-age), the least recently used
 //   going first beyond API_CACHE_MB; with API_CACHE_DIR the long-lived ones (an hour and more: routes, searches,
 //   addresses) also on disk, so a restart does not ask the services again. Off by default.
-// - The request worker.js sees: as from the map itself on this computer (maps.localhost, or world.localhost for a tab
-//   still open on world.nenaj.at, whose answers worker.js scopes to the world), with a pseudonym of the visitor's
+// - The request worker.js sees: as from the map itself on this computer (maps.localhost; the world's pages ask with
+//   scope=world, so one address is one answer whichever page asks, as Cloudflare's cache needs), with a pseudonym of the visitor's
 //   address in CF-Connecting-IP for its per-address limits (a keyed hash, the key only in memory and new every day:
 //   no address is kept anywhere here), and the country in request.cf from CF-IPCountry.
 // - Only our own pages: an Origin of maps.nenaj.at, world.nenaj.at or the apps (API_ORIGINS), else 403 before any
@@ -53,6 +53,7 @@ export const SERVICES = {
   "gbfs.nextbike.net": { gap: 0, conc: 3, wait: 8000 },
   "data.wien.gv.at": { gap: 0, conc: 2, wait: 8000 },
 };
+const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "fahrzeug", "live", "live2"]);
 const DEFAULT_ORIGINS = "https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net";
 
 // a URL in a log line: host and path only, never the query (search text, coordinates)
@@ -237,6 +238,16 @@ export function createApiRelay(opts = {}) {
   const trustProxy = opts.trustProxy ?? env("API_TRUST_PROXY") === "1";
   const perSec = opts.perSec ?? num("API_PER_SEC", 10), perMin = opts.perMin ?? num("API_PER_MIN", 300);
   const log = opts.log ?? ((...a) => console.error("api relay:", ...a.map(scrub)));
+  // worker.js says "upstream failed <its cache key> <why>" for every failed answer of a service (cachedJson): here as
+  // one line a minute per interface, without the key's stop numbers and without any URL
+  const said = new Map(), consoleLog = console.log.bind(console);
+  if (opts.quietWorker !== false) console.log = (...a) => {
+    if (a[0] !== "upstream failed") return consoleLog(...a.map(scrub));
+    const k = String(a[1] || "").split("/")[0].replace(/[^a-z0-9]/gi, "").slice(0, 20), now = Date.now();
+    if (said.get(k) > now - 60000) return;
+    said.set(k, now);
+    log(`a service failed for ${k}: ${String(a[2] || "").replace(/https?:\/\/\S*/g, "").slice(0, 60)}`);
+  };
   const cache = opts.cache ?? memoryCache({ maxBytes: num("API_CACHE_MB", 128) * 1048576, dir: env("API_CACHE_DIR"), diskBytes: num("API_DISK_MB", 256) * 1048576 });
   const override = Object.fromEntries(env("API_UPSTREAM_OVERRIDE").split(",").filter((x) => x.includes("=")).map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)]));
   const upstream = opts.fetch ?? upstreamFetch({ override, log });
@@ -314,13 +325,14 @@ export function createApiRelay(opts = {}) {
       stats.refused.rate++;
       return new Response(JSON.stringify({ error: "busy" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "10", "Cache-Control": "no-store", ...CORS, "X-Api": "relay" } });
     }
-    // worker.js's request: from the map on this computer (its own checks pass), world.nenaj.at's tabs as the world
-    const sub = origin === "https://world.nenaj.at" ? "world" : "maps";
-    const inner = new Request(`https://${sub}.localhost${url.pathname}${url.search}`, { method: req.method, headers: { "CF-Connecting-IP": ip } });
+    // worker.js's request: from the map on this computer (its own checks pass). Never world.localhost, although
+    // worker.js scopes world.nenaj.at's requests to the world by their host: the same address must give the same answer
+    // for every page (Cloudflare's cache keeps one); the pages that ask api.nenaj.at say scope=world themselves
+    const inner = new Request(`https://maps.localhost${url.pathname}${url.search}`, { method: req.method, headers: { "CF-Connecting-IP": ip } });
     const cc = (req.headers.get("CF-IPCountry") || "").toUpperCase();
     Object.defineProperty(inner, "cf", { value: /^[A-Z0-9]{2}$/.test(cc) ? { country: cc } : {} });
-    const name = url.pathname.slice(5) || "-";
-    stats.byPath[name] = (stats.byPath[name] || 0) + 1;
+    const name = url.pathname.slice(5);
+    if (INTERFACES.has(name)) stats.byPath[name] = (stats.byPath[name] || 0) + 1;
     let res;
     try { res = await worker.fetch(inner, ENV, ctx); } catch (e) {
       stats.errors++;

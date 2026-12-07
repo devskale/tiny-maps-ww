@@ -77,6 +77,7 @@ const fake = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, async
     maneuvers: [{ type: 1, begin_shape_index: 0, street_names: ["Graben"] }, { type: 4, begin_shape_index: 2 }] }] } });
   if (host === "valhalla1.openstreetmap.de" && path === "/trace_attributes") return json({ edges: [{ length: 0.5, speed_limit: 50 }, { length: 0.3, speed_limit: 30 }] });
   if (host === "www.wienerlinien.at" && path === "/ogd_realtime/monitor") {
+    if (q.getAll("stopId").includes("9999")) return json({ error: "down" }, 503);   // (a failing service, for the log)
     await sleep(300);   // (slow enough for two questions at the same moment to meet)
     const now = Date.now();
     return json({ data: { monitors: (q.has("diva") ? [q.get("diva")] : q.getAll("stopId")).map((id) => ({ locationStop: { properties: { attributes: { rbl: Number(id) } } },
@@ -167,10 +168,14 @@ try {
 
   // world.nenaj.at's tabs search the world (no Austria box), maps.nenaj.at without scope=world only Austria
   const pa = asked.length;
-  await (await ask("/api/geocode?q=Times%20Square&lang=en", { origin: "https://world.nenaj.at" })).body?.cancel();
-  await (await ask("/api/geocode?q=Graben%20Wien&lang=en")).body?.cancel();
+  await (await ask("/api/geocode?q=Times%20Square&lang=en&scope=world", { origin: "https://world.nenaj.at" })).body?.cancel();
+  await (await ask("/api/geocode?q=Graben%20Wien&lang=en", { origin: "https://world.nenaj.at" })).body?.cancel();
   const [w, m] = asked.slice(pa).filter((a) => a.host === "photon.komoot.io");
-  check(w && !w.query.includes("bbox") && m && m.query.includes("bbox"), "world.nenaj.at asks the world, maps.nenaj.at Austria");
+  check(w && !w.query.includes("bbox") && m && m.query.includes("bbox"), "scope=world asks the world, without it Austria, whichever page asks (one answer per address)");
+  // a service failing: one line, without the stop numbers
+  for (let k = 0; k < 3; k++) { const x = await ask("/api/live2?rbl=9999", { ip: `192.0.2.${50 + k}` }); await x.body?.cancel(); check(k > 0 || x.status === 502, "a failing service: 502"); }
+  await sleep(200);
+  check(/a service failed for live3: status 503/.test(logs) && (logs.match(/a service failed for live3/g) || []).length === 1 && !/9999/.test(logs), "a failing service: one line in the log, without the stops");
 
   // Nominatim: one request a second for everyone together (three searches at once, from three addresses)
   const pn = asked.length;
@@ -191,11 +196,12 @@ try {
   check(busy >= 4, "15 requests in a second from one address: the rest 429 busy", `(${busy} refused)`);
 
   // logs: no search text, no coordinates, no address
-  check(!/Stephansplatz|nomi|Times|16\.37|198\.51|203\.0|192\.0/.test(logs), "nothing of the visitors in the log", JSON.stringify(logs.trim().split("\n").slice(-3)));
+  check(!/Stephansplatz|nomi|Times|Graben|16\.37|198\.51|203\.0|192\.0|9999/.test(logs), "nothing of the visitors in the log", JSON.stringify(logs.trim().split("\n").slice(-3)));
 
   // health
+  const nothing = await ask("/api/doesnotexist"); await nothing.body?.cancel();
   const h = await (await fetch(RELAY + "/health")).json();
-  check(h.ok && h.cache.entries > 5 && h.upstream["nominatim.openstreetmap.org"]?.asked === 4, "health: counts", JSON.stringify({ requests: h.requests, cache: h.cache.entries, hits: h.cache.hits, memory: h.memory }));
+  check(h.ok && h.cache.entries > 5 && h.upstream["nominatim.openstreetmap.org"]?.asked === 4 && h.paths.geocode > 0 && !("doesnotexist" in h.paths), "health: counts (known interfaces only)", JSON.stringify({ requests: h.requests, cache: h.cache.entries, hits: h.cache.hits, memory: h.memory }));
 
   /* ---------- load: cached answers only ---------- */
   const secs = Number(args[0]) || 10, conc = 64;
