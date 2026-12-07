@@ -45,6 +45,7 @@ v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
 - Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
   all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
   live one to follow it; the card's "flown today" rows open it too
@@ -53,6 +54,8 @@ v1.0.46 on.
 - A return flight gets a guessed destination: the airport its aircraft came from on its last flight today
 - Flying along no longer ends with "out of range" after the page stood still for a moment
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
+- Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped
+  after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go
 - The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
