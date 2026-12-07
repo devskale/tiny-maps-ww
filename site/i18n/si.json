@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "සියල්ල නැවත පෙන්වන්න",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "දර්ශනය පමණයි. සියල්ල නැවත පෙන්වීමට දර්ශනය මත තට්ටු කරන්න.",
   "Hitzeschutz": "උණුසුමෙන් ආරක්ෂාව",
-  "Automatisch": "ස්වයංක්‍රීය",
   "Nach 30 Min.": "මිනිත්තු 30කට පසු",
   "Aus": "අක්‍රිය",
   "In der Nähe": "ළඟපාත",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: ළඟම {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "පෙළ ලෙස: „ළඟපාත“ ලැයිස්තුව, යතුර {key}.",
   "Zur Liste „In der Nähe“": "„ළඟපාත“ ලැයිස්තුවට",
-  "Die Liste kennt bisher nur Orte in Österreich.": "දැනට ලැයිස්තුව දන්නේ ඔස්ට්‍රියාවේ ස්ථාන පමණි."
+  "Die Liste kennt bisher nur Orte in Österreich.": "දැනට ලැයිස්තුව දන්නේ ඔස්ට්‍රියාවේ ස්ථාන පමණි.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "වීඩියෝ ක්‍රීඩාවක මෙන් පැහැදිලි හැඩ. දත්ත ස්වල්පයක් පමණි."
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

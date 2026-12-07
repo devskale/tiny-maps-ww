@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Vis alt igjen",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Bare utsikten. Trykk på bildet for å vise alt igjen.",
   "Hitzeschutz": "Varmebeskyttelse",
-  "Automatisch": "Automatisk",
   "Nach 30 Min.": "Etter 30 min",
   "Aus": "Av",
   "In der Nähe": "I nærheten",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: nærmest er {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Som tekst: listen «I nærheten», tast {key}.",
   "Zur Liste „In der Nähe“": "Til listen «I nærheten»",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Foreløpig kjenner listen bare steder i Østerrike."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Foreløpig kjenner listen bare steder i Østerrike.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Rene former som i et dataspill. Laster lite data."
  },
  "cats": {
   "sehenswert": "Severdigheter",

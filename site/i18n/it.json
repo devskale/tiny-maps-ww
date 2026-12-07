@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Mostra di nuovo tutto",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Solo la vista. Tocca la vista per mostrare di nuovo tutto.",
   "Hitzeschutz": "Protezione dal calore",
-  "Automatisch": "Automatica",
   "Nach 30 Min.": "Dopo 30 min",
   "Aus": "Disattivata",
   "In der Nähe": "Nei dintorni",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: il più vicino è {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Come testo: l'elenco «Nei dintorni», tasto {key}.",
   "Zur Liste „In der Nähe“": "All'elenco «Nei dintorni»",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Per ora l'elenco conosce solo luoghi in Austria."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Per ora l'elenco conosce solo luoghi in Austria.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme nitide come in un videogioco. Carica pochi dati."
  },
  "cats": {
   "sehenswert": "Da vedere",

@@ -640,9 +640,13 @@ export function createOgRelay(opts = {}) {
     let e = perIp.get(k);
     if (!e || e.m !== m) e = { m, n: 0 };
     e.n++; perIp.set(k, e);
-    if (perIp.size > 20000) for (const [kk, vv] of perIp) if (vv.m !== m) perIp.delete(kk);
+    if (perIp.size > 20000) prune();
     return e.n > perMin;
   }
+  // (a minute's count dropped once its minute is over, checked every ten seconds)
+  function prune() { const m = Math.floor(Date.now() / 60000); for (const [k, e] of perIp) if (e.m !== m) perIp.delete(k); }
+  const pruneLoop = setInterval(prune, 10000);
+  Deno.unrefTimer?.(pruneLoop);
   const fileOf = async (key) => {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)));
     return `${dir}/img/${[...h].map((b) => b.toString(16).padStart(2, "0")).join("")}.png`;
@@ -704,7 +708,7 @@ export function createOgRelay(opts = {}) {
       return plain(500, "error");
     } finally { waiting--; }
   }
-  return { handle, stats, close: () => clearInterval(timer), sweep };
+  return { handle, stats, close: () => { clearInterval(timer); clearInterval(pruneLoop); }, sweep, _perIp: perIp, _prune: prune };
 }
 
 if (import.meta.main) {

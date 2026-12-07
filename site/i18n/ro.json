@@ -5,7 +5,7 @@
   "An": "Sosire",
   "Mehr": "Mai mult",
   "Ansicht": "Vedere",
-  "Automatisch": "Automată",
+  "Automatisch": "Automat",
   "3D folgen": "Urmărire 3D",
   "Nah": "De aproape",
   "2D in Fahrtrichtung": "2D în sensul de mers",
@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Arată totul din nou",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Doar priveliștea. Atinge imaginea ca să apară totul din nou.",
   "Hitzeschutz": "Protecție la supraîncălzire",
-  "Automatisch": "Automat",
   "Nach 30 Min.": "După 30 min",
   "Aus": "Oprit",
   "In der Nähe": "În apropiere",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: cel mai aproape e {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ca text: lista „În apropiere”, tasta {key}.",
   "Zur Liste „In der Nähe“": "La lista „În apropiere”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Deocamdată lista cunoaște doar locuri din Austria."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Deocamdată lista cunoaște doar locuri din Austria.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme clare ca într-un joc video. Încarcă puține date."
  },
  "cats": {
   "sehenswert": "Obiective turistice",

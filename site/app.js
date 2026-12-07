@@ -2188,6 +2188,18 @@ function shareKind() {
   if (waypoint) return "route";
   return "view";
 }
+// your own position never goes into a link. A view that tells it: its middle within a kilometre of where you are (the
+// map following you, or just brought there by the location button), or framed on a route from your own position
+// with you in it (its edges and the goal would give the start away). Such a view goes in rounded to two decimals
+// (about a kilometre) and from no closer than zoom 14 (viewAwayFromMe: null for any other view); a place or a route
+// shared from it looks at the place or the goal instead
+function nearMe(lon, lat) { return !!player.pos && Number.isFinite(lon) && Number.isFinite(lat) && dist(lon, lat, player.pos[0], player.pos[1]) < 1000; }
+function viewAwayFromMe() {
+  const c = map.getCenter();
+  const routeFromMe = !!(waypoint && !startPick && player.pos && map.getBounds().contains(player.pos));
+  if (!nearMe(c.lng, c.lat) && !routeFromMe) return null;
+  return `${Math.min(14, map.getZoom()).toFixed(1)}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`;
+}
 function shareLink(kind) {
   // (inside the apps the page's own address means nothing to anyone else: the link names the same view on the website)
   const own = location.pathname.replace(/\/index\.html$/, "/");
@@ -2197,15 +2209,17 @@ function shareLink(kind) {
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
   const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
-  if (now.get("map")) p.set("map", now.get("map"));
+  const mine = viewAwayFromMe();
+  if (now.get("map")) p.set("map", mine || now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
   if (kind === "place") {
     const name = cardPlace.real || cardPlace.name || "", [x, y] = cardPlace.pos;
     p.set("ort", `${r5(x)},${r5(y)}`);
     if (name) p.set("name", name);
-    // (a card can stay open while the map moves on: the link then looks at the place)
-    if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
+    // (a card can stay open while the map moves on: the link then looks at the place; so it does when the view is
+    // around you, see viewAwayFromMe: the place is what is shared, not where you stand)
+    if (mine || !map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
     pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
     if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
@@ -2216,6 +2230,8 @@ function shareLink(kind) {
     if (tripMode !== "auto") p.set("mit", tripMode);
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
+    // (a view around you or framed on the route from you: the link looks at the goal, as a navigation's does)
+    if (mine) p.set("map", `15/${r5(waypoint.pos[1])}/${r5(waypoint.pos[0])}/0/0`);
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
     pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
     // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
@@ -2277,7 +2293,10 @@ function shareLink(kind) {
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
     const c = map.getCenter();
-    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
+    // (a view that tells where you are: its middle rounded, as in the address above)
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60));
+    pv.set("p", mine ? `${c.lng.toFixed(2)},${c.lat.toFixed(2)}` : `${r5(c.lng)},${r5(c.lat)}`);
+    pv.set("z", (mine ? Math.min(14, map.getZoom()) : map.getZoom()).toFixed(1));
   }
   // (empty values out; the language the link was shared in, for the preview's words)
   for (const [k, v] of [...pv]) if (!v) pv.delete(k);
@@ -8941,9 +8960,17 @@ function recentAdd(it) {
   if (it.cat?.key) x.k = it.cat.key;
   try { localStorage.setItem("tv-recent", JSON.stringify([x, ...recentList().filter((q) => !(q.name === x.name && samePlace(q.pos, x.pos)))].slice(0, 5))); } catch {}
 }
+// (offered for a day; after that, or when it cannot be read, it is deleted, not only left unused, also as the map opens)
 function parkedSpot() {
-  try { const p = JSON.parse(localStorage.getItem("tv-parked") || "null"); return p && Array.isArray(p.pos) && p.pos.every(Number.isFinite) && Date.now() - p.at < 24 * 3600000 ? p : null; } catch { return null; }
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem("tv-parked") || "null"); } catch {}
+  if (p && Array.isArray(p.pos) && p.pos.length === 2 && p.pos.every(Number.isFinite) && Number.isFinite(p.at) && Date.now() - p.at < 24 * 3600000) return p;
+  try { localStorage.removeItem("tv-parked"); } catch {}
+  return null;
 }
+// (and in a tab left open, at the end of its day)
+function parkedExpire() { const p = parkedSpot(); if (p) { clearTimeout(parkedExpire.t); parkedExpire.t = setTimeout(parkedExpire, Math.max(1000, p.at + 24 * 3600000 - Date.now() + 1000)); } }
+parkedExpire();
 function findEmpty() {
   const ref = searchRef(), last = recentList().map((x) => {
     const cat = CATS.find((c) => c.key === x.k), f = cat ? FEATS.find((q) => q.properties.name === x.name && samePlace(q.geometry.coordinates, x.pos)) : null;
@@ -9541,7 +9568,7 @@ function navUpdate() {
       if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true);
       // (by car: where it stands is kept on this device for a day, the search offers it as "Parkplatz von ...")
       const car = nav.profile === "car";
-      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); } catch {}
+      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); parkedExpire(); } catch {}
       flash(tr(car ? "Ziel erreicht. Parkplatz gemerkt, du findest ihn in der Suche." : "Ziel erreicht."));
     }
     stopNav(true);
@@ -9836,15 +9863,16 @@ function onFix(pos) {
 }
 // the route from the first position there is (the phone's last known one is good enough to start): the precise
 // fixes follow
-// the town of a far destination when it is not the town you start in, or null (two cached address lookups)
+// the town of a far destination when it is not the town you start in, or null (two cached address lookups). The start
+// is your own position: it is asked only rounded to two decimals (about a kilometre), which names the town as well
 async function destTown(from, to) {
   if (!from || !to || dist(from[0], from[1], to[0], to[1]) < 8000) return null;
-  const town = async (at) => {
-    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
+  const town = async (at, d) => {
+    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(d)}&lat=${at[1].toFixed(d)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
     const a = r?.ok ? await r.json().catch(() => ({})) : {};
     return (a.place || "").trim() || null;
   };
-  const [here, there] = await Promise.all([town(from), town(to)]);
+  const [here, there] = await Promise.all([town(from, 2), town(to, 5)]);
   return there && there !== here ? there : null;
 }
 async function navOrigin(p, acc) {
@@ -11286,15 +11314,20 @@ $("photoBtn")?.addEventListener("click", async () => {
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
+// (under the two pictures only the chosen style's words: the other's would describe what is not on screen)
+function lookNotes() {
+  const m = lookMini();
+  $("noteLookSpiel").hidden = m; $("noteLook").hidden = !m; $("noteLookWorld").hidden = !(m && WORLD);
+}
 for (const r of document.querySelectorAll('input[name="look"]')) {
   r.checked = r.value === (lookMini() ? "mini" : "spiel");
-  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); });
+  r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); lookNotes(); });
 }
 applyLook();
+lookNotes();
 // the world map: Miniatur comes and goes as the view nears the ground outside the countries with aerial photos (and
 // the settings say where it works)
 if (WORLD) {
-  $("noteLookWorld").hidden = false;
   map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
 }
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are

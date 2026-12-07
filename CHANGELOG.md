@@ -218,6 +218,15 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the
+  others they count requests under a pseudonym with a key that changes every day, and every server drops a minute's
+  counts within seconds of the minute's end (the aircraft search's hourly share after its hour)
+- Navigating to a far destination, the map asks for your start's town only with your position rounded to about a
+  kilometre
+- The parking spot kept after a drive by car is deleted from the browser once it is a day old
+- A shared link never carries your own position: a view around you, or framed on a route from where you are, goes in
+  rounded to about a kilometre, and a place or route shared from it looks at the place or the goal instead (a parking
+  spot you share yourself still names where you parked)
 - "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
   the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
   rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
@@ -242,6 +251,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - "Stimmt etwas nicht?" stands on the keyboard and keeps the text field and the send button in view
 - On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
+- Settings: under the map styles only the chosen style is described, the game look now with its own words.
 - A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
 - On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
 - A tram in the colours of one of my projects no longer adds a line about it to its card.

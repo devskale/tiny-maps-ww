@@ -699,7 +699,6 @@
   "Alles wieder zeigen": "Show everything again",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Just the view. Tap the view to show everything again.",
   "Hitzeschutz": "Heat protection",
-  "Automatisch": "Automatic",
   "Nach 30 Min.": "After 30 min",
   "Aus": "Off",
   "In der Nähe": "Nearby",
@@ -723,7 +722,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: nearest is {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "As text: the “Nearby” list, key {key}.",
   "Zur Liste „In der Nähe“": "Go to the “Nearby” list",
-  "Die Liste kennt bisher nur Orte in Österreich.": "So far the list only knows places in Austria."
+  "Die Liste kennt bisher nur Orte in Österreich.": "So far the list only knows places in Austria.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Clean shapes like in a video game. Light on data."
  },
  "cats": {
   "sehenswert": "Sights",

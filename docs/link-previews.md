@@ -52,8 +52,13 @@ What this changes for privacy: before, everything after `#` stayed in the browse
 route its line also reach the server when the link is opened, as they reach every messenger the link is pasted into.
 They are not logged (the Worker keeps nothing, the relay logs only failures, without addresses or contents), and a
 route's line, length and time go into a link only when its start was chosen on the map, never from the sender's own
-position. (A view or a place shared while the map follows you still names where the map looks, as the hash always
-did.) The privacy pages (not in this repository) should say that shared links carry their place in the address.
+position. Nor does a view that tells where you are: when the middle of the map is within a kilometre of your own
+position (the map following you, or brought there by the location button), or the view is framed on a route from your
+own position with you in it, the link's view (`#map=` and `p`, `z`) goes in rounded to two decimals, about a
+kilometre, and from no closer than zoom 14; a place or a route shared from such a view looks at the place or the goal
+instead (site/app.js `viewAwayFromMe`). The one exception is a place you share yourself: "Mein Parkplatz" from the
+empty search is shared, like any place, to the metre. The privacy pages (not in this repository) should say that
+shared links carry their place in the address.
 
 ## The Worker (worker.js)
 

@@ -283,7 +283,8 @@ microphone is open only while a navigation runs, a small model in the browser wa
 recorded, stored or sent. The places you chose last in the search and where you parked are kept only in the browser.
 A shared link carries the shared place (its name and point,
 for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
-carries your own position ([docs/link-previews.md](docs/link-previews.md)).
+carries your own position: a view around you goes in rounded to about a kilometre (only a parking spot you share
+yourself names where you parked) ([docs/link-previews.md](docs/link-previews.md)).
 
 ## Not affiliated
 

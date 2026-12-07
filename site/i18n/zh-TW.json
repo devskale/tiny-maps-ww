@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "重新顯示全部",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "只看風景。輕點畫面即可重新顯示全部。",
   "Hitzeschutz": "過熱保護",
-  "Automatisch": "自動",
   "Nach 30 Min.": "30 分鐘後",
   "Aus": "關閉",
   "In der Nähe": "附近",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}：最近的是 {name}，{dir}。",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "文字版：「附近」清單，按鍵 {key}。",
   "Zur Liste „In der Nähe“": "前往「附近」清單",
-  "Die Liste kennt bisher nur Orte in Österreich.": "目前清單只收錄奧地利的地點。"
+  "Die Liste kennt bisher nur Orte in Österreich.": "目前清單只收錄奧地利的地點。",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "像電玩一樣簡潔的造型。載入的資料很少。"
  },
  "cats": {
   "sehenswert": "景點",

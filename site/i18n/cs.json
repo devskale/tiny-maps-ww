@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Znovu zobrazit vše",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Jen výhled. Klepnutím na výhled se vše znovu zobrazí.",
   "Hitzeschutz": "Ochrana před přehřátím",
-  "Automatisch": "Automaticky",
   "Nach 30 Min.": "Po 30 min",
   "Aus": "Vypnuto",
   "In der Nähe": "V okolí",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: nejblíž je {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Jako text: seznam „V okolí“, klávesa {key}.",
   "Zur Liste „In der Nähe“": "Na seznam „V okolí“",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Seznam zatím zná jen místa v Rakousku."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Seznam zatím zná jen místa v Rakousku.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čisté tvary jako ve videohře. Načítá málo dat."
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

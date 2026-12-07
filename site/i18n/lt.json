@@ -5,7 +5,7 @@
   "An": "Atvykimas",
   "Mehr": "Daugiau",
   "Ansicht": "Vaizdas",
-  "Automatisch": "Automatinis",
+  "Automatisch": "Automatiškai",
   "3D folgen": "3D sekimas",
   "Nah": "Iš arti",
   "2D in Fahrtrichtung": "2D važiavimo kryptimi",
@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Vėl rodyti viską",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tik vaizdas. Bakstelėkite vaizdą, kad vėl būtų rodoma viskas.",
   "Hitzeschutz": "Apsauga nuo perkaitimo",
-  "Automatisch": "Automatiškai",
   "Nach 30 Min.": "Po 30 min.",
   "Aus": "Išjungta",
   "In der Nähe": "Netoliese",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: arčiausiai {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Tekstu: sąrašas „Netoliese“, klavišas {key}.",
   "Zur Liste „In der Nähe“": "Į sąrašą „Netoliese“",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Kol kas sąrašas žino tik vietas Austrijoje."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Kol kas sąrašas žino tik vietas Austrijoje.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Aiškios formos kaip vaizdo žaidime. Įkelia mažai duomenų."
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

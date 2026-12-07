@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Taispeáin gach rud arís",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "An radharc amháin. Tapáil an radharc chun gach rud a thaispeáint arís.",
   "Hitzeschutz": "Cosaint ar theas",
-  "Automatisch": "Uathoibríoch",
   "Nach 30 Min.": "Tar éis 30 nóim.",
   "Aus": "As",
   "In der Nähe": "In aice láimhe",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: is gaire é {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Mar théacs: an liosta “In aice láimhe”, eochair {key}.",
   "Zur Liste „In der Nähe“": "Go dtí an liosta “In aice láimhe”",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Go dtí seo níl ar eolas ag an liosta ach áiteanna san Ostair."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Go dtí seo níl ar eolas ag an liosta ach áiteanna san Ostair.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Cruthanna glana mar a bheadh i bhfíschluiche. Is beag sonraí a lódálann sé."
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

@@ -664,7 +664,6 @@
   "Alles wieder zeigen": "Hammasini qayta koʻrsatish",
   "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Faqat manzara. Hammasini qayta koʻrsatish uchun manzaraga bosing.",
   "Hitzeschutz": "Qizib ketishdan himoya",
-  "Automatisch": "Avtomatik",
   "Nach 30 Min.": "30 daqiqadan keyin",
   "Aus": "O‘chiq",
   "In der Nähe": "Yaqinda",
@@ -688,7 +687,8 @@
   "{where}: am nächsten {name}, {dir}.": "{where}: eng yaqini {name}, {dir}.",
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Matn sifatida: “Yaqinda” roʻyxati, {key} tugmasi.",
   "Zur Liste „In der Nähe“": "“Yaqinda” roʻyxatiga oʻtish",
-  "Die Liste kennt bisher nur Orte in Österreich.": "Hozircha roʻyxat faqat Avstriyadagi joylarni biladi."
+  "Die Liste kennt bisher nur Orte in Österreich.": "Hozircha roʻyxat faqat Avstriyadagi joylarni biladi.",
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Videoo‘yindagidek aniq shakllar. Kam ma’lumot yuklaydi."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",
