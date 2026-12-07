@@ -4,6 +4,13 @@
   "Ab": "Odjazd",
   "An": "Przyjazd",
   "Mehr": "Więcej",
+  "Ansicht": "Widok",
+  "Automatisch": "Automatyczny",
+  "3D folgen": "Śledzenie 3D",
+  "Nah": "Z bliska",
+  "2D in Fahrtrichtung": "2D w kierunku jazdy",
+  "2D Norden oben": "2D północ u góry",
+  "Ganze Route": "Cała trasa",
   "Ansagen ein oder aus": "Włącz lub wyłącz głos",
   "Auf der Karte wählen": "Wybierz na mapie",
   "Auto": "Samochód",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Zamiast tiny voca mówi głos Apple. Brzmi inaczej i źle wymawia niektóre nazwy miejsc i ulic.",
   "Nur Aussicht": "Tylko widok",
   "Alles wieder zeigen": "Pokaż wszystko ponownie",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tylko widok. Dotknij widoku, aby znów wszystko pokazać."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tylko widok. Dotknij widoku, aby znów wszystko pokazać.",
+  "Hitzeschutz": "Ochrona przed przegrzaniem",
+  "Automatisch": "Automatycznie",
+  "Nach 30 Min.": "Po 30 min",
+  "Aus": "Wyłączona"
  },
  "cats": {
   "sehenswert": "Atrakcje",

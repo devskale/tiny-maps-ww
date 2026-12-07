@@ -4,6 +4,13 @@
   "Ab": "प्रस्थान",
   "An": "आगमन",
   "Mehr": "और",
+  "Ansicht": "दृश्य",
+  "Automatisch": "स्वचालित",
+  "3D folgen": "3D फ़ॉलो",
+  "Nah": "पास से",
+  "2D in Fahrtrichtung": "2D चलने की दिशा में",
+  "2D Norden oben": "2D उत्तर ऊपर",
+  "Ganze Route": "पूरा रास्ता",
   "Ansagen ein oder aus": "आवाज़ वाले निर्देश चालू या बंद करें",
   "Auf der Karte wählen": "मैप पर चुनें",
   "Auto": "कार",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca की जगह Apple की आवाज़ बोलती है। यह अलग सुनाई देती है और कुछ जगहों और सड़कों के नाम ग़लत बोलती है।",
   "Nur Aussicht": "सिर्फ़ नज़ारा",
   "Alles wieder zeigen": "सब फिर से दिखाएँ",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "सिर्फ़ नज़ारा। सब फिर से दिखाने के लिए नज़ारे पर टैप करें।"
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "सिर्फ़ नज़ारा। सब फिर से दिखाने के लिए नज़ारे पर टैप करें।",
+  "Hitzeschutz": "गर्मी से सुरक्षा",
+  "Automatisch": "स्वचालित",
+  "Nach 30 Min.": "30 मिनट बाद",
+  "Aus": "बंद"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

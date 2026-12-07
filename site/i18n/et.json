@@ -4,6 +4,13 @@
   "Ab": "Väljumine",
   "An": "Saabumine",
   "Mehr": "Rohkem",
+  "Ansicht": "Vaade",
+  "Automatisch": "Automaatne",
+  "3D folgen": "3D jälgimine",
+  "Nah": "Lähedalt",
+  "2D in Fahrtrichtung": "2D sõidusuunas",
+  "2D Norden oben": "2D põhi üleval",
+  "Ganze Route": "Kogu teekond",
   "Ansagen ein oder aus": "Häälejuhised sisse või välja",
   "Auf der Karte wählen": "Vali kaardilt",
   "Auto": "Auto",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca asemel räägib Apple'i hääl. See kõlab teisiti ja hääldab mõnda koha- ja tänavanime valesti.",
   "Nur Aussicht": "Ainult vaade",
   "Alles wieder zeigen": "Näita kõike uuesti",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Ainult vaade. Puuduta vaadet, et kõik uuesti näidata."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Ainult vaade. Puuduta vaadet, et kõik uuesti näidata.",
+  "Hitzeschutz": "Kuumakaitse",
+  "Automatisch": "Automaatne",
+  "Nach 30 Min.": "30 min pärast",
+  "Aus": "Väljas"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

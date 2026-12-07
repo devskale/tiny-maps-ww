@@ -4,6 +4,13 @@
   "Ab": "Kuondoka",
   "An": "Kufika",
   "Mehr": "Zaidi",
+  "Ansicht": "Mwonekano",
+  "Automatisch": "Otomatiki",
+  "3D folgen": "Fuata kwa 3D",
+  "Nah": "Karibu",
+  "2D in Fahrtrichtung": "2D kuelekea unakoenda",
+  "2D Norden oben": "2D kaskazini juu",
+  "Ganze Route": "Njia nzima",
   "Ansagen ein oder aus": "Washa au zima maelekezo ya sauti",
   "Auf der Karte wählen": "Chagua kwenye ramani",
   "Auto": "Gari",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Sauti ya Apple inazungumza badala ya tiny voca. Inasikika tofauti na hutamka vibaya baadhi ya majina ya mahali na barabara.",
   "Nur Aussicht": "Mandhari tu",
   "Alles wieder zeigen": "Onyesha kila kitu tena",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Mandhari tu. Gusa mandhari ili kuonyesha kila kitu tena."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Mandhari tu. Gusa mandhari ili kuonyesha kila kitu tena.",
+  "Hitzeschutz": "Kinga dhidi ya joto",
+  "Automatisch": "Kiotomatiki",
+  "Nach 30 Min.": "Baada ya dak. 30",
+  "Aus": "Imezimwa"
  },
  "cats": {
   "sehenswert": "Vivutio",

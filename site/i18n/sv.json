@@ -4,6 +4,13 @@
   "Ab": "Avgång",
   "An": "Ankomst",
   "Mehr": "Mer",
+  "Ansicht": "Vy",
+  "Automatisch": "Automatisk",
+  "3D folgen": "3D-följ",
+  "Nah": "Nära",
+  "2D in Fahrtrichtung": "2D i färdriktningen",
+  "2D Norden oben": "2D norr upp",
+  "Ganze Route": "Hela rutten",
   "Ansagen ein oder aus": "Röstvägledning på eller av",
   "Auf der Karte wählen": "Välj på kartan",
   "Auto": "Bil",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "I stället för tiny voca talar Apples röst. Den låter annorlunda och uttalar vissa orts- och gatunamn fel.",
   "Nur Aussicht": "Bara utsikten",
   "Alles wieder zeigen": "Visa allt igen",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Bara utsikten. Tryck på bilden för att visa allt igen."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Bara utsikten. Tryck på bilden för att visa allt igen.",
+  "Hitzeschutz": "Värmeskydd",
+  "Automatisch": "Automatiskt",
+  "Nach 30 Min.": "Efter 30 min",
+  "Aus": "Av"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

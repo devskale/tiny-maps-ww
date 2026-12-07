@@ -4,6 +4,13 @@
   "Ab": "Salida",
   "An": "Llegada",
   "Mehr": "Más",
+  "Ansicht": "Vista",
+  "Automatisch": "Automática",
+  "3D folgen": "Seguir en 3D",
+  "Nah": "De cerca",
+  "2D in Fahrtrichtung": "2D en dirección de avance",
+  "2D Norden oben": "2D con el norte arriba",
+  "Ganze Route": "Toda la ruta",
   "Ansagen ein oder aus": "Activar o desactivar la voz",
   "Auf der Karte wählen": "Elegir en el mapa",
   "Auto": "Auto",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "En lugar de tiny voca habla la voz de Apple. Suena distinta y pronuncia mal algunos nombres de lugares y calles.",
   "Nur Aussicht": "Solo la vista",
   "Alles wieder zeigen": "Mostrar todo de nuevo",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Solo la vista. Toca la vista para mostrar todo de nuevo."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Solo la vista. Toca la vista para mostrar todo de nuevo.",
+  "Hitzeschutz": "Protección contra el calor",
+  "Automatisch": "Automático",
+  "Nach 30 Min.": "Después de 30 min",
+  "Aus": "Desactivado"
  },
  "cats": {
   "sehenswert": "Lugares de interés",

@@ -4,6 +4,13 @@
   "Ab": "ছাড়বে",
   "An": "পৌঁছাবে",
   "Mehr": "আরও",
+  "Ansicht": "দৃশ্য",
+  "Automatisch": "স্বয়ংক্রিয়",
+  "3D folgen": "3D অনুসরণ",
+  "Nah": "কাছ থেকে",
+  "2D in Fahrtrichtung": "2D চলার দিকে",
+  "2D Norden oben": "2D উত্তর উপরে",
+  "Ganze Route": "পুরো রুট",
   "Ansagen ein oder aus": "ভয়েস চালু বা বন্ধ",
   "Auf der Karte wählen": "মানচিত্রে বেছে নিন",
   "Auto": "গাড়ি",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca-র বদলে Apple-এর কণ্ঠ বলে। শুনতে আলাদা, আর কিছু জায়গা ও রাস্তার নাম ভুল উচ্চারণ করে।",
   "Nur Aussicht": "শুধু দৃশ্য",
   "Alles wieder zeigen": "সব আবার দেখাও",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "শুধু দৃশ্য। সব আবার দেখাতে দৃশ্যে ট্যাপ করো।"
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "শুধু দৃশ্য। সব আবার দেখাতে দৃশ্যে ট্যাপ করো।",
+  "Hitzeschutz": "গরম থেকে সুরক্ষা",
+  "Automatisch": "স্বয়ংক্রিয়",
+  "Nach 30 Min.": "৩০ মিনিট পরে",
+  "Aus": "বন্ধ"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

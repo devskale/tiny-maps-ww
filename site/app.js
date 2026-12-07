@@ -118,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -683,11 +683,23 @@ const FROM = {
 };
 // thousands of bus stops would cover the district view: they wait for this zoom (a filter sees whole zooms only)
 const BUS_FROM = 15;
+// the same tiers for the map tiles' points (the world outside Austria): 0 sights, 1 stations, museums, viewpoints,
+// 2 cafés, restaurants, bars, 3 everyday shops. A "college" in the tiles is mostly a school (a French collège), not a university
+const WORLD_TIER = (() => {
+  const keys = [...new Set(WORLD_KIND.slice(2).filter((_, i) => i % 2 === 1))].filter(Boolean), by = [[], [], [], []];
+  for (const k of keys) by[{ 0: 0, 12.4: 1, 15: 2 }[FROM[k]] ?? 3].push(k);
+  return ["case", ["==", ["get", "subclass"], "college"], 2, ["match", WORLD_KIND, by[0], 0, by[1], 1, by[2], 2, 3]];
+})();
+// at zoom 14, where a tapped city lands, the first three tiers as Austria shows them there; the everyday shops from 15
+// (the tiles' own "rank", 1 the most important point in a small square of the tile, orders them within a tier)
+const WORLD_RANK = ["coalesce", ["get", "rank"], 99];
+const WORLD_THIN = ["any", [">=", ["zoom"], 15], ["<=", WORLD_TIER, 2]];
 // landmarks and stations from the whole-city view, everyday places soon after; where blips would overlap the rarer
 // kind keeps the spot, so a far view stays readable. A phone screen shows less ground, so every tier comes in earlier
 const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2];
 // the world adds one more: the map tiles' own points, for everywhere outside Austria
-const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(WORLD ? ["pois-w", "flughafen-w"] : []);
+// (a city page lies in the world as well: a world city tapped there gets them too, see "pois-w")
+const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(!ISLE ? ["pois-w", "flughafen-w"] : []);
 // Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
 const NONE = ["==", ["get", "i"], -2];
 let shown = null; // null: all kinds; else a Set of kind keys
@@ -1018,7 +1030,7 @@ async function loadCells(box) {
 
 // Austria's border for the world page: the tiles' own points only outside it, so nothing shows twice
 let AT_AREA = null;
-if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
+if (!ISLE) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc) => {
   const ring = fc.features[0].geometry.coordinates[0].filter((_, i) => i % 4 === 0);
   ring.push(ring[0]);
   AT_AREA = { type: "Polygon", coordinates: [ring] };
@@ -1044,7 +1056,7 @@ function poiFilter(i) {
     const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
     // a swimming pool in the tiles is mostly someone's garden pool: only named ones (public baths) get a blip
     const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
-    return ["all", kinds, notPrivatePool, ["!", ["within", AT_AREA]]];
+    return ["all", kinds, notPrivatePool, ...(shown ? [] : [WORLD_THIN]), ["!", ["within", AT_AREA]]];
   }
   if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
   const pick = ["in", ["get", "k"], ["literal", [...shown]]];
@@ -1118,7 +1130,7 @@ map.on("load", async () => {
              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-vertical-gradient": true,
              "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
-  if (WORLD) {
+  if (!ISLE) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
     // airports come in with the other far-view blips (as in Austria), not across a whole continent
     map.addLayer({ id: "flughafen-w", type: "symbol", source: "omt", "source-layer": "aerodrome_label", minzoom: LEVELS[0], filter: NONE,
@@ -1127,7 +1139,22 @@ map.on("load", async () => {
       paint: { "text-color": "#F5F8FC", "text-halo-color": C.ink, "text-halo-width": 1.4 } });
     map.addLayer({ id: "pois-w", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 14, filter: NONE,
       layout: { "icon-image": ["concat", "cat-", WORLD_KIND], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .64, 16, .78],
-                "symbol-sort-key": ["coalesce", ["get", "rank"], 99], "icon-padding": 2, "icon-allow-overlap": false } });
+                // (where blips collide the rarer tier keeps the spot, as with Austria's own: sights, then stations and museums)
+                "symbol-sort-key": ["+", ["*", 100, WORLD_TIER], ["min", WORLD_RANK, 99]], // (a wide screen at zoom 14 keeps more room round each: some 300 blips instead of 700, about as many as
+                // a phone's 150 to 200 for its size; closer in the room shrinks as usual)
+                "icon-padding": ["interpolate", ["linear"], ["zoom"], 14, innerWidth > 900 ? 10 : 2, 15.5, 2], "icon-allow-overlap": false } });
+  }
+  // (on a city page only while the middle of the view lies outside Austria: Vienna's own blips never wait for the
+  // tiles' points to be sorted out, inside Austria they are never shown anyway)
+  if (!WORLD && !ISLE) {
+    let was = null;
+    const sync = () => {
+      const c = map.getCenter(), out = c.lng < AT_BOX[0][0] || c.lng > AT_BOX[1][0] || c.lat < AT_BOX[0][1] || c.lat > AT_BOX[1][1];
+      if (out === was) return;
+      was = out;
+      for (const id of ["pois-w", "flughafen-w"]) map.setLayoutProperty(id, "visibility", out ? "visible" : "none");
+    };
+    sync(); map.on("moveend", sync);
   }
   for (let i = LEVELS.length - 1; i >= 0; i--) {
     map.addLayer({ id: POI_LAYERS[i], type: "symbol", source: "pois", minzoom: LEVELS[i], filter: NONE,
@@ -1645,6 +1672,52 @@ async function updateRoute() {
 // a click on a blip sets the waypoint there; a click anywhere else sets it on that spot
 // the world: a click on a city tag flies down into that city, like a game map zooming in
 const CITY_TAGS = ["w-haupt", "w-haupt-pin", "w-stadt", "w-stadt-pin"];
+// where a tapped city lands: the map tiles carry their sights, cafés and shops only from zoom 14 (below it only the
+// stations), so the flight ends just past it, with the blips already there (see "pois-w")
+const CITY_LAND_Z = 14.1;
+// the flight there: the landing view's tiles are asked for with the tap (in the browser's cache by the time the
+// camera arrives), and through the middle of the flight the map asks for no tiles of the levels it only passes
+// (held as the navigation's flight in holds them, see navTiles)
+// (tilted 45 degrees rather than 55: the far part of a tilted view is what costs, about a sixth of the tiles)
+// (a wide screen lands half a step closer: it still shows several kilometres, and half the tiles to work through)
+const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0), pitch: 45, ms: 3200 };
+function warmCity(at) {
+  try {
+    if (!bg.tpl || saveData()) return;
+    // what the landing view shows, all asked for now so it is in by the time the camera arrives (the flight takes
+    // 3.2 s): zoom 14 under the middle, one tile behind and two ahead (north, tilted), one to each side (two on a wide
+    // screen); the far part of the tilted view comes from zoom 13, two rows of three ahead
+    const wide = innerWidth > 900;
+    for (const [z, x0, x1, y0, y1] of [[14, wide ? -2 : -1, wide ? 2 : 1, -2, 1], [13, -1, 1, -1, 0]]) {
+      const [cx, cy] = lonLatToTile(z, at[0], at[1]);
+      for (let dx = x0; dx <= x1; dx++) for (let dy = y0; dy <= y1; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
+    }
+  } catch { /* the map is still starting */ }
+}
+let landHold = 0;
+function holdLandTiles(on) {
+  if (!!landHold === on) return;
+  clearTimeout(landHold); landHold = 0;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) on ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
+  if (on) landHold = setTimeout(() => holdLandTiles(false), LAND.ms);
+}
+function flyToCity(at) {
+  warmCity(at);
+  const ms = reduceMotion ? 0 : LAND.ms;
+  map.flyTo({ center: at, zoom: LAND.z, pitch: LAND.pitch, bearing: -20, duration: ms, curve: 1.5, essential: true });
+  if (!ms) return;
+  // from a tenth of the way to two thirds: then the map loads the tiles of where it lands (or as soon as the flight
+  // ends or a hand takes the map)
+  const t = setTimeout(() => holdLandTiles(true), ms * 0.1);
+  setTimeout(() => holdLandTiles(false), ms * 0.68);
+  map.once("moveend", () => { clearTimeout(t); holdLandTiles(false); });
+}
 function cityTagAt(point) {
   if (!WORLD) return null;
   const layers = CITY_TAGS.filter((id) => map.getLayer(id));
@@ -1665,7 +1738,7 @@ map.on("click", (e) => {
   if (dayHit(e.point)) return;
   const town = cityTagAt(e.point);
   if (town) {
-    map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+    flyToCity(town.geometry.coordinates);
     return;
   }
   const f = blipAt(e.point, lastPointer === "touch");
@@ -1971,8 +2044,8 @@ function openPolarView(tapped) {
     // a city pin: the big map flies there (outside Austria the Austria map hands over to the world map)
     onCity: (c) => {
       const [x, y] = c.at;
-      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=11/${y}/${x}/-20/55`; return; }
-      map.flyTo({ center: c.at, zoom: 12.5, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
+      if (!WORLD && !(x > 9.4 && x < 17.3 && y > 46.3 && y < 49.1)) { location.href = `/${location.search}#map=${CITY_LAND_Z}/${y}/${x}/-20/${LAND.pitch}`; return; }
+      flyToCity(c.at);
     } })).catch((err) => console.warn("polar", err));
 }
 if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
@@ -4510,7 +4583,9 @@ let shownVehicle = null;   // the vehicle whose card is open (riding along takes
 // in a piece that does not wrap)
 function adLine(ad) {
   let el = $("cardAd");
-  if (!ad) { if (el) el.hidden = true; return; }
+  // (no line on the card any more: the livery itself says what it is, and the legal notice names it as my own
+  // advertising for my own projects; kept here in case a campaign ever needs its words)
+  if (!ad || !adLine.show) { if (el) el.hidden = true; return; }
   if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
   const text = document.createElement("span");
   for (const bit of tr("Auf dieser Bim fährt {name} mit, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
@@ -5658,6 +5733,8 @@ function rideBlips(on) {
 }
 function stopRide() {
   if (!riding) return;
+  // (getting off ends what the ride was saying, the next stop or the line's notes; a navigation's voice stays)
+  if (!nav.on) stopVoice();
   setView("top");
   $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
   $("cardRide").parentElement.classList.remove("snug", "wrap");
@@ -5936,6 +6013,8 @@ function hashQuiet(on) {
 function stopFly(quiet = false, note = "") {
   if (!flying) return;
   const f = flying;
+  // (a sentence still being said goes with the flight, unless a navigation runs: its voice is its own)
+  if (!nav.on) stopVoice();
   cancelAnimationFrame(f.raf);
   // (where the aircraft is drawn now, before flying along lets go of it: the view afterwards is aimed at it)
   let pose = null; try { pose = air?.poseNow?.(f.hex, performance.now()) || null; } catch {}
@@ -6499,13 +6578,22 @@ function flyStrip(a) {
    - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
      cool: true }; the apps can send it from the system's thermal state), or
    - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
-   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+   "60 fps" chosen in the settings is the visitor's word and stays, and so is the setting "Hitzeschutz" (tv-cool):
+   Automatisch as above, "Nach 30 Min." the same with half an hour instead of ten minutes, Aus never. docs/performance.md */
 function cool() {
-  const now = performance.now();
+  const now = performance.now(), when = localStorage.getItem("tv-cool") || "auto";
   // (asked with every step of such a camera: more than five seconds without one starts the count again)
   if (now - (cool.seen || 0) > 5000) cool.since = now;
   cool.seen = now;
-  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+  if (when === "off") return false;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > (when === "late" ? 1800000 : 600000)));
+}
+{
+  const sel = $("setCool");
+  if (sel) {
+    sel.value = ["auto", "late", "off"].includes(localStorage.getItem("tv-cool")) ? localStorage.getItem("tv-cool") : "auto";
+    sel.addEventListener("change", () => { if (sel.value === "auto") localStorage.removeItem("tv-cool"); else localStorage.setItem("tv-cool", sel.value); });
+  }
 }
 try {
   navigator.getBattery?.().then((b) => {
@@ -8775,7 +8863,9 @@ function suggestWhileTyping(el, field) {
     const items = [...air.items, ...[...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8)];
     // (the day's limit: said under the places this page has too, so it is clear why no address comes)
     showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
-  }, 350);
+    // (Austria's addresses come from our own search, answered in a few milliseconds: a short pause after a key is
+    // enough; the world's still come from komoot's Photon, asked more sparingly, docs/geocoder.md)
+  }, SCOPE ? 350 : 150);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);
@@ -9159,7 +9249,7 @@ const navProfile = () => (tripMode === "rad" ? "bike" : tripMode === "fuss" ? "f
 const modeLabel = (m) => tr(m === "rad" ? "Rad" : m === "fuss" ? "Zu Fuß" : "Auto");
 const modeName = () => modeLabel(tripMode);
 // how close the camera is while you go: further out the faster you drive
-const navZoom = () => (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6);
+const navZoom = () => (navView.v === "route" ? routeFit()?.z ?? 15 : (nav.profile === "car" ? Math.max(15, 17 - Math.min(2, speedo.kmh / 40)) : nav.profile === "bike" ? 16.8 : 17.6) + viewAim().dz);
 const goalName = () => waypoint?.name || $("goalInput").value.trim() || tr("Ziel");
 async function navRoute() {
   const r = await apiFetch(`/api/route?profile=${navProfile()}&steps=1&from=${fmtCoord(player.pos)}&to=${fmtCoord(waypoint.pos)}${SCOPE}${accessQuery(navProfile())}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -9242,6 +9332,7 @@ function navFit(fresh) {
 }
 // "Mehr": share and the charger in a small menu over the bar; it closes with a choice, a tap elsewhere or Escape
 function navMenu(open) {
+  if (open) navViews(false);
   $("navBottom").classList.toggle("more-open", open);
   $("navMore").setAttribute("aria-expanded", String(open));
 }
@@ -9468,20 +9559,28 @@ function navFrame(ts) {
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
   // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
-  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
+  if (hand) { glide.hand = true; glide.handReal ||= hands.size > 0 || performance.now() - handAt < 350 || performance.now() - nav.pinchAt < 250; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
-    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
+    // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed). Only
+    // a real hand's: the map still easing from the route's overview as the navigation starts is no choice of zoom
+    // (it latched up to four steps, in every view)
     glide.hand = false;
     const z = map.getZoom();
-    if (glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    if (glide.handReal && glide.zoom != null && Math.abs(z - glide.zoom) > 0.05) nav.zoomOff = Math.max(-4, Math.min(3, z - navZoom()));
+    glide.handReal = false;
     glide.zoom = z; glide.camH = map.getBearing(); glide.pitch = map.getPitch(); glide.cam = null;
   }
   if (nav.follow && !hand) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
-    const zoomTo = Math.max(13, Math.min(20, auto + nav.zoomOff));
-    let c = p;
+    // (the view chosen with the button over the bar sets the targets: see "the camera's views")
+    const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null, headTo = aim.north ? 0 : glide.h, to = fit ? fit.c : p;
+    const zoomTo = Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff));
+    // (from the padding the map has: after a navigation it eased back to none)
+    glide.padTop ??= map.getPadding().top;
+    glide.padTop += (navPad().top + aim.lift - glide.padTop) * k(0.6);
+    let c = to;
     if (glide.blend < 1 && !reduceMotion) {
       // the flight in as the navigation starts: one move from the camera as it was to the dot, its zoom, turn and tilt
       // together on one curve that starts and ends at rest. (Before, each eased on its own from the first frame at
@@ -9490,29 +9589,31 @@ function navFrame(ts) {
       // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
       // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
       // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
-      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: glide.h, t: 0,
-        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(p),
-        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, glide.h)) / 300)) });
+      // (the same move takes the camera to another view, and to the next frame of the whole route)
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t: 0,
+        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(to),
+        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 300)) });
       I.t += dt;
-      I.h = (I.h + angleTo(I.h, glide.h) * k(0.2) + 360) % 360;
+      I.h = (I.h + angleTo(I.h, headTo) * k(0.2) + 360) % 360;
       const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
       glide.zoom = I.z + (zoomTo - I.z) * e;
-      glide.pitch = I.p + (58 - I.p) * e;
+      glide.pitch = I.p + (aim.pitch - I.p) * e;
       glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
-      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows)
-      const left = Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
-      c = [p[0] + (I.c[0] - p[0]) * left, p[1] + (I.c[1] - p[1]) * left];
+      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows;
+      // zooming out, as to the whole route, the way shrinks on the screen by itself)
+      const left = zoomTo < I.z ? 1 - e : Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
+      c = [to[0] + (I.c[0] - to[0]) * left, to[1] + (I.c[1] - to[1]) * left];
       if (u >= 1) glide.intro = null;
     } else {
       glide.blend = 1; glide.intro = null;
       glide.zoom += (zoomTo - glide.zoom) * k(1.2);
-      glide.pitch += (58 - glide.pitch) * k(0.5);
-      glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
+      glide.pitch += (aim.pitch - glide.pitch) * k(0.5);
+      glide.camH = (glide.camH + angleTo(glide.camH, headTo) * k(0.6) + 360) % 360;
     }
     const o = glide.cam;
-    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
-      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch];
-      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: navPad() });
+    if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01 || Math.abs(o[5] - glide.padTop) > 0.5) {
+      glide.cam = [c[0], c[1], glide.zoom, glide.camH, glide.pitch, glide.padTop];
+      map.jumpTo({ center: c, zoom: glide.zoom, bearing: glide.camH, pitch: glide.pitch, padding: { ...navPad(), top: Math.round(glide.padTop) } });
       drew = true;
     }
   }
@@ -9737,14 +9838,14 @@ function stopNav(arrived = false, fromApp = false) {
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
-  navKinds = null; applyFilters(); navMenu(false); hashQuiet(false);
+  navKinds = null; applyFilters(); navMenu(false); navViews(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
   nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
-  puck.remove(); glide.hidden = true;
+  puck.remove(); glide.hidden = true; glide.padTop = null;
   showPlayer();
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
@@ -9892,6 +9993,119 @@ $("navRecenter").addEventListener("click", () => {
   nav.follow = true; $("navRecenter").hidden = true;
   Object.assign(glide, { blend: 0, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
 });
+/* ---------- the camera's views while navigating (Bogen "tiny vienna", page Navigation, "Ansichten"): 3D behind you as
+   before, closer and steeper, from above turned the way you go or with north up, the whole way still to go, or
+   automatic (further out on a long straight, closer before the next turn). A view only sets the targets the camera
+   already glides to in every frame (navFrame): no flight of its own, the same jumpTo as always. Kept in this browser ---------- */
+const NAV_VIEWS = [
+  ["auto", "Automatisch", '<path d="M7 5h10l5 14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.2 16l2.8-7 2.8 7M10.2 13.6h3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["3d", "3D folgen", '<path d="M7 5h10l5 14H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5l3 6.5-3-1.6-3 1.6z" fill="currentColor"/>'],
+  ["nah", "Nah", '<path d="M9.5 4h5L22 20H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9l4 9-4-2.2L8 18z" fill="currentColor"/>'],
+  ["2d", "2D in Fahrtrichtung", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7l4 10-4-2.2L8 17z" fill="currentColor"/>'],
+  ["nord", "2D Norden oben", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 10.5V5.5l4 5v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 12.6l1.6 6.2-3.3-1.4-2.8 2.2z" fill="currentColor"/>'],
+  ["route", "Ganze Route", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18v-5h6V8h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="2" fill="currentColor"/>'],
+];
+const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitOf: null, fitS: 0, fitAt: 0, t: 0 };
+// what a view asks of the camera: zoom steps from the one for this speed (dz), tilt, north up, and how much lower on
+// the screen the dot sits (lift: px more padding at the top)
+const navLift = () => (navLift.v ??= Math.max(0, Math.min(innerWidth <= 640 ? 220 : 160, innerHeight - navPad().top - navPad().bottom - 200)));
+addEventListener("resize", () => { navLift.v = null; });
+function viewAim() {
+  const v = navView.v;
+  if (v === "nah") return { dz: 1, pitch: 62, north: false, lift: navLift() };
+  if (v === "2d") return { dz: -0.5, pitch: 0, north: false, lift: 0 };
+  if (v === "nord" || v === "route") return { dz: -0.5, pitch: 0, north: true, lift: 0 };
+  if (v === "auto") {
+    // the way to the next turn: far (a long straight) up to 1.2 steps further out and flatter, near it 0.6 closer and
+    // steeper; smoothly in between, so the zoom never swings a whole step back and forth (and the tiles with it)
+    const s = glide.mode === "route" ? glide.s : nav.done ?? 0, d = (nav.next ? nav.next.at : nav.cum?.[nav.cum.length - 1] ?? 1e9) - s;
+    const [near, far] = nav.profile === "car" ? [180, 1000] : nav.profile === "bike" ? [70, 400] : [35, 200];
+    const t = Math.max(0, Math.min(1, (d - near) / (far - near)));
+    return { dz: 0.6 - 1.8 * t, pitch: 60 - 15 * t, north: false, lift: 0 };
+  }
+  return { dz: 0, pitch: 58, north: false, lift: 0 };
+}
+// the whole way still to go, between the bars: worked out again every 200 m of it (at most every 2 s), not in every
+// frame; the camera glides to a new frame (the centre over 0.9 s, the zoom as always)
+function routeFit() {
+  if (!nav.route || !glide.pos || nav.cum?.length !== nav.route.line.length) return navView.fitOf === nav.route ? navView.fit : null;
+  if (navView.fitOf !== nav.route) navView.fit = null;
+  const s = glide.mode === "route" ? glide.s : nav.done ?? 0, now = performance.now();
+  if (navView.fit && (Math.abs(s - navView.fitS) < 200 || now - navView.fitAt < 2000)) return navView.fit;
+  const L = nav.route.line, from = routeAt(s, glide.i).i + 1, rad = Math.PI / 180;
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (let i = from - 1; i < L.length; i++) {
+    const q = i < from ? glide.pos : L[i], x = (q[0] + 180) / 360, y = 0.5 - Math.log(Math.tan(Math.PI / 4 + (q[1] * rad) / 2)) / (2 * Math.PI);
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const cv = map.getCanvas(), pad = navPad(), m = 36;
+  const w = Math.max(80, cv.clientWidth - 2 * m), h = Math.max(80, cv.clientHeight - pad.top - pad.bottom - 2 * m);
+  const z = Math.log2(Math.min(w / Math.max(1e-9, (x1 - x0) * 512), h / Math.max(1e-9, (y1 - y0) * 512)));
+  const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+  const had = navView.fit;
+  navView.fit = { c: [xm * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * ym))) / rad], z: Math.max(3, Math.min(17.5, z)) };
+  navView.fitS = s; navView.fitAt = now; navView.fitOf = nav.route;
+  // (a pinch in this view holds until the next frame of the route)
+  if (had) { nav.zoomOff = 0; if (glide.blend >= 1 && glide.cam) Object.assign(glide, { blend: 0, intro: null }); }
+  return navView.fit;
+}
+// the button over the bar's right end (the speed is on its left), its list above it, and the chosen view's name
+// beside it for a moment
+const navViewBtn = document.createElement("button"), navViewMenu = document.createElement("div"), navViewName = document.createElement("span");
+navViewBtn.type = "button"; navViewBtn.className = "nav-view"; navViewBtn.setAttribute("aria-haspopup", "menu"); navViewBtn.setAttribute("aria-expanded", "false");
+navViewMenu.className = "nav-views"; navViewMenu.setAttribute("role", "menu"); navViewMenu.hidden = true;
+navViewMenu.innerHTML = `<span class="nav-views-head"></span>` + NAV_VIEWS.map(([k, , icon]) => `<button type="button" role="menuitemradio" data-view="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span></span></button>`).join("");
+navViewMenu.querySelector(".nav-views-head").textContent = tr("Ansicht");
+navViewMenu.setAttribute("aria-label", tr("Ansicht"));
+for (const b of navViewMenu.querySelectorAll("[data-view]")) b.querySelector("span").textContent = tr(NAV_VIEWS.find(([k]) => k === b.dataset.view)[1]);
+navViewName.className = "nav-view-name"; navViewName.setAttribute("role", "status"); navViewName.hidden = true;
+$("navBottom").append(navViewBtn, navViewMenu, navViewName);
+function showNavView() {
+  const [, name, icon] = NAV_VIEWS.find(([k]) => k === navView.v);
+  navViewBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+  navViewBtn.setAttribute("aria-label", `${tr("Ansicht")}: ${tr(name)}`); navViewBtn.title = tr(name);
+  for (const b of navViewMenu.querySelectorAll("[data-view]")) b.setAttribute("aria-checked", String(b.dataset.view === navView.v));
+}
+function navViews(open) {
+  navViewMenu.hidden = !open; navViewBtn.setAttribute("aria-expanded", String(open));
+  $("navBottom").classList.toggle("views-open", open);
+  if (!open) return;
+  navMenu(false);
+  // (as tall as the screen has room for over the button, the rest scrolls: a phone turned sideways, large text)
+  navViewMenu.style.maxHeight = "";
+  const r = navViewMenu.getBoundingClientRect(), scale = r.height / (navViewMenu.offsetHeight || 1) || 1;
+  if (r.top < 8) navViewMenu.style.maxHeight = Math.floor((r.bottom - 8) / scale) + "px";
+  const cur = navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button");
+  cur?.focus({ preventScroll: true }); cur?.scrollIntoView({ block: "nearest" });
+}
+function setNavView(v) {
+  navView.v = v; navView.fit = null;
+  try { localStorage.setItem("tv-navview", v); } catch {}
+  showNavView();
+  // a pinch's own zoom belonged to the old view; the camera glides on from where it is (and back onto you, if you
+  // had been looking around)
+  nav.zoomOff = 0;
+  if (nav.on) {
+    nav.follow = true; $("navRecenter").hidden = true;
+    Object.assign(glide, { blend: 0, intro: null, from: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), camH: map.getBearing(), cam: null });
+  }
+  navViewName.textContent = tr(NAV_VIEWS.find(([k]) => k === v)[1]); navViewName.hidden = false;
+  clearTimeout(navView.t); navView.t = setTimeout(() => { navViewName.hidden = true; }, 1500);
+}
+showNavView();
+navViewBtn.addEventListener("click", () => navViews(navViewMenu.hidden));
+navViewMenu.addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (!b) return; navViews(false); setNavView(b.dataset.view); navViewBtn.focus({ preventScroll: true }); });
+// (it closes with a tap beside it or Escape, as "Mehr" does; the arrow keys walk the list. A tap beside it lands on the
+// bar's catcher, app.css .nav-bottom.views-open::after, and never reaches the map)
+addEventListener("pointerdown", (e) => { if (!navViewMenu.hidden && !$("navBottom").contains(e.target)) navViews(false); }, true);
+$("navBottom").addEventListener("click", (e) => { if (!navViewMenu.hidden && !navViewMenu.contains(e.target) && !navViewBtn.contains(e.target)) navViews(false); });
+addEventListener("keydown", (e) => {
+  if (navViewMenu.hidden) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); navViews(false); navViewBtn.focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const list = [...navViewMenu.querySelectorAll("[data-view]")], i = list.indexOf(document.activeElement);
+  e.preventDefault(); list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+}, true);
 document.addEventListener("visibilitychange", async () => {
   if (!nav.on || document.hidden) return;
   navLoop();
@@ -11801,7 +12015,7 @@ if (WORLD) {
     el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
     el.querySelector(".city-name").textContent = c.name;
     el.title = c.name;
-    el.addEventListener("click", (e) => { e.stopPropagation(); map.flyTo({ center: c.at, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true }); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); flyToCity(c.at); });
     // not on the map yet: place() puts each pin on only when it can be seen
     marks.push({ el, c, m: new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(c.at) });
   };

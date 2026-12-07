@@ -4,6 +4,13 @@
   "Ab": "Imeacht",
   "An": "Teacht",
   "Mehr": "Tuilleadh",
+  "Ansicht": "Amharc",
+  "Automatisch": "Uathoibríoch",
+  "3D folgen": "Leanúint 3D",
+  "Nah": "Gar",
+  "2D in Fahrtrichtung": "2D i dtreo na taistil",
+  "2D Norden oben": "2D ó thuaidh in airde",
+  "Ganze Route": "An bealach ar fad",
   "Ansagen ein oder aus": "Guth ar siúl nó as",
   "Auf der Karte wählen": "Roghnaigh ar an léarscáil",
   "Auto": "Carr",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Labhraíonn guth Apple in áit tiny voca. Fuaimníonn sé difriúil agus deir sé roinnt ainmneacha áite agus sráide mícheart.",
   "Nur Aussicht": "An radharc amháin",
   "Alles wieder zeigen": "Taispeáin gach rud arís",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "An radharc amháin. Tapáil an radharc chun gach rud a thaispeáint arís."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "An radharc amháin. Tapáil an radharc chun gach rud a thaispeáint arís.",
+  "Hitzeschutz": "Cosaint ar theas",
+  "Automatisch": "Uathoibríoch",
+  "Nach 30 Min.": "Tar éis 30 nóim.",
+  "Aus": "As"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

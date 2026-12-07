@@ -4,6 +4,13 @@
   "Ab": "Vertrek",
   "An": "Aankomst",
   "Mehr": "Meer",
+  "Ansicht": "Weergave",
+  "Automatisch": "Automatisch",
+  "3D folgen": "3D volgen",
+  "Nah": "Dichtbij",
+  "2D in Fahrtrichtung": "2D in rijrichting",
+  "2D Norden oben": "2D noorden boven",
+  "Ganze Route": "Hele route",
   "Ansagen ein oder aus": "Gesproken aanwijzingen aan of uit",
   "Auf der Karte wählen": "Kies op de kaart",
   "Auto": "Auto",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "In plaats van tiny voca spreekt de stem van Apple. Die klinkt anders en spreekt sommige plaats- en straatnamen verkeerd uit.",
   "Nur Aussicht": "Alleen het uitzicht",
   "Alles wieder zeigen": "Alles weer tonen",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Alleen het uitzicht. Tik op het beeld om alles weer te tonen."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Alleen het uitzicht. Tik op het beeld om alles weer te tonen.",
+  "Hitzeschutz": "Hittebescherming",
+  "Automatisch": "Automatisch",
+  "Nach 30 Min.": "Na 30 min",
+  "Aus": "Uit"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

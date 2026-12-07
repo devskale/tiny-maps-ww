@@ -4,6 +4,13 @@
   "Ab": "Aalis",
   "An": "Darating bago",
   "Mehr": "Higit pa",
+  "Ansicht": "View",
+  "Automatisch": "Awtomatiko",
+  "3D folgen": "Sundan sa 3D",
+  "Nah": "Malapitan",
+  "2D in Fahrtrichtung": "2D pasulong",
+  "2D Norden oben": "2D hilaga sa itaas",
+  "Ganze Route": "Buong ruta",
   "Ansagen ein oder aus": "I-on o i-off ang boses",
   "Auf der Karte wählen": "Pumili sa mapa",
   "Auto": "Kotse",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Boses ng Apple ang magsasalita sa halip na tiny voca. Iba ang tunog nito at mali ang bigkas sa ilang pangalan ng lugar at kalye.",
   "Nur Aussicht": "Tanawin lang",
   "Alles wieder zeigen": "Ipakita ulit ang lahat",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tanawin lang. I-tap ang tanawin para ipakita ulit ang lahat."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tanawin lang. I-tap ang tanawin para ipakita ulit ang lahat.",
+  "Hitzeschutz": "Proteksiyon sa init",
+  "Automatisch": "Awtomatiko",
+  "Nach 30 Min.": "Pagkalipas ng 30 min",
+  "Aus": "Naka-off"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

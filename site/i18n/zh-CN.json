@@ -4,6 +4,13 @@
   "Ab": "出发",
   "An": "到达",
   "Mehr": "更多",
+  "Ansicht": "视图",
+  "Automatisch": "自动",
+  "3D folgen": "3D 跟随",
+  "Nah": "近景",
+  "2D in Fahrtrichtung": "2D 车头朝上",
+  "2D Norden oben": "2D 北朝上",
+  "Ganze Route": "整条路线",
   "Ansagen ein oder aus": "语音播报开关",
   "Auf der Karte wählen": "在地图上选择",
   "Auto": "驾车",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "将由 Apple 的语音代替 tiny voca 播报。声音不同，部分地名和街道名会读错。",
   "Nur Aussicht": "只看风景",
   "Alles wieder zeigen": "重新显示全部",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "只看风景。轻点画面即可重新显示全部。"
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "只看风景。轻点画面即可重新显示全部。",
+  "Hitzeschutz": "过热保护",
+  "Automatisch": "自动",
+  "Nach 30 Min.": "30 分钟后",
+  "Aus": "关闭"
  },
  "cats": {
   "sehenswert": "景点",

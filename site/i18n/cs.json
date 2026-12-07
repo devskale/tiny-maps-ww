@@ -4,6 +4,13 @@
   "Ab": "Odjezd",
   "An": "Příjezd",
   "Mehr": "Více",
+  "Ansicht": "Pohled",
+  "Automatisch": "Automaticky",
+  "3D folgen": "3D sledování",
+  "Nah": "Zblízka",
+  "2D in Fahrtrichtung": "2D ve směru jízdy",
+  "2D Norden oben": "2D sever nahoře",
+  "Ganze Route": "Celá trasa",
   "Ansagen ein oder aus": "Zapnout nebo vypnout hlas",
   "Auf der Karte wählen": "Vybrat na mapě",
   "Auto": "Auto",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Místo tiny voca mluví hlas Applu. Zní jinak a některá jména míst a ulic vyslovuje špatně.",
   "Nur Aussicht": "Jen výhled",
   "Alles wieder zeigen": "Znovu zobrazit vše",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Jen výhled. Klepnutím na výhled se vše znovu zobrazí."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Jen výhled. Klepnutím na výhled se vše znovu zobrazí.",
+  "Hitzeschutz": "Ochrana před přehřátím",
+  "Automatisch": "Automaticky",
+  "Nach 30 Min.": "Po 30 min",
+  "Aus": "Vypnuto"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

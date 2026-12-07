@@ -4,6 +4,13 @@
   "Ab": "Khởi hành lúc",
   "An": "Đến trước",
   "Mehr": "Thêm",
+  "Ansicht": "Chế độ xem",
+  "Automatisch": "Tự động",
+  "3D folgen": "Theo dõi 3D",
+  "Nah": "Cận cảnh",
+  "2D in Fahrtrichtung": "2D theo hướng đi",
+  "2D Norden oben": "2D hướng bắc lên trên",
+  "Ganze Route": "Toàn bộ tuyến đường",
   "Ansagen ein oder aus": "Bật hoặc tắt giọng nói",
   "Auf der Karte wählen": "Chọn trên bản đồ",
   "Auto": "Ô tô",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Giọng của Apple sẽ nói thay cho tiny voca. Giọng này nghe khác và đọc sai một số tên địa điểm và đường phố.",
   "Nur Aussicht": "Chỉ ngắm cảnh",
   "Alles wieder zeigen": "Hiện lại tất cả",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Chỉ ngắm cảnh. Chạm vào khung cảnh để hiện lại tất cả."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Chỉ ngắm cảnh. Chạm vào khung cảnh để hiện lại tất cả.",
+  "Hitzeschutz": "Chống quá nhiệt",
+  "Automatisch": "Tự động",
+  "Nach 30 Min.": "Sau 30 phút",
+  "Aus": "Tắt"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

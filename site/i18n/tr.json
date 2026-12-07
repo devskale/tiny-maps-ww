@@ -4,6 +4,13 @@
   "Ab": "Kalkış",
   "An": "Varış",
   "Mehr": "Daha fazla",
+  "Ansicht": "Görünüm",
+  "Automatisch": "Otomatik",
+  "3D folgen": "3D takip",
+  "Nah": "Yakın",
+  "2D in Fahrtrichtung": "2D gidiş yönünde",
+  "2D Norden oben": "2D kuzey yukarıda",
+  "Ganze Route": "Tüm rota",
   "Ansagen ein oder aus": "Sesli yönlendirmeyi aç veya kapat",
   "Auf der Karte wählen": "Haritada seç",
   "Auto": "Araba",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca yerine Apple'ın sesi konuşur. Farklı duyulur ve bazı yer ve sokak adlarını yanlış söyler.",
   "Nur Aussicht": "Yalnızca manzara",
   "Alles wieder zeigen": "Her şeyi yeniden göster",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Yalnızca manzara. Her şeyi yeniden göstermek için görüntüye dokun."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Yalnızca manzara. Her şeyi yeniden göstermek için görüntüye dokun.",
+  "Hitzeschutz": "Isınma koruması",
+  "Automatisch": "Otomatik",
+  "Nach 30 Min.": "30 dk sonra",
+  "Aus": "Kapalı"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

@@ -4,6 +4,13 @@
   "Ab": "Partenza",
   "An": "Arrivo",
   "Mehr": "Altro",
+  "Ansicht": "Vista",
+  "Automatisch": "Automatica",
+  "3D folgen": "Segui in 3D",
+  "Nah": "Ravvicinata",
+  "2D in Fahrtrichtung": "2D nel senso di marcia",
+  "2D Norden oben": "2D con il nord in alto",
+  "Ganze Route": "Tutto il percorso",
   "Ansagen ein oder aus": "Attiva o disattiva la voce",
   "Auf der Karte wählen": "Scegli sulla mappa",
   "Auto": "Auto",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Al posto di tiny voca parla la voce di Apple. Suona diversa e pronuncia male alcuni nomi di luoghi e vie.",
   "Nur Aussicht": "Solo la vista",
   "Alles wieder zeigen": "Mostra di nuovo tutto",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Solo la vista. Tocca la vista per mostrare di nuovo tutto."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Solo la vista. Tocca la vista per mostrare di nuovo tutto.",
+  "Hitzeschutz": "Protezione dal calore",
+  "Automatisch": "Automatica",
+  "Nach 30 Min.": "Dopo 30 min",
+  "Aus": "Disattivata"
  },
  "cats": {
   "sehenswert": "Da vedere",

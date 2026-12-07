@@ -4,6 +4,13 @@
   "Ab": "Berangkat",
   "An": "Tiba sebelum",
   "Mehr": "Lainnya",
+  "Ansicht": "Tampilan",
+  "Automatisch": "Otomatis",
+  "3D folgen": "Ikuti 3D",
+  "Nah": "Dekat",
+  "2D in Fahrtrichtung": "2D searah perjalanan",
+  "2D Norden oben": "2D utara di atas",
+  "Ganze Route": "Seluruh rute",
   "Ansagen ein oder aus": "Suara aktif atau nonaktif",
   "Auf der Karte wählen": "Pilih di peta",
   "Auto": "Mobil",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Suara Apple berbicara sebagai ganti tiny voca. Bunyinya berbeda dan salah mengucapkan beberapa nama tempat dan jalan.",
   "Nur Aussicht": "Hanya pemandangan",
   "Alles wieder zeigen": "Tampilkan semua lagi",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Hanya pemandangan. Ketuk tampilan untuk menampilkan semuanya lagi."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Hanya pemandangan. Ketuk tampilan untuk menampilkan semuanya lagi.",
+  "Hitzeschutz": "Perlindungan panas",
+  "Automatisch": "Otomatis",
+  "Nach 30 Min.": "Setelah 30 menit",
+  "Aus": "Mati"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

@@ -4,6 +4,13 @@
   "Ab": "Plecare",
   "An": "Sosire",
   "Mehr": "Mai mult",
+  "Ansicht": "Vedere",
+  "Automatisch": "Automată",
+  "3D folgen": "Urmărire 3D",
+  "Nah": "De aproape",
+  "2D in Fahrtrichtung": "2D în sensul de mers",
+  "2D Norden oben": "2D cu nordul în sus",
+  "Ganze Route": "Tot traseul",
   "Ansagen ein oder aus": "Porniți sau opriți vocea",
   "Auf der Karte wählen": "Alegeți pe hartă",
   "Auto": "Mașină",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "În locul tiny voca vorbește vocea Apple. Sună altfel și pronunță greșit unele nume de locuri și străzi.",
   "Nur Aussicht": "Doar priveliștea",
   "Alles wieder zeigen": "Arată totul din nou",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Doar priveliștea. Atinge imaginea ca să apară totul din nou."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Doar priveliștea. Atinge imaginea ca să apară totul din nou.",
+  "Hitzeschutz": "Protecție la supraîncălzire",
+  "Automatisch": "Automat",
+  "Nach 30 Min.": "După 30 min",
+  "Aus": "Oprit"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

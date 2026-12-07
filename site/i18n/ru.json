@@ -4,6 +4,13 @@
   "Ab": "Отправление",
   "An": "Прибытие",
   "Mehr": "Ещё",
+  "Ansicht": "Вид",
+  "Automatisch": "Автоматически",
+  "3D folgen": "3D-сопровождение",
+  "Nah": "Близко",
+  "2D in Fahrtrichtung": "2D по направлению движения",
+  "2D Norden oben": "2D север вверху",
+  "Ganze Route": "Весь маршрут",
   "Ansagen ein oder aus": "Включить или выключить голос",
   "Auf der Karte wählen": "Выбрать на карте",
   "Auto": "Авто",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Вместо tiny voca говорит голос Apple. Он звучит иначе и неправильно произносит некоторые названия мест и улиц.",
   "Nur Aussicht": "Только вид",
   "Alles wieder zeigen": "Показать всё снова",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Только вид. Коснитесь вида, чтобы снова всё показать."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Только вид. Коснитесь вида, чтобы снова всё показать.",
+  "Hitzeschutz": "Защита от перегрева",
+  "Automatisch": "Автоматически",
+  "Nach 30 Min.": "Через 30 мин",
+  "Aus": "Выкл."
  },
  "cats": {
   "sehenswert": "Достопримечательности",

@@ -4,6 +4,13 @@
   "Ab": "حرکت",
   "An": "رسیدن",
   "Mehr": "بیشتر",
+  "Ansicht": "نما",
+  "Automatisch": "خودکار",
+  "3D folgen": "دنبال‌کردن سه‌بعدی",
+  "Nah": "از نزدیک",
+  "2D in Fahrtrichtung": "دوبعدی در جهت حرکت",
+  "2D Norden oben": "دوبعدی، شمال بالا",
+  "Ganze Route": "کل مسیر",
   "Ansagen ein oder aus": "روشن یا خاموش کردن راهنمای صوتی",
   "Auf der Karte wählen": "انتخاب روی نقشه",
   "Auto": "خودرو",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "به‌جای tiny voca صدای Apple صحبت می‌کند. صدایش فرق دارد و بعضی نام‌های مکان و خیابان را اشتباه می‌گوید.",
   "Nur Aussicht": "فقط منظره",
   "Alles wieder zeigen": "نمایش دوبارهٔ همه",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "فقط منظره. برای نمایش دوبارهٔ همه، روی تصویر بزنید."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "فقط منظره. برای نمایش دوبارهٔ همه، روی تصویر بزنید.",
+  "Hitzeschutz": "محافظت در برابر گرما",
+  "Automatisch": "خودکار",
+  "Nach 30 Min.": "پس از ۳۰ دقیقه",
+  "Aus": "خاموش"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

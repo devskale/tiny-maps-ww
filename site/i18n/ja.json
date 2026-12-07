@@ -4,6 +4,13 @@
   "Ab": "出発",
   "An": "到着",
   "Mehr": "その他",
+  "Ansicht": "表示",
+  "Automatisch": "自動",
+  "3D folgen": "3D追従",
+  "Nah": "近く",
+  "2D in Fahrtrichtung": "2D進行方向",
+  "2D Norden oben": "2D北が上",
+  "Ganze Route": "ルート全体",
   "Ansagen ein oder aus": "音声案内のオン/オフ",
   "Auf der Karte wählen": "地図上で選択",
   "Auto": "車",
@@ -655,7 +662,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca の代わりに Apple の声が話します。聞こえ方が異なり、一部の地名や通り名を正しく読みません。",
   "Nur Aussicht": "景色だけ",
   "Alles wieder zeigen": "すべて再表示",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "景色だけを表示中。画面をタップするとすべて再表示されます。"
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "景色だけを表示中。画面をタップするとすべて再表示されます。",
+  "Hitzeschutz": "発熱対策",
+  "Automatisch": "自動",
+  "Nach 30 Min.": "30分後",
+  "Aus": "オフ"
  },
  "cats": {
   "sehenswert": "観光スポット",

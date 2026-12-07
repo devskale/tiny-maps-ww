@@ -16,6 +16,13 @@
   "Ab": "From",
   "An": "By",
   "Mehr": "More",
+  "Ansicht": "View",
+  "Automatisch": "Automatic",
+  "3D folgen": "3D follow",
+  "Nah": "Close-up",
+  "2D in Fahrtrichtung": "2D heading up",
+  "2D Norden oben": "2D north up",
+  "Ganze Route": "Whole route",
   "Ansagen ein oder aus": "Voice on or off",
   "Auf der Karte wählen": "Pick on the map",
   "Auto": "Car",
@@ -690,7 +697,11 @@
   "Ohne Standort, nur bei offener App": "Without location, only while the app is open",
   "Nur Aussicht": "View only",
   "Alles wieder zeigen": "Show everything again",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Just the view. Tap the view to show everything again."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Just the view. Tap the view to show everything again.",
+  "Hitzeschutz": "Heat protection",
+  "Automatisch": "Automatic",
+  "Nach 30 Min.": "After 30 min",
+  "Aus": "Off"
  },
  "cats": {
   "sehenswert": "Sights",

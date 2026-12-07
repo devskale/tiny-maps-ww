@@ -4,6 +4,13 @@
   "Ab": "Polazak",
   "An": "Dolazak",
   "Mehr": "Više",
+  "Ansicht": "Prikaz",
+  "Automatisch": "Automatski",
+  "3D folgen": "3D praćenje",
+  "Nah": "Izbliza",
+  "2D in Fahrtrichtung": "2D u smjeru vožnje",
+  "2D Norden oben": "2D sjever gore",
+  "Ganze Route": "Cijela ruta",
   "Ansagen ein oder aus": "Uključi ili isključi glas",
   "Auf der Karte wählen": "Odaberi na karti",
   "Auto": "Auto",
@@ -654,7 +661,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Umjesto tiny voca govori Appleov glas. Zvuči drugačije i neka imena mjesta i ulica izgovara pogrešno.",
   "Nur Aussicht": "Samo pogled",
   "Alles wieder zeigen": "Prikaži sve ponovo",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Samo pogled. Dodirni pogled da ponovo prikažeš sve."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Samo pogled. Dodirni pogled da ponovo prikažeš sve.",
+  "Hitzeschutz": "Zaštita od pregrijavanja",
+  "Automatisch": "Automatski",
+  "Nach 30 Min.": "Nakon 30 min",
+  "Aus": "Isključeno"
  },
  "cats": {
   "sehenswert": "Znamenitosti",
