@@ -122,6 +122,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- The world zoomed out all the way, also from the 3D view: the globe lies flat, north up and whole in the middle of the
+  free space instead of sliding down behind the bars. The tilt and the turn ease out with the zoom and come back as
+  you zoom in again. On a phone the globe goes a little further out, clear of the buttons on the right. The radar
+  fades out over the globe and comes back closer in
 - Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
   halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
   radar, the legend, the cards and in link previews
