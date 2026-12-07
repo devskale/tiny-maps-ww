@@ -1663,7 +1663,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight, at = new Map(drawn.map((d) => [d.p.hex, [((d.sx + 1) / 2) * W, ((1 - d.sy) / 2) * H]]));
     return [...planes.values()].map((p) => ({ hex: p.hex, cs: p.cs, cls: p.cls, t: p.t, model: p.model, st: p.st, pose: p.pose, hdg: p.hdg, trk: p.base?.trk, gs: p.base?.gs,
       pitch: p.pitch, roll: p.roll, gear: p.gear, elev: p.elev, rud: p.rud, ail: p.ail, air: p.base?.air, rw: p.rw ? { ref: p.rw.r.ref, icao: p.rw.r.ap.icao, hd: p.rw.r.hd, mode: p.rw.mode, K: p.rw.K, s: p.onRw?.s, x: p.onRw?.x } : null,
-      screen: at.get(p.hex) || null }));
+      screen: at.get(p.hex) || null, vh: p.vh, rev: p.rev, spoiler: p.spoiler, net: !!p.gr?.active, coast: GROUND?.coastOf?.(p) || p.coastRw || null, rs: p.rs || null }));
   };
   return {
     hit, get,
