@@ -127,7 +127,8 @@ export function makeSheet(el, opts = {}) {
       if (s.anims[0] !== a) return;
       for (const x of s.anims) x.cancel();
       s.anims = []; el.style.height = el.style.maxHeight = ""; el.style.translate = off ? `0 ${off}px` : ""; s.frozen = false;
-      s.busy = false; s.lastH = el.offsetHeight;
+      // (content that came or went during the glide: from the height it shows now, one more glide, no jump)
+      s.busy = false; s.lastH = h0 - d; s.resized();
     };
   };
   // its content changed by code: taller, it slides up (the ResizeObserver below), shorter as above
@@ -209,7 +210,7 @@ export function makeSheet(el, opts = {}) {
   }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
   // content that came in while open: the sheet slides up by what was added (and the buttons stay on the bottom edge);
   // content that went: it glides down by that (s.shrink)
-  new ResizeObserver(() => {
+  s.resized = () => {
     const h = el.offsetHeight, dh = h - s.lastH;
     if (s.fixed || el.hidden || !h || s.busy || s.dragging || !sheetPhone.matches || sheetStill.matches || !el.animate || Math.abs(dh) <= 2 || !s.lastH) { if (!s.busy && !s.dragging) s.lastH = h; return; }
     if (dh < 0) { const h0 = s.lastH, off = s.grab(); s.shrink(off, h0, -dh); return; }
@@ -221,7 +222,8 @@ export function makeSheet(el, opts = {}) {
     for (const d of docks) d.style.translate = "";
     const a = s.anims[0];
     a.onfinish = () => { if (s.anims[0] === a) s.anims = []; };
-  }).observe(el);
+  };
+  new ResizeObserver(s.resized).observe(el);
   // the finger: from anywhere but a text field, once the content is at its top. Touch events for fingers (only they
   // let a page take a move away from the content's own scrolling at its first step); a mouse or a pen moves the sheet
   // by its grip and head with pointer events (touch-action: none there, sheet.css)

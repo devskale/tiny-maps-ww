@@ -78,10 +78,12 @@ const watch = (page, sel, ms, act) => page.evaluate(async ({ sel, ms, act }) => 
   const look = () => { const r = el.getBoundingClientRect(); tops.push(Math.round(r.top)); if (el.hidden || !r.height) gone = true; };
   look();
   document.querySelector(act)?.click();
-  await new Promise((done) => { const f = () => { look(); if (performance.now() - t0 < ms) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
-  // (turns: how often the top changed direction, a sheet going down and up again turns)
-  let turns = 0, dir = 0;
-  for (let i = 1; i < tops.length; i++) { const d = Math.sign(tops[i] - tops[i - 1]); if (d && dir && d !== dir) turns++; if (d) dir = d; }
+  // (looked at after each frame is drawn: inside the frame the page has its new height before the sheet's own motion
+  // takes it up, which nobody sees)
+  await new Promise((done) => { const f = () => setTimeout(() => { look(); if (performance.now() - t0 < ms) requestAnimationFrame(f); else done(); }, 0); requestAnimationFrame(f); });
+  // (turns: how often the top changed direction by more than 2 px, a sheet going down and up again turns)
+  let turns = 0, dir = 0, from = tops[0];
+  for (const y of tops) { if (Math.abs(y - from) <= 2) continue; const d = Math.sign(y - from); if (dir && d !== dir) turns++; dir = d; from = y; }
   return { first: tops[0], last: tops.at(-1), min: Math.min(...tops), max: Math.max(...tops), turns, gone, n: tops.length };
 }, { sel, ms, act });
 const inPlace = (w, what) => ok(!w.gone && w.turns === 0 && w.max <= Math.max(w.first, w.last) + 3 && w.min >= Math.min(w.first, w.last) - 3, what, JSON.stringify(w));
