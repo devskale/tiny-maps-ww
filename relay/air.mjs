@@ -1645,8 +1645,11 @@ export function createRelay(opts = {}) {
     if (cell) {
       const shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
       const kept = (a) => (nowMs - (shown.get(a.hex) || 0) < 120000 ? 0 : 1);
-      list.sort(([p], [q2]) => (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
-      list = list.filter(([a, p]) => { const k = Math.floor(p.lon / cell) + ":" + Math.floor(p.lat / cell); if (taken.has(k)) return false; taken.add(k); return true; });
+      // (the aircraft whose card is open or that is flown along with, ride=, always stays and takes its cell first: it was
+      // dropped when a larger one flew in the same cell, and its card said "no current data" once zoomed out)
+      const mine = (p) => (rideHex && p.hex === rideHex ? 0 : 1);
+      list.sort(([p], [q2]) => mine(p) - mine(q2) || (p.ground - q2.ground) || kept(p) - kept(q2) || rank[p.cls] - rank[q2.cls] || (p.hex < q2.hex ? -1 : 1));
+      list = list.filter(([a, p]) => { const k = Math.floor(p.lon / cell) + ":" + Math.floor(p.lat / cell); if (taken.has(k) && !(rideHex && a.hex === rideHex)) return false; taken.add(k); return true; });
       for (const [a] of list) shown.set(a.hex, nowMs);
       if (shown.size > 20000) for (const [hex, t] of shown) if (nowMs - t > 120000) shown.delete(hex);
     }

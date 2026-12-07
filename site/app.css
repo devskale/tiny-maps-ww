@@ -92,6 +92,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .maplibregl-canvas-container.maplibregl-touch-zoom-rotate, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas { touch-action: pan-x pan-y; }
 .maplibregl-canvas-container.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: pinch-zoom; }
 .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: none; }
+/* (flying along the map's own gestures are off, and with them the classes above: the page's pan-x pan-y let the
+   browser take a finger's drag as its own and cancel it after a few pixels, so looking round in the cockpit and the
+   chase view did nothing on a phone. The page's own drag and pinch instead) */
+.flying .maplibregl-canvas-container, .flying .maplibregl-canvas-container .maplibregl-canvas { touch-action: none; }
 
 /* the name of the blip under the pointer */
 .tip { position: absolute; left: 0; top: 0; padding: 5px 10px 6px; max-width: 300px; background: var(--hud-solid); font: 700 17px/1.15 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translate(-50%, calc(-100% - 20px)); }
@@ -585,7 +589,8 @@ noscript .notice { z-index: 9; }
   .controls #orbit, .controls #zin, .controls #zout, .controls #home { display: none; }
   .controls .gap { margin-top: 0; }
   /* one bottom sheet look for the place card and the trip */
-  .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
+  .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+  /* (the second shadow: the sheet's own colour below its bottom edge, so a sheet stretched upwards never shows the map under it) */
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
   .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
   /* folded to its title: the map above is free, a tap on it unfolds it again */
@@ -913,7 +918,7 @@ noscript .notice { z-index: 9; }
   .off-n { font-size: 16px; }
 }
 @media (max-width: 640px) {
-  .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 7; gap: 12px; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); font-size: 16px; }
+  .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 7; gap: 12px; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); font-size: 16px; }
   .settings::before { content: ""; display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .settings-head { min-height: 44px; margin-top: -4px; padding-inline-start: 0; }
   .settings-head h2 { font-size: 26px; }
@@ -1011,6 +1016,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .find-bar input::-webkit-search-cancel-button { display: none; }
 .find-bar button { width: 38px; height: 38px; display: grid; place-items: center; border: 0; background: none; color: var(--dim); }
 .find-bar button svg { width: 18px; height: 18px; }
+.find-bar button[hidden] { display: none; }
 .find .suggest { position: static; margin-top: 2px; max-height: min(60vh, 460px); overflow-y: auto; }
 #findBtn[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
 @media (max-width: 640px) {

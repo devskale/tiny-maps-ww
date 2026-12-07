@@ -273,6 +273,11 @@ assert not _missing, f"site/move.js PATHS lacks {_missing}"
 _langs = re.findall(r'\["([A-Za-z-]+)", "', re.search(r"export const LANGS = \[([\s\S]*?)\]\];", open(os.path.join(ROOT, "i18n.js")).read()).group(1) + '"]')
 _missing = [l for l in _langs if not re.search(rf'^  "?{re.escape(l)}"?: \[', _move, re.M)]
 assert len(_langs) > 50 and not _missing, f"site/move.js TEXT lacks {_missing}"
+# the voice search's words too (site/voice-search-text.mjs), each language with all of them
+_vs = open(os.path.join(ROOT, "voice-search-text.mjs")).read()
+_vs_n = {l: len(re.findall(r'"(?:[^"\\]|\\.)*"', m.group(1))) for l in _langs for m in [re.search(rf'^  "?{re.escape(l)}"?: \[(.*)\],?$', _vs, re.M)] if m}
+_missing = [l for l in _langs if _vs_n.get(l) != _vs_n.get("de")]
+assert _vs_n.get("de") and not _missing, f"site/voice-search-text.mjs TEXT lacks or is short in {_missing}"
 MOVE_CSP = re.search(r'const MOVE_CSP = "([^"]+)"', open(os.path.join(ROOT, "..", "worker.js")).read()).group(1)
 os.makedirs(os.path.join(ROOT, "p", "world.nenaj.at"), exist_ok=True)
 open(os.path.join(ROOT, "p", "world.nenaj.at", "index.html"), "w").write(open(os.path.join(ROOT, "move.html")).read())

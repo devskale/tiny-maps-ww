@@ -14,7 +14,14 @@ if [ "$OFFLINE" != "off" ]; then
   [ -f site/offline/tiles.json ] || { echo "no offline maps in site/offline: run sh scripts/offline_build.sh first (or OFFLINE=off)" >&2; exit 1; }
   [ -d site/offline/t ] || { echo "site/offline/t is missing (or a link to nowhere)" >&2; exit 1; }
 fi
+# the voice search's speech models are built apart too and kept out of git (scripts/asr_models.py, about 230 MB for its
+# eight languages): site/asr a link to them. ASR=off deploys without them (the microphone then says it cannot load)
+if [ "$ASR" != "off" ]; then
+  [ -f site/asr/manifest.json ] || { echo "no speech models in site/asr: run scripts/asr_models.py first (or ASR=off)" >&2; exit 1; }
+fi
 python3 -I scripts/build.py "${LUCIDE:-$TMPDIR/lucide/package}" "$@"
+# the names of each city for the search's matching (site/match.mjs), from this deploy's data and addresses
+python3 -I scripts/names.py
 python3 -I scripts/charging.py
 python3 -I scripts/stamp.py
 python3 -I scripts/pages.py
@@ -24,7 +31,8 @@ node scripts/sprite.mjs
 python3 -I scripts/seo.py
 node --check site/app.js
 # the package files may live on another disk, site/offline/t a link to them (OFFLINE_HOME/t), and so may Europe's
-# trains, site/data/rail-eu a link to the build scripts/fetch_rail.py made last (RAIL_HOME/site/<build>). wrangler
+# trains, site/data/rail-eu a link to the build scripts/fetch_rail.py made last (RAIL_HOME/site/<build>), and the speech
+# models, site/asr a link to ASR_HOME/site (scripts/asr_models.py). wrangler
 # does not follow a link, so this deploy's files are put together on that disk: site/ as it is, the linked files in
 # place of the links, and wrangler uploads from there (site/ itself stays as it is). rsync copies only what changed,
 # wrangler uploads only what Cloudflare does not have yet
@@ -34,6 +42,8 @@ if [ "$OFFLINE" != "off" ] && [ -L site/offline/t ]; then
   STAGE="$(dirname "$(readlink -f site/offline/t)")/deploy-site"
 elif [ -L site/data/rail-eu ]; then
   STAGE="$(dirname "$(dirname "$(readlink -f site/data/rail-eu)")")/deploy-site"
+elif [ -L site/asr ]; then
+  STAGE="$(dirname "$(readlink -f site/asr)")/deploy-site"
 fi
 if [ -n "$STAGE" ]; then
   case "$STAGE" in /?*/deploy-site) ;; *) echo "unexpected staging folder: $STAGE" >&2; exit 1 ;; esac
