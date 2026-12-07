@@ -332,8 +332,8 @@ function iconSvg(cat) {
   else {
     const col = GLYPH[cat.key] || "#FFFFFF";
     const g = (stroke, width, extra = "", inner = ICONS[icon]) => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${inner}</g>`;
-    // (a pictogram with colour layers, the Würstelstand's hot dog: each drawn over the rest in its own colour, the
-    // kind's colour where it has none; a fill in it takes that colour as currentColor)
+    // (a pictogram with colour layers, the Würstelstand's hot dog or the kebab shop's spit: each drawn over the rest in
+    // its own colour, the kind's colour where it has none; a fill in it takes that colour as currentColor)
     body = icon === "star"
       ? g(C.ink, 6.4) + `<g transform="translate(4 4)" fill="${col}" stroke="${col}" stroke-width="2.2" stroke-linejoin="round">${ICONS[icon]}</g>`
       : g(C.ink, 6.4) + g(col, 2.4) + (TINTS[icon] || []).map(([m, c, w]) => g(c || col, w || 2.4, ` color="${c || col}"`, m)).join("");
