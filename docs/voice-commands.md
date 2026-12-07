@@ -78,7 +78,8 @@ destination comes right after the charger.
 - A long press on the map while navigating: "Als Stopp hinzufügen" (the address there as its name).
 - The empty search: the kinds of place as quick choices (the nearest five), home, work and the favourites, the five
   places chosen last and, for a day after a drive ended, "Parkplatz von 14:12". The last places and the parking spot
-  are kept only in this browser (`tv-recent`, `tv-parked`); "Zuletzt gewählte Orte löschen" forgets them.
+  are kept only in this browser (`tv-recent`, `tv-parked`, the spot deleted once it is a day old); "Zuletzt gewählte
+  Orte löschen" forgets them.
 
 ## Tests
 

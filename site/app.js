@@ -8937,9 +8937,17 @@ function recentAdd(it) {
   if (it.cat?.key) x.k = it.cat.key;
   try { localStorage.setItem("tv-recent", JSON.stringify([x, ...recentList().filter((q) => !(q.name === x.name && samePlace(q.pos, x.pos)))].slice(0, 5))); } catch {}
 }
+// (offered for a day; after that, or when it cannot be read, it is deleted, not only left unused, also as the map opens)
 function parkedSpot() {
-  try { const p = JSON.parse(localStorage.getItem("tv-parked") || "null"); return p && Array.isArray(p.pos) && p.pos.every(Number.isFinite) && Date.now() - p.at < 24 * 3600000 ? p : null; } catch { return null; }
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem("tv-parked") || "null"); } catch {}
+  if (p && Array.isArray(p.pos) && p.pos.length === 2 && p.pos.every(Number.isFinite) && Number.isFinite(p.at) && Date.now() - p.at < 24 * 3600000) return p;
+  try { localStorage.removeItem("tv-parked"); } catch {}
+  return null;
 }
+// (and in a tab left open, at the end of its day)
+function parkedExpire() { const p = parkedSpot(); if (p) { clearTimeout(parkedExpire.t); parkedExpire.t = setTimeout(parkedExpire, Math.max(1000, p.at + 24 * 3600000 - Date.now() + 1000)); } }
+parkedExpire();
 function findEmpty() {
   const ref = searchRef(), last = recentList().map((x) => {
     const cat = CATS.find((c) => c.key === x.k), f = cat ? FEATS.find((q) => q.properties.name === x.name && samePlace(q.geometry.coordinates, x.pos)) : null;
@@ -9537,7 +9545,7 @@ function navUpdate() {
       if (!appNav?.on) speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true);
       // (by car: where it stands is kept on this device for a day, the search offers it as "Parkplatz von ...")
       const car = nav.profile === "car";
-      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); } catch {}
+      if (car) try { localStorage.setItem("tv-parked", JSON.stringify({ pos: player.pos.map((v) => +(+v).toFixed(6)), at: Date.now() })); parkedExpire(); } catch {}
       flash(tr(car ? "Ziel erreicht. Parkplatz gemerkt, du findest ihn in der Suche." : "Ziel erreicht."));
     }
     stopNav(true);

@@ -218,6 +218,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   counts within seconds of the minute's end (the aircraft search's hourly share after its hour)
 - Navigating to a far destination, the map asks for your start's town only with your position rounded to about a
   kilometre
+- The parking spot kept after a drive by car is deleted from the browser once it is a day old
 - "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
   the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
   rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
