@@ -641,7 +641,9 @@
   "Startet in {n} s": "Algab {n} s pärast",
   "Siri und Kurzbefehle": "Siri ja Otseteed",
   "Als Navigations-App": "Navigeerimisrakendusena",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigeerimine ja kaasasõit räägivad edasi ka siis, kui iPhone on taskus. Muusika vaikib hetkeks."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigeerimine ja kaasasõit räägivad edasi ka siis, kui iPhone on taskus. Muusika vaikib hetkeks.",
+  "iPhone-Stimme verwenden": "Kasuta iPhone'i häält",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca asemel räägib Apple'i hääl. See kõlab teisiti ja hääldab mõnda koha- ja tänavanime valesti."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

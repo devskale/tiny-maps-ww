@@ -641,7 +641,9 @@
   "Startet in {n} s": "Start over {n} s",
   "Siri und Kurzbefehle": "Siri en Opdrachten",
   "Als Navigations-App": "Als navigatie-app",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigatie en meerijden blijven praten, ook met de iPhone in je zak. De muziek gaat even zachter."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigatie en meerijden blijven praten, ook met de iPhone in je zak. De muziek gaat even zachter.",
+  "iPhone-Stimme verwenden": "iPhone-stem gebruiken",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "In plaats van tiny voca spreekt de stem van Apple. Die klinkt anders en spreekt sommige plaats- en straatnamen verkeerd uit."
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

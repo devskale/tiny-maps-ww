@@ -640,7 +640,9 @@
   "Startet in {n} s": "Počinje za {n} s",
   "Siri und Kurzbefehle": "Siri i Prečice",
   "Als Navigations-App": "Kao aplikacija za navigaciju",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija i vožnja nastavljaju govoriti i s iPhoneom u džepu. Muzika se na tren utiša."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija i vožnja nastavljaju govoriti i s iPhoneom u džepu. Muzika se na tren utiša.",
+  "iPhone-Stimme verwenden": "Koristi glas iPhonea",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Umjesto tiny voca govori Appleov glas. Zvuči drugačije i neka imena mjesta i ulica izgovara pogrešno."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

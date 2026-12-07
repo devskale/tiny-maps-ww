@@ -641,7 +641,9 @@
   "Startet in {n} s": "يبدأ خلال {n} ث",
   "Siri und Kurzbefehle": "Siri والاختصارات",
   "Als Navigations-App": "كتطبيق الملاحة",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "تستمر الملاحة والمرافقة في الإعلان، حتى والـ iPhone في جيبك. تنخفض الموسيقى لحظة."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "تستمر الملاحة والمرافقة في الإعلان، حتى والـ iPhone في جيبك. تنخفض الموسيقى لحظة.",
+  "iPhone-Stimme verwenden": "استخدام صوت iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "يتحدث صوت Apple بدلًا من tiny voca. يبدو مختلفًا وينطق بعض أسماء الأماكن والشوارع بشكل خاطئ."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

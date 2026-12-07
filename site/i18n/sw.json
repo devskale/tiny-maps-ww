@@ -641,7 +641,9 @@
   "Startet in {n} s": "Inaanza baada ya sekunde {n}",
   "Siri und Kurzbefehle": "Siri na Njia za mkato",
   "Als Navigations-App": "Kama programu ya urambazaji",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Urambazaji na safari zinaendelea kuzungumza, hata iPhone ikiwa mfukoni. Muziki hupungua kwa muda."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Urambazaji na safari zinaendelea kuzungumza, hata iPhone ikiwa mfukoni. Muziki hupungua kwa muda.",
+  "iPhone-Stimme verwenden": "Tumia sauti ya iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Sauti ya Apple inazungumza badala ya tiny voca. Inasikika tofauti na hutamka vibaya baadhi ya majina ya mahali na barabara."
  },
  "cats": {
   "sehenswert": "Vivutio",

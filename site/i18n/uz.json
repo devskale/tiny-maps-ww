@@ -641,7 +641,9 @@
   "Startet in {n} s": "{n} soniyadan keyin boshlanadi",
   "Siri und Kurzbefehle": "Siri va Tezkor buyruqlar",
   "Als Navigations-App": "Navigatsiya ilovasi sifatida",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone cho'ntakda bo'lsa ham navigatsiya va safar gapirishda davom etadi. Musiqa bir lahza pasayadi."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone cho'ntakda bo'lsa ham navigatsiya va safar gapirishda davom etadi. Musiqa bir lahza pasayadi.",
+  "iPhone-Stimme verwenden": "iPhone ovozidan foydalanish",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca o'rniga Apple ovozi gapiradi. U boshqacha eshitiladi va ba'zi joy va ko'cha nomlarini noto'g'ri aytadi."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

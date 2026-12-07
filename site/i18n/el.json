@@ -641,7 +641,9 @@
   "Startet in {n} s": "Ξεκινά σε {n} δ",
   "Siri und Kurzbefehle": "Siri και Συντομεύσεις",
   "Als Navigations-App": "Ως εφαρμογή πλοήγησης",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Η πλοήγηση και η διαδρομή συνεχίζουν να μιλούν, και με το iPhone στην τσέπη. Η μουσική χαμηλώνει για λίγο."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Η πλοήγηση και η διαδρομή συνεχίζουν να μιλούν, και με το iPhone στην τσέπη. Η μουσική χαμηλώνει για λίγο.",
+  "iPhone-Stimme verwenden": "Χρήση της φωνής του iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Αντί για το tiny voca μιλά η φωνή της Apple. Ακούγεται διαφορετικά και προφέρει λάθος κάποια ονόματα τόπων και δρόμων."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

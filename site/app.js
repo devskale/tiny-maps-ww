@@ -1942,6 +1942,14 @@ if (PHONE_APP && window.webkit?.messageHandlers?.tinymaps) {
   $("grpPhone").hidden = false;
   $("rowNavApp").hidden = document.documentElement.dataset.eu !== "1";
   $("rowSiri").addEventListener("click", () => window.__tinymaps?.post({ op: "app.sheet", which: "siri" }));
+  // the voice: the page's own (tiny voca) unless the person picks Apple's here
+  $("setSysVoice").checked = appSystemVoice();
+  window.__tinymaps?.post({ op: "voice.kind", kind: appSystemVoice() ? "system" : "page" });
+  window.__tinymaps?.post({ op: "nav.voice", on: localStorage.getItem("tv-voice") !== "off" });
+  $("setSysVoice").addEventListener("change", (e) => {
+    try { localStorage.setItem("tv-voice-kind", e.target.checked ? "system" : "page"); } catch {}
+    window.__tinymaps?.post({ op: "voice.kind", kind: e.target.checked ? "system" : "page" });
+  });
   $("rowNavApp").addEventListener("click", () => window.__tinymaps?.post({ op: "app.sheet", which: "navigation" }));
 }
 /* ---------- a destination by its words, from the app (Siri, other apps through the default navigation app; docs/apps.md):
@@ -9580,7 +9588,7 @@ function speak(text, force, cue = false) {
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
   voice.queue.push({ text, t: Date.now(), chime: cue });
-  if (!voice.engine) { loadVoice(); return; }
+  if (!voice.engine && !appSystemVoice()) { loadVoice(); return; }
   playQueue();
 }
 // the cue before a turn: two bell notes a fourth apart (E6, A6), each a sine with a little of its overtones, struck and
@@ -9603,15 +9611,13 @@ function stopVoice() { voice.queue = []; voice.gen = (voice.gen || 0) + 1; try {
 async function playQueue() {
   // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
   // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
-  // While the voice is still loading (the start of a navigation), up to 3 s are waited for it; a sentence that waited
-  // longer goes as text, then each next one with the voice as soon as it is there. Every sentence goes once
-  if (APP && !voice.engine && !voice.busy) {
-    const now = Date.now(), late = voice.failed ? voice.queue.splice(0) : voice.queue.filter((it) => now - it.t >= 3000);
-    voice.queue = voice.queue.filter((it) => !late.includes(it));
-    for (const item of late) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
-    if (voice.queue.length) setTimeout(playQueue, Math.max(50, 3050 - (now - voice.queue[0].t)));
+  // (Apple's voice, chosen in the settings: the text goes to the app as it is, nothing is rendered here. Else the
+  // page's voice is the voice: while it loads the sentences wait, and when it did not load nothing is said)
+  if (APP && appSystemVoice()) {
+    for (const item of voice.queue.splice(0)) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
     return;
   }
+  if (APP && voice.failed && !voice.engine) { console.warn("voice not loaded: not said", voice.queue.map((it) => it.text).join(" | ")); voice.queue = []; return; }
   if (voice.busy || !voice.engine) return;
   voice.busy = true;
   try {
@@ -9654,7 +9660,8 @@ const sayTime = (sec) => {
 $("navVoice").setAttribute("aria-pressed", String(voice.on));
 function setVoice(on) {
   voice.on = on;
-  if (appNav?.on) APP.post({ op: "nav.voice", on });
+  // (in the app the app's queue too: off stops what it is saying)
+  if (APP) APP.post({ op: "nav.voice", on });
   localStorage.setItem("tv-voice", on ? "on" : "off");
   $("navVoice").setAttribute("aria-pressed", String(on));
   $("setVoice").checked = on;
@@ -9900,7 +9907,9 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
    the website is unchanged. ---------- */
 // (var: speak, stopNav and setVoice may run before this line has)
 var appNav = { on: false, gen: 0, sent: new Set() };
-// the language the phone's own speech uses when no clip of the page's voice is there
+// Apple's voice instead of the page's, only when the person chose it in the settings (group iPhone)
+function appSystemVoice() { try { return !!APP && localStorage.getItem("tv-voice-kind") === "system"; } catch { return false; } }
+// the language Apple's speech uses (only with appSystemVoice)
 function appVoiceLang() { return { de: "de-AT", en: "en-GB", "sr-Latn": "sr" }[LANG] || LANG; }
 function appNavPhrases() {
   const en = LANG !== "de";
@@ -9940,6 +9949,7 @@ function appNavStop(arrived = false) {
 }
 // the sentences the app will say, rendered one by one while the page is in front
 async function appNavClips(texts) {
+  if (appSystemVoice()) return;
   const gen = appNav.gen;
   for (const text of texts) {
     if (gen !== appNav.gen || document.hidden) return;

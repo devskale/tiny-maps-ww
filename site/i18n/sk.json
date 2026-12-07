@@ -641,7 +641,9 @@
   "Startet in {n} s": "Začne o {n} s",
   "Siri und Kurzbefehle": "Siri a Skratky",
   "Als Navigations-App": "Ako navigačná aplikácia",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigácia a jazda hovoria ďalej, aj s iPhonom vo vrecku. Hudba na chvíľu stíši."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigácia a jazda hovoria ďalej, aj s iPhonom vo vrecku. Hudba na chvíľu stíši.",
+  "iPhone-Stimme verwenden": "Použiť hlas iPhonu",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Namiesto tiny voca hovorí hlas Apple. Znie inak a niektoré názvy miest a ulíc vyslovuje nesprávne."
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

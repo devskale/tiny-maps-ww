@@ -282,6 +282,8 @@
   "Die Route beginnt an deinem Standort. Er bleibt auf diesem Gerät.": "The route starts at your location. It stays on this device.",
   "Navigation starten": "Start navigation",
   "Startet in {n} s": "Starts in {n} s",
+  "iPhone-Stimme verwenden": "Use the iPhone voice",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Apple's voice speaks instead of tiny voca. It sounds different and says some place and street names wrong.",
   "Siri und Kurzbefehle": "Siri and Shortcuts",
   "Als Navigations-App": "As the navigation app",
   "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigation and riding along keep talking, also with the iPhone in your pocket. Music goes quieter for a moment.",

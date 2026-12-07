@@ -641,7 +641,9 @@
   "Startet in {n} s": "Mulai dalam {n} dtk",
   "Siri und Kurzbefehle": "Siri dan Pintasan",
   "Als Navigations-App": "Sebagai app navigasi",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigasi dan ikut naik terus berbicara, juga dengan iPhone di saku. Musik sebentar lebih pelan."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigasi dan ikut naik terus berbicara, juga dengan iPhone di saku. Musik sebentar lebih pelan.",
+  "iPhone-Stimme verwenden": "Gunakan suara iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Suara Apple berbicara sebagai ganti tiny voca. Bunyinya berbeda dan salah mengucapkan beberapa nama tempat dan jalan."
  },
  "cats": {
   "sehenswert": "Tempat wisata",

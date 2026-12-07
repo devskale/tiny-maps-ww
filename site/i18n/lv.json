@@ -641,7 +641,9 @@
   "Startet in {n} s": "Sāksies pēc {n} s",
   "Siri und Kurzbefehle": "Siri un Īsceļi",
   "Als Navigations-App": "Kā navigācijas lietotne",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigācija un brauciens turpina runāt arī ar iPhone kabatā. Mūzika uz brīdi kļūst klusāka."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigācija un brauciens turpina runāt arī ar iPhone kabatā. Mūzika uz brīdi kļūst klusāka.",
+  "iPhone-Stimme verwenden": "Izmantot iPhone balsi",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca vietā runā Apple balss. Tā skan citādi un dažus vietu un ielu nosaukumus izrunā nepareizi."
  },
  "cats": {
   "sehenswert": "Apskates objekti",

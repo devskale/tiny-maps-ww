@@ -641,7 +641,9 @@
   "Startet in {n} s": "Pornește în {n} s",
   "Siri und Kurzbefehle": "Siri și Scurtături",
   "Als Navigations-App": "Ca aplicație de navigație",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigația și călătoria continuă să vorbească, și cu iPhone-ul în buzunar. Muzica scade o clipă."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigația și călătoria continuă să vorbească, și cu iPhone-ul în buzunar. Muzica scade o clipă.",
+  "iPhone-Stimme verwenden": "Folosește vocea iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "În locul tiny voca vorbește vocea Apple. Sună altfel și pronunță greșit unele nume de locuri și străzi."
  },
  "cats": {
   "sehenswert": "Obiective turistice",

@@ -641,7 +641,9 @@
   "Startet in {n} s": "{n}초 후 시작",
   "Siri und Kurzbefehle": "Siri 및 단축어",
   "Als Navigations-App": "내비게이션 앱으로",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone이 주머니에 있어도 내비게이션과 동승 안내가 계속 말합니다. 그동안 음악이 잠시 작아집니다."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone이 주머니에 있어도 내비게이션과 동승 안내가 계속 말합니다. 그동안 음악이 잠시 작아집니다.",
+  "iPhone-Stimme verwenden": "iPhone 음성 사용",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca 대신 Apple 음성이 말합니다. 소리가 다르고 일부 지명과 도로 이름을 잘못 읽습니다."
  },
  "cats": {
   "sehenswert": "명소",

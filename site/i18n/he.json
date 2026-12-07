@@ -641,7 +641,9 @@
   "Startet in {n} s": "מתחיל בעוד {n} ש׳",
   "Siri und Kurzbefehle": "Siri וקיצורים",
   "Als Navigations-App": "כאפליקציית ניווט",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "הניווט והנסיעה ממשיכים לדבר, גם כשה-iPhone בכיס. המוזיקה מונמכת לרגע."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "הניווט והנסיעה ממשיכים לדבר, גם כשה-iPhone בכיס. המוזיקה מונמכת לרגע.",
+  "iPhone-Stimme verwenden": "שימוש בקול של iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "במקום tiny voca מדבר הקול של Apple. הוא נשמע אחרת והוגה חלק משמות המקומות והרחובות לא נכון."
  },
  "cats": {
   "sehenswert": "אתרים",

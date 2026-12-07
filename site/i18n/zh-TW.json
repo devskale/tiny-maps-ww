@@ -641,7 +641,9 @@
   "Startet in {n} s": "{n} 秒後開始",
   "Siri und Kurzbefehle": "Siri 與捷徑",
   "Als Navigations-App": "作為導航 App",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "即使 iPhone 放在口袋裡，導航和隨車播報也會繼續。音樂會短暫調低。"
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "即使 iPhone 放在口袋裡，導航和隨車播報也會繼續。音樂會短暫調低。",
+  "iPhone-Stimme verwenden": "使用 iPhone 語音",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "將由 Apple 的語音代替 tiny voca 播報。聲音不同，部分地名和街道名會讀錯。"
  },
  "cats": {
   "sehenswert": "景點",

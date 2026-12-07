@@ -641,7 +641,9 @@
   "Startet in {n} s": "තත්පර {n} කින් ආරම්භ වේ",
   "Siri und Kurzbefehle": "Siri සහ කෙටිමං",
   "Als Navigations-App": "සංචාලන යෙදුම ලෙස",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone සාක්කුවේ තිබියදීත් සංචාලනය සහ ගමන කතා කරයි. සංගීතය මොහොතකට අඩු වේ."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone සාක්කුවේ තිබියදීත් සංචාලනය සහ ගමන කතා කරයි. සංගීතය මොහොතකට අඩු වේ.",
+  "iPhone-Stimme verwenden": "iPhone හඬ භාවිත කරන්න",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca වෙනුවට Apple හඬ කතා කරයි. එය වෙනස් ලෙස ඇසෙන අතර සමහර ස්ථාන සහ වීදි නම් වැරදියට කියයි."
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

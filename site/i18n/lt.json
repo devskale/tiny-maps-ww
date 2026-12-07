@@ -641,7 +641,9 @@
   "Startet in {n} s": "Prasidės po {n} s",
   "Siri und Kurzbefehle": "Siri ir Spartieji klavišai",
   "Als Navigations-App": "Kaip navigacijos programa",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija ir važiavimas toliau kalba, net su iPhone kišenėje. Muzika trumpam patyla."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigacija ir važiavimas toliau kalba, net su iPhone kišenėje. Muzika trumpam patyla.",
+  "iPhone-Stimme verwenden": "Naudoti iPhone balsą",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Vietoj tiny voca kalba Apple balsas. Jis skamba kitaip ir kai kuriuos vietovių bei gatvių pavadinimus taria neteisingai."
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

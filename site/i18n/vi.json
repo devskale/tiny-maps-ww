@@ -641,7 +641,9 @@
   "Startet in {n} s": "Bắt đầu sau {n} giây",
   "Siri und Kurzbefehle": "Siri và Phím tắt",
   "Als Navigations-App": "Làm ứng dụng dẫn đường",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Dẫn đường và đi cùng vẫn tiếp tục nói, kể cả khi iPhone trong túi. Nhạc nhỏ đi một lúc."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Dẫn đường và đi cùng vẫn tiếp tục nói, kể cả khi iPhone trong túi. Nhạc nhỏ đi một lúc.",
+  "iPhone-Stimme verwenden": "Dùng giọng iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Giọng của Apple sẽ nói thay cho tiny voca. Giọng này nghe khác và đọc sai một số tên địa điểm và đường phố."
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

@@ -641,7 +641,9 @@
   "Startet in {n} s": "{n} 秒後に開始",
   "Siri und Kurzbefehle": "Siri とショートカット",
   "Als Navigations-App": "ナビゲーション App として",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone をポケットに入れていても、ナビと乗車案内は話し続けます。そのとき音楽は少し小さくなります。"
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "iPhone をポケットに入れていても、ナビと乗車案内は話し続けます。そのとき音楽は少し小さくなります。",
+  "iPhone-Stimme verwenden": "iPhone の声を使う",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca の代わりに Apple の声が話します。聞こえ方が異なり、一部の地名や通り名を正しく読みません。"
  },
  "cats": {
   "sehenswert": "観光スポット",

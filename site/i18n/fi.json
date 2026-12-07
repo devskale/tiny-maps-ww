@@ -641,7 +641,9 @@
   "Startet in {n} s": "Alkaa {n} s kuluttua",
   "Siri und Kurzbefehle": "Siri ja Pikakomennot",
   "Als Navigations-App": "Navigointiappina",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigointi ja kyydissä olo puhuvat edelleen, myös iPhone taskussa. Musiikki hiljenee hetkeksi."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigointi ja kyydissä olo puhuvat edelleen, myös iPhone taskussa. Musiikki hiljenee hetkeksi.",
+  "iPhone-Stimme verwenden": "Käytä iPhonen ääntä",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny vocan sijaan puhuu Applen ääni. Se kuulostaa erilaiselta ja lausuu joitakin paikan- ja kadunnimiä väärin."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

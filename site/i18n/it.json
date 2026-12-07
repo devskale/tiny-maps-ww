@@ -641,7 +641,9 @@
   "Startet in {n} s": "Parte tra {n} s",
   "Siri und Kurzbefehle": "Siri e Comandi rapidi",
   "Als Navigations-App": "Come app di navigazione",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigazione e viaggio continuano a parlare, anche con l'iPhone in tasca. La musica si abbassa per un attimo."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Navigazione e viaggio continuano a parlare, anche con l'iPhone in tasca. La musica si abbassa per un attimo.",
+  "iPhone-Stimme verwenden": "Usa la voce dell'iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Al posto di tiny voca parla la voce di Apple. Suona diversa e pronuncia male alcuni nomi di luoghi e vie."
  },
  "cats": {
   "sehenswert": "Da vedere",

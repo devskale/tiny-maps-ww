@@ -641,7 +641,9 @@
   "Startet in {n} s": "{n} से. में शुरू",
   "Siri und Kurzbefehle": "Siri और शॉर्टकट",
   "Als Navigations-App": "नेविगेशन ऐप के रूप में",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "जेब में iPhone होने पर भी नेविगेशन और साथ चलना बोलते रहते हैं। संगीत थोड़ी देर धीमा होता है।"
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "जेब में iPhone होने पर भी नेविगेशन और साथ चलना बोलते रहते हैं। संगीत थोड़ी देर धीमा होता है।",
+  "iPhone-Stimme verwenden": "iPhone की आवाज़ इस्तेमाल करें",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca की जगह Apple की आवाज़ बोलती है। यह अलग सुनाई देती है और कुछ जगहों और सड़कों के नाम ग़लत बोलती है।"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

@@ -641,7 +641,9 @@
   "Startet in {n} s": "Tosaíonn i gceann {n} s",
   "Siri und Kurzbefehle": "Siri agus Aicearraí",
   "Als Navigations-App": "Mar aip loingseoireachta",
-  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Leanann an loingseoireacht agus an turas ag caint, fiú leis an iPhone i do phóca. Íslítear an ceol ar feadh nóiméid."
+  "Navigation und Mitfahren sprechen weiter, auch mit dem iPhone in der Tasche. Musik wird dafür kurz leiser.": "Leanann an loingseoireacht agus an turas ag caint, fiú leis an iPhone i do phóca. Íslítear an ceol ar feadh nóiméid.",
+  "iPhone-Stimme verwenden": "Úsáid guth an iPhone",
+  "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Labhraíonn guth Apple in áit tiny voca. Fuaimníonn sé difriúil agus deir sé roinnt ainmneacha áite agus sráide mícheart."
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",
