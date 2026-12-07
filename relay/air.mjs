@@ -1324,7 +1324,8 @@ export function createRelay(opts = {}) {
 
   /* ---------- Avinor: the Norwegian airports' own times (NLOD 2.0) ---------- */
   // Scheduled and new times and the status of every flight, per airport (IATA), asked for only while someone looks at
-  // that airport's board, at most every three minutes, kept. The board says "Flight data from Avinor." with a link
+  // that airport's board, at most every three minutes, kept. The board says "Flydata fra Avinor" (Avinor's terms ask for
+  // these words) with a link
   const avinor = new Map();
   function avinorOf(iata) {
     const c = avinor.get(iata), now = clock();
@@ -1361,7 +1362,7 @@ export function createRelay(opts = {}) {
           seen: x ? (dir === "A" ? (x.landed ? "landed" : x.last === "L" ? "approach" : "") : x.departed ? "departed" : "") : "",
           place: { iata: f.other, city: apByIcao.get(o?.icao)?.city || o?.city || f.other } };
       });
-    return { arr: rows("A"), dep: rows("D"), credit: { text: "Flight data from Avinor.", href: "https://avinor.no" } };
+    return { arr: rows("A"), dep: rows("D"), credit: { text: "Flydata fra Avinor", href: "https://avinor.no" } };
   }
 
   /* ---------- METARs: the airports' pressure (QNH), for the cockpit's altimeter below the transition ---------- */

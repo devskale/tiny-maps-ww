@@ -3964,7 +3964,8 @@ async function showAirBoard(place) {
         kids.push(grid);
       }
       const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
-      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
+      // (Avinor's terms: every page with its data says "Flydata fra Avinor", in those words, linked to avinor.no)
+      p.append(Object.assign(el("a", "", "Flydata fra Avinor"), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
       kids.push(p, airCredit(air?.sources()));
       box.replaceChildren(...kids);
       box.hidden = false;

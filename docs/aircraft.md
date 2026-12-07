@@ -186,7 +186,7 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
 - **Avinor** (NLOD 2.0): `https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=OSL` per airport, only
   while someone looks at its board, every three minutes at most, kept: planned and new times, cancelled, departed,
   arrived, matched to what the relay saw by callsign (IATA flight number to ICAO by the airlines file). For OSL and
-  Norway's other airports in the world list; each board says "Flight data from Avinor." with a link to avinor.no.
+  Norway's other airports in the world list; each board says "Flydata fra Avinor", the words Avinor's terms ask for, with a link to avinor.no.
 - **METARs** (NOAA Aviation Weather Center, public domain): the airports' QNH for the cockpit's altimeter below the
   transition, when the aircraft sends no pressure of its own (readsb's `nav_qnh`). Not per visitor and not per flight:
   a ride along (`/flight` with `path=2`) marks its start, its destination and the airport its altimeter goes by as
