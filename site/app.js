@@ -2074,7 +2074,7 @@ if (WORLD) {
   map.jumpTo({ pitch: map.getPitch() });
   let away = false;
   const radarRest = () => {
-    const z = far(map.getZoom(), map.getCenter().lat), now = away ? z < GLOBE_TILT + 0.1 : z < GLOBE_TILT - 0.1;
+    const z = far(map.getZoom(), map.getCenter().lat), now = !led() && (away ? z < GLOBE_TILT + 0.1 : z < GLOBE_TILT - 0.1);
     if (now === away) return;
     away = now; document.body.classList.toggle("globe-far", away);
     if (!away) try { syncRadar(); } catch {}
