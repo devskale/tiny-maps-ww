@@ -197,7 +197,8 @@ export function setup(o) {
     try { ctx = new (self.AudioContext || self.webkitAudioContext)({ sampleRate: SR }); } catch { ctx = new (self.AudioContext || self.webkitAudioContext)(); }
     busy = true;
     try {
-      const need = await missing();
+      // (loaded in this session already: no question, even if the files came before the service worker could keep them)
+      const need = ready ? { bytes: 0 } : await missing();
       if (need.bytes < 0) { ctx.close(); say("error", t(19)); return; }
       if (need.bytes > 0) {
         ctx.close();

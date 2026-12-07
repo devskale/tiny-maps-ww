@@ -44,7 +44,7 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
 // 1. a fresh visit with the service worker: the question, the download, the cache
 const page = await ctx.newPage(); watch(page, "main");
 await page.goto(`${base}/wien`, { waitUntil: "load" }); await ready(page);
-await page.waitForFunction(() => navigator.serviceWorker?.getRegistration().then((r) => !!r?.active), null, { timeout: 30000 }).catch(() => {});
+for (let i = 0; i < 60 && !(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated")); i++) await page.waitForTimeout(500);
 await page.reload({ waitUntil: "load" }); await ready(page);
 step("service worker controls the page: " + (await page.evaluate(() => !!navigator.serviceWorker.controller)));
 await page.click("#findBtn");
