@@ -517,14 +517,14 @@ export function ogSvg(o, v, got) {
   // top left: the map's own plate (the city, the kind of page), top right: the address
   const city = o.pg && CITY[o.pg] ? (hl === "en" && CITY_EN[o.pg]) || CITY[o.pg] : "";
   if (city) parts.push(plate(34, 30, city.toUpperCase(), { size: 32, anchor: "start", weight: 700 }).svg);
-  parts.push(plate(W - 34, 30, "maps.nenaj.at", { size: 22, anchor: "end" }).svg);
+  parts.push(plate(W - 34, 30, "maps.nenaj.at", { size: 26, anchor: "end" }).svg);
   // the kicker over the name, both in the centre square
   const words = kick.filter(Boolean).map((s) => s.toUpperCase());
   let kt = words.join(" · ");
-  while (kt && width("hud-600", kt, 26, 26 * 0.14) > 600 && words.length > 1) { words.pop(); kt = words.join(" · "); }
-  if (kt && hudHas(kt)) parts.push(plate(W / 2, 410, kt).svg);
+  while (kt && width("hud-600", kt, 28, 28 * 0.14) > 610 && words.length > 1) { words.pop(); kt = words.join(" · "); }
+  if (kt && hudHas(kt)) parts.push(plate(W / 2, 404, kt, { size: 28 }).svg);
   parts.push(bigName(name, W / 2, 560, 580));
-  parts.push(`<text x="20" y="${H - 14}" font-family="Barlow Condensed" font-weight="600" font-size="16" fill="#FFFFFF" fill-opacity=".8">OpenStreetMap</text>`);
+  parts.push(`<text x="20" y="${H - 14}" font-family="Barlow Condensed" font-weight="600" font-size="18" fill="#FFFFFF" fill-opacity=".85">OpenStreetMap</text>`);
   void badge;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${parts.join("")}</svg>`;
 }
