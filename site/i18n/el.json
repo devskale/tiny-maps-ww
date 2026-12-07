@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: αυτή τη στιγμή δεν βρίσκεστε σε αυτή την περιοχή. Στο maps.nenaj.at βλέπετε τη θέση σας οπουδήποτε στην Αυστρία.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: αυτή τη στιγμή δεν βρίσκεστε σε αυτή την περιοχή. Το βέλος μένει εκεί που είναι.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Η τοποθεσία είναι αποκλεισμένη. Στο iPhone: Ρυθμίσεις, μετά Chrome ή Safari, μετά Τοποθεσία σε «Κατά τη χρήση της εφαρμογής» και φορτώστε ξανά τη σελίδα.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Η τοποθεσία είναι αποκλεισμένη. Επιτρέψτε την για το tiny maps στις ρυθμίσεις του τηλεφώνου σας.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Η τοποθεσία δεν επιτρέπεται. Επιτρέψτε την στις ρυθμίσεις ιστότοπου του προγράμματος περιήγησης.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Η τοποθεσία δεν είναι διαθέσιμη τώρα. Δοκιμάστε ξανά σε εξωτερικό χώρο.",
   "{city} mit allen Details öffnen": "Άνοιγμα με όλες τις λεπτομέρειες: {city}",

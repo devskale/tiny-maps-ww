@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: šiuo metu nesate šioje vietovėje. Svetainėje maps.nenaj.at matote savo vietą bet kurioje Austrijos vietoje.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: šiuo metu nesate šioje vietovėje. Rodyklė lieka ten, kur yra.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Vietos nustatymas užblokuotas. „iPhone“: Nustatymai, tada „Chrome“ arba „Safari“, tada Vieta – „Naudojant programą“, ir iš naujo įkelkite puslapį.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Vietos nustatymas užblokuotas. Leiskite jį „tiny maps“ telefono nustatymuose.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Vietos nustatymas neleidžiamas. Leiskite jį naršyklės svetainės nustatymuose.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Vieta šiuo metu nepasiekiama. Bandykite dar kartą lauke.",
   "{city} mit allen Details öffnen": "Atidaryti su visomis detalėmis: {city}",

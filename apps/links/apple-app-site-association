@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["S4676778F2.at.nenaj.tinymaps"],
+        "components": [
+          { "/": "/", "comment": "Austria; on world.nenaj.at the world" },
+          { "/": "/wien" },
+          { "/": "/graz" },
+          { "/": "/linz" },
+          { "/": "/salzburg" },
+          { "/": "/innsbruck" },
+          { "/": "/klagenfurt" },
+          { "/": "/stpoelten" },
+          { "/": "/bregenz" },
+          { "/": "/eisenstadt" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+/* The questions iOS asks before the app may use the position (Info.plist has the English ones) */
+"NSLocationWhenInUseUsageDescription" = "Ich zeige auf der Karte, wo du bist, beginne Routen und Navigation dort und sage dir beim Mitfahren die Haltestellen an, auch bei geschlossener App. Dein Standort bleibt auf deinem iPhone.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Beim Mitfahren sage ich dir deine Haltestelle auch dann an, wenn iOS die App inzwischen beendet hat. Dein Standort bleibt auf deinem iPhone.";

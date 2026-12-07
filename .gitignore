@@ -15,6 +15,15 @@ site/en/
 !/site/404.html
 !/site/move.html
 /site/_redirects
+# the phone apps' bundle (scripts/app_bundle.py, about 110 MB)
+/build/
+# the iOS app's copy of it and what SwiftPM and xtool build (docs/apps.md, "The iOS app")
+/apps/ios/Web
+/apps/ios/Web.stage/
+/apps/ios/.build
+/apps/ios/.bsp/
+/apps/ios/.swiftpm/
+/apps/ios/xtool
 # deployment settings of a running instance (CLOUDFLARE_ACCOUNT_ID and the like)
 .env
 # tools

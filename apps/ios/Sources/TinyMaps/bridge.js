@@ -1,0 +1,169 @@
+// tiny maps in the iOS app: what the page needs from the phone and may not have from WebKit on the app's own address.
+// By WebKit's rules tinymaps://app is no secure context (the scheme is not https and the host is not localhost), and
+// such a page has no navigator.share, navigator.clipboard or navigator.wakeLock, and navigator.geolocation refuses
+// it (expected, not yet seen on a phone; this script works either way). It stands in for all four. The app puts it into each of its pages before the page's own scripts (a WKUserScript
+// at document start, main frame only); it asks the app (Bridge.swift, message handler "tinymaps") for the position
+// from Core Location, the system's share sheet, the pasteboard and the screen kept on, and the app answers through
+// window.__tinymaps.answer(). It takes their place even where WebKit has them, so the page meets the same behaviour
+// on every iOS version and the position needs the app's one permission prompt only. docs/apps.md has the contract.
+(() => {
+  const native = window.webkit?.messageHandlers?.tinymaps;
+  if (!native || window.__tinymaps) return;
+  const post = (m) => { try { native.postMessage(m); } catch { /* the app is closing this page */ } };
+  let n = 0;
+  // a callback of the page that throws must not stop the others: its error is reported as uncaught, as in a browser
+  const call = (fn, arg) => { try { fn?.(arg); } catch (e) { setTimeout(() => { throw e; }); } };
+  const answers = {};
+
+  /* ---------- navigator.geolocation, from Core Location ---------- */
+  const PERMISSION_DENIED = 1, POSITION_UNAVAILABLE = 2, TIMEOUT = 3;
+  const MESSAGES = { 1: "User denied Geolocation", 2: "Position unavailable", 3: "Timeout expired" };
+  const failure = (code) => ({ code, message: MESSAGES[code] || "", PERMISSION_DENIED, POSITION_UNAVAILABLE, TIMEOUT });
+  const position = (p) => ({
+    coords: { latitude: p.latitude, longitude: p.longitude, accuracy: p.accuracy, altitude: p.altitude ?? null,
+      altitudeAccuracy: p.altitudeAccuracy ?? null, heading: p.heading ?? null, speed: p.speed ?? null },
+    timestamp: p.timestamp,
+  });
+  // the options as the Geolocation API reads them: no time limit, no older position and the coarse one by default
+  const options = (o) => ({
+    high: !!o?.enableHighAccuracy,
+    maxAge: Math.max(0, Number(o?.maximumAge) || 0),
+    timeout: o?.timeout == null ? Infinity : Math.max(0, Number(o.timeout) || 0),
+  });
+  // the requests still open, by id: getCurrentPosition until its answer, watchPosition until clearWatch
+  const asks = new Map();
+  let last = null;
+
+  function open(once, ok, fail, o) {
+    const id = ++n, opt = options(o), since = Date.now();
+    // a position young enough is answered at once (maximumAge), as browsers do
+    if (once && last && since - last.timestamp <= opt.maxAge) {
+      const p = last;
+      setTimeout(() => call(ok, position(p)));
+      return id;
+    }
+    asks.set(id, { once, ok, fail, opt, since, timer: 0, granted: false });
+    post({ op: "geo.start", id, high: opt.high });
+    return id;
+  }
+  function close(id) {
+    const a = asks.get(id);
+    if (!a) return;
+    clearTimeout(a.timer);
+    asks.delete(id);
+    post({ op: "geo.stop", id });
+  }
+  // the time limit counts from the permission on, as in browsers: the prompt may stay open longer than that. A watch
+  // says TIMEOUT whenever no position came within the limit, and goes on waiting
+  function arm(id, a) {
+    clearTimeout(a.timer);
+    if (!Number.isFinite(a.opt.timeout)) return;
+    a.timer = setTimeout(() => {
+      if (asks.get(id) !== a) return;
+      if (a.once) close(id); else arm(id, a);
+      call(a.fail, failure(TIMEOUT));
+    }, a.opt.timeout);
+  }
+  answers["geo.granted"] = ({ ids }) => {
+    for (const id of ids || []) {
+      const a = asks.get(id);
+      if (a && !a.granted) { a.granted = true; arm(id, a); }
+    }
+  };
+  answers["geo.position"] = ({ position: p }) => {
+    if (!p) return;
+    last = p;
+    for (const [id, a] of [...asks]) {
+      // Core Location may first hand over a position it kept from before: only one the request accepts
+      if (p.timestamp < a.since - a.opt.maxAge) continue;
+      if (a.once) close(id); else arm(id, a);
+      call(a.ok, position(p));
+    }
+  };
+  answers["geo.error"] = ({ ids, code }) => {
+    for (const id of ids || []) {
+      const a = asks.get(id);
+      if (!a) continue;
+      if (a.once || code === PERMISSION_DENIED) close(id);
+      call(a.fail, failure(code));
+    }
+  };
+  const geolocation = {
+    getCurrentPosition(ok, fail, o) { open(true, ok, fail, o); },
+    watchPosition(ok, fail, o) { return open(false, ok, fail, o); },
+    clearWatch(id) { if (asks.get(id)?.once === false) close(id); },
+  };
+
+  /* ---------- navigator.share and navigator.clipboard.writeText: the share sheet and the pasteboard ---------- */
+  const waiting = new Map();
+  const ask = (m) => new Promise((resolve, reject) => {
+    const id = ++n;
+    waiting.set(id, { resolve, reject, op: m.op });
+    post({ ...m, id });
+  });
+  answers.done = ({ id, ok }) => {
+    const w = waiting.get(id);
+    if (!w) return;
+    waiting.delete(id);
+    if (ok) w.resolve();
+    // closing the share sheet is an AbortError, as in browsers (the page takes it as "not shared")
+    else w.reject(w.op === "share" ? new DOMException("Share canceled", "AbortError") : new DOMException("Write failed", "NotAllowedError"));
+  };
+  function share(data = {}) {
+    try {
+      const url = data.url == null ? "" : new URL(String(data.url), location.href).href;
+      return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url });
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+  const canShare = (data) => !!data && ["url", "text", "title"].some((k) => data[k] != null);
+  const clipboard = { writeText: (text) => ask({ op: "copy", text: String(text) }) };
+
+  /* ---------- navigator.wakeLock: the screen stays on (during navigation) ---------- */
+  const locks = new Set();
+  class Sentinel extends EventTarget {
+    #released = false;
+    onrelease = null;
+    get type() { return "screen"; }
+    get released() { return this.#released; }
+    release() {
+      if (!this.#released) {
+        this.#released = true;
+        locks.delete(this);
+        if (!locks.size) post({ op: "awake", on: false });
+        const e = new Event("release");
+        this.dispatchEvent(e);
+        call(this.onrelease, e);
+      }
+      return Promise.resolve();
+    }
+  }
+  const wakeLock = {
+    request(type = "screen") {
+      if (type !== "screen") return Promise.reject(new TypeError(`no wake lock of type ${type}`));
+      if (document.hidden) return Promise.reject(new DOMException("The page is not visible", "NotAllowedError"));
+      const s = new Sentinel();
+      locks.add(s);
+      if (locks.size === 1) post({ op: "awake", on: true });
+      return Promise.resolve(s);
+    },
+  };
+  // a page that is hidden loses its wake locks, as in browsers; app.js asks again when it is shown
+  document.addEventListener("visibilitychange", () => { if (document.hidden) for (const s of [...locks]) s.release(); });
+
+  const install = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true, enumerable: true });
+  install("geolocation", geolocation);
+  install("share", share);
+  install("canShare", canShare);
+  install("clipboard", clipboard);
+  install("wakeLock", wakeLock);
+  // the app's other messages (riding along: an announcement made, the ride over) reach the page as a "tinymaps" event;
+  // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
+  const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
+  const RIDE = /^ride\.[a-z]+$/;
+  Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
+    answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
+    post: (m) => { if (m && RIDE.test(m.op)) post(m); },
+  }) });
+})();

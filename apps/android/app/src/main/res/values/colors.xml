@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the sea of the map and of its loading screen (site/app.css), the colour of the page before it is drawn -->
+    <color name="sea">#2E91B0</color>
+    <!-- the HUD's dark ink (the ink of site/app.css): behind the status and navigation bars -->
+    <color name="ink">#0A121E</color>
+</resources>

@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "{city}: most nem ezen a területen tartózkodik. A maps.nenaj.at oldalon Ausztria bármely pontján látja a helyzetét.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "{city}: most nem ezen a területen tartózkodik. A nyíl a helyén marad.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "A helymeghatározás le van tiltva. iPhone-on: Beállítások, majd Chrome vagy Safari, majd Helymeghatározás: „Az app használatakor”, végül töltse újra az oldalt.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "A helymeghatározás le van tiltva. Engedélyezze a tiny maps számára a telefon beállításaiban.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "A helymeghatározás nincs engedélyezve. Engedélyezze a böngésző webhelybeállításaiban.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "A helymeghatározás most nem érhető el. Próbálja újra a szabadban.",
   "{city} mit allen Details öffnen": "Megnyitás teljes részletességgel: {city}",

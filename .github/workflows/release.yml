@@ -67,6 +67,17 @@ jobs:
     permissions:
       contents: write
 
+  # the Android app, built and tested beside the release; its files are attached once the release exists (android-
+  # attach below), and a failure here does not hold the release back
+  android:
+    needs: version
+    if: needs.version.outputs.skip != '1'
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.version.outputs.tag }}
+    permissions:
+      contents: read
+
   # waits for both, but needs only the built zips: an installer that failed is left out and named, the rest go out
   release:
     needs: [version, portable, desktop]
@@ -152,3 +163,21 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "tiny maps $TAG" --notes-file notes.md
+
+  # the unsigned Android APK and AAB on the release, after it was made and only when the app's build and emulator test
+  # passed (a release made with this workflow's token starts no other workflow, so android.yml cannot listen for it)
+  android-attach:
+    needs: [version, release, android]
+    if: needs.version.outputs.skip != '1' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.version.outputs.tag }}" tiny-maps-android-unsigned.apk tiny-maps-android-unsigned.aab --clobber -R "${{ github.repository }}"

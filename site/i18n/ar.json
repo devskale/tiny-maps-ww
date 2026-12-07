@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "أنت لست في {city} الآن. على maps.nenaj.at ترى موقعك في أي مكان في النمسا.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "أنت لست في {city} الآن. يبقى السهم في مكانه.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "الموقع محظور. على iPhone: الإعدادات، ثم Chrome أو Safari، ثم اضبط الموقع على «أثناء استخدام التطبيق»، ثم أعد تحميل الصفحة.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "الموقع محظور. اسمح به لتطبيق tiny maps في إعدادات هاتفك.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "لم يُسمح بالوصول إلى الموقع. اسمح به في إعدادات الموقع الإلكتروني في متصفحك.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "الموقع غير متاح الآن. حاول مجددًا في الهواء الطلق.",
   "{city} mit allen Details öffnen": "فتح {city} بكامل التفاصيل",

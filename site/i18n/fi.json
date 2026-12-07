@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Et ole nyt alueella {city}. Osoitteessa maps.nenaj.at näet itsesi missä tahansa Itävallassa.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Et ole nyt alueella {city}. Nuoli pysyy paikallaan.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Sijainti on estetty. iPhonessa: Asetukset, sitten Chrome tai Safari, sitten Sijainti: ”Kun appia käytetään”, ja lataa sivu uudelleen.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Sijainti on estetty. Salli se tiny mapsille puhelimen asetuksista.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Sijaintia ei ole sallittu. Salli se selaimen sivustoasetuksista.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Sijainti ei ole nyt käytettävissä. Yritä uudelleen ulkona.",
   "{city} mit allen Details öffnen": "Avaa {city} kaikin yksityiskohdin",

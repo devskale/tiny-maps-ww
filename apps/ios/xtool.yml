@@ -1,0 +1,11 @@
+version: 1
+bundleID: at.nenaj.tinymaps
+product: TinyMaps
+infoPath: Info.plist
+# the Austria icon at 1024 px (apps/icon-1024.png, scripts/icons.mjs; full bleed, no alpha: iOS rounds the corners)
+iconPath: ../icon-1024.png
+entitlementsPath: TinyMaps.entitlements
+resources:
+  # the bundle of the site (python3 -I scripts/app_bundle.py apps/ios/Web), served at tinymaps://app
+  - Web
+  - Localized/de.lproj

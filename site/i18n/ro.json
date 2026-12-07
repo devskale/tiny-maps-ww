@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Momentan nu sunteți în {city}. Pe maps.nenaj.at vă vedeți oriunde în Austria.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Momentan nu sunteți în {city}. Săgeata rămâne unde este.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Locația este blocată. Pe iPhone: Configurări, apoi Chrome sau Safari, apoi Localizare la „În timpul utilizării aplicației” și reîncărcați pagina.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Locația este blocată. Permiteți-o pentru tiny maps în setările telefonului.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Locația nu este permisă. Permiteți-o în setările site-ului din browser.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Locația nu este disponibilă momentan. Încercați din nou afară.",
   "{city} mit allen Details öffnen": "Deschideți {city} cu toate detaliile",

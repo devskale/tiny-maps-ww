@@ -107,6 +107,13 @@
     <ul class="suggest" id="findList" role="listbox" hidden></ul>
   </div>
 
+  <section class="ride-explain" id="rideExplain" role="dialog" aria-modal="true" aria-labelledby="rideExplainTitle" hidden>
+    <h2 id="rideExplainTitle">Ansagen, während du Musik hörst</h2>
+    <p>Schließ die App ruhig. Vor jeder Haltestelle wird deine Musik kurz leiser, und du hörst die Ansage. Vor deiner Haltestelle kommt eine eigene Ansage, und das Handy vibriert.</p>
+    <p class="ride-explain-note">Dafür braucht tiny maps deinen Standort, auch wenn die App geschlossen ist, bis du aussteigst. Er bleibt auf deinem Handy.</p>
+    <button class="card-route" id="rideAllow" type="button">Standort erlauben</button>
+    <button class="ride-explain-other" id="rideNoLocation" type="button">Ohne Standort, nur bei offener App</button>
+  </section>
   <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
     <header class="settings-head"><h2 id="settingsTitle">Einstellungen</h2>
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>

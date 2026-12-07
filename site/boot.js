@@ -97,8 +97,9 @@ function start(e) {
     if (EN) import(`/i18n.js?v=${V}`).then((m) => { n.textContent = m.t(de); }).catch(() => {});
   });
 }
-// a returning visitor has everything on the device (the service worker answers): no reason to wait
-if (/map=/.test(location.hash) || new URLSearchParams(location.search).has("test") || navigator.serviceWorker?.controller) start();
+// a returning visitor has everything on the device (the service worker answers): no reason to wait; nor inside the
+// Android and iOS apps (data-app), which carry all of it
+if (/map=/.test(location.hash) || new URLSearchParams(location.search).has("test") || navigator.serviceWorker?.controller || document.documentElement.dataset.app) start();
 else {
   for (const t of EVENTS) addEventListener(t, start, { capture: true, passive: true });
   // by itself about three seconds after the page has loaded (touching the page starts it at once)
@@ -106,6 +107,7 @@ else {
   if (document.readyState === "complete") auto(); else addEventListener("load", auto, { once: true });
 }
 
-// keep the map on the device (sw.js): returning visits open at once, and without a network
-if ("serviceWorker" in navigator && !AWAY && !new URLSearchParams(location.search).has("test"))
+// keep the map on the device (sw.js): returning visits open at once, and without a network. Not inside the apps:
+// their files are on the device already, and a service worker would only stand in their way
+if ("serviceWorker" in navigator && !AWAY && !new URLSearchParams(location.search).has("test") && !document.documentElement.dataset.app)
   addEventListener("load", () => setTimeout(() => navigator.serviceWorker.register("/sw.js").catch(() => {}), 4000), { once: true });

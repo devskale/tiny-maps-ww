@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "您目前不在{city}。在maps.nenaj.at上，您在奧地利任何地方都能看到自己的位置。",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "您目前不在{city}。箭頭會停留在原處。",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "位置權限已被封鎖。在iPhone上：開啟「設定」，選擇Chrome或Safari，將「位置」設為「使用App期間」，然後重新載入頁面。",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "位置權限已被封鎖。請在手機的「設定」中允許tiny maps使用位置。",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "未允許存取位置。請在瀏覽器的網站設定中允許。",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "暫時無法取得位置。請到戶外再試一次。",
   "{city} mit allen Details öffnen": "查看{city}完整細節",

@@ -219,6 +219,7 @@
   "Du bist gerade nicht in {city}. Auf maps.nenaj.at siehst du dich überall in Österreich.": "Сейчас вы за пределами карты «{city}». На maps.nenaj.at вы видите себя в любой точке Австрии.",
   "Du bist gerade nicht in {city}. Der Pfeil bleibt, wo er ist.": "Сейчас вы за пределами карты «{city}». Стрелка остаётся на месте.",
   "Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.": "Доступ к геопозиции заблокирован. На iPhone откройте «Настройки», затем Chrome или Safari, выберите для «Геопозиции» вариант «При использовании» и перезагрузите страницу.",
+  "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.": "Доступ к геопозиции заблокирован. Разрешите его для tiny maps в настройках телефона.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Доступ к геопозиции не разрешён. Разрешите его в настройках сайта в браузере.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Геопозиция сейчас недоступна. Попробуйте ещё раз на улице.",
   "{city} mit allen Details öffnen": "Открыть подробную карту: {city}",
