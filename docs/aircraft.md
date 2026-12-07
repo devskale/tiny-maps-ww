@@ -561,6 +561,16 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   on the ground: 0 px off on the sphere, at most 1.5 px while it blends (zoom 11.5 to 11.9, also tilted). Cost about
   as flat: 0.52 ms CPU a frame for 215 aircraft drawn at zoom 7 on the world map, 0.48 ms for 206 on the Austria map
   at the same view (a replay with 400 cloned aircraft, headless Chromium with software GL).
+- **The aircraft in focus far out**: the one whose card is open, followed or flown along with keeps a larger least
+  size (38 px at zoom 9, growing to 44 px by zoom 3; blended back to its class's own from zoom 9 to 12). Further out
+  than zoom 11 (to where the world's city tags reach) it is a page element over the map instead of a model in it
+  (`placeMark`): its outline from above (the model's plan, as the shadow has it) in white with a dark rim, laid onto
+  the map by the screen's way along its nose and left wing projected as the layer projects it (heading, tilt, bearing
+  and the globe alike), on a soft ring in its airline's colour, its callsign above in place of the badge. So the
+  city pins, their tags and the place names, page elements and symbols above the canvas, no longer cover it, and the
+  route stays under it. Placed in the layer's render from the frame's own pose (0 px from where the layer has it at
+  every frame of a zoom ease while following), blended with the model over half a zoom step, left out while a photo is
+  taken (that copies only the canvas). Taps pass through it. About 0.02 ms CPU a frame (headless Chromium).
 - **Airline colours**: 90 airline codes by the callsign's first three letters, each its livery's colour (Austrian
   red, Ryanair blue, easyJet orange, Wizz magenta, DHL yellow, FedEx purple ...); the text on it is white where that
   reads at WCAG AA (4.5:1), else ink (`inkOn`). Used for the fin, the badge, the card's head and the board's badges.

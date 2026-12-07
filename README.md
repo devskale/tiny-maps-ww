@@ -88,7 +88,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 - **Every aircraft in view, at its real height.** 3D models of about 70 aircraft types at their real size, from
   the Cessna to the A380, in their airline's livery, with the callsign above them. Far out they stay visible at a
-  readable size; close up they are as big as they really are, with their shadow on the ground.
+  readable size, and the one you follow or select stays above the city pins on a ring in its airline's colour;
+  close up they are as big as they really are, with their shadow on the ground.
 - **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
   and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands,
   in smooth turns with the nose wheel steering. Close up, the taxiways are paved with their yellow centrelines, the
