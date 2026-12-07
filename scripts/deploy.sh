@@ -37,8 +37,8 @@ node --check site/app.js
 # link there, else build/app-bundle
 if [ "$APP_UPDATE" != "off" ]; then
   if [ -L site/asr ]; then APPB="${APP_BUNDLE_DIR:-$(dirname "$(readlink -f site/asr)")/app-bundle}"; else APPB="${APP_BUNDLE_DIR:-build/app-bundle}"; fi
-  python3 -I scripts/app_bundle.py "$APPB" --stamped
-  python3 -I scripts/app_manifest.py "$APPB" site
+  # (an app update that cannot be made never stops the website's deploy: the apps then keep what they have)
+  { python3 -I scripts/app_bundle.py "$APPB" --stamped && python3 -I scripts/app_manifest.py "$APPB" site; } || { echo "no app update from this deploy" >&2; rm -rf site/app; }
 fi
 # the package files may live on another disk, site/offline/t a link to them (OFFLINE_HOME/t), and so may Europe's
 # trains, site/data/rail-eu a link to the build scripts/fetch_rail.py made last (RAIL_HOME/site/<build>), and the speech
