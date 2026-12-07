@@ -62,6 +62,11 @@ v1.0.46 on.
   trains' timetable) no longer runs on every frame, and no church models load mid-flight
 
 **Maps**
+- Voice search: tap the microphone in the search and say a place or an address, in German, English, Spanish,
+  Japanese, Chinese, Vietnamese, Arabic and Filipino. It is recognised on the device; the speech model (about 30 MB)
+  loads only after you agree, and the recording is never sent
+- The typed search forgives misspellings ("Weiringergasse" finds the Weyringergasse)
+- Cards and sheets on phones can no longer be pulled up and away from the bottom of the screen
 - A country page opened with a saved view that does not show its island now fits the island instead of leaving it
   somewhere on the globe
 - The world view no longer shows Austria's state capitals over all of Europe: they come in like other countries'
