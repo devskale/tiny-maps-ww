@@ -3296,7 +3296,8 @@ async function noteDisruptions(box, lines, place) {
   const fold = document.createElement("details"); fold.className = "live-notes";
   const head = document.createElement("summary");
   head.textContent = `${tr(d.lifts.some((l) => name && plainName(l.station) === name) && notes.length === 1 ? "Aufzug außer Betrieb" : "Störung")} (${notes.length})`;
-  fold.append(head, ...notes, Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("{src}, ohne Gewähr.", { src: "Wiener Linien" }) }));
+  // (their source: the departures' line under them, "Wiener Linien, ohne Gewähr.", stands for both)
+  fold.append(head, ...notes);
   box.prepend(fold);
 }
 // on an Öffi trip: a note under every ride whose line has a disruption
@@ -7889,9 +7890,15 @@ makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = 
 const NAV_OK = "tv-nav-ok", NAV_NOTICE = "1";   // (a new version of the notice's words would ask once more)
 let navNoticeSeen = false, navNoticeThen = null;
 const navNoticeOk = () => { if (navNoticeSeen) return true; try { return localStorage.getItem(NAV_OK) === NAV_NOTICE; } catch { return false; } };
+// the link to the legal pages' section in both sheets, in the page's language; an instance without its own legal pages
+// has no such link in its footer either (scripts/pages.py): none in the sheets then
+function legalLinks() {
+  const has = !!document.querySelector('a[href="/impressum"], a[href="/legal"]');
+  for (const a of document.querySelectorAll(".legal-ask-more a")) { a.href = LANG === "de" ? "/impressum#nutzung" : "/legal#terms"; a.parentElement.hidden = !has; }
+}
 function navNotice(then) {
   navNoticeThen = then;
-  $("navNoticeMore").href = LANG === "de" ? "/impressum#nutzung" : "/legal#terms";
+  legalLinks();
   $("navNotice").hidden = false;
   $("navNoticeOk").focus({ preventScroll: true, focusVisible: false });
 }
@@ -7908,6 +7915,7 @@ $("navNoticeOk").addEventListener("click", () => navNoticeClose(true));
 $("navNoticeNo").addEventListener("click", () => navNoticeClose(false));
 makeSheet($("navNotice"), { kind: "top", head: ".legal-ask-head", scrollers: ".legal-ask-body", foot: ".legal-ask-acts", close: () => navNoticeClose(false) });
 function camAsk() {
+  legalLinks();
   $("camAsk").hidden = false;
   $("camAskNo").focus({ preventScroll: true, focusVisible: false });
 }

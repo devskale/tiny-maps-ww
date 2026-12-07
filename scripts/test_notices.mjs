@@ -193,24 +193,40 @@ if (part("4")) {
     const got = await page.evaluate((x) => window.__tv.deepInAustria(x), p);
     check(`announcements ${want ? "may" : "never"} speak: ${name}`, got === want, String(got));
   }
+  // the kilometre by the border: from the outline's corner nearest to Salzburg, 500 m into Austria (towards
+  // Mirabellplatz), each checked as inside Austria against the full outline here
+  const ring = (await page.evaluate(() => fetch("/data/at/outline.json").then((r) => r.json()))).features[0].geometry.coordinates[0];
+  const inRing = ([x, y]) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  const M = [13.0432, 47.8057], kx = 111320 * Math.cos((47.8 * Math.PI) / 180), ky = 110540;
+  const corner = ring.reduce((b, q) => (Math.hypot((q[0] - M[0]) * kx, (q[1] - M[1]) * ky) < Math.hypot((b[0] - M[0]) * kx, (b[1] - M[1]) * ky) ? q : b));
+  const L = Math.hypot((M[0] - corner[0]) * kx, (M[1] - corner[1]) * ky);
+  for (const [m, want] of [[500, false]]) {
+    const p = along(corner, M, m / L), inside = inRing(p);
+    const got = await page.evaluate((x) => window.__tv.deepInAustria(x), p);
+    check(`${m} m inside Austria by Salzburg's border: ${want ? "may" : "never"} speak`, inside && got === want, JSON.stringify({ inside, got, p }));
+  }
   await ctx.close();
 }
 
 /* ---------- 5. a drive past a camera: announced in Wien, silent in München and Zürich ---------- */
-for (const [name, path, START, GOAL, want] of [
+for (const [name, path, START, GOAL, want, camAt = 0.6, end = 0.62] of [
   ["Wien", "/wien", [16.3725, 48.2010], [16.3390, 48.1955], true],
   ["München", "/oesterreich", [11.5755, 48.1374], [11.5400, 48.1430], false],
   ["Zürich", "/oesterreich", [8.5417, 47.3769], [8.5100, 47.3900], false],
+  // (across the border: from Salzburg's Mirabellplatz past Freilassing, the camera in Germany at 85 % of the way)
+  ["Salzburg to Freilassing", "/oesterreich", [13.0432, 47.8057], [12.9400, 47.8600], false, 0.85, 0.88],
 ]) {
   if (!part("5") || (ONLY.includes("5:") && !ONLY.split(",").includes(`5:${name}`))) continue;
-  const cam = along(START, GOAL, 0.6);
+  const cam = along(START, GOAL, camAt);
   const { ctx, page, errors } = await open({ path, at: START, cam, settings: { "tv-nav-ok": "1", "tv-blitzer": "on", "tv-blitzer-ok": "1" },
     hash: `#ziel=${GOAL[0]},${GOAL[1]}&zn=Ziel&navi&mit=auto` });
   await takeGo(page);
   await page.waitForFunction(() => window.__tv.nav.on && !!window.__tv.nav.route && window.__tv.nav.done != null, null, { timeout: 30000 }).catch(() => {});
   const car = await page.evaluate(() => window.__tv.nav.profile);
   // (the position moves towards the camera, as a phone's does, a fix a second)
-  for (let k = 0.05; k <= 0.62; k += 0.05) {
+  // (and two fixes just before the camera, under 400 m from it, on a long route too)
+  const ks = [...Array.from({ length: Math.floor(end / 0.05) }, (_, i) => (i + 1) * 0.05), camAt - 0.02, camAt - 0.01].sort((a, b) => a - b);
+  for (const k of ks) {
     const p = along(START, GOAL, k);
     await ctx.setGeolocation({ longitude: p[0], latitude: p[1], accuracy: 5 });
     await page.waitForTimeout(1100);

@@ -1776,7 +1776,7 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .legal-ask-cam { flex: none; width: 30px; height: 60px; }
 .legal-ask-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .legal-ask-label { font: 600 14px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-.legal-ask h2 { margin: 0; font: 700 32px/1 var(--font-ui); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
+.legal-ask h2 { margin: 0; font: 700 clamp(24px, 8.2vw, 32px)/1 var(--font-ui); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
 .legal-ask-body { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .legal-ask-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font: 400 16px/1.4 var(--font-read, system-ui, sans-serif); }
 .legal-ask-list li { position: relative; padding-inline-start: 28px; }
@@ -1792,8 +1792,8 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .legal-ask-lands dt.is-off { background: rgb(255 255 255 / .12); }
 .legal-ask-more { margin: 0; font: 400 14px/1.4 var(--font-read, system-ui, sans-serif); color: #B7C3D3; }
 .legal-ask-more a { color: #9FD4FF; }
-.legal-ask-acts { display: flex; gap: 8px; flex: none; }
-.legal-ask-acts button { flex: 1; min-height: 52px; padding: 14px 12px; border: 0; font: 700 20px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+.legal-ask-acts { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.legal-ask-acts button { flex: 1 1 auto; min-width: min(100%, 140px); min-height: 52px; padding: 14px 12px; border: 0; font: 700 20px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
 .legal-ask-no { background: rgb(255 255 255 / .12); color: var(--fg); }
 .legal-ask-yes { background: var(--route); color: #fff; }
 .legal-ask-acts button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
