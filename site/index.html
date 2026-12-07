@@ -61,6 +61,9 @@
   <div class="wanted" id="wanted" role="img" hidden></div>
   <p class="cheat" id="cheat" hidden></p>
   <div class="controls" role="group" aria-label="Kamera">
+    <button id="viewOnly" type="button" aria-pressed="false" aria-label="Nur Aussicht" title="Nur Aussicht">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6.5v-2a2 2 0 0 1 2-2h2M13.5 2.5h2a2 2 0 0 1 2 2v2M17.5 13.5v2a2 2 0 0 1-2 2h-2M6.5 17.5h-2a2 2 0 0 1-2-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
     <button id="mode" type="button" aria-pressed="true" title="3D-Häuser">3D</button>
     <button id="orbit" type="button" aria-pressed="false" aria-label="Kreisen" title="Kreisen">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-2.1-4.65" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.4 5.6h3.4V2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
@@ -100,11 +103,12 @@
   <div class="find" id="find" hidden>
     <div class="find-bar">
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <input id="findInput" type="search" placeholder="Ort, Adresse oder Straße suchen" autocomplete="off" enterkeyhint="search" aria-label="Suchen" aria-controls="findList">
+      <input id="findInput" type="search" placeholder="Ort, Adresse oder Straße suchen" autocomplete="off" enterkeyhint="search" aria-label="Suchen" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="findList">
       <button id="findMic" type="button" hidden aria-label="Spracheingabe" title="Spracheingabe"></button>
       <button id="findClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </div>
-    <ul class="suggest" id="findList" role="listbox" hidden></ul>
+    <ul class="suggest" id="findList" role="listbox" aria-label="Suchen" hidden></ul>
+    <p class="sr-only" id="findStatus" role="status"></p>
   </div>
 
   <section class="ride-explain" id="rideExplain" role="dialog" aria-modal="true" aria-labelledby="rideExplainTitle" hidden>
@@ -114,7 +118,7 @@
     <button class="card-route" id="rideAllow" type="button">Standort erlauben</button>
     <button class="ride-explain-other" id="rideNoLocation" type="button">Ohne Standort, nur bei offener App</button>
   </section>
-  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle">
+  <section class="settings" id="settings" hidden aria-labelledby="settingsTitle" tabindex="-1">
     <header class="settings-head"><h2 id="settingsTitle">Einstellungen</h2>
       <button id="settingsClose" type="button" aria-label="Schließen" title="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     </header>
@@ -202,7 +206,7 @@
     <span class="radar-n" id="radarN">N</span>
   </div>
 
-  <section class="card" id="card" hidden aria-label="Ort">
+  <section class="card" id="card" hidden aria-labelledby="cardName" tabindex="-1">
     <header class="card-head">
       <img id="cardIcon" alt="">
       <div class="card-title"><h2 id="cardName"></h2><p id="cardKind"></p></div>
@@ -216,11 +220,12 @@
     <div class="card-air" id="cardAir" hidden></div>
     <div class="card-hours" id="cardHours" hidden></div>
     <p class="card-row" id="cardCuisine" hidden></p>
+    <p class="card-row" id="cardAccess" hidden></p>
     <p class="card-row" id="cardAddr" hidden></p>
     <a class="card-row card-link" id="cardWeb" hidden target="_blank" rel="noopener"></a>
     <a class="card-row card-link" id="cardPhone" hidden></a>
     <div class="card-save" id="cardSave" hidden></div>
-    <div class="card-ride-row"><button class="card-route card-ride" id="cardRide" type="button" hidden>Mitfahren</button><button class="card-ego" id="cardEgo" type="button" hidden>Fahrersicht</button><button class="card-ego card-side" id="cardSide" type="button" hidden aria-pressed="false" aria-label="Seitenansicht" title="Seitenansicht"><svg viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="2" width="20" height="9.5" rx="2"/><path d="M4 5h3M9.5 5h3M15 5h3"/><circle cx="6" cy="13.5" r="1.4"/><circle cx="16" cy="13.5" r="1.4"/></svg></button><button class="card-ego card-follow" id="cardFollow" type="button" hidden aria-pressed="false" aria-label="Folgen" title="Folgen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/><circle class="dot" cx="10" cy="10" r="1.6"/></svg><span>Folgen</span></button></div>
+    <div class="card-ride-row"><button class="card-route card-ride" id="cardRide" type="button" hidden>Mitfahren</button><button class="card-ego" id="cardEgo" type="button" hidden>Fahrersicht</button><button class="card-ego card-side card-room" id="cardRoom" type="button" hidden aria-pressed="false" aria-label="Fahrgastraum" title="Fahrgastraum"><svg viewBox="0 0 22 18" aria-hidden="true"><path d="M5 2.5 6.5 10.5h9.5M4 1.5h2.5M11 10.5v5M7.5 15.5h7"/></svg></button><button class="card-ego card-side" id="cardSide" type="button" hidden aria-pressed="false" aria-label="Seitenansicht" title="Seitenansicht"><svg viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="2" width="20" height="9.5" rx="2"/><path d="M4 5h3M9.5 5h3M15 5h3"/><circle cx="6" cy="13.5" r="1.4"/><circle cx="16" cy="13.5" r="1.4"/></svg></button><button class="card-ego card-follow" id="cardFollow" type="button" hidden aria-pressed="false" aria-label="Folgen" title="Folgen"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/><circle class="dot" cx="10" cy="10" r="1.6"/></svg><span>Folgen</span></button></div>
     <button class="card-route" id="cardRoute" type="button">Route hierher</button>
     <button class="card-report" id="cardReport" type="button" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V4h11l-2 4 2 4H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Stimmt etwas nicht?</button>
   </section>
@@ -229,16 +234,17 @@
     <button id="tripClose" class="trip-close" type="button" aria-label="Routenplaner schließen" title="Routenplaner schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
     <div class="ends">
       <div class="end"><span class="end-dot is-start" aria-hidden="true"></span>
-        <input id="startInput" type="search" placeholder="Start: Ort, Adresse oder Mein Standort" autocomplete="off" enterkeyhint="search" aria-label="Start" aria-controls="suggest">
+        <input id="startInput" type="search" placeholder="Start: Ort, Adresse oder Mein Standort" autocomplete="off" enterkeyhint="search" aria-label="Start" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest">
         <button id="startPick" class="end-btn" type="button" aria-label="Start auf der Karte wählen" title="Start auf der Karte wählen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s6-5.4 6-10a6 6 0 0 0-12 0c0 4.6 6 10 6 10z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/></svg></button>
         <button id="startHere" class="end-btn" type="button" aria-label="Mein Standort als Start" title="Mein Standort als Start"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg></button>
       </div>
       <div class="end"><span class="end-dot is-goal" aria-hidden="true"></span>
-        <input id="goalInput" type="search" placeholder="Ziel: Ort oder Adresse" autocomplete="off" enterkeyhint="search" aria-label="Ziel" aria-controls="suggest">
+        <input id="goalInput" type="search" placeholder="Ziel: Ort oder Adresse" autocomplete="off" enterkeyhint="search" aria-label="Ziel" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest">
         <button id="tripShare" class="end-btn trip-share" type="button" hidden aria-label="Teilen" title="Teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 11.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1M11.5 8.5a3.5 3.5 0 0 0-5 0L4 11a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button id="tripClear" class="end-btn" type="button" aria-label="Route schließen" title="Route schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg></button>
       </div>
       <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+      <p class="sr-only" id="suggestStatus" role="status"></p>
     </div>
     <div class="trip-row">
       <span class="trip-modes" id="tripModes" role="group" aria-label="Verkehrsmittel">
@@ -345,7 +351,7 @@
     Adressen in Österreich <a href="https://www.bev.gv.at/Services/Produkte/Adressregister.html" target="_blank" rel="noopener">&copy;&#xFE0E; Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, Koordinaten umgerechnet und ausgewählt.
     Auto-, Rad- und Fußrouten <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS OSRM</a>, <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Karte verbessern</a>.
     <span id="wlCredit">Abfahrten, Störungen und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>. Leihräder <a href="https://www.wienmobilrad.at/" target="_blank" rel="noopener">WienMobil Rad</a>.</span>
-    Sprachansagen <a href="https://github.com/marselnenaj/tiny-voca-de" target="_blank" rel="noopener">tiny-voca-de</a>, <a href="https://github.com/n4ze3m/tiny-voca" target="_blank" rel="noopener">tiny-voca</a>, <a href="https://huggingface.co/ozgurguler/piper-tr-antalia-medium" target="_blank" rel="noopener">Antalia</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium" target="_blank" rel="noopener">gosia</a> (CC0), <a href="https://huggingface.co/phantom9623/piper-serbian-tts" target="_blank" rel="noopener">Marko</a> (MIT).
+    Sprachansagen <a href="https://github.com/marselnenaj/tiny-voca-de" target="_blank" rel="noopener">tiny-voca-de</a>, <a href="https://huggingface.co/oddadmix/tiny-voca-english" target="_blank" rel="noopener">tiny-voca-english</a> (<a href="https://github.com/n4ze3m/tiny-voca" target="_blank" rel="noopener">tiny-voca</a>), <a href="https://huggingface.co/ozgurguler/piper-tr-antalia-medium" target="_blank" rel="noopener">Antalia</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium" target="_blank" rel="noopener">gosia</a> (CC0), <a href="https://huggingface.co/phantom9623/piper-serbian-tts" target="_blank" rel="noopener">Marko</a> (MIT).
     <span id="airCredit" hidden>Flugzeuge <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a>), Flugstrecken <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">standing data</a> (CC0).</span>
     Radarstandorte <a href="https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.
     <span id="railCredit">Zugfahrpläne <a href="https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~" target="_blank" rel="noopener">ÖBB-Personenverkehr AG</a>, <a href="https://gtfs.de/en/feeds/de_fv/" target="_blank" rel="noopener">DELFI e.V., GTFS.de</a>, <a href="https://www.digitraffic.fi/en/railway-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, <a href="https://www.transportforireland.ie/transitData/PT_Data.html" target="_blank" rel="noopener">National Transport Authority</a>, <a href="https://data.public.lu/fr/datasets/horaires-et-arrets-des-transport-publics-gtfs/" target="_blank" rel="noopener">Administration des transports publics (Luxembourg)</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://developer.entur.org/stops-and-timetable-data" target="_blank" rel="noopener">Entur</a>, <a href="https://data.norge.no/nlod/en/2.0" target="_blank" rel="noopener">NLOD 2.0</a>; <a href="https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel" target="_blank" rel="noopener">Eurostar</a>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a>; <a href="https://transport.data.gouv.fr/datasets/horaires-sncf" target="_blank" rel="noopener">SNCF Voyageurs</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>; verändert. <a href="https://github.com/marselnenaj/tiny-maps/blob/main/docs/trains-europe.md#licences" target="_blank" rel="noopener">ODbL</a>: <a href="/data/rail-eu/SOURCES.txt" target="_blank" rel="noopener">SOURCES.txt</a>.</span>

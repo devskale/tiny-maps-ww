@@ -202,6 +202,8 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     private func tick() {
         guard let r = ride else { return }
         handle(r, r.engine.tick(now: Date().timeIntervalSince1970 * 1000, fix: fix))
+        // the Dynamic Island and the lock screen (LiveController)
+        if ride === r { LiveController.shared.ride(startData, r.engine) }
         if ride === r, pageAsleep, Date().timeIntervalSince(lastPoll) > 30 { poll(r) }
     }
 
@@ -240,6 +242,7 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     func end(_ reason: String?) {
         guard let r = ride else { return }
         ride = nil
+        LiveController.shared.rideEnded(reason)
         timer?.invalidate()
         timer = nil
         location.stopUpdatingLocation()

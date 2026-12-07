@@ -47,6 +47,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
+  free; "Von oben" opens it again as it was
+- The camera in the cabs sits where a driving game's cockpit camera does, a little behind and below the driver's eyes:
+  the road at a natural height and the speed display in the picture, on an upright phone too
+- The switch between the driver's cab and the passenger room is a seat button in the card's row of buttons, no longer
+  in the middle of the screen
+- Nur Aussicht: one button, top right, hides everything over the view while riding or flying along (the card, the
+  stop sign, the strips, the buttons); a tap on the view brings it all back
 - Riding a Vienna tram in the cab or beside it, the rails ahead stay calm: they no longer flicker, crawl or break
   up toward the horizon, on phones too. They lie at their real gauge and thin out into the street in the distance
 - ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
@@ -66,6 +74,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
@@ -161,12 +170,47 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   a large site shows 12 and "Alle 24 anzeigen", and tapping a tile shows its full ID to copy. Prices come as a tidy
   table per kWh, per minute, start and blocking fee
 
+**Sound**
+- I gave the English announcements a new voice: tiny-voca-english by oddadmix, built on tiny-voca. In my tests it
+  was understood more often than the old one, and its makers rate it more natural; it speaks at the same pace and
+  loudness, and like before it is an AI voice that runs right on your device. The flight deck's English callouts use its male
+  voice at the pitch and length they had before
+
 **Everywhere**
 - A small GitHub mark in the footer links to the source code.
+- A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
+  OpenStreetMap records it.
+- For screen readers and the keyboard: the search announces how many results it found and which one the arrow keys
+  are on, the focus moves to the card or the settings that open and back again, and the focus ring is visible on
+  any map (pink on a dark rim), also on a station's departures and in the search field.
+- Easier to hit and to read: the links under the map and the buttons on a country's map are 24 px high, and kinds
+  switched off in the legend are no longer too pale to read.
 - On a phone the place list and the search bar no longer lie on top of each other: opening one closes the other.
+- On a phone the card no longer flashes its content below the "Route hierher" button while it scrolls.
+- Route planner on a phone: the chosen connection's steps open right under it, and the planner scrolls as one column instead of a second panel lying over the list.
+- A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
+  a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
+  a picture of it on the real streets in the map's look, with the name in the lettering of the district names
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
+- A phone stays cooler with trams, buses and trains on the map: the map is drawn thirty times a second as the
+  settings say, where it was often drawn sixty times (after one slow frame, and while a line's badge faded in or out)
+- Riding along on a phone draws thirty frames a second, as following and flying along do, instead of every frame
+  the screen has: half the work from above and beside the vehicle and in the driver's view. Looking round or zooming
+  is still drawn on every frame, and "60 fps" in the settings keeps every frame throughout
+- Seen from further out, where a tram takes a tenth of a second to cross one pixel, the map is no longer drawn two
+  or three times for the same picture: over the inner city it is drawn about thirteen times a second instead of
+  sixty, close up as before. While the vehicle you ride along with stands at a stop, the camera stands too
+- Starting a navigation flies in smoothly: the map zooms, turns and tilts in one move of about two seconds that
+  starts and ends gently, drawn on every frame the screen has, where each eased on its own at thirty frames a second
+  and jerked at the start. The houses stand up with the tap, and the tiles of the streets it lands in are fetched
+  while you look at the route, so nothing loads in the middle of the move
+- Navigating keeps a phone cooler: the map is drawn thirty times a second as the settings say, where it was drawn
+  close to sixty times with every other picture the same
+- Following, riding or flying along and navigating step down to twenty frames a second by themselves when the
+  battery is low or when one of them has run for ten minutes without a break on a phone, so a long ride does not
+  heat it up; "60 fps" in the settings keeps every frame
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
@@ -175,6 +219,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
+- "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
 - Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
   where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
   (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)

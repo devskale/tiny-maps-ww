@@ -1554,8 +1554,10 @@ function rounded(line) {
   return pts;
 }
 let routeLine = null;   // the route on screen, for the chargers on the way
+let routeFacts = null;  // its length and time, for a shared link's preview
 function setRoute(r) {
   routeLine = r?.line || null;
+  routeFacts = r ? { metres: r.metres || 0, seconds: r.seconds || 0 } : null;
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
@@ -1903,8 +1905,12 @@ onViewIdle(() => { roofHeights(); const z = roofZoom(map.getCenter(), map.getZoo
 
 /* ---------- camera: tilting brings the buildings up ---------- */
 const mode = $("mode"), orbit = $("orbit");
+// (navTilt: a navigation is starting and will tilt the map. The houses stand up with the tap, not as the tilt passes
+// eight degrees a fifth of a second into the flight: showing a layer makes the map work every tile through again,
+// and that came in the middle of the move)
+let navTilt = false;
 function setBuildings() {
-  const tilted = map.getPitch() > 8;
+  const tilted = navTilt || map.getPitch() > 8;
   mode.setAttribute("aria-pressed", String(tilted));
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
@@ -2041,11 +2047,37 @@ function appTake(it, how) {
    vehicle   #map=...&linie=U6&nach=Siebenhirten&bei=lon,lat&fahrt=7140213
    ride      the same and &mitfahren (&fahrersicht)
    bei is the stop the vehicle was heading for, so a link opened tomorrow still finds the next U6 towards
-   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint. The cities' pages are files
-   without the Worker, so their link preview is the city's own; on "/" (Austria, the world), which the Worker
-   serves anyway, ?at= puts the name into the preview as well. ---------- */
+   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint.
+   The link preview (docs/link-previews.md): what it needs goes into the query as well, where a server sees it (the hash
+   never reaches one): the kind, the name, the point, for a route its line simplified to 32 points, but only from a
+   start someone chose, never from your own position. The cities' pages are files without the Worker, so their links
+   go through /s/<page>, which sends a visitor straight on to the page and its hash; "/" stays "/". ---------- */
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
+// a line for a preview: at most 32 points (Douglas-Peucker, the tolerance grown until it fits), as an encoded polyline
+function previewLine(line) {
+  if (!line || line.length < 2) return "";
+  const kx = Math.cos(line[0][1] * Math.PI / 180);
+  let keep, tol = 0.00002;
+  for (let round = 0; round < 40; round++, tol *= 1.6) {
+    keep = new Uint8Array(line.length); keep[0] = keep[line.length - 1] = 1;
+    const todo = [[0, line.length - 1]];
+    while (todo.length) {
+      const [a, b] = todo.pop(), [ax, ay] = line[a], [bx, by] = line[b], dx = (bx - ax) * kx, dy = by - ay, l = dx * dx + dy * dy;
+      let best = -1, at = 0;
+      for (let i = a + 1; i < b; i++) {
+        const px = (line[i][0] - ax) * kx, py = line[i][1] - ay, t = l ? Math.max(0, Math.min(1, (px * dx + py * dy) / l)) : 0, d = Math.hypot(px - t * dx, py - t * dy);
+        if (d > best) { best = d; at = i; }
+      }
+      if (best > tol) { keep[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    if (keep.reduce((n, k) => n + k, 0) <= 32) break;
+  }
+  let out = "", pa = 0, po = 0;
+  const one = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { out += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  line.forEach(([lon, lat], i) => { if (!keep[i]) return; const a = Math.round(lat * 1e5), o = Math.round(lon * 1e5); one(a - pa); one(o - po); pa = a; po = o; });
+  return out.length <= 400 ? out : "";
+}
 function shareKind() {
   if (flying) return "flight";
   if (nav.on && waypoint) return "nav";
@@ -2066,7 +2098,7 @@ function shareLink(kind) {
   // ?source: the person who opens it gets their own language)
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
-  const now = hashParams(), p = new URLSearchParams();
+  const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
   if (now.get("map")) p.set("map", now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
@@ -2077,6 +2109,8 @@ function shareLink(kind) {
     // (a card can stay open while the map moves on: the link then looks at the place)
     if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
+    pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
+    if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
   } else if (kind === "route") {
     p.set("ziel", `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`);
     const goal = waypoint.name || $("goalInput").value.trim();
@@ -2085,6 +2119,14 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
+    // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
+    if (startPick) {
+      pv.set("fp", p.get("start")); if (startPick.name) pv.set("f", startPick.name.slice(0, 60));
+      if (routeLine && tripMode !== "oeffi") { const r = previewLine(routeLine); if (r) pv.set("r", r); }
+      if (routeFacts?.metres > 0) pv.set("km", String(Math.round(routeFacts.metres / 100) / 10));
+      if (routeFacts?.seconds > 0) pv.set("min", String(Math.max(1, Math.round(routeFacts.seconds / 60))));
+    }
   } else if (kind === "nav") {
     // a running navigation: the goal, the way and step-free, opened on another device it starts from that device's
     // own position. Never this one's: the map looks at the goal, not at where the camera follows you
@@ -2097,6 +2139,7 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     p.set("navi", "");
     title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "nav"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
   } else if (kind === "flight") {
     // flying along: the aircraft's hex and where it is, the view (chase or cockpit); opened elsewhere it flies along too
     const a = air?.get(flying.hex);
@@ -2107,6 +2150,13 @@ function shareLink(kind) {
     const to = flying.info?.route?.to;
     title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
     at = flying.label;
+    const from = flying.info?.route?.from, ll = (x) => (Number.isFinite(x?.lat) && Number.isFinite(x?.lon) ? `${r5(x.lon)},${r5(x.lat)}` : "");
+    if (a) {
+      pv.set("s", "flight"); pv.set("l", String(flying.label || "").slice(0, 12)); pv.set("p", `${r5(a.lon)},${r5(a.lat)}`);
+      if (Number.isFinite(a.trk)) pv.set("h", String(Math.round(a.trk) % 360));
+      if (from && ll(from)) { pv.set("fp", ll(from)); pv.set("f", placeName(from.city || from.name || from.icao || "").slice(0, 60)); }
+      if (to && ll(to)) { pv.set("dp", ll(to)); pv.set("d", placeName(to.city || to.name || to.icao || "").slice(0, 60)); }
+    }
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehOf(key)?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -2120,14 +2170,24 @@ function shareLink(kind) {
       title = text = tr("Mitfahren: {line} Richtung {to}, ab {stop}", { line: v.line, to: v.towards, stop: stop.name });
     } else title = text = what;
     at = what;
+    pv.set("s", kind === "ride" ? "ride" : "veh"); pv.set("l", String(v.line).slice(0, 12)); pv.set("d", String(v.towards || "").slice(0, 60));
+    pv.set("n", String(stop.name || "").slice(0, 60)); pv.set("p", `${r5(stop.pos[0])},${r5(stop.pos[1])}`);
   } else {
     // the view: as the address has it, with the route if one is shown
     // (a start from an earlier route stays in the address: in a link only with a goal)
     for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
+    const c = map.getCenter();
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
   }
-  if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  // (empty values out; the language the link was shared in, for the preview's words)
+  for (const [k, v] of [...pv]) if (!v) pv.delete(k);
+  if (pv.has("s") && pv.has("p")) {
+    pv.set("hl", LANG);
+    if (own !== "/" && /^\/[a-z0-9-]+$/.test(own)) u.pathname = "/s" + own;
+    for (const [k, v] of pv) u.searchParams.set(k, v);
+  } else if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
   u.hash = hashString(p);
   return { url: u.href, title, text };
 }
@@ -2525,7 +2585,7 @@ async function openCard(f) {
   $("cardName").textContent = f.properties.name || cat.label;
   $("cardKind").textContent = f.properties.name ? cat.label : "";
   $("cardKind").hidden = !f.properties.name;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardAir"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardAir"]) $(id).hidden = true;
   clearInterval(depTimer); clearInterval(airTimer);
   card.hidden = false;
   placeCard();
@@ -2547,7 +2607,7 @@ async function openCard(f) {
   if (!det || cardPlace !== me) return;
   // (a stop's bus lines apart, at 8: their names alone do not say bus, "62" is a tram in Wien and a bus in Graz)
   // (a taxi rank's operator and number of places at 9 and 10)
-  const [hours, addr, web, phone, cuisine, , lines, diva, buses, operator, places] = det;
+  const [hours, addr, web, phone, cuisine, wheel, lines, diva, buses, operator, places] = det;
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
@@ -2562,6 +2622,9 @@ async function openCard(f) {
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   // (OpenStreetMap's words, "german" or "italian, pizza": each in the page's language)
   if (cuisine && !/^(coffee shop|ice cream)$/.test(cuisine)) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = tr("Küche: ") + [...new Set(cuisine.split(/\s*[,;]\s*/).filter(Boolean).map(cuisineText))].join(", "); }
+  // OpenStreetMap's wheelchair tag, in words: yes (or designated), limited, no; nothing where it is not recorded
+  const wheelText = { yes: "Mit dem Rollstuhl zugänglich", designated: "Mit dem Rollstuhl zugänglich", limited: "Mit dem Rollstuhl teilweise zugänglich", no: "Mit dem Rollstuhl nicht zugänglich" }[wheel];
+  if (wheelText) { $("cardAccess").hidden = false; $("cardAccess").textContent = tr(wheelText); }
   if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
@@ -2616,6 +2679,7 @@ function placeCard() {
   else { card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px"; card.style.right = "auto"; }
   if (at.b != null) { card.style.bottom = Math.max(0, Math.round(at.b)) + "px"; card.style.top = "auto"; }
   else { card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px"; card.style.bottom = "auto"; }
+  if (typeof riding !== "undefined" && riding) rideSignFit();
 }
 addEventListener("resize", placeCard);
 {
@@ -2817,6 +2881,8 @@ async function showDepartures(diva, place, tapped) {
           // part of them)
           if (x.late >= 2) { to.append(Object.assign(document.createElement("small"), { className: "dep-late", textContent: tr("{n} min später", { n: x.late }) })); to.title = tr("Die nächste fährt {n} Minuten später als geplant.", { n: x.late }); }
           row.append(badge(x.line), to, t);
+          // (the iOS app: this departure counted down in the Dynamic Island, see liveApp)
+          if (liveApp() && x.mins.some((m) => m > 0)) row.append(livePinButton(diva, place.name, x));
           // in Wien a row leads to its next vehicle: the map goes there and its card opens
           if (vehicles?.nextAt && inWien(place.pos) && vehicles.hasLine?.(x.line)) {
             row.classList.add("is-link"); row.tabIndex = 0; row.setAttribute("role", "button");
@@ -2829,6 +2895,7 @@ async function showDepartures(diva, place, tapped) {
       }
       box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
       box.hidden = false;
+      livePinPaint(); livePinSeen(diva, place.name, data.lines || []);
       noteDisruptions(box, data.lines || [], place);
     } catch {
       box.replaceChildren(Object.assign(document.createElement("div"), { className: "dep-none", textContent: dayLimited() ? dayLimitText() : tr("Abfahrten gerade nicht abrufbar, gleich nochmal probieren.") }));
@@ -3222,7 +3289,8 @@ async function capitalVehicles(slug) {
     now: () => cityClock(F.tz), nowMs,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
-    feed: rt.feedFor(F, T, idx, `?v=${V}`),
+    // (a city whose whole feed the train relay reads for every map together: read there, see site/rt.mjs)
+    feed: rt.feedFor(F.rt?.relay && RAIL_RT ? { ...F, rt: { ...F.rt, relayUrl: RAIL_RT + F.rt.relay } } : F, T, idx, `?v=${V}`),
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
     // (its fleet in its own colours and models: vehicles.mjs, LIVERY)
     city: slug,
@@ -3475,7 +3543,7 @@ function showAircraft(hex) {
     if (s0?.operator) $("cardKind").append(el("small", "air-infer", tr("betrieben von {airline}", { airline: s0.operator })));
   };
   kindLine(a.t);
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   const box = $("cardAir"), trip = el("div", "air-trip"), vals = el("dl", "air-vals"), prof = el("details", "air-prof"), credit = el("div");
   // (the profiles' line keeps its place while /flight is on its way: no jump when it comes)
@@ -3916,7 +3984,7 @@ async function showDay(hex, o = {}) {
   if (a?.colour || o.colour) { card.classList.add("is-livery"); card.style.setProperty("--livery", a?.colour || o.colour); card.style.setProperty("--livery-ink", air?.ink?.(a?.colour || o.colour) || "#FFFFFF"); }
   $("cardName").textContent = o.name || a?.r || a?.label || hex.toUpperCase();
   $("cardKind").textContent = tr("Tagesverlauf"); $("cardKind").hidden = false;
-  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
+  for (const id of ["cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps", "cardStatus", "cardRoute"]) $(id).hidden = true;
   $("cardAir").replaceChildren(el("p", "day-sum is-wait", tr("Tagesverlauf")));
   $("cardAir").hidden = false;
   card.hidden = false; placeCard(); document.body.classList.add("card-open");
@@ -3991,7 +4059,8 @@ async function showAirBoard(place) {
         kids.push(grid);
       }
       const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
-      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
+      // (Avinor's terms: every page with its data says "Flydata fra Avinor", in those words, linked to avinor.no)
+      p.append(Object.assign(el("a", "", "Flydata fra Avinor"), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
       kids.push(p, airCredit(air?.sources()));
       box.replaceChildren(...kids);
       box.hidden = false;
@@ -4255,6 +4324,7 @@ function adLine(ad) {
   el.replaceChildren(sq, text);
   el.hidden = false;
 }
+let stopTapAt = 0;         // when a finger last picked a stop to get off at (its click after it does nothing)
 let cardRedraw = null;     // draws that card's list again at once (the apps: the stop to get off at was chosen)
 function showVehicle(v) {
   closeCard();
@@ -4273,7 +4343,7 @@ function showVehicle(v) {
   const kindName = { metro: "U-Bahn", tram: "Straßenbahn", rail: "Zug", bus: "Bus" }[v.kind] || "";
   // (a train of the ÖBB timetable: its number and type, and that it is drawn by the timetable, not live)
   const veh = vehOf(v.key), train = v.train;
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
   adLine(v.ad);
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
@@ -4301,15 +4371,28 @@ function showVehicle(v) {
       shown = sig;
       const row = (x, cls) => {
         const r = document.createElement("div"); r.className = "stop " + cls;
-        // pointed at in the list: the station marked on the map; clicked: the map goes there
-        r.addEventListener("mouseenter", () => markStop(x.pos));
-        r.addEventListener("mouseleave", () => markStop(null));
+        // pointed at in the list with a mouse: the station marked on the map; clicked: the map goes there. (Only a
+        // mouse: on an iPhone a marker added by the hover a tap first makes ate that tap's click, so a stop's name
+        // took two taps)
+        r.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") markStop(x.pos); });
+        r.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") markStop(null); });
         const exit = choosing && !x.past && appRide.exit === x.i;
         if (choosing && !x.past) {
-          // (a tap picks it as the stop to get off at, a second tap takes the choice back)
+          // (a tap anywhere on the row, its dot, name or time, picks it as the stop to get off at, a second tap takes
+          // the choice back. A finger's tap is taken as it lifts, within 10 px and 600 ms, so a sheet that moved a
+          // pixel under it, or a click the phone never sends, loses no tap; its click after it then does nothing)
           r.classList.add("is-choice"); r.tabIndex = 0; r.setAttribute("role", "button"); r.setAttribute("aria-pressed", String(exit));
+          let down = null;
           const pick = () => setRideExit(exit ? null : x.i);
-          r.addEventListener("click", pick);
+          r.addEventListener("pointerdown", (e) => { down = e.pointerType === "mouse" ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+          r.addEventListener("pointerup", (e) => {
+            const d = down; down = null;
+            if (!d || d.id !== e.pointerId || performance.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+            stopTapAt = performance.now(); pick();
+          });
+          r.addEventListener("pointercancel", () => { down = null; });
+          // (the list is drawn anew by the pick: the click that follows the tap, wherever it lands, is the same tap)
+          r.addEventListener("click", () => { if (performance.now() - stopTapAt > 800) pick(); });
           r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
         } else r.addEventListener("click", () => { stopFollow(); if (riding) stopRide(); map.easeTo({ center: x.pos, zoom: Math.max(map.getZoom(), 15.5), duration: reduceMotion ? 0 : 700 }); });
         if (exit) r.classList.add("is-exit");
@@ -4427,7 +4510,7 @@ let following = null;
 // so a followed vehicle moves with it; never below 0 or above 60 % of the screen
 function cardPad() {
   const card = $("card");
-  if (card.hidden || innerWidth > 640) return 0;
+  if (card.hidden || innerWidth > 640 || document.body.classList.contains("view-only")) return 0;
   const top = card._sheetTop ?? card.getBoundingClientRect().top;
   return Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - top)));
 }
@@ -4435,7 +4518,7 @@ function cardPad() {
 // followed vehicle into the free part on its left
 function deskPad() {
   const card = $("card");
-  if (card.hidden || innerWidth <= 640) return 0;
+  if (card.hidden || innerWidth <= 640 || document.body.classList.contains("view-only")) return 0;
   const box = map.getContainer().getBoundingClientRect(), r = card.getBoundingClientRect();
   if (r.left > box.left + box.width / 2 + 40 || r.right < box.left + box.width / 2) return 0;
   return Math.max(0, Math.round(Math.min(box.width * 0.6, box.right - r.left + 16)));
@@ -4474,6 +4557,7 @@ function startFollow(what) {
   followGate(true);
   followButton();
   following.raf = requestAnimationFrame(followStep);
+  if (f.hex) liveFlightSend(f.hex);
   return true;
 }
 // At 30 a second (or Sparsam) the map's other frames (the vehicles' and the aircraft's own, tiles coming in) are held for
@@ -4491,9 +4575,11 @@ function followGate(on) {
   if (g.own) return;
   const own = (g.own = map.triggerRepaint);
   map.triggerRepaint = function () {
-    if (!(following?.every > 0)) return own.call(map);
+    // (riding along too, see startRide's step; and a navigation's camera, see navFrame)
+    const every = following ? following.every : riding ? riding.every : nav.on ? nav.every : 0;
+    if (!(every > 0)) return own.call(map);
     g.held = true;
-    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, following.every + 100);
+    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, every + 100);
   };
 }
 function followPaint() {
@@ -4699,13 +4785,14 @@ function followStep(ts) {
   if (moving) f.handAt = now;
   // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
   const was = f.every > 0;
-  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" || cool() ? 50 : 33;
   f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
   f.stepAt = now;
   const T = followAt(f, now);
   if (following !== f) return;
+  if (f.hex && liveFlight.hex) liveFlightSend(f.hex);
   if (!T) {
     // (gone from the map, its trip ended or out of range: out after three seconds, with a note)
     f.lostAt ||= now;
@@ -4756,6 +4843,7 @@ function stopFollow(note = "") {
   cancelAnimationFrame(f.raf);
   map.off("render", f.drawn);
   if (f.key != null) vehOf(f.key)?.xray?.(null); else if (f.hex) air?.xray?.(null);
+  if (f.hex) liveFlightEnd();
   if (f.capped) camLimits();
   following = null;
   followGate(false);
@@ -4895,18 +4983,35 @@ function startRide(v) {
   // close, a drag gets off)
   riding = { key, v, sign, k: null, kAt: 0, lost: 0, raf: 0, zoom: Math.max(17.6, Math.min(19.5, map.getZoom())), zoom0: Math.max(17.6, Math.min(19.5, map.getZoom())), bear: null, t: performance.now(), pad: map.getPadding() };
   document.body.classList.add("riding");
+  viewOnlyFor();
   hashQuiet(true);
   followButton();
   // (a wheel or a pinch zooms round the middle, where the vehicle is, not round the pointer: the vehicle stays put)
   try { map.scrollZoom.enable({ around: "center" }); map.touchZoomRotate.enable({ around: "center" }); } catch {}
   rideFoldButton();
+  // (the sign and the card kept apart, as either changes its size, see rideSignFit)
+  riding.fit = new ResizeObserver(() => rideSignFit());
+  riding.fit.observe(sign); riding.fit.observe($("card"));
   $("cardRide").textContent = tr(APP ? "Fahrt beenden" : "Aussteigen");
   $("cardEgo").hidden = false; $("cardSide").hidden = false; rideLabels();
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
   $("cardSide").onclick = () => setView(riding?.side ? "top" : "side");
   camLimits();
-  const step = () => {
+  const step = (ts) => {
     if (!riding) return;
+    // (on a phone thirty frames a second, as flying along keeps to, and twenty on Sparsam anywhere; every frame the
+    // screen has with "60 fps" chosen, on a computer, and while a hand looks round or zooms (and half a second after).
+    // Before, a phone drew the whole map on every screen frame, in the driver's view at one and a half times the
+    // pixels' side. The gate holds the vehicles' own frames for the camera's next step, see followGate)
+    const at0 = Number.isFinite(ts) && ts > 0 ? Math.max(ts, riding.stepAt || 0) : performance.now(), fps = localStorage.getItem("tv-fps");
+    if (map.isMoving() || at0 - (riding.pinchAt || -1e9) < 250) riding.handAt = at0;
+    // (cool or no longer: the driver's and the side view drawn finer or not from now, see egoSharp)
+    const cold = cool();
+    if (cold !== riding.cold) { riding.cold = cold; if (riding.ego || riding.side) egoSharp(true); }
+    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" || cold ? 50 : PHONE_COOL ? 33 : 0;
+    if (riding.stepAt && at0 - riding.stepAt < riding.every - 4) { riding.raf = requestAnimationFrame(step); return; }
+    riding.stepAt = at0;
+    followGate(true);
     const vehicles = vehOf(riding.key);
     const turned = vehicles.turnedInto?.(riding.key);
     if (turned != null && vehicles.ride(turned)) {
@@ -4929,7 +5034,7 @@ function startRide(v) {
       }
     }
     if (at) {
-      riding.lost = 0;
+      riding.lostAt = 0;
       const now = performance.now(), dt = Math.min(0.1, (now - riding.t) / 1000); riding.t = now;
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
@@ -4940,13 +5045,14 @@ function startRide(v) {
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
       const pinching = performance.now() - (riding.pinchAt || 0) < 250;
-      if (riding.free || (pinching && (riding.ego || riding.side))) {}
+      if (riding.free || (pinching && (riding.ego || riding.side))) { riding.sent = null; }
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
         // (the eye at 3 m at least: lower down, MapLibre's choice of tiles for a view that flat sometimes left the
         // ground in front empty, the picture's own colour under the houses; not in a driver's cab, whose eye is the driver's)
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], riding.cab ? c.alt : Math.max(3, c.alt), riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0) + (riding.cab?.rest || 0))); } catch {}
+        const alt = riding.cab ? c.alt : Math.max(3, c.alt), cb = riding.bear + (riding.lookB || 0), cp = 84 + (riding.lookP || 0) + (riding.cab?.rest || 0);
+        rideCam(riding, [c.lng, c.lat, alt, cb, cp], () => map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], alt, cb, cp)));
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -4958,12 +5064,16 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        const zoom = back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch = back ? back.p + (55 - back.p) * e : 55;
+        if (pinching) riding.sent = null;
+        rideCam(riding, [center[0], center[1], zoom, pitch, riding.bear, riding.padS], () => map.jumpTo({ center, zoom, pitch, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } }));
       }
     // the trip has ended (or left the map): out after 3 s. In the apps, while the app announces this ride, the camera
     // waits for the vehicle instead (after the page slept it takes a moment to be drawn again); the app says when
     // the ride is over
-    } else if (++riding.lost > 180 && !appRideFor(riding.v)) { stopRide(); return; }
+    } else if (at0 - (riding.lostAt ||= at0) > 3000 && !appRideFor(riding.v)) { stopRide(); return; }
+    // (this step's frame, and what the gate held for it)
+    if (followGate.held) followPaint();
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
@@ -5003,7 +5113,8 @@ function sideCam(r, now, dt) {
   const c = egoSmooth(r, { lng: s.lng + (g * Math.cos(h) * D) / kx, lat: s.lat - (g * Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
   // (towards the vehicle's middle, 1.6 m up)
   const pitch = Math.max(0, Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0)));
-  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 * g + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
+  const sb = r.sbear - 90 * g + (r.lookB || 0);
+  rideCam(r, [c.lng, c.lat, c.alt, sb, pitch], () => map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, sb, pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }));
 }
 // (the room beside it: the houses on either side, along lines from its middle out to where the camera would stand,
 // there and from 16 m behind to 32 m ahead (the camera moves on with it: a house coming up lifts it in time, a cross
@@ -5159,6 +5270,15 @@ function egoSmooth(r, at, now) {
   s.lng += x / kx; s.lat += y / ky;
   return s;
 }
+// the ride's camera, placed only where it changed: at a stop the vehicle stands and so does the camera, and placing it
+// again drew the whole map anew for the same picture (as following leaves it, see followStep). A hand or an ease
+// moving the map: placed as before. sig: where and how it looks, the first two in degrees
+function rideCam(r, sig, place) {
+  const was = r.sent;
+  if (was && !map.isMoving() && was.length === sig.length && sig.every((x, i) => Math.abs(x - was[i]) < (i < 2 ? 1e-9 : 1e-3))) return;
+  r.sent = sig;
+  try { place(); } catch {}
+}
 /* the driver's view drawn finer than the screen and scaled down by the browser: seen that flat, the far roof lines,
    kerbs and window rows are thinner than a pixel and crawled from frame to frame. Real antialiasing (MSAA) would mix
    Miniatur's roof key colours at every lid's edge into colours no lid has; drawn finer, each pixel stays one colour
@@ -5166,7 +5286,7 @@ function egoSmooth(r, at, now) {
    when saving power, and never more than about 8 million pixels */
 let egoRatio = 0;
 function egoSharp(on) {
-  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData();
+  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData() && !cool();
   if (!want) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
   const base = egoRatio || map.getPixelRatio(), c = map.getCanvasContainer();
   const r = Math.min(base * 1.5, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
@@ -5182,17 +5302,18 @@ async function railsNear(on) {
 }
 if (new URLSearchParams(location.search).has("test")) window.__railsNear = railsNear;
 function setEgo(on) { setView(on ? "ego" : "top"); }
+if (new URLSearchParams(location.search).has("test")) window.__ride = () => riding && { key: riding.key, lost: riding.lost, ego: !!riding.ego, at: vehOf(riding.key)?.ride(riding.key) || null, st: vehOf(riding.key)?.state(riding.key) || null, turned: vehOf(riding.key)?.turnedInto?.(riding.key) ?? null };
 // the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
 // draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
 // hands back the look's rest (riding.cab.rest). Without one, or on any failure, the driver's view stays as it was
 async function rideCab(on) {
-  if (!on) { riding?.cab?.detach(); if (riding) riding.cab = null; return; }
+  if (!on) { riding?.cab?.detach(); if (riding) riding.cab = null; roomButton(null); return; }
   if (!riding || riding.cab || rideCab.failed) return;
   const r = riding, m = await import(`./cabs.mjs?v=${V}`).catch((e) => { console.warn("cab", e); return null; });
   if (!m || riding !== r || !r.ego || r.cab) return;
   try {
     if (!(map.getCanvas().getContext("webgl2") instanceof WebGL2RenderingContext)) throw new Error("no WebGL2");
-    r.cab = m.attach({ map, ride: () => riding, vehicles: () => vehOf(riding?.key ?? r.key), tr, test: CK3_TEST });
+    r.cab = m.attach({ map, ride: () => riding, vehicles: () => vehOf(riding?.key ?? r.key), tr, test: CK3_TEST, onMode: roomButton });
   } catch (e) { console.warn("cab", e); rideCab.failed = true; }
 }
 /* the views while riding along: from above ("top"), from the driver's seat ("ego") or from the side ("side": standing
@@ -5203,6 +5324,44 @@ function rideLabels() {
   const sv = $("cardSide");
   sv.setAttribute("aria-pressed", String(!!riding?.side)); sv.setAttribute("aria-label", tr("Seitenansicht"));
   sv.title = tr(riding?.side ? "Von oben" : "Seitenansicht");
+  rideRowFit();
+}
+// the driver's cab or the passenger room: a square with a seat in the ride's row of buttons, beside the side view's,
+// pressed while the passenger room is shown; only while the 3D cab is on and its family has a room (site/cabs.mjs
+// tells, see rideCab). It was a switch of two words under the stop sign, in the middle of a phone's screen
+function roomButton(o) {
+  const b = $("cardRoom");
+  if (!b) return;
+  const show = !!(o?.on && o.inside && riding?.ego);
+  b.setAttribute("aria-pressed", String(show && o.mode === "inside"));
+  b.setAttribute("aria-label", tr("Fahrgastraum")); b.title = tr(show && o.mode === "inside" ? "Führerstand" : "Fahrgastraum");
+  b.onclick = () => riding?.cab?.setMode(riding.cab.mode === "inside" ? "cab" : "inside");
+  if (b.hidden === !show) return;
+  b.hidden = !show;
+  rideRowFit();
+}
+// riding along the row holds up to four buttons (Aussteigen, the view, the room, the side view): on a narrow phone, or
+// in a language with longer words, the words a little smaller, then on two lines at their spaces (as followButton)
+function rideRowFit() {
+  const row = $("cardRide").parentElement;
+  if (!riding) return;
+  row.classList.remove("snug", "wrap");
+  const r = row.getBoundingClientRect();
+  if (!r.width) return;
+  const right = r.right - parseFloat(getComputedStyle(row).paddingRight || 0) + 0.5;
+  const over = () => [...row.children].some((x) => !x.hidden && (x.getBoundingClientRect().right > right || x.scrollWidth > x.clientWidth + 1));
+  if (over()) { row.classList.add("snug"); if (over()) row.classList.add("wrap"); }
+}
+// the driver's view folds the ride's card to its head and its buttons on a phone-sized screen, for every vehicle (with
+// a 3D cab or without one, the U6's): the view is free, the buttons stay at hand. Leaving the seat unfolds it again,
+// unless the person folded or unfolded it by hand meanwhile; their own choice for the card (tv-ride-fold) stays as it was
+function egoFold(on) {
+  const card = $("card"), b = $("cardFold");
+  if (!riding || !b?._set) return;
+  const folded = card.classList.contains("ride-fold"), small = Math.min(innerWidth, innerHeight) < 600;
+  const set = (k) => (card._sheet ? card._sheet.change(() => b._set(k)) : b._set(k));
+  if (on && small && !folded) { set(true); riding.egoFolded = true; }
+  else if (!on && riding.egoFolded) { riding.egoFolded = false; if (folded) set(false); }
 }
 function setView(view) {
   if (!riding) return;
@@ -5215,6 +5374,7 @@ function setView(view) {
   egoSharp(low);
   railsNear(low);
   rideCab(view === "ego");
+  egoFold(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
   // the cab"), nothing moves or zooms the camera away from the vehicle (the wheel moves the side view nearer or
@@ -5252,6 +5412,24 @@ function camLimits() {
   if (map.getMaxPitch() !== p) map.setMaxPitch(p);
   if (map.getMaxZoom() !== z) map.setMaxZoom(z);
 }
+// the stop sign and the ride's card never lie over each other (Bogen "Mitfahren: Fahrersicht und nur Aussicht"). On a
+// phone the sign's foot is --ride-sign-b, and the card pulled up to its full height ends 8 px under it (app.css); on a
+// computer, where both stand at the top, a card that would reach under the sign moves down below it (below-sign),
+// moved there by hand too. Run as either changes its size, the window its size, or the card is put down
+function rideSignFit() {
+  const sign = riding?.sign, card = $("card");
+  if (!sign?.isConnected) return;
+  const s = sign.getBoundingClientRect(), top = $("app").getBoundingClientRect().top;
+  document.documentElement.style.setProperty("--ride-sign-b", Math.round(s.bottom - top) + "px");
+  card.classList.remove("below-sign");
+  let hit = false;
+  if (innerWidth > 640 && !card.hidden) {
+    const c = card.getBoundingClientRect();
+    hit = c.left < s.right + 8 && c.right > s.left - 8 && c.top < s.bottom + 8 && c.bottom > s.top - 8;
+  }
+  card.classList.toggle("below-sign", hit);
+}
+addEventListener("resize", () => { if (riding) rideSignFit(); });
 // riding along: the card's list of stops folds away with a tap on the chevron in its head (kept), so the view is free
 function rideFoldButton() {
   const card = $("card");
@@ -5259,10 +5437,10 @@ function rideFoldButton() {
   if (!b) {
     b = document.createElement("button"); b.id = "cardFold"; b.type = "button"; b.className = "card-fold";
     b.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
-    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); card._sheet ? card._sheet.change(() => setFold(k)) : setFold(k); });
+    b.addEventListener("click", () => { const k = !card.classList.contains("ride-fold"); localStorage.setItem("tv-ride-fold", k ? "on" : "off"); if (riding) riding.egoFolded = false; card._sheet ? card._sheet.change(() => b._set(k)) : b._set(k); });
     $("cardClose").before(b);
   }
-  const setFold = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
+  const setFold = b._set = (k) => { card.classList.toggle("ride-fold", k); b.setAttribute("aria-expanded", String(!k)); b.setAttribute("aria-label", tr(k ? "Streifen ausklappen" : "Streifen einklappen")); b.title = b.getAttribute("aria-label"); };
   setFold(localStorage.getItem("tv-ride-fold") === "on");
 }
 // riding in the driver's or the side view: the blips and saved places off the map (drawn over everything, they shone
@@ -5284,13 +5462,17 @@ function rideBlips(on) {
 function stopRide() {
   if (!riding) return;
   setView("top");
-  $("cardEgo").hidden = true; $("cardSide").hidden = true;
+  $("cardEgo").hidden = true; $("cardSide").hidden = true; if ($("cardRoom")) $("cardRoom").hidden = true;
+  $("cardRide").parentElement.classList.remove("snug", "wrap");
   cancelAnimationFrame(riding.raf);
   riding.sign?.remove();
+  riding.fit?.disconnect(); $("card").classList.remove("below-sign"); document.documentElement.style.removeProperty("--ride-sign-b");
   $("rideRecenter").hidden = true;
   const pad = riding.pad;
   riding = null;
+  if (!following) followGate(false);
   document.body.classList.remove("riding");
+  viewOnlyFor();
   hashQuiet(false);
   try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
   rideBlips(false);
@@ -5326,6 +5508,7 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
     // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.handAt = performance.now();
     riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1 - (riding.cab?.rest || 0), look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
@@ -5333,6 +5516,56 @@ $("rideRecenter").addEventListener("click", () => {
   for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, () => { look = null; });
 }
 addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(); if (flying && e.key === "Escape") stopFly(); });
+
+/* ---------- only the view ("Nur Aussicht", Bogen "Mitfahren: Fahrersicht und nur Aussicht"): riding or flying along,
+   one small button top right (riding: the first of the camera's buttons; flying: in the strip, beside its fold)
+   hides everything over the view, the card, the stop sign, the strips, the buttons, the radar and the footer, and
+   stays as the one way back, pressed. A tap on the view (not a drag, which looks round, nor a pinch) or Escape brings
+   it all back. Kept for the session: the next ride or flight starts the way the last one was left ---------- */
+const VIEW_ONLY_KEY = "tv-view-only";
+let viewOnlyTold = false;
+function setViewOnly(on, quiet = false) {
+  on = !!on && !!(riding || flying);
+  const was = document.body.classList.contains("view-only");
+  document.body.classList.toggle("view-only", on);
+  const label = tr(on ? "Alles wieder zeigen" : "Nur Aussicht");
+  for (const b of document.querySelectorAll("#viewOnly, .fly-view-only")) { b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", label); b.title = label; }
+  if (quiet) return;
+  try { sessionStorage.setItem(VIEW_ONLY_KEY, on ? "on" : "off"); } catch {}
+  // (once a session, the way back said; the note itself goes after its few seconds)
+  if (on && !was && !viewOnlyTold) { viewOnlyTold = true; flash(tr("Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.")); }
+  if (!on && was) followButton();
+}
+// a ride or a flight begins (as the session left it) or ends (all shown again, the session's choice kept)
+function viewOnlyFor() {
+  let keep = false;
+  try { keep = sessionStorage.getItem(VIEW_ONLY_KEY) === "on"; } catch {}
+  if (riding || flying) { viewOnlyTold ||= keep; setViewOnly(keep, true); } else setViewOnly(false, true);
+}
+$("viewOnly")?.addEventListener("click", () => setViewOnly(!document.body.classList.contains("view-only")));
+{
+  // (on the map's own box, before MapLibre's: the tap that brings the buttons back opens nothing under it)
+  const box = map.getContainer(), downs = new Map();
+  let tap = null, swallow = 0;
+  box.addEventListener("pointerdown", (e) => {
+    downs.set(e.pointerId, e);
+    tap = document.body.classList.contains("view-only") && downs.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+  }, true);
+  box.addEventListener("pointermove", (e) => { if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null; }, true);
+  const up = (e) => {
+    downs.delete(e.pointerId);
+    if (e.type !== "pointerup" || tap?.id !== e.pointerId || performance.now() - tap.t > 600) { if (tap?.id === e.pointerId) tap = null; return; }
+    tap = null; swallow = performance.now();
+    setViewOnly(false);
+  };
+  box.addEventListener("pointerup", up, true); box.addEventListener("pointercancel", up, true);
+  box.addEventListener("click", (e) => { if (performance.now() - swallow < 800) { swallow = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+// (Escape leaves the view on its own first; a second Escape ends the ride or the flight)
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !document.body.classList.contains("view-only")) return;
+  e.stopImmediatePropagation(); setViewOnly(false);
+}, true);
 
 /* ---------- flying along with an aircraft ("Mitfliegen") ----------
    As riding along with a tram: the camera follows the aircraft where it is drawn (air.poseNow: the same dead-reckoned
@@ -5382,6 +5615,7 @@ function startFly(hex, { info = null, view = "chase" } = {}) {
     flying.cabin.mute(!flySound());
   }).catch(() => {});
   flyView(view);
+  viewOnlyFor();
   flying.raf = requestAnimationFrame(flyStep);
   return true;
 }
@@ -5518,6 +5752,7 @@ function stopFly(quiet = false, note = "") {
   air?.ride(null); air?.hide(null); air?.showRoute(null);
   for (const k of f.handlers || []) map[k]?.enable();
   document.body.classList.remove("flying");
+  viewOnlyFor();
   removeEventListener("pointerdown", wakeCabin, true);
   flyQuiet(false);
   try { map.jumpTo({ elevation: 0 }); } catch {}
@@ -5562,7 +5797,12 @@ function buildFlyHud() {
   // remembered it starts folded in the cockpit on a phone)
   const fold = el("button", "fly-fold"); fold.type = "button"; fold.setAttribute("aria-label", tr("Streifen einklappen"));
   fold.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9 L7 5 L11 9"/></svg>';
-  head.append(fold);
+  // (only the view: the same as the camera's first button while riding along, see setViewOnly; a tap on it does not fold
+  // the strip)
+  const only = el("button", "fly-view-only"); only.type = "button";
+  only.innerHTML = $("viewOnly")?.innerHTML || "";
+  only.addEventListener("click", (e) => { e.stopPropagation(); setViewOnly(!document.body.classList.contains("view-only")); });
+  head.append(only, fold);
   hud.addEventListener("click", () => { const k = !hud.classList.contains("folded"); localStorage.setItem("tv-fly-strip", k ? "folded" : "open"); flyFold(k, true); });
   f.fold = fold;
   cs.style.background = f.colour; cs.style.color = air.ink?.(f.colour) || "#FFFFFF";
@@ -5642,7 +5882,8 @@ function cabinSay(f, key, facts) {
   const langs = LANG === "de" && DACH.test(facts.cs || "") ? ["de", "en"] : [LANG];
   const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
   if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
-  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's M2 or F2)
+  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's male "M2" or female
+  // "F2", the names tts/en.mjs maps to its voices)
   const make = ([l, text]) => (l === "de"
     ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
     : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
@@ -5720,11 +5961,14 @@ function flyPhase(f, a, P) {
   // (the take-off's calls made ahead, in the cockpit on the ground: the crew's own voices, the V1 in the synthetic one)
   if (f.view === "cockpit" && a.ground && f.cabin && flySound() && a.cls !== "H" && !f.toWords) {
     f.toWords = true;
-    const fam = flyFamily(a), V1 = { airbus: [0.699, -0.53], boeing: [0.698, -0.268] }[fam] || [0.698, -0.268];
-    const W = { speed: [fam === "airbus" ? "one hundred knots" : "eighty knots", "pm"], v1: ["vee one", "auto"], rotate: ["rotate", "pm"], positive: ["positive rate", "pm"], gearup: ["gear up", "pf"] };
+    const fam = flyFamily(a), V1 = { airbus: [0.659, -0.237], boeing: [0.665, 0.026] }[fam] || [0.665, 0.026];
+    // (each call: [words, who, speed, pitch shift]; the pilot monitoring's and the pilot flying's at the pitch and
+    // length the voice before gave them, see RA_VOICE)
+    const W = { speed: fam === "airbus" ? ["one hundred knots", "pm", 1.081, 0.16] : ["eighty knots", "pm", 1.07, 0.062], v1: ["vee one", "auto", ...V1],
+      rotate: ["rotate", "pm", 1.025, 0.358], positive: ["positive rate", "pm", 0.872, 0.087], gearup: ["gear up", "pf", 1.147, 0.634] };
     enVoice().then((e) => e && f.cabin?.prepareTakeoff((k) => {
-      const [text, who] = W[k];
-      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.1, pitchShift: -0.05, pitchRange: 1 } : { voice: "M2", speed: 1.05, pitchShift: 0.15, pitchRange: 1 });
+      const [text, who, speed, pitchShift] = W[k];
+      return e.synthesize(text, { voice: "M2", speed, pitchShift, pitchRange: who === "auto" ? 0 : 1 });
     }));
   }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
@@ -5751,13 +5995,15 @@ function calloutWords(f, family) {
 // the flight deck voice's pitch and length as measured on recordings of real callouts (YIN pitch tracker, the length
 // above -30 dB of the word's peak): Airbus about 115 Hz, 50 to 20 about 0.35 s, ten 0.30 s, retard 0.5 s; Boeing the
 // same lengths at about 150 Hz. Found by making, measuring and correcting each word three times (the voice says a
-// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz)
+// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz). Fitted again
+// for tiny-voca-english's male voice (asked for as "M2", tts/en.mjs): each word, the V1 and the take-off calls at the
+// pitch (within 4 Hz) and length (within 0.04 s) the voice before gave them
 const RA_VOICE = {
-  airbus: { "two thousand five hundred": [1.08, -0.531], "one thousand": [1.032, -0.342], "five hundred": [1.005, -0.509], minimums: [0.881, -0.331],
-    "one hundred": [1.182, -0.479], fifty: [0.765, -0.583], forty: [0.804, -0.728], thirty: [0.714, -0.547], twenty: [0.883, -0.731], ten: [0.794, -0.693],
-    retard: [0.927, -0.629] },
-  boeing: { "five hundred": [1.007, -0.244], minimums: [0.877, -0.072], "one hundred": [1.149, -0.235], fifty: [0.801, -0.408], forty: [0.792, -0.468],
-    thirty: [0.706, -0.291], twenty: [0.878, -0.467], ten: [0.797, -0.426] },
+  airbus: { "two thousand five hundred": [1.067, -0.25], "one thousand": [0.92, -0.243], "five hundred": [0.88, -0.292], minimums: [0.71, -0.189],
+    "one hundred": [1.023, -0.277], fifty: [0.73, -0.221], forty: [0.68, -0.161], thirty: [0.667, -0.187], twenty: [0.826, -0.261], ten: [0.688, -0.199],
+    retard: [0.746, -0.197] },
+  boeing: { "five hundred": [0.899, -0.034], minimums: [0.723, 0.07], "one hundred": [1.009, -0.022], fifty: [0.816, 0.036], forty: [0.64, 0.084],
+    thirty: [0.695, 0.069], twenty: [0.807, 0.023], ten: [0.729, 0.082] },
 };
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
@@ -6050,6 +6296,27 @@ function flyStrip(a) {
 // low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
 // gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
 // whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+/* "cool": the camera led by the map (following, riding or flying along, navigating) steps twenty times a second
+   instead of thirty, as on Sparsam, and the driver's view is not drawn finer, while
+   - the battery is low (under 20 % and not charging, where the browser tells: Chrome on Android; Safari does not), or
+   - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
+     cool: true }; the apps can send it from the system's thermal state), or
+   - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
+   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+function cool() {
+  const now = performance.now();
+  // (asked with every step of such a camera: more than five seconds without one starts the count again)
+  if (now - (cool.seen || 0) > 5000) cool.since = now;
+  cool.seen = now;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+}
+try {
+  navigator.getBattery?.().then((b) => {
+    const set = () => { cool.low = !b.charging && b.level <= 0.2; };
+    set(); b.addEventListener("levelchange", set); b.addEventListener("chargingchange", set);
+  }).catch(() => {});
+} catch { /* not told */ }
+addEventListener("tinymaps", (e) => { if (e.detail?.kind === "device.heat") cool.app = !!e.detail.cool; });
 // a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
 // (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
 const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
@@ -6144,7 +6411,7 @@ function flyStep(ts) {
   // Otherwise, on a phone to keep it cool: thirty a second also in turns and low over the ground, faster only under a
   // finger; on "eco" twenty)
   const fps = localStorage.getItem("tv-fps");
-  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" || cool() ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
   // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
@@ -6555,6 +6822,90 @@ addEventListener("tinymaps", (e) => {
 $("cardClose").addEventListener("click", () => { if (appRide.key != null && shownVehicle?.key === appRide.key) appRideEnd(); });
 // the app's words while the page was asleep: the announcements made are its, the page goes on from there
 document.addEventListener("visibilitychange", () => { if (!document.hidden && appRide.key != null) { appRide.sentAt = 0; APP.post({ op: "ride.hello" }); } });
+
+/* ---------- the iPhone's Dynamic Island and lock screen (the iOS app only; docs/apps.md, "Dynamic Island and Live
+   Activities"). A navigation and a ride along are shown there by the app itself. The page adds two more: a departure
+   pinned on a station's board, whose countdown then runs on the phone by itself, and an aircraft followed. In a
+   browser and in the Android app liveApp() is null and none of this runs. ---------- */
+function liveApp() { return PHONE_APP && window.__tinymaps?.live ? window.__tinymaps : null; }
+const livePin = { key: null };
+const liveKey = (diva, x) => `${diva}|${x.line}|${x.towards}`;
+function liveDeparture(op, diva, station, x) {
+  const now = Date.now(), at = x.mins.filter((m) => m > 0).map((m) => now + m * 60000);
+  if (!at.length) return false;
+  const k = kindOf(x.kind);
+  liveApp()?.post({ op, kind: "departure", line: x.line, colour: lineColour(x.line), vehicle: k === "Straßenbahn" ? "tram" : k === "Bus" ? "bus" : "rail",
+    towards: x.towards, station: station || "", at: at[0], later: at.slice(1, 3), live: !!x.live, late: Math.max(0, x.late || 0) });
+  return true;
+}
+function livePinPaint() {
+  for (const b of document.querySelectorAll(".dep-pin")) {
+    const on = b.dataset.key === livePin.key;
+    b.setAttribute("aria-pressed", String(on));
+    b.title = on ? tr("Aus der Dynamic Island lösen") : tr("In der Dynamic Island mitzählen");
+    b.setAttribute("aria-label", b.title);
+  }
+}
+function livePinButton(diva, station, x) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "dep-pin"; b.dataset.key = liveKey(diva, x);
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+  b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (livePin.key === b.dataset.key) { livePin.key = null; liveApp()?.post({ op: "live.end", kind: "departure" }); }
+    else if (liveDeparture("live.start", diva, station, x)) livePin.key = b.dataset.key;
+    livePinPaint();
+  });
+  b.addEventListener("keydown", (e) => e.stopPropagation());
+  return b;
+}
+// the board loaded again: the pinned departure gets its new times
+function livePinSeen(diva, station, lines) {
+  if (!liveApp() || livePin.key == null) return;
+  const x = lines.find((l) => liveKey(diva, l) === livePin.key);
+  if (x) liveDeparture("live.update", diva, station, x);
+}
+// an aircraft followed: who it is, where from and to, how far, how high and fast, every ten seconds while the page runs.
+// The island's bar runs from a take-off time that fits the share flown to the landing as estimated now
+const liveFlight = { hex: null, sentAt: 0, wasAir: false };
+function liveFlightSend(hex, now = Date.now()) {
+  const app = liveApp(), a = air?.get(hex);
+  if (!app || !a) return;
+  const first = liveFlight.hex !== hex;
+  if (first) { liveFlight.hex = hex; liveFlight.wasAir = false; liveFlight.sentAt = 0; }
+  if (now - liveFlight.sentAt < 10000) return;
+  liveFlight.sentAt = now;
+  const gs = a.gs ?? 0, ft = a.alt ?? 0, vr = a.vr ?? 0, r = a.route;
+  const phase = a.ground ? (liveFlight.wasAir ? "landed" : gs > 40 ? "takeoff" : "taxi")
+    : vr > 500 ? (ft < 3000 ? "takeoff" : "climb") : vr < -500 ? (ft < 8000 ? "approach" : "descent") : "cruise";
+  if (!a.ground) liveFlight.wasAir = true;
+  const code = (p) => p?.iata || p?.icao || "", city = (p) => (p ? placeName(p.city || p.name || p.icao || "") : "");
+  let progress = 0, lands = null, departed = null;
+  if (r?.from && r?.to) {
+    const done = gcm(r.from, a), left = gcm(a, r.to);
+    progress = done + left > 0 ? done / (done + left) : 0;
+    if (!a.ground && gs > 60) {
+      const leftS = (left * 1.25) / (gs * KN);
+      lands = now + leftS * 1000;
+      if (progress > 0.02 && progress < 0.98) departed = now - (progress / (1 - progress)) * leftS * 1000;
+    }
+  }
+  app.post({ op: first ? "live.start" : "live.update", kind: "flight", callsign: a.cs || a.label || "", type: a.t || "", from: code(r?.from), to: code(r?.to),
+    fromCity: city(r?.from), toCity: city(r?.to), departed, lands, phase, altitude: ft * 0.3048, speed: gs * 1.852, progress });
+}
+function liveFlightEnd() {
+  if (liveFlight.hex == null) return;
+  liveFlight.hex = null;
+  liveApp()?.post({ op: "live.end", kind: "flight" });
+}
+// what the app says back: an activity ended by its button in the island, and, when the page comes to the front again,
+// which ones still run
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  const ended = m.kind === "live.ended" ? [m.which] : m.kind === "live.state" ? m.ended || [] : [];
+  if (ended.includes("departure") || (m.kind === "live.state" && !(m.running || []).includes("departure"))) { livePin.key = null; livePinPaint(); }
+  if (ended.includes("flight") && following?.hex) { liveFlight.hex = null; stopFollow(); }
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (livePin.key != null || liveFlight.hex != null)) liveApp()?.post({ op: "live.hello" }); });
 
 /* ---------- Öffi trips in Wien: the Wiener Linien / VOR route planner, drawn leg by leg ---------- */
 let tripMode = "auto";
@@ -8300,7 +8651,10 @@ function showSuggest(field, items, note) {
   suggestFor = field; suggestItems = items; suggestSel = -1;
   ul.replaceChildren(...items.map((it, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "option");
+    // (a listbox owns its options directly: the list item between them is layout only; the id is what the field
+    // names as its active row while the arrow keys move through the list)
+    li.setAttribute("role", "presentation");
+    b.type = "button"; b.setAttribute("role", "option"); b.id = `sug-${field}-${i}`; b.setAttribute("aria-selected", "false");
     if (it.cat || it.icon) { const im = document.createElement("img"); im.src = it.icon || svgUrl(iconSvg(it.cat)); im.alt = ""; b.append(im); } else { const d = document.createElement("span"); d.className = "dot-s"; b.append(d); }
     b.append(Object.assign(document.createElement("span"), { className: "s-name", textContent: it.name }), Object.assign(document.createElement("span"), { className: "s-sub", textContent: it.sub || "" }));
     b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -8315,10 +8669,24 @@ function showSuggest(field, items, note) {
     }
     return li;
   }));
-  if (note) ul.append(Object.assign(document.createElement("li"), { className: "s-note", textContent: note }));
+  if (note) { const li = Object.assign(document.createElement("li"), { className: "s-note", textContent: note }); li.setAttribute("role", "option"); li.setAttribute("aria-disabled", "true"); li.setAttribute("aria-selected", "false"); ul.append(li); }
   ul.hidden = !items.length && !note;
+  // (named like its field, by the words, not by reference: a reference to a field reads out what is typed in it)
+  if (field !== "find") ul.setAttribute("aria-label", $(field === "start" ? "startInput" : "goalInput").getAttribute("aria-label"));
+  suggestAria();
+  // said to a screen reader once the typing pauses: how many rows there are, or the note alone ("Nichts gefunden.")
+  clearTimeout(showSuggest.say);
+  showSuggest.say = setTimeout(() => { $(field === "find" ? "findStatus" : "suggestStatus").textContent = ul.hidden ? "" : [items.length ? tr("Treffer: {n}", { n: items.length }) : "", note || ""].filter(Boolean).join(". "); }, 600);
 }
-function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; }
+function hideSuggest() { $("suggest").hidden = true; $("findList").hidden = true; suggestItems = []; suggestAria(); }
+// the three fields tell assistive technology whether their list is open and which row the arrow keys are on
+function suggestAria() {
+  for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
+    const ul = $(field === "find" ? "findList" : "suggest"), open = suggestFor === field && !ul.hidden, on = open && suggestSel >= 0 ? ul.querySelectorAll('button[role="option"]')[suggestSel] : null;
+    $(id).setAttribute("aria-expanded", String(open));
+    if (on) $(id).setAttribute("aria-activedescendant", on.id); else $(id).removeAttribute("aria-activedescendant");
+  }
+}
 function choose(i) {
   const it = suggestItems[i]; if (!it) return;
   hideSuggest();
@@ -8414,14 +8782,15 @@ for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["fin
     if (!el.value.trim()) { const mine = savedMatches(""); if (mine.length) showSuggest(field, mine, ""); }
   });
   // leaving a field closes its own list only, not the one the other field just opened
-  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) listOf(field).hidden = true; }, 150));
+  el.addEventListener("blur", () => setTimeout(() => { if (suggestFor === field && document.activeElement !== el) { listOf(field).hidden = true; suggestAria(); } }, 150));
   el.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const n = suggestItems.length; if (!n) return;
       listOf(field).hidden = false;
       suggestSel = (suggestSel + (e.key === "ArrowDown" ? 1 : -1) + n) % n;
-      [...listOf(field).querySelectorAll('[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      [...listOf(field).querySelectorAll('button[role="option"]')].forEach((b, i) => b.setAttribute("aria-selected", String(i === suggestSel)));
+      suggestAria();
     } else if (e.key === "Tab" && !e.shiftKey && suggestItems.length && !listOf(field).hidden) {
       e.preventDefault();
       choose(suggestSel >= 0 ? suggestSel : 0);
@@ -8446,7 +8815,16 @@ function openFind() {
   // (the voice search's code ready before its microphone is tapped: Safari starts sound only within the tap)
   if (asrModel()) voiceSearch().catch(() => {});
 }
-function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); }
+// a result picked in the search: the focus goes to the card that opens for it (it was on the field, which is gone)
+function focusCardSoon() {
+  const t0 = performance.now();
+  const tick = () => {
+    if (!$("card").hidden) { if (document.activeElement === document.body) $("card").focus({ preventScroll: true }); }
+    else if (performance.now() - t0 < 4000) setTimeout(tick, 150);
+  };
+  setTimeout(tick, 150);
+}
+function closeFind() { $("find").hidden = true; $("findBtn").setAttribute("aria-expanded", "false"); $("findList").hidden = true; $("findInput").blur(); suggestAria(); }
 $("findBtn").addEventListener("click", () => ($("find").hidden ? openFind() : closeFind()));
 $("findClose").addEventListener("click", closeFind);
 
@@ -8550,7 +8928,7 @@ function voiceSearch() {
       // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
-        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-en.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
+        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-english.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
         engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
         audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
       pick: (it) => { hideSuggest(); found(it); },
@@ -8657,6 +9035,7 @@ $("keyReset")?.addEventListener("click", () => { try { localStorage.removeItem("
 renderKeys();
 function found(it) {
   closeFind();
+  focusCardSoon();
   // an aircraft the readings no longer hold (parked, out of view): its day, from its trace
   if (it.day && !it.plane) { showDay(it.day, { name: it.dayName, pos: it.pos, seen: it.seen }); return; }
   // an aircraft: the map flies to it and its card opens once the aircraft layer has it, as a shared link does
@@ -8683,7 +9062,7 @@ function showAddress(it) {
   $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
   $("cardName").textContent = it.name;
   $("cardKind").hidden = !it.sub; $("cardKind").textContent = (it.sub || "").replace(/^[\d.,]+\s*k?m,\s*/, "");
-  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardDeps"]) $(id).hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardDeps"]) $(id).hidden = true;
   $("cardRoute").hidden = false;
   card.hidden = false;
   placeCard();
@@ -9052,11 +9431,12 @@ function navFrame(ts) {
   // the screen's own frames with half a frame to spare
   const per = glide.prevTs ? Math.min(50, Math.max(4, ts - glide.prevTs)) : 16.7;
   glide.prevTs = ts;
-  const every = nav.fps === "60" ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
+  // (the flight in as the navigation starts: every frame the screen has, for its two seconds)
+  const every = nav.fps === "60" || glide.intro ? 0 : nav.fps === "eco" || cool() ? 50 : 1000 / 30;
   if (every && glide.t && ts - glide.t < every - per / 2) return;
   const dt = glide.t ? Math.min(0.25, (ts - glide.t) / 1000) : 0;
   glide.t = ts;
-  if (!stepGlide(dt, performance.now())) return;
+  if (!stepGlide(dt, performance.now())) { nav.every = 0; return; }
   const p = glide.pos;
   // the dot: its size grows with the zoom as the map's own one did, a thing on the street
   const z = map.getZoom(), px = Math.round(32 * Math.max(1, 1.4 + (z - 14) * 0.3) * 2) / 2;
@@ -9066,7 +9446,8 @@ function navFrame(ts) {
   // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
-  if (hand) glide.hand = true;
+  // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
+  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
     // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
     glide.hand = false;
@@ -9078,14 +9459,34 @@ function navFrame(ts) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
-    glide.zoom += (Math.max(13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
-    glide.pitch += (58 - glide.pitch) * k(0.5);
-    glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
+    const zoomTo = Math.max(13, Math.min(20, auto + nav.zoomOff));
     let c = p;
-    if (glide.blend < 1) {
-      glide.blend = reduceMotion ? 1 : Math.min(1, glide.blend + dt / 0.9);
-      const e = 1 - (1 - glide.blend) ** 3;
-      c = [glide.from[0] + (p[0] - glide.from[0]) * e, glide.from[1] + (p[1] - glide.from[1]) * e];
+    if (glide.blend < 1 && !reduceMotion) {
+      // the flight in as the navigation starts: one move from the camera as it was to the dot, its zoom, turn and tilt
+      // together on one curve that starts and ends at rest. (Before, each eased on its own from the first frame at
+      // its fastest: the map turned ten degrees and tilted five in the first frame, at thirty frames a second, with
+      // the map's own frames drawn in between.) Longer the further it zooms and turns, 1.2 to 2.4 s. The direction
+      // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
+      // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
+      // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: glide.h, t: 0,
+        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(p),
+        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, glide.h)) / 300)) });
+      I.t += dt;
+      I.h = (I.h + angleTo(I.h, glide.h) * k(0.2) + 360) % 360;
+      const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
+      glide.zoom = I.z + (zoomTo - I.z) * e;
+      glide.pitch = I.p + (58 - I.p) * e;
+      glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
+      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows)
+      const left = Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
+      c = [p[0] + (I.c[0] - p[0]) * left, p[1] + (I.c[1] - p[1]) * left];
+      if (u >= 1) glide.intro = null;
+    } else {
+      glide.blend = 1; glide.intro = null;
+      glide.zoom += (zoomTo - glide.zoom) * k(1.2);
+      glide.pitch += (58 - glide.pitch) * k(0.5);
+      glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
     }
     const o = glide.cam;
     if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
@@ -9094,12 +9495,29 @@ function navFrame(ts) {
       drew = true;
     }
   }
+  // (through the middle of the flight in the map asks for no new tiles: see navTiles)
+  navTiles(!!glide.intro?.hold && glide.intro.t > 0.05 && glide.blend < 0.68);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
-  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later)
-  if (drew) map.redraw();
+  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
+  // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
+  // its own it came between two of the camera's frames, up to sixty frames a second with every other one the same view)
+  nav.every = nav.follow && !hand ? Math.max(17, every) : 0;
+  if (nav.every) followGate(true);
+  const held = followGate.held;
+  if (held) { clearTimeout(followGate.timer); followGate.timer = 0; followGate.held = false; }
+  if (drew || held) map.redraw();
   navTexts(false);
+}
+// the flight in as a navigation starts passes four zoom levels in two seconds: the map asked for the tiles of each
+// level on the way (about 150 tiles of all its sources worked through and handed to the graphics chip while it moved,
+// most of them for a view already left). Held from the flight's second frame to two thirds of the way, it flies over
+// the tiles it has and then loads only those of the view it lands in (warmed before, see navWarmTiles)
+function navTiles(hold) {
+  if (!!glide.tilesHeld === hold) return;
+  glide.tilesHeld = hold;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -9222,8 +9640,26 @@ function unlockAudio() {
 // the GPS gets ready while the route is on screen with "Los": the first precise fix is there before the drive starts
 // (a few minutes at most, and only once the position was allowed)
 let warm = 0, warmUntil = 0, warmLast = null;
+// the map's tiles around where a navigation will start, fetched while the route is looked at (with "Los" on the
+// screen): the flight in then finds them in the browser's cache instead of waiting for the network half way down
+function navWarmTiles() {
+  try {
+    if (!bg.tpl || !player.pos || saveData()) return;
+    for (const [z, r] of [[14, 1], [13, 0]]) {
+      const [cx, cy] = lonLatToTile(z, player.pos[0], player.pos[1]);
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
+    }
+  } catch { /* the map is still starting */ }
+}
 function gpsWarm(on) {
   if (on && !warm && player.pos && !nav.on) {
+    navWarmTiles();
     warmUntil = Date.now() + 3 * 60000;
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
@@ -9243,9 +9679,10 @@ async function startNav() {
   nav.fps = localStorage.getItem("tv-fps") || "30";
   Object.assign(nav, { on: true, route: null, fix: null, anchor: null, trail: [], lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
     reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
-  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, from: map.getCenter().toArray(), cam: null, trimS: -1 });
+  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
+  navTilt = true; setBuildings();
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
   // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
@@ -9278,6 +9715,8 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
   puck.remove(); glide.hidden = true;
   showPlayer();
@@ -9716,8 +10155,8 @@ async function addressAt(point, lngLat) {
 }
 
 /* ---------- spoken directions, with a speech model running in the page ----------
-   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
-   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
+   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca-english by
+   oddadmix (huggingface.co/oddadmix/tiny-voca-english, trained on tiny-voca by n4ze3m, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
    (tts/vits.mjs, see docs/voices.md), their sentences from /i18n/<lang>.json "voice" (voiceText, voiceCount). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
 const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStorage.getItem("tv-chime") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };
@@ -9862,7 +10301,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
 {
   const panel = $("settings"), btn = $("settingsBtn");
-  const open = (on) => { panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on); };
+  // (opening moves the focus into the panel, closing gives it back to the button unless it has already gone elsewhere)
+  const open = (on) => {
+    const back = !on && !panel.hidden && (panel.contains(document.activeElement) || document.activeElement === document.body);
+    panel.hidden = !on; btn.setAttribute("aria-expanded", String(on)); document.body.classList.toggle("settings-open", on);
+    if (on) panel.focus({ preventScroll: true }); else if (back) btn.focus({ preventScroll: true });
+  };
   btn.addEventListener("click", () => open(panel.hidden));
   $("settingsClose").addEventListener("click", () => open(false));
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
@@ -10122,7 +10566,7 @@ function appNavRoute(r) {
   if (!APP || !HAS_VOICE || !nav.on) return;
   if (!appNav.on) {
     appNav.on = true; appNav.gen++; appNav.sent.clear();
-    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, lang: appVoiceLang(), phrases: appNavPhrases() });
+    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, name: waypoint?.name || "", lang: appVoiceLang(), phrases: appNavPhrases() });
     // (the app says that it took the navigation; without that within 3 s the page announces the moves itself)
     const gen = appNav.gen;
     appNav.acked = false;
@@ -10153,6 +10597,8 @@ async function appNavClips(texts) {
 addEventListener("tinymaps", (e) => {
   const m = e.detail || {};
   if (m.kind === "nav.started") appNav.acked = true;
+  // (the island's button switched the announcements: the page's switch follows)
+  if (m.kind === "nav.voice" && voice.on !== !!m.on) setVoice(!!m.on);
   if (m.kind === "nav.need" && appNav.on) appNavClips(m.texts || []);
   if (m.kind === "nav.ended" && appNav.on) {
     appNav.on = false; appNav.gen++;

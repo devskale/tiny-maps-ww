@@ -72,6 +72,9 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case let nav where nav.hasPrefix("nav."):
             // navigation that goes on with the screen locked (NavController)
             NavController.shared.fromPage(body)
+        case let live where live.hasPrefix("live."):
+            // a pinned departure and an aircraft followed in the Dynamic Island (LiveController)
+            LiveController.shared.fromPage(body)
         case let ride where ride.hasPrefix("ride."):
             // riding along with the app closed (RideController, docs/apps.md "Riding along")
             RideController.shared.fromPage(body)

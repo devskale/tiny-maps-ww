@@ -25,14 +25,15 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **56 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
   fountains, garages, stations and taxi ranks. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
   so a shared map shows the same.
-- **An info card for each place** with opening hours and "open now", address, phone and website. Stations list every line.
+- **An info card for each place** with opening hours and "open now", address, phone and website, and whether you get in with a
+  wheelchair where OpenStreetMap records it. Stations list every line.
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
 - **Free chargers.** A charger's card says how many of its points are free right now ("2 von 2 frei") and the price
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
   navigation list the free ones near you, at the destination or on the way, and take one as a stop
   (see [docs/charging.md](docs/charging.md)).
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
-  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca](https://github.com/n4ze3m/tiny-voca)
+  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
@@ -56,15 +57,16 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   low-floor, and every stop ahead with the time it gets there. When it runs late, the timetable's time stands
   struck through beside the real one.
 - **Ride along.** One tap and the camera follows the vehicle down its line, the next stop announced as on board
-  (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
-  you to the vehicle on its way there.
+  (spoken too, with the voice on); the driver's view is one more tap away, the card folding down so the view is free.
+  Nur Aussicht hides everything over the view, riding or flying along, until a tap on it. From a station's departures,
+  a tap takes you to the vehicle on its way there.
 - **From the driver's cab.** In a Flexity, a ULF or an E2, in the U-Bahn's V and X trains wherever they run above ground,
   in Wien's Citaro buses (the articulated one too), in ÖBB's Cityjet (Desiro ML) and Talent trains, in the Railjet's cab car and
   in the Taurus at the head of a Railjet, Nightjet or IC, the driver's view is from
   inside its cab in 3D, its screens live (speed, line, destination, next stop, the doors, the time; the V's and the
   bus's speedometers needles, the bus's stop request lit, the Cityjet's ETCS display with the target speed and the
   distance to the next stop, the Taurus's speed and traction force dials) and its light following the sun and the
-  night; a switch moves you back to a passenger seat, the tram or the articulated bus bending through the curves ahead,
+  night; the seat button in the card moves you back to a passenger seat, the tram or the articulated bus bending through the curves ahead,
   the Railjet's Economy rows down the train to First.
 - **Follow.** The Folgen button on any vehicle's or aircraft's card keeps it in the middle of the map as it moves,
   with your own zoom, tilt and turn; the card stays open and the map works as usual. A drag lets go (on a computer
@@ -248,7 +250,7 @@ renders the sound effects. The browser scripts use Playwright's Chromium, or the
 
 ```
 worker.js        the Worker: hosts, APIs, rate limits, link previews
-relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), aircraft, trains, charging
+relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), og.mjs (link preview pictures), aircraft, trains, charging
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
@@ -267,7 +269,9 @@ No cookies, no ads, no accounts. Settings live in the link, and the voice switch
 browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
 does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
-or stored, and what was heard goes into the search like typed text.
+or stored, and what was heard goes into the search like typed text. A shared link carries the shared place (its name and point,
+for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
+carries your own position ([docs/link-previews.md](docs/link-previews.md)).
 
 ## Not affiliated
 
@@ -342,7 +346,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
 - Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
   (komoot), Nominatim as a reserve.
-- Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
+- Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english) by oddadmix (Apache-2.0), based on
+  [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (Apache-2.0), with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in

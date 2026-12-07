@@ -13,6 +13,8 @@ struct TinyMapsApp: App {
         RideController.shared.restore()
         // the page's sounds play also with the ring switch on silent, as on the website (AudioSetup)
         AudioSetup.base()
+        // Live Activities a run before left behind end (LiveController)
+        LiveController.shared.boot()
     }
 
     var body: some Scene {

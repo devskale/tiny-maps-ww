@@ -1,0 +1,15 @@
+tiny-voca-english
+by oddadmix, https://huggingface.co/oddadmix/tiny-voca-english
+Licensed under the Apache License 2.0 (full text: tiny-voca-LICENSE.txt).
+
+tiny-voca-english is based on tiny-voca by Muhammed Nazeem (n4ze3m),
+https://github.com/n4ze3m/tiny-voca, Apache License 2.0: its architecture,
+training code and phonemizer (dizione, https://github.com/n4ze3m/dizione).
+No tiny-voca weights were reused; the eight voices were trained from scratch.
+The pronunciation lexicon is derived from CMUdict (cmudict-LICENSE.txt).
+
+Changed for tiny maps: the weights of model.safetensors were written into one
+GGUF file (site/tts/en/tiny-voca-english.gguf) by scripts/voice_gguf.mjs, the
+large matrices quantised to 8 bits (Q8_0), with the phonemizer tables of the
+same dizione version. The voices are synthetic: the map says that its
+announcements are spoken by an AI voice that runs on the device.
