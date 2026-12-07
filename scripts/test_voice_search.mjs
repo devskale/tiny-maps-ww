@@ -85,7 +85,7 @@ else step(`cached: ${asrCache[0]} ${asrCache[1].length} files; ` + Object.entrie
 const voiceFiles = await page.evaluate(async () => {
   const app = performance.getEntriesByType("resource").map((e) => e.name).find((u) => /\/app\.js\?v=/.test(u));
   const dv = /const DV = "(\w+)"/.exec(await (await fetch(app)).text())?.[1];
-  const files = ["/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx", "/tts/en/tiny-voca-en.gguf"];
+  const files = ["/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx", "/tts/en/tiny-voca-english.gguf"];
   const got = await Promise.all(files.map((f) => fetch(`${f}?v=${dv}`).then((r) => r.arrayBuffer()).then((b) => b.byteLength).catch(() => 0)));
   await new Promise((r) => setTimeout(r, 1500));
   const kept = await Promise.all(files.map(async (f) => !!(await caches.match(f)) || !!(await caches.match(`${f}?v=${dv}`))));

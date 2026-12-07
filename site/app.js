@@ -5615,7 +5615,8 @@ function cabinSay(f, key, facts) {
   const langs = LANG === "de" && DACH.test(facts.cs || "") ? ["de", "en"] : [LANG];
   const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
   if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
-  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's M2 or F2)
+  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's male "M2" or female
+  // "F2", the names tts/en.mjs maps to its voices)
   const make = ([l, text]) => (l === "de"
     ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
     : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
@@ -5693,11 +5694,11 @@ function flyPhase(f, a, P) {
   // (the take-off's calls made ahead, in the cockpit on the ground: the crew's own voices, the V1 in the synthetic one)
   if (f.view === "cockpit" && a.ground && f.cabin && flySound() && a.cls !== "H" && !f.toWords) {
     f.toWords = true;
-    const fam = flyFamily(a), V1 = { airbus: [0.699, -0.53], boeing: [0.698, -0.268] }[fam] || [0.698, -0.268];
+    const fam = flyFamily(a), V1 = { airbus: [0.659, -0.237], boeing: [0.665, 0.026] }[fam] || [0.665, 0.026];
     const W = { speed: [fam === "airbus" ? "one hundred knots" : "eighty knots", "pm"], v1: ["vee one", "auto"], rotate: ["rotate", "pm"], positive: ["positive rate", "pm"], gearup: ["gear up", "pf"] };
     enVoice().then((e) => e && f.cabin?.prepareTakeoff((k) => {
       const [text, who] = W[k];
-      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.1, pitchShift: -0.05, pitchRange: 1 } : { voice: "M2", speed: 1.05, pitchShift: 0.15, pitchRange: 1 });
+      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.05, pitchShift: 0.12, pitchRange: 1 } : { voice: "M2", speed: 1.15, pitchShift: 0.63, pitchRange: 1 });
     }));
   }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
@@ -5724,13 +5725,15 @@ function calloutWords(f, family) {
 // the flight deck voice's pitch and length as measured on recordings of real callouts (YIN pitch tracker, the length
 // above -30 dB of the word's peak): Airbus about 115 Hz, 50 to 20 about 0.35 s, ten 0.30 s, retard 0.5 s; Boeing the
 // same lengths at about 150 Hz. Found by making, measuring and correcting each word three times (the voice says a
-// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz)
+// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz). Fitted again
+// for tiny-voca-english's male voice (asked for as "M2", tts/en.mjs): each word, the V1 and the take-off calls at the
+// pitch (within 4 Hz) and length (within 0.04 s) the voice before gave them
 const RA_VOICE = {
-  airbus: { "two thousand five hundred": [1.08, -0.531], "one thousand": [1.032, -0.342], "five hundred": [1.005, -0.509], minimums: [0.881, -0.331],
-    "one hundred": [1.182, -0.479], fifty: [0.765, -0.583], forty: [0.804, -0.728], thirty: [0.714, -0.547], twenty: [0.883, -0.731], ten: [0.794, -0.693],
-    retard: [0.927, -0.629] },
-  boeing: { "five hundred": [1.007, -0.244], minimums: [0.877, -0.072], "one hundred": [1.149, -0.235], fifty: [0.801, -0.408], forty: [0.792, -0.468],
-    thirty: [0.706, -0.291], twenty: [0.878, -0.467], ten: [0.797, -0.426] },
+  airbus: { "two thousand five hundred": [1.067, -0.25], "one thousand": [0.92, -0.243], "five hundred": [0.88, -0.292], minimums: [0.71, -0.189],
+    "one hundred": [1.023, -0.277], fifty: [0.73, -0.221], forty: [0.68, -0.161], thirty: [0.667, -0.187], twenty: [0.826, -0.261], ten: [0.688, -0.199],
+    retard: [0.746, -0.197] },
+  boeing: { "five hundred": [0.899, -0.034], minimums: [0.723, 0.07], "one hundred": [1.009, -0.022], fifty: [0.816, 0.036], forty: [0.64, 0.084],
+    thirty: [0.695, 0.069], twenty: [0.807, 0.023], ten: [0.729, 0.082] },
 };
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
@@ -8511,7 +8514,7 @@ function voiceSearch() {
       // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
-        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-en.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
+        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-english.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
         engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
         audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
       pick: (it) => { hideSuggest(); found(it); },
@@ -9677,8 +9680,8 @@ async function addressAt(point, lngLat) {
 }
 
 /* ---------- spoken directions, with a speech model running in the page ----------
-   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
-   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
+   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca-english by
+   oddadmix (huggingface.co/oddadmix/tiny-voca-english, trained on tiny-voca by n4ze3m, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
    (tts/vits.mjs, see docs/voices.md), their sentences from /i18n/<lang>.json "voice" (voiceText, voiceCount). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
 const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStorage.getItem("tv-chime") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };

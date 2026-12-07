@@ -220,6 +220,47 @@ letter rules for words outside the lexicon, and a table of German sounds for nam
 candidates: cs_CZ-jirka (CC0), sk_SK-lili (CC0), sl_SI-artur (CC BY 4.0), uk_UA voices, hu_HU, ro_RO-mihai,
 nl/it/es/fr/pt (check each card and its base model, many are fine-tuned from lessac). Not done here.
 
+## English: tiny-voca-english (2026-12-07)
+
+The English voice is [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english) by oddadmix (Apache-2.0):
+eight voices trained from scratch with the architecture, training code and phonemizer (dizione) of
+[tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m, which it replaces. The phonemizer data is the same as
+before (same dizione fingerprint, lexicon and g2p hashes), so the page's engine (`site/tts/en/tiny-voca.js`, dizione's
+JS port) runs it unchanged. `scripts/voice_gguf.mjs` writes its `model.safetensors` (never the `.pt` pickle) into the
+GGUF layout the engine reads: the big matrices in Q8_0 as ggml writes them, the rest F32, all eight voices, 7,998,112
+bytes (`site/tts/en/tiny-voca-english.gguf`, a new address, as /tts/ files are cached a year). Made from tiny-voca's
+own F32 file with the old file as template, the script gives that old file back byte for byte.
+
+The map asks for the voices by tiny-voca's names, and `tts/en.mjs` maps them: F2 (directions) is `a000`
+(assistant, female), M2 (flight deck, cabin) is `nm2` (news, male). The new voices speak more slowly, so each runs at
+a factor of the speed asked for that keeps its sentences as long as before (a000 1.12, nm2 1.25), and they differ in
+loudness (peaks from 0.3 to 0.9), so each gets a fixed gain to the old voice's level (a000 0.63, nm2 0.79). The radio
+altimeter's words, the V1 and the take-off calls (`RA_VOICE` and around it in `app.js`) were fitted again so each comes
+out at the pitch (within 4 Hz) and length (within 0.04 s) the old voice gave it.
+
+How it was compared: whisper large-v3-turbo (int8, CPU, English, primed with the 76 street and stop names), numbers
+written as words and British spellings folded on both sides; "English words" leaves out the German names, which the
+German voice says in both.
+
+| | old (tiny-voca F2 / M2) | new (a000 / nm2) |
+|---|---|---|
+| 35 announcements in the browser, as the page makes them (German names by the German voice): WER | 2.5 % | 1.4 % |
+| the same, English words only | 1.5 % (4/262) | 0.8 % (2/262) |
+| 120 generated announcements in Node (names in mapped sounds): WER | 5.0 % | 3.9 % (nf2 4.1 %) |
+| the same, English words only | 1.1 % (10/943) | 0.7 % (7/943) (nf2 0.7 %) |
+| sentences heard exactly, of 120 | 77 | 85 (nf2 83) |
+| flight deck calls with their own settings, heard exactly | 24 of 26 | 24 of 26 |
+| male voice, 35 announcements: WER | 1.4 % | 0.7 % (am6 1.4 %) |
+| time per English sentence, main thread, CPU slowed 4x | 640 ms | 705 ms |
+| with a German name | 907 ms | 924 ms |
+| file | 7,988,384 bytes | 7,998,112 bytes |
+
+Most remaining errors are the same in both: "Route" is said /ruːt/ and written "root" (dizione's lexicon), whisper
+writes "km" or "Metern". a000 and nf2 tie on intelligibility; a000 got the place for its card's naturalness
+(UTMOS 4.55 against 4.43, not measured here: no local UTMOS) and nm2 over am6 for the same reason (4.44 against
+4.21). The card asks that listeners be told the voice is synthetic: the settings say "The announcements are spoken by
+an AI voice that runs right on your device."
+
 ## Open
 
 - **The BCS voice's training data is not named.** Its author publishes it under MIT, fine-tuned from a CC BY 4.0
