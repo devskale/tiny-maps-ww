@@ -28,9 +28,6 @@ struct TinyMapsApp: App {
                 // (the keyboard: WebKit makes room for it inside the page, as in Safari; SwiftUI must not shrink the
                 // view as well)
                 .ignoresSafeArea(.keyboard)
-                // the cards are dragged from the screen's bottom edge: the first swipe there moves the card, a second
-                // one goes home (as in Maps)
-                .defersSystemGestures(on: .bottom)
                 .background(page.bar.ignoresSafeArea())
                 // the clock dark on the blue of Austria and the cities, light on the world's night sky
                 .preferredColorScheme(page.night ? .dark : .light)
