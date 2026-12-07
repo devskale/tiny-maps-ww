@@ -33,7 +33,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   navigation list the free ones near you, at the destination or on the way, and take one as a stop
   (see [docs/charging.md](docs/charging.md)).
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
-  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca](https://github.com/n4ze3m/tiny-voca)
+  The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
 - **Voice commands while navigating** (German and English): tap the microphone, or say "Hey Maps" once you have
   switched that on, then "Stopp Tankstelle", "Wie lange noch", "Wo bin ich", "Zu Fuß weiter", "Nach Hause" or
@@ -254,7 +254,7 @@ renders the sound effects. The browser scripts use Playwright's Chromium, or the
 
 ```
 worker.js        the Worker: hosts, APIs, rate limits, link previews
-relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), aircraft, trains, charging
+relay/           my server's relays: api.mjs (worker.js's APIs as api.nenaj.at), og.mjs (link preview pictures), aircraft, trains, charging
 wrangler.jsonc   Worker settings and custom domains
 site/            everything the browser gets: page template, app.js, app.css, service worker, data, voice
 scripts/         data pipeline, page generation, preview images, deploy
@@ -276,6 +276,9 @@ listens only after a tap on its microphone; the recording is recognised in the b
 or stored, and what was heard goes into the search like typed text. "Hey Maps" is off until you switch it on; then the
 microphone is open only while a navigation runs, a small model in the browser waits for the two words, and nothing is
 recorded, stored or sent. The places you chose last in the search and where you parked are kept only in the browser.
+A shared link carries the shared place (its name and point,
+for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
+carries your own position ([docs/link-previews.md](docs/link-previews.md)).
 
 ## Not affiliated
 
@@ -350,7 +353,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
 - Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search, and addresses outside Austria: Photon
   (komoot), Nominatim as a reserve.
-- Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca](https://github.com/n4ze3m/tiny-voca) with its phonemizer dizione (Apache-2.0),
+- Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english) by oddadmix (Apache-2.0), based on
+  [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (Apache-2.0), with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in

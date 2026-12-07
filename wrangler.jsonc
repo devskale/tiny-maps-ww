@@ -10,14 +10,15 @@
   // former addresses it is a redirect; the assets cannot look at the host. (On world.nenaj.at the files a path names
   // are served as on maps.nenaj.at, without the Worker: the map pages' start script sends a visit there on to the
   // hand-over page, site/boot.js.) So do the capitalised and index.html forms of the city paths (redirects), /s/*
-  // and /world (to /).
+  // and /world (to /). /s/* also carries the shared links of every page (with ?s=: a link preview for the crawlers of
+  // messengers, everyone else on to the page) and /og/* the previews' pictures (docs/link-previews.md).
   // !/api/live: the live readings of older versions of the page (tabs still open) are answered by the file
   // site/api/live, without the Worker, so they do not count against the day's limit; this version asks /api/live2.
   "name": "tiny-vienna",
   "compatibility_date": "2026-11-15",
   "main": "worker.js",
   "assets": { "directory": "./site", "binding": "ASSETS", "not_found_handling": "404-page",
-              "run_worker_first": ["/", "/index.html", "/s/*", "/world", "/world/", "/Wien", "/Wien/", "/WIEN", "/WIEN/", "/wien/index.html", "/Graz", "/Graz/", "/GRAZ", "/GRAZ/", "/graz/index.html", "/Linz", "/Linz/", "/LINZ", "/LINZ/", "/linz/index.html", "/Salzburg", "/Salzburg/", "/SALZBURG", "/SALZBURG/", "/salzburg/index.html", "/Innsbruck", "/Innsbruck/", "/INNSBRUCK", "/INNSBRUCK/", "/innsbruck/index.html", "/Klagenfurt", "/Klagenfurt/", "/KLAGENFURT", "/KLAGENFURT/", "/klagenfurt/index.html", "/Stpoelten", "/Stpoelten/", "/STPOELTEN", "/STPOELTEN/", "/stpoelten/index.html", "/Bregenz", "/Bregenz/", "/BREGENZ", "/BREGENZ/", "/bregenz/index.html", "/Eisenstadt", "/Eisenstadt/", "/EISENSTADT", "/EISENSTADT/", "/eisenstadt/index.html", "/StPoelten", "/StPölten", "/stpölten", "/St.Pölten", "/St.P%C3%B6lten", "/StP%C3%B6lten", "/stp%C3%B6lten", "/St.%20P%C3%B6lten", "/p/vienna.nenaj.at/*", "/p/graz.nenaj.at/*", "/p/linz.nenaj.at/*", "/p/salzburg.nenaj.at/*", "/p/innsbruck.nenaj.at/*", "/p/klagenfurt.nenaj.at/*", "/p/stpoelten.nenaj.at/*", "/p/bregenz.nenaj.at/*", "/p/eisenstadt.nenaj.at/*", "/api/*", "!/api/live", "/sitemap.xml", "/robots.txt", "/llms.txt"] },
+              "run_worker_first": ["/", "/index.html", "/s/*", "/world", "/world/", "/Wien", "/Wien/", "/WIEN", "/WIEN/", "/wien/index.html", "/Graz", "/Graz/", "/GRAZ", "/GRAZ/", "/graz/index.html", "/Linz", "/Linz/", "/LINZ", "/LINZ/", "/linz/index.html", "/Salzburg", "/Salzburg/", "/SALZBURG", "/SALZBURG/", "/salzburg/index.html", "/Innsbruck", "/Innsbruck/", "/INNSBRUCK", "/INNSBRUCK/", "/innsbruck/index.html", "/Klagenfurt", "/Klagenfurt/", "/KLAGENFURT", "/KLAGENFURT/", "/klagenfurt/index.html", "/Stpoelten", "/Stpoelten/", "/STPOELTEN", "/STPOELTEN/", "/stpoelten/index.html", "/Bregenz", "/Bregenz/", "/BREGENZ", "/BREGENZ/", "/bregenz/index.html", "/Eisenstadt", "/Eisenstadt/", "/EISENSTADT", "/EISENSTADT/", "/eisenstadt/index.html", "/StPoelten", "/StPölten", "/stpölten", "/St.Pölten", "/St.P%C3%B6lten", "/StP%C3%B6lten", "/stp%C3%B6lten", "/St.%20P%C3%B6lten", "/p/vienna.nenaj.at/*", "/p/graz.nenaj.at/*", "/p/linz.nenaj.at/*", "/p/salzburg.nenaj.at/*", "/p/innsbruck.nenaj.at/*", "/p/klagenfurt.nenaj.at/*", "/p/stpoelten.nenaj.at/*", "/p/bregenz.nenaj.at/*", "/p/eisenstadt.nenaj.at/*", "/api/*", "!/api/live", "/og/*", "/sitemap.xml", "/robots.txt", "/llms.txt"] },
   "routes": [
     { "pattern": "vienna.nenaj.at", "custom_domain": true },
     { "pattern": "linz.nenaj.at", "custom_domain": true },
@@ -36,6 +37,8 @@
   // the pace of the live readings, in seconds (see paced() in worker.js); LIVE_EVERY 0 stops them for every open page
   // API_RELAY: where the Worker's /api/ questions go first (relay/api.mjs, whose caps hold for every visitor together);
   // the services are asked from here only while it cannot be reached (worker.js viaRelay, docs/upstream-limits.md)
-  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25", "API_RELAY": "https://api.nenaj.at" },
+  // OG_RELAY: where the link previews' pictures are drawn (relay/og.mjs, docs/link-previews.md); "off" keeps the pages'
+  // static pictures. Shared links (/s/<page>?s=..., always run by the Worker) and the pictures (/og/*) cost one request each.
+  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25", "API_RELAY": "https://api.nenaj.at", "OG_RELAY": "https://api.nenaj.at" },
   "workers_dev": false
 }

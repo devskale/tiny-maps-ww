@@ -125,10 +125,17 @@ class MainActivity : ComponentActivity() {
         if (u == null || u.scheme != "https") return null
         val rest = (u.encodedQuery?.let { "?$it" } ?: "") + (u.encodedFragment?.let { "#$it" } ?: "")
         return when (u.host) {
-            "maps.nenaj.at" -> ORIGIN + (u.encodedPath?.takeIf { it.isNotEmpty() } ?: "/") + rest
+            "maps.nenaj.at" -> ORIGIN + sharedPage(u.encodedPath ?: "") + rest
             "world.nenaj.at" -> "$ORIGIN/welt$rest"
             else -> null
         }
+    }
+
+    // a shared link /s/<page>?s=... (docs/link-previews.md): the page it names, as the website sends a browser on
+    // (its hash opens the shared place; the query only carries the link preview)
+    private fun sharedPage(path: String): String {
+        val m = Regex("^/s/([a-z0-9-]{1,40})$").find(path) ?: return path.ifEmpty { "/" }
+        return if (m.groupValues[1] == "welt") "/" else "/" + m.groupValues[1]
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -1,7 +1,10 @@
-// The English voice: tiny-voca by n4ze3m (github.com/n4ze3m/tiny-voca, Apache-2.0) in its plain JavaScript form, with
-// its phonemizer dizione (Apache-2.0, dictionary from CMUdict). One GGUF file of 8 MB holds the model and the
-// phonemizer tables; no ONNX Runtime and no WebAssembly. Same shape as voca.mjs: load(), then synthesize(text).
+// The English voice: tiny-voca-english by oddadmix (huggingface.co/oddadmix/tiny-voca-english, Apache-2.0), eight
+// voices trained from scratch on the architecture and training code of tiny-voca by n4ze3m (github.com/n4ze3m/tiny-voca,
+// Apache-2.0), run by tiny-voca's plain JavaScript form, with its phonemizer dizione (Apache-2.0, dictionary from
+// CMUdict). One GGUF file of 8 MB holds the model and the phonemizer tables (made by scripts/voice_gguf.mjs); no ONNX
+// Runtime. Same shape as voca.mjs: load(), then synthesize(text).
 const BASE = new URL('./en/', import.meta.url).href;
+const FILE = 'tiny-voca-english.gguf';
 // ?de=0 (outside Austria): no German voice for the names, the whole sentence in English; the rest of the query is
 // the files' version, so it stays out of their addresses
 const ARGS = new URL(import.meta.url).searchParams, NOMIX = ARGS.get('de') === '0';
@@ -9,11 +12,19 @@ ARGS.delete('de');
 const Q = ARGS.size ? '?' + ARGS : '';
 // a little slower than the voices' own pace: announcements are heard while driving or riding, often with noise around
 const SPEED = 0.88;   // this file's ?v= (content version): /tts/ files are kept a year, so updates need new addresses
+// The voices app.js asks for, by the names of tiny-voca's two voices (F2 for the directions, M2 for the flight deck;
+// a page still cached asks for them too): the voice of tiny-voca-english that says it now, `pace` to keep what it says
+// as long as the old voice said it (the new voices speak more slowly), and `gain` to the old voice's loudness (the new
+// voices differ: their peaks lie between 0.3 and 0.9). Measured on 155 announcements (docs/voices.md).
+// a000 (assistant, female) and nm2 (news, male): the clearest of its voices in the tests there
+const VOICES = { F2: { voice: 'a000', pace: 1.12, gain: 0.63 }, M2: { voice: 'nm2', pace: 1.25, gain: 0.79 } };
+const voiceOf = (name) => VOICES[name] || { voice: name, pace: 1, gain: 1 };
+const louder = (audio, gain) => { if (gain !== 1) for (let i = 0; i < audio.length; i++) audio[i] *= gain; return audio; };
 
 export async function load() {
   const [{ readGGUF, TinyVoca, useWasm }, { fromGGUF }, bytes, mix] = await Promise.all([
     import(BASE + 'tiny-voca.js' + Q), import(BASE + 'dizione/engine.js' + Q),
-    fetch(BASE + 'tiny-voca-en.gguf' + Q).then((r) => { if (!r.ok) throw new Error('voice ' + r.status); return r.arrayBuffer(); }),
+    fetch(BASE + FILE + Q).then((r) => { if (!r.ok) throw new Error('voice ' + r.status); return r.arrayBuffer(); }),
     import(TTS + 'mix.mjs' + Q),
   ]);
   const file = readGGUF(bytes), voca = new TinyVoca(file), phonemizer = await fromGGUF(file);
@@ -21,9 +32,14 @@ export async function load() {
   const isEnglish = (w) => phonemizer.isWord(w);
   // the German voice says the German names (mix.mjs, loaded alongside; without it the names get the mapped sounds below)
   const german = NOMIX ? { de: null, loading: Promise.resolve() } : mix.germanVoice(Q);
+  // (made at the old loudness before mix.mjs trims and keeps a piece: its silence floor is absolute)
+  const say = (ids, stress, { voice = 'F2', speed = 1, pitchShift = 0, pitchRange = 1 }) => {
+    const v = voiceOf(voice);
+    return louder(voca.synthesize(ids, stress, { voice: v.voice, speed: speed * v.pace, pitchShift, pitchRange }).audio, v.gain);
+  };
   const english = async (text) => {
     const { ids, stress } = phonemizer.phonemize(NOMIX ? text : await germanNames(text, isEnglish));
-    return voca.synthesize(ids, stress, { voice: 'F2', speed: SPEED }).audio;
+    return say(ids, stress, { voice: 'F2', speed: SPEED });
   };
   // the voice counts as ready ("Voice loading" until then) once the German voice is there too, or after 20 s without it
   await mix.waitFor(german.loading, 20000);
@@ -36,7 +52,7 @@ export async function load() {
       // speed, pitchRange }): no German names, no mix, as asked
       if (speaker && typeof speaker === 'object') {
         const { ids, stress } = phonemizer.phonemize(text);
-        const audio = voca.synthesize(ids, stress, { voice: speaker.voice || 'M2', speed: speaker.speed || 1, pitchShift: speaker.pitchShift || 0, pitchRange: speaker.pitchRange ?? 1 }).audio;
+        const audio = say(ids, stress, { voice: speaker.voice || 'M2', speed: speaker.speed || 1, pitchShift: speaker.pitchShift || 0, pitchRange: speaker.pitchRange ?? 1 });
         return { audio: mix.limit(audio), rate: 24000 };
       }
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
