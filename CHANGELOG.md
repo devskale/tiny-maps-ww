@@ -123,8 +123,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 
 **Maps**
 - Würstelstände have a new blip: a hot dog in its bun with both ends of the sausage showing, in place of the lone
-  sausage with a line across it, readable down to the radar's small size; also in the legend, the lists, the cards
-  and link previews
+  sausage with a line across it; on the map, the radar, the legend, the cards and in link previews
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
