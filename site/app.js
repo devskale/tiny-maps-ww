@@ -9612,7 +9612,7 @@ function navFrame(ts) {
       const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t: 0,
         hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(to),
         dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 300)) });
-      if (I.t || dt <= 0.025 || (I.wait = (I.wait || 0) + dt) > 0.35) I.t += Math.min(dt, 0.034);
+      I.t += Math.min(dt, 0.034);
       I.h = (I.h + angleTo(I.h, headTo) * k(0.2) + 360) % 360;
       const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
       glide.zoom = I.z + (zoomTo - I.z) * e;
