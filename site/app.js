@@ -7624,7 +7624,8 @@ async function roughPlace(denied) {
     if (r.ok && (r.headers.get("Content-Type") || "").includes("json")) w = await r.json();
   } catch {}
   const lat = Number(w?.lat), lon = Number(w?.lon), cc = /^[A-Z]{2}$/.test(w?.country || "") ? w.country : "";
-  const p = w && Number.isFinite(lat) && Number.isFinite(lon) && w.lat != null && w.lon != null ? [lon, lat] : null;
+  // (a point only with its city's name: else the country)
+  const p = w && typeof w.city === "string" && w.city && Number.isFinite(lat) && Number.isFinite(lon) && w.lat != null && w.lon != null ? [lon, lat] : null;
   // the country, for its name and its box (laender.json "a2", "mb"), also on the pages that do not load it at the start
   let land = null;
   if (cc) land = ((await (COUNTRY_LIST || fetch(`/data/welt/laender.json?v=${DV}`).then((r) => r.json())).catch(() => [])) || []).find((c) => c.a2 === cc) || null;

@@ -378,14 +378,16 @@ function whereFrom(request, env) {
   const cf = request.cf || {};
   const text = (v) => String(v ?? "").replace(/[\u0000-\u001f<>"&]/g, "").trim().slice(0, 60);
   const cc = text(cf.country).toUpperCase();
+  // (Tor: the city would be the exit's, somewhere else)
+  if (cc === "T1") return no();
   const country = /^[A-Z]{2}$/.test(cc) && cc !== "XX" && cc !== "T1" ? cc : "";
   const lat = Number(cf.latitude), lon = Number(cf.longitude);
-  const at = cf.latitude != null && cf.longitude != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !!(lat || lon);
-  const city = at ? text(cf.city) : "";
+  // (a point only with its city: without one Cloudflare's point may be the middle of the country, which is no place)
+  const city = text(cf.city);
+  const at = !!city && cf.latitude != null && cf.longitude != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !!(lat || lon);
   if (!country && !at) return no();
   const out = { country };
-  if (city) out.city = city;
-  if (at) { out.lat = Math.round(lat * 10) / 10; out.lon = Math.round(lon * 10) / 10; }
+  if (at) { out.city = city; out.lat = Math.round(lat * 10) / 10; out.lon = Math.round(lon * 10) / 10; }
   return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store, private", "X-Robots-Tag": "noindex" } });
 }
 
