@@ -72,6 +72,83 @@ sources leaving one station for the same next one in the same minute on a common
 its other portion is not, the two are no longer found coupled (EN 40417 beside IC 417 from Wien, EN 40462 beside EC
 462, NJ 236 and EN 414 at Salzburg-Freilassing); a merged train's portions should be coupled across feeds (open).
 
+Coupled across feeds (7 Dec, later): `coupled` takes one station as two feeds list it (their stations within 400 m are
+one) and two feeds' stop points within 150 m as one platform; where two portions join or part the feed may give each
+its own track (ÖBB's EC 462 ends at Salzburg on track 6, the EN 40462 behind it leaves from track 7), so the stations in
+between decide, and on a run of two stations the one where both stand together (these two loosenings only for two
+long-distance trains). `rail_dups.py` counts portions coupled through a third (of three portions each is behind one
+other only) as coupled. Austria and Germany (pinned): duplicates 28 to 9 (the same build counted the new way), trips
+drawn coupled 216 to 223 (13 trips newly coupled, all long-distance: EC 462, EN 40465, EN 414, IC 407, NJ 236, NJ
+40490, gtfs.de's ICE from Basel, Linz and Nürnberg, none lost), listed twice 46 to 51 (the ICE 117, 119 and 211 at
+Klagenfurt, cut copies of one train, kept once; IC 407 from Salzburg and RJ 110 from Villach on the days the other copy
+runs). Left: the night trains' portions from Wien Meidling to
+Wien Hbf (EN 40467 beside EN 50237, EN 40416 and 40406 beside IC 406), Schwarzach to Bad Gastein (EN 40237 beside EN
+40465), Bohumín, and NJ 237 at Freilassing.
+
+## France and Eurostar (7 Dec)
+
+SNCF's timetable (`fr`) holds TER, TGV INOUI, OUIGO, Intercités, Intercités de nuit, Lyria and the ICE it sells; the
+service is only in the stop points' ids ("StopPoint:OCETGV INOUI-87686006"), the train number in trip_headsign
+(`numbers: "head"`, `kinds`). Its TER (41,000 of 63,000 trips) is left out before pfaedle (rail_europe.py rail_only with
+kinds): 2,249 long-distance trips in the week, matched in 96 s. Eurostar (`eu`) lists one trip per train and day, its
+own courses without distances (matched again, `redraw`, pfaedle -D), times on Brussels' clock.
+
+Merging, found with them:
+- Eurostar is listed by no other feed (`alone`): never merged, never cut back. Before, a Eurostar to Köln was cut back in
+  Germany wherever gtfs.de had any long-distance train at the same minute (Köln, Aachen), and a Eurostar and a TGV
+  leaving Bruxelles-Midi for Lille in the same minute were made one train.
+- Two trips with different train numbers are never one train.
+- The cut-back on another feed's ground counts a station as the owner's only beside another such station (a single
+  one, a train of the owner at Saarbrücken at the same minute, is another train), and keeps the run with the most
+  stations on the trip's own ground (before, SNCF's ICE 9551 lost Paris and Forbach and kept Kaiserslautern to
+  Frankfurt). On Austria and Germany alone: departures without a train 84 to 67, on the own ground 11 to 8, cut back 52
+  to 41, duplicates unchanged (31).
+- gtfs.de lists the line 82 trains in pieces, the French part under the agency SNCF ("ICE 82" Saarbrücken to Forbach,
+  Paris to Saarbrücken): those are not TGVs; a merged train takes SNCF's category (TGV or ICE).
+
+Test build (Austria 30 Nov, gtfs.de 7 Dec, SNCF and Eurostar 7 Dec): 14,676 trips of 4 feeds, 204 trains merged, 8
+left apart; departures without a train 149 of 45,144 (on the trip's own ground: 8 gtfs.de ICE at Karlsruhe towards
+Strasbourg, SNCF's ICE 9557 at Forbach, TGV 9854 at Lille Europe, plus Austria's 8); duplicates 41 (31 of Austria and
+Germany, three Eurostars beside a DB ICE between Aachen, Köln and Essen at the same minute (different trains), the rest
+ICE Paris to Frankfurt beside a gtfs.de piece); 254 files, 12.71 MB, 2.70 MB gzipped (largest n/2_48.json, Paris'
+tracks, 896 KB, 181 KB gzipped).
+
+## Luxembourg (7 Dec)
+
+Test build (Austria, gtfs.de, SNCF, Eurostar, Luxembourg): 1,410 CFL trips in the week, 218 trains merged (14 more,
+CFL's IC and RE with gtfs.de's to Trier and Koblenz and with SNCF's TGV), departures without a train 166 of 45,909
+(149 without Luxembourg); open: CFL's TGV 9877 and 9879 lose Luxembourg Gare Centrale and Bettembourg where SNCF lists
+them (on the own ground), not looked into yet.
+
+## Out of draft (7 Dec)
+
+Default build now: ÖBB, gtfs.de, SNCF, Eurostar, Fintraffic, Entur, NTA (Ireland), data.public.lu (Luxembourg);
+Switzerland and Spain stay draft. Build of all eight with the code of this day (`work/ship3`; Austria and gtfs.de the
+live build's own inputs, the others downloaded on 7 Dec): 24,457 trips, 218 trains merged from several feeds, 98 cut
+back, 879 pairs running together (108 listed twice, 643 coupled behind another), 477 files, 16.52 MB, 3.41 MB
+gzipped. Against the live Austria and Germany build (`20261207-fix1`) only the French border changed: 25 gtfs.de ICE
+pieces between Paris, Strasbourg, Saarbrücken, Frankfurt and Stuttgart merged with SNCF's (now one train each with its
+number, ICE 9550 to 9591), four of gtfs.de's Saarbrücken trains without Paris Est where SNCF's train runs, five more
+coupled. Duplicates (`rail_dups.py`): 16, of them the 9 of Austria and Germany, three Eurostars beside a DB ICE at the
+same minute between Aachen, Köln and Essen (different trains), ICE 9585 and 9591 beside a gtfs.de piece, and two CFL
+TGVs beside SNCF's twin portions (TGV 9879 with 12189, 9896 with 12182: SNCF's two coupled sets, the CFL-merged one's
+stops at the station rather than on SNCF's track). Counted within one feed too (`rail_dups.py` without the
+different-source rule): 190 pairs, 136 of them already in the live build (Austria and Germany); open, mostly SNCF's
+coupled TGV sets with two numbers whose merged half stands at the station's middle.
+
+Courses off the tracks: pieces over 3 km whose quarter points lie more than 100 m from any OpenStreetMap track
+(`tracks.json`): before matching Norway again 2,337 km of Norway's own courses (the Bergen, Dovre and Sørland lines
+drawn straight across country), now 312 km (the Sørland line near Kristiansand, the Follo line's tunnel, which
+`tracks.json` leaves out), Spain 663 km (draft), France, Finland, Ireland and Luxembourg none. Austria's live build
+has 1,736 km of such pieces, from ÖBB's own feed: night trains drawn straight from Salzburg to Bruxelles (732 km),
+Augsburg to Dortmund (431 km), Bratislava to Košice (315 km), Villach to Bologna (281 km), Graz to Ljubljana (104
+km): one stop past the border is the next one the ÖBB feed lists, and its course there is a straight line (open).
+
+Missing departures on the own ground (rail.py's check): CFL's TGV 9877 and 9879 at Luxembourg are drawn (merged with
+SNCF's, from Luxembourg at 7:13 and 11:15); the check misses them because CFL lists Bettembourg-frontière, the border
+point, as the next stop. Lille's TGV 9854 is fixed (Eurostar owns no ground). Open: eight gtfs.de ICE at Karlsruhe
+towards Strasbourg and SNCF's ICE 9557 at Forbach. Switzerland was not rebuilt with the new merge rules this day.
+
 ## Far out
 
 From far out (the long-distance trains alone, below zoom 9) the map needs no fine tracks. `rail.py` writes the
@@ -110,6 +187,13 @@ them.
 |---|---|---|---|
 | ÖBB GTFS Fahrplan | CC BY 4.0 | ÖBB-Personenverkehr AG | download page asks to accept the portal's terms (accepted by the map's owner) |
 | gtfs.de long-distance (fv_free) | CC BY 4.0 | DELFI e.V., GTFS.de | attributions.txt also names OpenStreetMap contributors |
+| SNCF Voyageurs, TGV INOUI, OUIGO, Intercités, Lyria, ICE | ODbL 1.0 | SNCF Voyageurs | transport.data.gouv.fr (`Export_OpenData_SNCF_GTFS_NewTripId.zip`, daily); its special conditions allow the credit on a linked sources page; TER left out before pfaedle (`kinds`) |
+| Fintraffic, VR's passenger trains | CC BY 4.0 | Fintraffic / digitraffic.fi | `rata.digitraffic.fi/api/v1/trains/gtfs-passenger-stops.zip`, built daily about 5:00; headers Digitraffic-User and Accept-Encoding gzip (else 406); its own courses measured (`shapes: "measure"`) |
+| Entur: Vy, Flytoget, Go-Ahead Norge, SJ Nord | NLOD 2.0 | Entur | the per-operator files `rb_vyg`, `rb_flt`, `rb_goa`, `rb_sjn` (marduk-production, nightly; header ET-Client-Name) put together (`parts`); trains only, stop points per track; its own courses draw the long-distance lines straight between far stations (2,337 km over 100 m off OSM's tracks): matched again (`redraw`); no trip_short_name: the line from route_short_name, the number from the trip's id (`numbers: "line"`, `num_re`; Flytoget's the third number) |
+| Renfe, long distance (draft) | CC BY 4.0 | Renfe Operadora | `ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip` from Renfe directly (its legal page: "Origen de los datos: Renfe Operadora", no implied endorsement); AVE, AVLO, AVANT, Euromed, Intercity kept (`cats`), Media Distancia left out before pfaedle; Cercanías (shapes, 300 MB unpacked) not yet |
+| NTA, Irish Rail | CC BY 4.0 | National Transport Authority | `transportforireland.ie/transitData/Data/GTFS_Irish_Rail.zip`, no key; own courses (distances measured: the stop times have none); agency_timezone Europe/London (Dublin's clock) |
+| data.public.lu, CFL's trains | CC BY 4.0 | Administration des transports publics (Luxembourg) | all of Luxembourg's public transport, weekly, a new address with every upload (`api`: the newest zip of the dataset); the trains kept by route name (`cats`); own courses, distances measured |
+| Eurostar | Licence Ouverte 2.0 | Eurostar | transport.data.gouv.fr (`gtfs_static_commercial_v2.zip`); its courses have no distances along them: matched again (`redraw`) |
 | opentransportdata.swiss GTFS (timetable year, permalink) | opentransportdata.swiss terms of use | opentransportdata.swiss (SBB) | free use with the source named; the terms ask for the newest data, refreshed at least twice a week (the timer does); all public transport, the trains kept before pfaedle (rail_europe.py rail_only) |
 | courses matched with pfaedle | ODbL 1.0 | © OpenStreetMap contributors | the built files are a database derived from OSM: ODbL, see `SOURCES.txt` |
 
@@ -127,14 +211,25 @@ to ten minutes. Never the Worker. The feeds (no key, no registration; details an
 |---|---|---|---|---|
 | Fintraffic (fi) | every train's GPS point | `rata.digitraffic.fi/api/v1/train-locations/latest`, header `Digitraffic-User: tiny-maps-relay`, gzip (mandatory; Deno's fetch asks for it) | 15 s (60 a minute allowed without the header, more with it) | CC BY 4.0, "Fintraffic / digitraffic.fi" |
 | Entur (no) | positions of Vy, Flytoget, Go-Ahead (SJ Nord has none) | `api.entur.io/realtime/v1/gtfs-rt/vehicle-positions?datasource=VYG`, `FLT`, `GOA` (the national feed is 16 MB), header `ET-Client-Name: tiny_maps-relay` (company-application; a stable real name, random ones are prohibited) | 20 s (the feed every 15 s) | NLOD 2.0, "Entur" |
-| Renfe (es) | positions, long distance and Cercanías | `gtfsrt.renfe.com/vehicle_positions_LD.pb`, `vehicle_positions.pb` | 30 s (files max-age 30) | CC BY 4.0, "Renfe" |
+| Renfe (es) | positions, long distance and Cercanías | `gtfsrt.renfe.com/vehicle_positions_LD.pb`, `vehicle_positions.pb` | 30 s (files max-age 30) | CC BY 4.0, "Renfe Operadora" |
 | SNCF (fr) | delays (TGV and Intercités for sure, TER not guaranteed; the next hour) | `proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates` (the national access point's proxy) | 60 s (the feed every 2 min) | ODbL 1.0 (shown on a map, not passed on as a database), "SNCF Voyageurs" |
 | Eurostar (eu) | delays | `integration-storage.dm.eurostar.com/gtfs-prod/gtfs_rt_v2.bin` | 60 s (the feed every 30 s) | Licence Ouverte 2.0, "Eurostar" |
 
-The train number from the feed (Digitraffic's trainNumber, Entur's vehicle id "605-2026-12-06", Renfe's label, SNCF's
-trip id "OCESN3970F...", Eurostar's "9006-1207"). The map (`site/rail.mjs`) asks, from zoom 13 as for the cities' real
-time, for the numbers of the trains in view whose timetable comes from a feed with the same id (fi, no, es, fr, eu: none
-of them is in the build yet, so nothing changes on the map until they are) and gets how late each runs or where it is;
+The train number from the feed (Digitraffic's trainNumber, Entur's trip id as the timetable has it, Renfe's label,
+SNCF's trip id "OCESN3970F...", Eurostar's "9006-1207").
+
+Checked by day on 7 Dec at 12:16, one request per address: Fintraffic 145 trains with positions (100 of them numbers
+of the build; the rest freight and works trains); Entur 90 vehicles (Vy 66, Flytoget 15, Go-Ahead 9): Vy's vehicle id
+is the train ("2234-2026-12-07" beside the trip "VYG:ServiceJourney:2234_905608-R"), Flytoget's and Go-Ahead's name
+the unit ("78-08", "73-02"), so the number comes from the trip's id, which for Flytoget is the third number
+("FLT:ServiceJourney:1-2614-3742-20261207": 3742; the timetable had all of Flytoget's trips as 2614, fixed in
+`num_re`); Renfe 135 long-distance and 364 Cercanías positions, without a time of their own (the reading's taken),
+104 numbers in the timetable (the rest Media Distancia and Cercanías); SNCF 1,405 trip updates, every stop of the
+trip with its time and delay, those passed too (the delay now taken at the first stop still ahead: 151 trains late
+against 79 by the first stop), 210 numbers of the build's long-distance trains; Eurostar 1,092 entities, 47 trains
+with delays, no times: the start's and the end's delay by stop sequence (the end's taken), all 37 numbers in the
+timetable (the probe script is not in the repository: relay/rail.mjs's own parsers run on the saved answers). The map (`site/rail.mjs`) asks, from zoom 13 as for the cities' real
+time, for the numbers of the trains in view whose timetable comes from a feed with the same id (fi, no, es, fr, eu) and gets how late each runs or where it is;
 `vehicles.mjs` (its `feed` hook, as `site/rt.mjs`) shifts the drawn train by its delay or draws it from its live
 position. The card says "Live-Position", "pünktlich" or "{n} min später" and the feed's credit instead of "Nach
 Fahrplan, nicht live" (texts there in all 53 languages already). The relay's address: `https://rail.nenaj.at` online
@@ -167,14 +262,34 @@ WorkingDirectory=/opt/rail
 Environment=RAIL_PORT=8792
 Environment=RAIL_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at
 Environment=RAIL_TRUST_PROXY=1
-ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,127.0.0.1:8792 --allow-env --allow-read=/opt/rail /opt/rail/relay/rail.mjs
+Environment=DENO_DIR=/var/cache/rail-relay
+CacheDirectory=rail-relay
+ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,127.0.0.1:8792 --allow-env=RAIL_PORT,RAIL_HOST,RAIL_ORIGINS,RAIL_SOURCES,RAIL_TRUST_PROXY,RAIL_CLIENT,RAIL_ENTUR_CLIENT --allow-read=/opt/rail /opt/rail/relay/rail.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
 MemoryMax=300M
+TasksMax=64
 
 [Install]
 WantedBy=multi-user.target
@@ -184,9 +299,11 @@ WantedBy=multi-user.target
 3. `systemctl daemon-reload && systemctl enable --now rail-relay`; check `curl -s 127.0.0.1:8792/health`.
 4. The public name: in the Cloudflare Tunnel that serves `air.nenaj.at`, an ingress rule `rail.nenaj.at` to
    `http://127.0.0.1:8792` and the DNS route (`cloudflared tunnel route dns <tunnel> rail.nenaj.at`); then
-   `curl -s "https://rail.nenaj.at/?b=24,60,25.5,60.5"` answers with Helsinki's trains after a few seconds.
-5. Deploy the site (the CSP names `https://rail.nenaj.at`). Nothing shows until a timetable of those countries is in
-   the build.
+   `curl -s "https://rail.nenaj.at/?b=24,60,25.5,60.5&n=fi:3.5.6.8.22.23.24.25"` twice, 20 s apart: the second
+   answer has Finland's trains (a feed is read only while the map asks for its trains by number; the first question
+   starts it). `curl -s 127.0.0.1:8792/health` then shows fi read, the others not.
+5. Then the site (the CSP names `https://rail.nenaj.at` already): relay first, so the map's questions do not fail
+   meanwhile (they fail quietly, the trains stay by timetable).
 
 ## Possible later, with an account or a key (not done)
 

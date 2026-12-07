@@ -2,15 +2,21 @@
 // the route planner and during navigation (as a stop or the new destination), a warning on the way when the chosen
 // one fills up, and a small status dot on the blips. Loaded only when one of these is used.
 //
-// The stations come from OpenStreetMap (site/data/at/laden.json, scripts/charging.py). The live status comes from a
-// shared reading (relay, see the doc) at ctx.live; while there is none (ctx.live empty) nothing is asked anywhere and
-// every status says plainly that it is unknown.
+// The stations come from OpenStreetMap (site/data/at/laden.json, scripts/charging.py). The live status comes from
+// E-Control's Ladestellenverzeichnis through our relay (relay/charge.mjs, charge.nenaj.at) at ctx.live: the status and
+// the ad-hoc price exactly as E-Control gives them, always with E-Control's logo as a link, "Datenquelle: E-Control"
+// and their two disclaimers right beside them (their terms, section 3). While there is no relay (ctx.live empty)
+// nothing is asked anywhere and every status says plainly that it is unknown; while it is down, the same, and it is
+// asked again only after a minute.
 
 const STALE = 15 * 60e3;     // a reading older than this counts as unknown
 const EVERY = 60e3;          // a card, the chosen charger on the way, the blips: asked again at most once a minute
 const KX = 111320 * Math.cos(47.8 * Math.PI / 180), KY = 110540;
 const PLUGS = ["type2", "ccs", "chademo"];
 const POWERS = [0, 11, 22, 50, 150];
+const ECONTROL = "https://www.e-control.at/";
+// (E-Control's liability text, word for word as their terms require it, in German on every language's page)
+const LIABILITY = "Die Dateneingaben der angegebenen Standorte und Informationen werden ausschließlich durch die Betreiber der Ladepunkte direkt und selbst vorgenommen. Diese Betreiber haben die Möglichkeit, die Informationen tagesaktuell zu halten. Für die Richtigkeit, Vollständigkeit und Aktualität der von den Betreibern selbst vorgenommenen Angaben kann keine Haftung übernommen werden. Für Schäden, die sich aus fehlerhaften Inhalten oder Handlungen ergeben, welche im Vertrauen auf die Richtigkeit des Inhaltes gemacht wurden, übernimmt die E-Control keine Haftung";
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z" fill="#9BE67A"/></svg>';
 const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>';
 
@@ -39,57 +45,92 @@ function stations() {
   return rows;
 }
 export const title = (st) => st.name || st.addr.split(",")[0] || st.op || C.tr("Ladestation");
-const plugName = (k) => ({ type2: C.tr("Typ 2"), ccs: "CCS", chademo: "CHAdeMO", schuko: "Schuko", cee: "CEE", tesla: "Tesla", type1: C.tr("Typ 1") }[k] || k);
+// (a point with two plugs comes from the relay as "ccs+chademo")
+const plugName = (k) => k.split("+").map((x) => ({ type2: C.tr("Typ 2"), ccs: "CCS", chademo: "CHAdeMO", schuko: "Schuko", cee: "CEE", tesla: "Tesla", type1: C.tr("Typ 1"), mcs: "MCS" }[x] || x)).join(" / ");
 const kwText = (kw) => (kw ? `${kw.toLocaleString(C.locale)} kW` : "");
 const plugText = (k, kw) => [plugName(k), kwText(kw)].filter(Boolean).join(", ");
 const timeText = (t) => new Date(t).toLocaleTimeString(C.locale, { hour: "2-digit", minute: "2-digit" });
-const priceText = (s) => (s.freeOfCharge ? C.tr("Laden kostenlos") : s.ct != null
-  ? C.tr("{p} pro kWh", { p: (s.ct / 100).toLocaleString(C.locale, { style: "currency", currency: "EUR" }) }) : "");
+// the ad-hoc price as E-Control gives it, in cent: shown in euro with every digit it has (49.99 ct is 0,4999 EUR)
+const eur = (ct) => (ct / 100).toLocaleString(C.locale, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 6 });
+function priceText(p) {
+  if (!p) return "";
+  const parts = [p.ct != null ? C.tr("{p} pro kWh", { p: eur(p.ct) }) : "", p.cm != null ? C.tr("{p} pro Minute", { p: eur(p.cm) }) : "",
+    p.cs != null ? C.tr("Startgebühr {p}", { p: eur(p.cs) }) : "", p.cb != null ? C.tr("Blockiergebühr {p} pro Minute", { p: eur(p.cb) }) : ""].filter(Boolean);
+  return parts.length ? C.tr("Bei Direktzahlung: {p}", { p: parts.join(", ") }) : p.free === true ? C.tr("Laden kostenlos") : "";
+}
 const pointsText = (n) => (n === 1 ? C.tr("1 Ladepunkt") : C.tr("{n} Ladepunkte", { n }));
 
 /* ---------- live status (only with a shared reading) ---------- */
+// E-Control's statuses (AVAILABLE, CHARGING, BLOCKED, RESERVED, INOPERATIVE, OUTOFORDER, UNKNOWN): free, occupied
+// (reserved counted apart in the card), out of order; anything else unknown
 const STATE = { AVAILABLE: "free", CHARGING: "busy", OCCUPIED: "busy", RESERVED: "busy", BLOCKED: "busy", INOPERATIVE: "out", OUTOFORDER: "out" };
-// the reading's points of a station: every id it has, and the points whose id starts with one ("...0008*1")
+const LABEL = { free: "frei", busy: "besetzt", out: "außer Betrieb", unknown: "Stand unbekannt" };
+// the reading's points of a station: every id it has, and the points whose id starts with one ("...0008*1"), each once
 function pointsOf(st, s) {
-  const out = [];
-  for (const id of st.evse) for (const k in s) if (k === id || k.startsWith(id + "*")) out.push(s[k]);
-  return out;
+  const out = new Map();
+  for (const id of st.evse) for (const k in s) if (k === id || k.startsWith(id + "*")) out.set(k, s[k]);
+  return [...out.values()];
 }
 function statusOf(st, reading) {
   if (!reading) return null;
   const got = pointsOf(st, reading.s);
-  if (!got.length) return { at: reading.t, none: true };
-  const pts = got.flatMap((e) => (e.p || []).map(([plug, kw, raw]) => ({ plug, kw: +kw || 0, st: STATE[raw] || "unknown" })));
-  const ct = got.find((e) => e.ct != null)?.ct ?? null, freeOfCharge = got.some((e) => e.free === true);
-  return { at: reading.t, pts, ct, freeOfCharge };
+  if (!got.length) return { at: reading.t, none: true, wait: reading.wait };
+  const pts = got.flatMap((e) => (e.p || []).map(([plug, kw, raw]) => ({ plug: plug || "", kw: +kw || 0, raw, st: STATE[raw] || "unknown", ct: e.ct, cm: e.cm, cs: e.cs, cb: e.cb, free: e.free })));
+  return { at: reading.t, pts };
 }
+// the price of these points: the first that names one
+const priceOf = (pts) => pts.find((p) => p.ct != null || p.cm != null || p.cs != null || p.cb != null || p.free === true) || null;
 const fresh = (s) => s && !s.none && Date.now() - s.at < STALE;
+// a fresh reading in which at least one point has a status (UNKNOWN or none is not "occupied"), and how many have one
+const knownN = (s) => (fresh(s) ? s.pts.filter((p) => p.st !== "unknown").length : 0);
+const known = (s) => knownN(s) > 0;
 function stateOf(s) {
   if (!fresh(s)) return "unknown";
   const n = (k) => s.pts.filter((p) => p.st === k).length;
   return n("free") ? "free" : n("busy") ? "busy" : n("out") ? "out" : "unknown";
 }
 const freeCount = (s) => (fresh(s) ? s.pts.filter((p) => p.st === "free").length : 0);
+// (the relay down or busy: not asked again for a minute, so a closed relay costs one quiet failure, not one per view)
+let downUntil = 0;
 async function ask(query) {
-  if (!C.live) return null;
+  if (!C.live || Date.now() < downUntil) return null;
   try {
-    const r = await fetch(`${C.live}/charge?${query}`);
-    if (!r.ok) return null;
+    const r = await fetch(`${C.live}/charge?${query}`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) { downUntil = Date.now() + (r.status === 429 ? 20e3 : 60e3); return null; }
     const j = await r.json();
-    return j && typeof j.s === "object" ? { t: (j.t || 0) * 1000, s: j.s } : null;
-  } catch { return null; }
+    return j && j.s && typeof j.s === "object" ? { t: (j.t || 0) * 1000, s: j.s, wait: !!j.wait } : null;
+  } catch { downUntil = Date.now() + 60e3; return null; }
 }
-// the status of these stations, one request per 30 ids (null: no live status at all)
+// the status of these stations, one request per 30 ids, with where they are (so the relay reads a station it has not
+// read yet next); null: no live status at all
 async function liveFor(list) {
   if (!C.live) return null;
-  const ids = [...new Set(list.flatMap((st) => st.evse))];
+  const ids = [...new Set(list.flatMap((st) => st.evse))].filter((id) => id.split("*").length >= 3);
   if (!ids.length) return new Map(list.map((st) => [st, null]));
   const parts = [];
-  for (let i = 0; i < ids.length; i += 30) parts.push(ask("evse=" + ids.slice(i, i + 30).map(encodeURIComponent).join(",")));
+  for (let i = 0; i < ids.length; i += 30) {
+    const chunk = ids.slice(i, i + 30);
+    const at = [...new Set(list.filter((st) => st.evse.some((id) => chunk.includes(id))).map((st) => st.pos.map((v) => v.toFixed(4)).join(",")))].slice(0, 30);
+    parts.push(ask("evse=" + chunk.map(encodeURIComponent).join(",") + "&at=" + at.join(";")));
+  }
   const got = (await Promise.all(parts)).filter(Boolean);
   if (!got.length) return null;
-  const reading = { t: Math.min(...got.map((g) => g.t)), s: Object.assign({}, ...got.map((g) => g.s)) };
+  const reading = { t: Math.min(...got.map((g) => g.t)), s: Object.assign({}, ...got.map((g) => g.s)), wait: got.some((g) => g.wait) };
   return new Map(list.map((st) => [st, statusOf(st, reading)]));
+}
+// E-Control's logo as a link to www.e-control.at, "Datenquelle: E-Control" with the reading's time, and their two
+// disclaimers: right beside the data wherever it is shown (their terms, section 3 c, d, e and h)
+function source(at) {
+  const box = el("div", "charge-source");
+  const head = el("div", "charge-source-head");
+  const a = el("a", "charge-logo");
+  a.href = ECONTROL; a.target = "_blank"; a.rel = "noopener";
+  a.append(Object.assign(document.createElement("img"), { src: "/e-control.png", alt: "E-Control", width: 76, height: 20, decoding: "async" }));
+  head.append(a, el("span", "charge-meta", [at ? C.tr("Stand {t}.", { t: timeText(at) }) : "", "Datenquelle: E-Control"].filter(Boolean).join(" ")));
+  const own = el("p", "charge-disclaimer", LIABILITY);
+  own.lang = "de";
+  box.append(head, own, el("p", "charge-disclaimer", C.tr("Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine Haftung und keine Gewährleistung übernommen.")));
+  return box;
 }
 
 /* ---------- the charger's card ---------- */
@@ -104,7 +145,7 @@ export async function showCard(place, blipName) {
   if (!here) here = all.filter((s) => d2(s.pos, place.pos) < 8).sort((a, b) => d2(a.pos, place.pos) - d2(b.pos, place.pos));
   const st = here.find((s) => s.name === (blipName || "")) || here[0];
   if (!st || C.cardPlace() !== place) return;
-  card.st = st; card.place = place; card.named = !!blipName;
+  card.st = st; card.place = place; card.named = !!blipName; card.quick = 0;
   let box = document.getElementById("cardCharge");
   if (!box) {
     box = el("div", "charge-card"); box.id = "cardCharge";
@@ -131,15 +172,20 @@ async function refreshCard() {
   if (!card.st || document.hidden) return;
   const st = card.st, got = await liveFor([st]);
   if (card.st !== st) return;
-  renderCard(got ? got.get(st) : null, false);
+  const s = got ? got.get(st) : null;
+  // (the relay has not read this station yet and is about to: "loading", and asked again in 15 s, a few times)
+  const soon = !!s?.wait && !known(s) && (card.quick = (card.quick || 0) + 1) <= 4;
+  renderCard(s, soon);
+  if (soon) setTimeout(() => { if (card.st === st) refreshCard(); }, 15e3);
 }
 // groups of the same plug and power: from the reading when it has the points, else from OSM
 function groups(st, s) {
   const g = new Map();
   if (fresh(s) && s.pts.length) {
     for (const p of s.pts) {
-      const k = p.plug + "|" + p.kw, v = g.get(k) || g.set(k, { plug: p.plug, kw: p.kw, n: 0, free: 0, busy: 0, out: 0 }).get(k);
-      v.n++; if (p.st in v) v[p.st]++;
+      const k = p.plug + "|" + p.kw, v = g.get(k) || g.set(k, { plug: p.plug, kw: p.kw, n: 0, free: 0, busy: 0, out: 0, res: 0, unk: 0, pts: [] }).get(k);
+      v.n++; v.pts.push(p);
+      if (p.st === "unknown") v.unk++; else if (p.raw === "RESERVED") v.res++; else if (p.st in v) v[p.st]++;
     }
   } else for (const [plug, n, kw] of st.sockets) g.set(plug + "|" + kw, { plug, kw, n });
   return [...g.values()];
@@ -149,18 +195,20 @@ function renderCard(s, loading) {
   if (!st || !box) return;
   const parts = [];
   const head = el("div", "charge-now");
-  if (fresh(s)) {
-    const free = freeCount(s), n = s.pts.length;
+  if (known(s)) {
+    // (of the points with a status: one without is not counted as occupied, the plug rows name them)
+    const free = freeCount(s), n = knownN(s);
     const left = el("div");
     left.append(el("span", "charge-label", C.tr("Jetzt")), el("span", "charge-big is-" + stateOf(s), C.tr("{free} von {n} frei", { free, n })));
     const dots = el("div", "charge-dots");
-    for (const p of s.pts.slice(0, 12)) dots.append(Object.assign(el("i", "is-" + p.st), { title: p.st }));
+    for (const p of s.pts.slice(0, 12)) dots.append(Object.assign(el("i", "is-" + p.st), { title: C.tr(p.raw === "RESERVED" ? "reserviert" : LABEL[p.st]) }));
     head.append(left, dots);
   } else {
     const left = el("div");
     left.append(el("span", "charge-big is-unknown", C.tr(loading ? "Stand wird geladen" : "Stand unbekannt")));
     if (!loading) left.append(el("span", "charge-why", !C.live ? C.tr("Live-Daten der Betreiber gibt es hier noch nicht.") + " " + C.tr("Was hier steht, kommt aus OpenStreetMap.")
       : s?.none ? C.tr("Der Betreiber meldet für diese Station gerade nichts.") + " " + C.tr("Was hier steht, kommt aus OpenStreetMap.")
+      : fresh(s) ? C.tr("Der Betreiber meldet für diese Station gerade nichts.")
       : s ? C.tr("Stand von {t}, zu alt.", { t: timeText(s.at) }) : C.tr("Die Live-Daten sind gerade nicht erreichbar.")));
     head.append(left);
   }
@@ -170,20 +218,24 @@ function renderCard(s, loading) {
     const row = el("div", "charge-plug");
     row.append(el("span", "charge-plug-name", plugText(g.plug, g.kw)));
     if (g.free != null) {
-      row.append(el("span", "charge-plug-free is-" + (g.free ? "free" : "busy"), C.tr("{free} von {n} frei", { free: g.free, n: g.n })));
+      const kn = g.n - g.unk;
+      row.append(kn ? el("span", "charge-plug-free is-" + (g.free ? "free" : "busy"), C.tr("{free} von {n} frei", { free: g.free, n: kn })) : el("span", "charge-plug-free is-unknown", C.tr("Stand unbekannt")));
       row.append(el("span", "charge-plug-sub", pointsText(g.n)));
-      const rest = [g.busy ? C.tr("{n} besetzt", { n: g.busy }) : "", g.out ? C.tr("{n} außer Betrieb", { n: g.out }) : ""].filter(Boolean).join(", ");
+      const rest = [g.busy ? C.tr("{n} besetzt", { n: g.busy }) : "", g.res ? C.tr("{n} reserviert", { n: g.res }) : "", g.out ? C.tr("{n} außer Betrieb", { n: g.out }) : "",
+        g.unk && kn ? C.tr("{n} ohne Status", { n: g.unk }) : ""].filter(Boolean).join(", ");
       row.append(el("span", "charge-plug-sub is-busy", rest));
+      // (the ad-hoc price of this plug and power, as E-Control gives it)
+      const price = priceText(priceOf(g.pts));
+      if (price) row.append(el("span", "charge-plug-price", price));
     } else row.append(el("span", "charge-plug-free", pointsText(g.n)));
     list.append(row);
   }
   if (!list.children.length && st.points) list.append(Object.assign(el("div", "charge-plug"), { textContent: pointsText(st.points) }));
   if (list.children.length) parts.push(list);
-  const price = fresh(s) ? priceText(s) : "";
-  if (price) parts.push(el("p", "card-row", price));
-  if (fresh(s)) parts.push(el("p", "charge-meta", C.tr("Stand {t}.", { t: timeText(s.at) }) + " Datenquelle: E-Control"));
   const where = (card.named ? [st.op, st.addr] : [st.addr]).filter(Boolean).join(". ");
   if (where) parts.push(el("p", "card-row", where));
+  // (E-Control's data on the card, the current reading or one too old: their logo, the source and the disclaimers)
+  if (s && !s.none) parts.push(source(s.at));
   box.replaceChildren(...parts);
 }
 
@@ -246,11 +298,17 @@ export async function openList(where) {
   pick.list = cand.map((c) => ({ ...c, s: null })); pick.got = false;
   renderSheet(null, !!C.live);
   if (!C.live) return;
-  const got = await liveFor(cand.map((c) => c.st));
+  pick.quick = 0;
+  liveList(seq);
+}
+async function liveList(seq) {
+  const got = await liveFor(pick.list.map((c) => c.st));
   if (seq !== pick.seq) return;
   if (got) for (const c of pick.list) c.s = got.get(c.st);
   pick.got = !!got;
   renderSheet(got, false);
+  // (stations the relay has not read yet and is about to: asked again in 15 s, a few times)
+  if (got && !pick.list.some((c) => known(c.s)) && pick.list.some((c) => c.s?.wait) && ++pick.quick <= 3) setTimeout(() => { if (seq === pick.seq && listOpen()) liveList(seq); }, 15e3);
 }
 export function closeList() {
   pick.seq++;
@@ -289,7 +347,8 @@ function buildSheet() {
   filters.append(row("ab", POWERS, "kw", (v) => (v ? `${v} kW` : C.tr("Alle"))), row("Stecker", ["", ...PLUGS], "plug", (v) => (v ? plugName(v) : C.tr("Alle"))));
   const list = el("ol", "charge-list"); list.id = "chargeList";
   const note = el("p", "charge-note"); note.id = "chargeNote";
-  sheet.append(head, where, filters, list, note);
+  const src = el("div"); src.id = "chargeSource";
+  sheet.append(head, where, filters, list, note, src);
   document.body.append(sheet);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && listOpen()) closeList(); });
 }
@@ -312,16 +371,19 @@ function renderSheet(got, loading) {
   let shown = pick.list;
   if (got) {
     const free = pick.list.filter((c) => freeCount(c.s) > 0);
-    shown = free.length ? free : pick.list.some((c) => fresh(c.s)) ? pick.list.slice(0, 3) : pick.list;
+    shown = free.length ? free : pick.list.some((c) => known(c.s)) ? pick.list.slice(0, 3) : pick.list;
   }
   shown = shown.slice(0, 8);
   list.replaceChildren(...(shown.length ? shown.map((c, i) => listRow(c, i)) : [el("li", "charge-empty", C.tr("Keine Ladestation gefunden. Andere Filter?"))]));
   note.textContent = !C.live ? ["Ob sie gerade frei sind, ist unbekannt.", "Live-Daten der Betreiber gibt es hier noch nicht.", "Nach Entfernung sortiert."].map((x) => C.tr(x)).join(" ")
     : loading ? C.tr("Stand wird geladen")
     : !got ? C.tr("Die Live-Daten sind gerade nicht erreichbar.") + " " + C.tr("Nach Entfernung sortiert.")
-    : !pick.list.some((c) => fresh(c.s)) ? C.tr("Ob sie gerade frei sind, ist unbekannt.") + " " + C.tr("Nach Entfernung sortiert.")
-    : pick.list.some((c) => freeCount(c.s) > 0) ? C.tr("Nur Stationen mit einem freien Punkt jetzt. Stand {t}.", { t: timeText(Math.min(...pick.list.filter((c) => c.s).map((c) => c.s.at))) }) + " Datenquelle: E-Control"
+    : !pick.list.some((c) => known(c.s)) ? C.tr("Ob sie gerade frei sind, ist unbekannt.") + " " + C.tr("Nach Entfernung sortiert.")
+    : pick.list.some((c) => freeCount(c.s) > 0) ? C.tr("Nur Stationen mit einem freien Punkt jetzt. Stand {t}.", { t: timeText(Math.min(...pick.list.filter((c) => known(c.s)).map((c) => c.s.at))) })
     : C.tr("Gerade ist hier keine Station als frei gemeldet. Die nächsten:");
+  // (E-Control's data in the list: their logo, the source and the disclaimers below it)
+  const src = document.getElementById("chargeSource");
+  if (!loading && got && shown.some((c) => c.s && !c.s.none)) src.replaceChildren(source(0)); else src.replaceChildren();
 }
 function distText(c) {
   if (c.off != null) return C.tr("{d} Umweg", { d: C.fmtDist(Math.max(50, c.off * 2)) }) + ", " + C.tr("in {d}", { d: C.fmtDist(Math.max(0, c.at)) });
@@ -336,8 +398,11 @@ function listRow(c, i) {
   const li = el("li", "charge-item" + (pick.open === i ? " is-open" : "")), st = c.st, s = c.s;
   const btn = el("button", "charge-row"); btn.type = "button";
   const state = stateOf(s), free = freeCount(s);
-  const right = fresh(s) ? (free ? C.tr("{free} von {n} frei", { free, n: s.pts.length }) : state === "out" ? C.tr("außer Betrieb") : C.tr("besetzt")) : C.tr("Stand unbekannt");
-  const sub = [distText(c), bestPlug(st), fresh(s) && priceText(s) ? priceText(s) : st.op !== title(st) ? st.op : ""].filter(Boolean).join(", ");
+  const right = known(s) ? (free ? C.tr("{free} von {n} frei", { free, n: knownN(s) }) : state === "out" ? C.tr("außer Betrieb") : C.tr("besetzt")) : C.tr("Stand unbekannt");
+  // (the price of a point that fits the filter, a free one first)
+  const fit = fresh(s) ? s.pts.filter((p) => (!pick.plug || p.plug.split("+").includes(pick.plug)) && (!pick.kw || p.kw >= pick.kw)) : [];
+  const price = fresh(s) ? priceText(priceOf([...fit.filter((p) => p.st === "free"), ...fit, ...s.pts])) : "";
+  const sub = [distText(c), bestPlug(st), price || (st.op !== title(st) ? st.op : "")].filter(Boolean).join(", ");
   btn.append(el("span", "charge-name", title(st)), el("span", "charge-state is-" + state, right), el("span", "charge-sub", sub),
     el("span", "charge-go", C.tr(C.navOn() ? "Wählen" : "Hinfahren")));
   btn.addEventListener("click", () => {
@@ -412,7 +477,7 @@ async function checkWatch() {
   const s = got.get(st), was = watch.was;
   watch.was = s;
   // it had a free point (or nothing was known) and now reports none: say so, and offer the next free one
-  if (fresh(s) && !freeCount(s) && (!fresh(was) || freeCount(was) > 0)) {
+  if (known(s) && !freeCount(s) && (!known(was) || freeCount(was) > 0)) {
     C.say("Die Ladestation ist jetzt besetzt.", "The charging station is now occupied.");
     const near = (await stations()).filter((x) => x !== st && fits(x)).map((x) => ({ st: x, d: d2(x.pos, st.pos) })).filter((c) => c.d < 4000).sort((a, b) => a.d - b.d).slice(0, 15);
     const live = await liveFor(near.map((c) => c.st));
@@ -428,8 +493,8 @@ function showWarn(st, s, next) {
   }
   const head = el("div", "charge-warn-text");
   head.append(el("span", "charge-label is-busy", C.tr("Ladestation inzwischen besetzt")),
-    el("h2", "", title(st) + ": " + C.tr("{free} von {n} frei", { free: 0, n: s.pts.length })),
-    el("p", "", next ? [C.tr("Nächste freie: {name}, {d} von dort", { name: title(next.st), d: C.fmtDist(next.d) }), C.tr("{free} von {n} frei", { free: freeCount(next.s), n: next.s.pts.length }), bestPlug(next.st)].filter(Boolean).join(", ")
+    el("h2", "", title(st) + ": " + C.tr("{free} von {n} frei", { free: 0, n: knownN(s) })),
+    el("p", "", next ? [C.tr("Nächste freie: {name}, {d} von dort", { name: title(next.st), d: C.fmtDist(next.d) }), C.tr("{free} von {n} frei", { free: freeCount(next.s), n: knownN(next.s) }), bestPlug(next.st)].filter(Boolean).join(", ")
       : C.tr("In der Nähe ist gerade keine andere als frei gemeldet.")));
   const acts = el("div", "charge-acts");
   if (next) {
@@ -440,14 +505,27 @@ function showWarn(st, s, next) {
   const keep = el("button", "charge-goal", C.tr("Weiterfahren")); keep.type = "button";
   keep.addEventListener("click", hideWarn);
   acts.append(keep);
-  warn.replaceChildren(head, acts);
+  // (E-Control's data in the warning too: their logo and the source, the disclaimers below)
+  warn.replaceChildren(head, acts, source(s.at));
   warn.hidden = false;
 }
 function hideWarn() { if (warn) warn.hidden = true; }
 
 /* ---------- the blips: a small dot for free, occupied or unknown, from zoom 14, while the charging kind is picked ---------- */
 let viewAt = 0, viewKey = "", viewSeq = 0;
-export async function showBlips(on) {
+// while the dots show E-Control's status on the map: "Datenquelle: E-Control" as a link in the map's credits line
+function mapCredit(on) {
+  let a = document.getElementById("chargeCredit");
+  if (on && !a) {
+    const foot = document.getElementById("foot");
+    if (!foot) return;
+    a = el("a", "", "Datenquelle: E-Control"); a.id = "chargeCredit";
+    a.href = ECONTROL; a.target = "_blank"; a.rel = "noopener";
+    foot.firstElementChild ? foot.firstElementChild.after(a) : foot.prepend(a);
+  }
+  if (a) a.hidden = !on;
+}
+export async function showBlips(on, force) {
   const map = C.map;
   if (!map.getSource("ev-state")) {
     map.addSource("ev-state", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -457,14 +535,24 @@ export async function showBlips(on) {
         "circle-stroke-width": ["match", ["get", "s"], "unknown", 2, 1.5], "circle-stroke-color": ["match", ["get", "s"], "unknown", "#AEBBCD", "#0A121E"] } });
   }
   const src = map.getSource("ev-state");
-  if (!on || !C.live || map.getZoom() < 14) { if (!on) { src.setData({ type: "FeatureCollection", features: [] }); viewKey = ""; } return; }
-  const b = map.getBounds(), key = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(3)).join(",");
-  if (key === viewKey && Date.now() - viewAt < EVERY) return;
+  if (!on || !C.live || map.getZoom() < 14) { mapCredit(false); if (!on) { src.setData({ type: "FeatureCollection", features: [] }); viewKey = ""; } return; }
+  if (viewKey) mapCredit(true);
+  // (the view and a quarter around it, at most 0.19 by 0.19 degrees round its middle (the relay answers up to 0.2): a
+  // small move stays inside what was asked and asks nothing until the minute is up)
+  const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
+  const asked = viewKey.split(",").map(Number);
+  if (viewKey && w >= asked[0] && s >= asked[1] && e <= asked[2] && n <= asked[3] && Date.now() - viewAt < EVERY && !force) return;
   if (document.hidden) return;
-  viewKey = key; viewAt = Date.now();
+  const cx = (w + e) / 2, cy = (s + n) / 2, hx = Math.min(0.095, (e - w) * 0.75), hy = Math.min(0.095, (n - s) * 0.75);
+  const box = [cx - hx, cy - hy, cx + hx, cy + hy];
+  viewKey = box.map((v) => v.toFixed(4)).join(","); viewAt = Date.now();
   const seq = ++viewSeq, all = await stations();
-  const inView = all.filter((st) => b.contains(st.pos) && !st.flag).slice(0, 300);
-  const reading = await ask("bbox=" + key);
+  const inBox = all.filter((st) => st.pos[0] >= box[0] && st.pos[0] <= box[2] && st.pos[1] >= box[1] && st.pos[1] <= box[3] && !st.flag && st.evse.length).slice(0, 600);
+  const reading = await ask("bbox=" + viewKey);
   if (seq !== viewSeq || !reading) return;
-  src.setData({ type: "FeatureCollection", features: inView.filter((st) => st.evse.length).map((st) => ({ type: "Feature", geometry: { type: "Point", coordinates: st.pos }, properties: { s: stateOf(statusOf(st, reading)) } })) });
+  src.setData({ type: "FeatureCollection", features: inBox.map((st) => ({ type: "Feature", geometry: { type: "Point", coordinates: st.pos }, properties: { s: stateOf(statusOf(st, reading)) } })) });
+  mapCredit(true);
+  // (a part of the view the relay has not read lately and is about to: asked again in 15 s, for a minute and a half
+  // at most; a view over many stations may take the relay a few requests)
+  if (reading.wait && (force || 0) < 6) setTimeout(() => { if (seq === viewSeq && !document.hidden) showBlips(true, (force || 0) + 1); }, 15e3);
 }

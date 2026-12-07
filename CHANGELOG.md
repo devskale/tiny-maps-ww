@@ -19,12 +19,20 @@ How to keep this file current:
 
 ## 2026-12-07
 
-Trains across Europe begin with Germany, and more of Vienna's vehicles get a driver's cab in 3D. Releases from
-v1.0.46 on.
+Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
+vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 
 **Trains**
 - Trains stay on their rails: two trains meeting are no longer pushed aside onto the ballast between the tracks, and
   a train that finds its platform taken moves to a real track of the station, not beside it
+- France's TGV INOUI, OUIGO, Lyria, Intercités and night trains, and Eurostar from London, Paris and Brussels to
+  Amsterdam and Köln, run on the map: TGV Duplex in their colours, the TGV M, the red Eurostar sets and the e320
+- Finland's trains (Pendolino, the double-deck InterCity, Helsinki's commuter FLIRTs), Norway's (Vy, Flytoget,
+  Go-Ahead, SJ Nord), Ireland's (DART, InterCity railcars, Enterprise) and Luxembourg's CFL trains join them, each as
+  the type that runs it, at its real size
+- A train crossing a border is drawn once from both countries' timetables, and two portions of one train run
+  coupled end to end; Eurostar's trains listed under two numbers are drawn once
+- The sources page names every timetable and its licence
 - Germany's long-distance trains (ICE, IC, EC and the neighbours' trains on German timetables) run beside Austria's;
   a train crossing the border is drawn once, from both timetables
 - Each as the type that really runs it, at its real size and in its colours: ICE 1, 2, 3, 3neo, 4, ICE T and ICE L,
@@ -104,6 +112,10 @@ v1.0.46 on.
 - Speed cameras on the map can be switched off in the settings (the warning while driving has its own switch)
 - Streets and facades in detail close up are now a setting, off by default
 - Offline maps: "kept for good" shows as a check mark once the browser grants it; the cities fold into a list
+- A charger's card can say how many of its points are free right now ("2 von 2 frei"), occupied, reserved or out of
+  order, and the price when paying directly, from E-Control's register of Austria's charge points; the "free charger
+  nearby" list shows only the free ones and their price. It switches on once our own relay for it is running;
+  until then the status says it is not available
 
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed

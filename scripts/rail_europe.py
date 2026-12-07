@@ -14,7 +14,7 @@ beside it, default RAIL_HOME/../tools/pfaedle/build/pfaedle), OSMIUM (default th
 -v RAIL_HOME/..:RAIL_HOME/.. localhost/osmium osmium"), the Geofabrik extract europe-latest.osm.pbf in RAIL_HOME/../osm.
 FEEDS=at,de-fv picks feeds (default: all but those marked draft in rail_feeds.py); WEEK_<feed>=YYYYMMDD fixes a feed's
 reference week."""
-import datetime as dt, json, os, shlex, subprocess, sys, time, urllib.error, urllib.request, zipfile
+import datetime as dt, json, math, os, shlex, subprocess, sys, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,9 +50,9 @@ def note(title, message):
         log("ntfy:", e)
 
 
-def download(url, out):
+def download(url, out, headers=None):
     out.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers=UA)
+    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
     with urllib.request.urlopen(req, timeout=900) as r, open(str(out) + ".part", "wb") as f:
         while chunk := r.read(1 << 20):
             f.write(chunk)
@@ -62,7 +62,7 @@ def download(url, out):
 
 def fetch(fid, conf):
     out = HOME / fid / "gtfs.zip"
-    if "{year}" in conf["url"]:
+    if "{year}" in conf.get("url", ""):
         # (one file a timetable year, named by it: next year's first, from the timetable change in December)
         y = dt.date.today().year
         for year in (y + 1, y):
@@ -72,7 +72,49 @@ def fetch(fid, conf):
             except urllib.error.HTTPError as e:
                 log(fid, year, e.code)
         raise RuntimeError(f"{fid}: no timetable file")
-    download(conf["url"], out)
+    if conf.get("api"):
+        # (a dataset whose file changes its address with every upload, data.public.lu's: the newest zip it lists)
+        meta = json.loads(urllib.request.urlopen(urllib.request.Request(conf["api"], headers=UA), timeout=60).read())
+        res = sorted((r for r in meta["resources"] if (r.get("url") or "").endswith(".zip")), key=lambda r: r.get("last_modified") or "", reverse=True)
+        download(res[0]["url"], out)
+        return out
+    if conf.get("parts"):
+        # (one feed from several files of the same publisher, Entur's per operator: their rows put together, a row
+        # two of them share (a stop, a calendar day) once)
+        import csv, io
+        files = []
+        for i, url in enumerate(conf["parts"]):
+            p = HOME / fid / "parts" / f"{i}.zip"
+            download(url, p, conf.get("headers"))
+            files.append(zipfile.ZipFile(p))
+        names = sorted({os.path.basename(n) for z in files for n in z.namelist() if n.endswith(".txt")})
+        with zipfile.ZipFile(str(out) + ".part", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as w:
+            for name in names:
+                heads, seen = [], set()
+                for z in files:
+                    n = next((m for m in z.namelist() if os.path.basename(m) == name), None)
+                    if n:
+                        with z.open(n) as f:
+                            heads += [h for h in next(csv.reader(io.TextIOWrapper(f, "utf-8-sig"))) if h not in heads]
+                with w.open(name, "w") as raw, io.TextIOWrapper(raw, "utf-8", newline="") as o:
+                    cw = csv.DictWriter(o, fieldnames=heads)
+                    cw.writeheader()
+                    for z in files:
+                        n = next((m for m in z.namelist() if os.path.basename(m) == name), None)
+                        if not n:
+                            continue
+                        with z.open(n) as f:
+                            for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
+                                if name in ("stops.txt", "agency.txt", "calendar_dates.txt", "calendar.txt", "feed_info.txt", "transfers.txt"):
+                                    k = tuple(r.values())
+                                    if k in seen:
+                                        continue
+                                    seen.add(k)
+                                cw.writerow(r)
+        os.replace(str(out) + ".part", out)
+        log(fid, "put together from", len(files), "files")
+        return out
+    download(conf["url"], out, conf.get("headers"))
     return out
 
 
@@ -104,11 +146,12 @@ def osm():
     subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "rail_osm.py"), "stations", str(seq), str(pseq), str(HOME / "osm" / "station_tracks.json")], check=True)
 
 
-def rail_only(gz, out):
+def rail_only(gz, out, kinds=None, conf_routes=None):
     """A feed of all public transport (Switzerland's: 1.5 GB of stop times) cut to its trains (route_type 2 and 100 to
     199) before pfaedle: their routes, trips, stop times and stops (with their stations), the calendars and agencies
-    whole. Written into out, streamed."""
-    import csv, io
+    whole; with kinds (SNCF's) only the trips whose first stop point names one of those services. Written into out,
+    streamed."""
+    import csv, io, re
     with zipfile.ZipFile(gz) as z:
         names = {os.path.basename(n): n for n in z.namelist() if n.endswith(".txt")}
         def rows(name):
@@ -125,10 +168,21 @@ def rail_only(gz, out):
                         n += 1
             return n
         rail = lambda t: t == "2" or (t.isdigit() and 100 <= int(t) < 200)
-        routes = {r["route_id"] for r in rows("routes.txt") if rail(r["route_type"])}
-        write("routes.txt", lambda r: r["route_id"] in routes)
+        wanted = conf_routes or None
+        routes = {r["route_id"] for r in rows("routes.txt") if rail(r["route_type"]) and (wanted is None or (r.get("route_short_name") or "").strip() in wanted)}
+        want = None
+        if kinds:
+            # (the service of each trip by its first stop: one pass over the stop times first)
+            want, seen = set(), set()
+            for r in rows("stop_times.txt"):
+                if r["trip_id"] not in seen:
+                    seen.add(r["trip_id"])
+                    if re.sub(r"^.*StopPoint:OCE(.+)-[^-]*$", r"\1", r["stop_id"]) in kinds:
+                        want.add(r["trip_id"])
         trips = set()
-        write("trips.txt", lambda r: r["route_id"] in routes and not trips.add(r["trip_id"]))
+        write("trips.txt", lambda r: r["route_id"] in routes and (want is None or r["trip_id"] in want) and not trips.add(r["trip_id"]))
+        used = {r["route_id"] for r in rows("trips.txt") if r["trip_id"] in trips}
+        write("routes.txt", lambda r: r["route_id"] in used)
         stops = set()
         n = write("stop_times.txt", lambda r: r["trip_id"] in trips and not stops.add(r["stop_id"]))
         parents = {r.get("parent_station") for r in rows("stops.txt") if r["stop_id"] in stops} - {None, ""}
@@ -139,13 +193,89 @@ def rail_only(gz, out):
     log("kept the trains:", len(routes), "routes,", len(trips), "trips,", n, "stop times,", len(stops), "stops")
 
 
+def measure(fid, gz):
+    """A feed with its own courses but no distances along them (Fintraffic's): each course's points measured from its
+    start (shape_dist_traveled, metres), each trip's stops placed on its course in order (the nearest point of the
+    course from where the last stop lay on, within 300 m where it can), written into measured.zip beside it."""
+    import csv, io
+    out = HOME / fid / "measured.zip"
+    with zipfile.ZipFile(gz) as z:
+        names = {os.path.basename(n): n for n in z.namelist() if n.endswith(".txt")}
+
+        def rows(name):
+            return csv.DictReader(io.TextIOWrapper(z.open(names[name]), "utf-8-sig"))
+        pts = {}
+        for r in rows("shapes.txt"):
+            pts.setdefault(r["shape_id"], []).append((int(r["shape_pt_sequence"]), float(r["shape_pt_lon"]), float(r["shape_pt_lat"])))
+        meas = {}
+        for sid, p in pts.items():
+            p.sort()
+            kx = 111320 * math.cos(math.radians(p[0][2]))
+            xy = [(x * kx, y * 110540) for _, x, y in p]
+            d = [0.0]
+            for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
+                d.append(d[-1] + math.hypot(x1 - x0, y1 - y0))
+            meas[sid] = (p, xy, d, kx)
+        stop_xy = {r["stop_id"]: (float(r["stop_lon"]), float(r["stop_lat"])) for r in rows("stops.txt") if r.get("stop_lon")}
+        shape_of = {r["trip_id"]: r.get("shape_id") or "" for r in rows("trips.txt")}
+        tmp = str(out) + ".part"
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as w:
+            for base, n in names.items():
+                if base in ("shapes.txt", "stop_times.txt"):
+                    continue
+                w.writestr(base, z.read(n))
+            buf = io.StringIO()
+            cw = csv.writer(buf)
+            cw.writerow(["shape_id", "shape_pt_lat", "shape_pt_lon", "shape_pt_sequence", "shape_dist_traveled"])
+            for sid, (p, xy, d, kx) in meas.items():
+                for (q, x, y), dd in zip(p, d):
+                    cw.writerow([sid, y, x, q, round(dd, 1)])
+            w.writestr("shapes.txt", buf.getvalue())
+            src = rows("stop_times.txt")
+            buf = io.StringIO()
+            cw = csv.DictWriter(buf, fieldnames=[f for f in src.fieldnames if f != "shape_dist_traveled"] + ["shape_dist_traveled"])
+            cw.writeheader()
+            cur, at, far = None, 0, 0
+            for r in src:
+                if r["trip_id"] != cur:
+                    cur, at = r["trip_id"], 0
+                m = meas.get(shape_of.get(cur, ""))
+                s = stop_xy.get(r["stop_id"])
+                sd = ""
+                if m and s:
+                    p, xy, d, kx = m
+                    sx, sy = s[0] * kx, s[1] * 110540
+                    best, bi, bt = None, at, 0.0
+                    for i in range(at, len(xy) - 1):
+                        (x0, y0), (x1, y1) = xy[i], xy[i + 1]
+                        dx, dy = x1 - x0, y1 - y0
+                        l2 = dx * dx + dy * dy
+                        t = max(0.0, min(1.0, ((sx - x0) * dx + (sy - y0) * dy) / l2)) if l2 else 0.0
+                        e = math.hypot(x0 + dx * t - sx, y0 + dy * t - sy)
+                        if best is None or e < best:
+                            best, bi, bt = e, i, t
+                        # (the first close pass is the stop's: a course may come by the same station again later)
+                        if best < 300 and e > best + 3000:
+                            break
+                    if best is not None:
+                        at = bi
+                        sd = round(d[bi] + (d[bi + 1] - d[bi]) * bt, 1) if bi + 1 < len(d) else round(d[-1], 1)
+                        far += best > 300
+                r["shape_dist_traveled"] = sd
+                cw.writerow(r)
+            w.writestr("stop_times.txt", buf.getvalue())
+    os.replace(tmp, out)
+    log(fid, "measured", len(meas), "courses;", far, "stops over 300 m from their course")
+    return out
+
+
 def match(fid, gz):
     """A feed without courses, matched onto the railways by pfaedle (unpacked into its folder, the files written over
     each time, and packed again)."""
     work = HOME / fid / "match"
     (work / "in").mkdir(parents=True, exist_ok=True)
     if FEEDS[fid].get("filter") == "rail":
-        rail_only(gz, work / "in")
+        rail_only(gz, work / "in", FEEDS[fid].get("kinds"), FEEDS[fid].get("cats"))
     else:
         with zipfile.ZipFile(gz) as z:
             for n in z.namelist():
@@ -154,7 +284,9 @@ def match(fid, gz):
                 if base.endswith(".txt") and base not in ("pathways.txt",):
                     (work / "in" / base).write_bytes(z.read(n))
     t = time.time()
+    # (redraw: the feed's own courses dropped and matched again)
     subprocess.run([str(PFAEDLE), "-c", str(PFAEDLE.parent.parent / "pfaedle.cfg"), "-x", str(OSM_DIR / "europe-rail.osm.pbf"), "-m", "rail",
+                    *(["-D"] if FEEDS[fid].get("redraw") else []),
                     "-o", str(work / "out"), str(work / "in")], check=True, stdout=open(work / "pfaedle.log", "w"), stderr=subprocess.STDOUT)
     # the big stations' tracks: each train given one of its own there (rail_osm.assign; rail.py takes its course into it)
     import rail_osm
@@ -179,6 +311,8 @@ def main():
             z = fetch(fid, conf)
             if conf["shapes"] == "match":
                 z = match(fid, z)
+            elif conf["shapes"] == "measure":
+                z = measure(fid, z)
             wk = os.environ.get("WEEK_" + fid.replace("-", "_"))
             args.append(f"{fid}={z}" + (f"@{wk}" if wk else ""))
         build = HOME / "site" / time.strftime("%Y%m%d%H%M%S")
