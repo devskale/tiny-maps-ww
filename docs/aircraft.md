@@ -499,9 +499,13 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   numbered 2,311 m) is kept apart: drawn, and a take-off may line up on it; the landing aims at the numbered end. The
   runways are also drawn on the map: at most airports the tiles have them only as lines, without surface, which the
   style did not draw. The aircraft module paves the runways of `site/runways.mjs` (paved ones only) in the aprons'
-  colour with a dashed centreline from zoom 14; `piste-linie` in `site/app.js` draws the tiles' taxiway lines at about
-  their width from zoom 12 (not their runway lines: a grass strip would look paved). That is a change of the base
-  map at every airport, made for the aircraft; it can go without them.
+  colour with ICAO's centreline from zoom 14 (30 m stripes, 20 m gaps, as lines of their own from about 70 m beyond
+  each threshold: a dash pattern scaled with the zoom and restarted on every tile); `piste-linie` in `site/app.js`
+  draws the tiles' taxiway lines at about their width from zoom 12 (not their runway lines: a grass strip would look
+  paved). That is a change of the base map at every airport, made for the aircraft; it can go without them. The
+  runways, the taxiway paving and their markings lie over the streets (`airportStackBefore`): an airside road mapped
+  across a runway or a taxiway no longer runs over it. The rest of an airport's paved ground: see "Airport paving"
+  below.
 - **Runway lights** (`site/runway-lights.mjs`, loaded by the aircraft module with its version once it has the
   runways; a custom layer of its own, `runway-lights`, under the aircraft, drawn with or without aircraft in view).
   The PAPI of both landing directions of every runway: four units in a row at right angles to the runway on its left,
@@ -1267,6 +1271,40 @@ aprons, but many taxiways only as thin lines, and the grass showed where aircraf
 `taxi-hold-dashed` (two solid lines on the taxiway's side, two dashed ones on the runway's, across 23 m, from zoom 14)
 and `runway-edges` (white edge lines on the runways' paving). Checked from above at VIE and FRA and from the cockpit
 lining up on VIE 29 (local replay).
+
+### Airport paving (2026-12-07)
+
+The map showed grass where airports are paved (reported at Vienna twice). Checked against basemap.at's orthophoto on a
+grid of points (the layers drawn there, from `queryRenderedFeatures`, against the photo's colour) at zoom 13 to 17:
+almost all of it was not a grass polygon but nothing at all, the land's plain green: the aprons are mapped in pieces
+with unmapped paving between them, and the paved shoulders along every runway and taxiway (7.5 m each side at a code
+E airport) are not mapped either, so the land's green showed between the mapped grass and the paving drawn at its
+nominal width (the dark bands along the taxiways). Two more: the close-up grass (`boden-gras`, `boden-wiese`,
+setting "Boden") was drawn over everything up to the streets, aprons, runways and taxiways included; and an airside
+road mapped across runway 16/34 (`service`, `access=no`, not a tunnel) ran over the runway, as all roads were drawn
+over the airport's paving.
+
+- `piste-saum` (`site/app.js`, every airport, from the tiles): the aprons' outlines 15 m wide and the taxiway lines
+  38 m wide, in the paving colour, under the grass and fields: where OpenStreetMap maps grass, the grass keeps its
+  edge; where it maps nothing, the paving shows, as on the photo.
+- `site/paving.mjs` with `site/data/paving/<ICAO>.json` (`scripts/fetch_paving.py`, from a Geofabrik extract cut
+  with osmium, not Overpass), at the 46 airports: `piste-grund`, the ground inside the airport's fence (its
+  `aeroway=aerodrome` polygon) in the paving colour under the blocks, fields and grass, so whatever OpenStreetMap maps
+  there is drawn over it and only the unmapped ground turns to paving (of that ground, about nine tenths is paved on
+  the photo at the Austrian airports and Munich, a twentieth grass); `piste-flaeche`, the airport's areas (aprons in
+  full, every `area:aeroway`, helipads) and the paved car parks and road areas inside its fence, over the grass like
+  the tiles' aprons; `piste-saum-osm`, the same halo as above from OpenStreetMap's own lines (taxiways, taxilanes,
+  runways and stopways at their mapped width or ICAO's for the code letter, plus the shoulders) and areas, under the
+  grass. Loads from zoom 11 near an airport, with or without the aircraft.
+- Measured on a 10 px grid inside the fence against the photo (grey paving drawn green / green grass drawn as paving),
+  Vienna at zoom 15 and 16: terminal 31 % / 9 % before, 0.3 % / 42 % of the few grass points after (grass islands by
+  the piers, unmapped); west aprons 29 % / 7 % to 0.1 % / 15 %; east aprons 39 % / 3 % to 6 % / 5 %. At Graz,
+  Klagenfurt, Linz and Salzburg the remaining "paving drawn green" is mostly the photo's dry, greyish grass under
+  mapped grass, not paving. The tiles' own runway polygons are drawn paved even where they are grass (Graz's grass
+  strip): the tiles carry no surface.
+- The close-up grass sits right over the map's grass (under the pitches, water and paving); runways, the taxiway
+  paving and markings over the streets. All of it is hidden in the photo look, which shows the photo's own paving
+  (`piste-linie` was not hidden there before).
 
 ### Cockpit windows and noses of every airliner family (2026-12-06, night)
 

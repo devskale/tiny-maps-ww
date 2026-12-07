@@ -64,7 +64,7 @@ function paving(G) {
 
 // apts: site/aircraft.mjs's prepared runways (each airport's icao, lat, lon); ground: site/ground.mjs's instance;
 // before: the layer to draw under (the aircraft's)
-export function startTaxiMarkings(map, apts, ground, { beforeId } = {}) {
+export function startTaxiMarkings(map, apts, ground, { beforeId, stackBefore = () => undefined } = {}) {
   const byIcao = new Map();          // ICAO -> its features, [] when it has no network file
   let timer = 0;
   const data = () => ({ type: "FeatureCollection", features: [...byIcao.values()].flat() });
@@ -85,12 +85,9 @@ export function startTaxiMarkings(map, apts, ground, { beforeId } = {}) {
   }
   const add = () => {
     if (map.getSource("taxi-markings") || !map.getLayer("piste")) return;
-    const st = map.getStyle();
     map.addSource("taxi-markings", { type: "geojson", data: data() });
-    // (over the map's own airport paving and the runways' (see site/aircraft.mjs), under its labels)
-    let i = -1;
-    st.layers.forEach((l, k) => { if (/^piste|^aircraft-runway/.test(l.id)) i = k; });
-    const before = (i >= 0 ? st.layers[i + 1] : st.layers.find((l) => l.type === "symbol"))?.id || beforeId;
+    // (over the map's own airport paving, the streets and the runways' paving, see site/aircraft.mjs, under its labels)
+    const before = stackBefore(map) || beforeId;
     const fade = ["interpolate", ["linear"], ["zoom"], 13, 0, 13.8, 0.95];
     // (about 0.15 m wide on the ground, but never under 0.7 px: from the cockpit, looking along a taxiway, they stay)
     const width = ["interpolate", ["exponential", 2], ["zoom"], 13, 0.7, 16, 1, 18, 1.5, 20, 2.5, 22, 7];

@@ -122,6 +122,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Airports are paved where they are paved: Vienna's aprons in full, the shoulders along every runway and taxiway, the
+  car parks inside the fence; the close-up grass no longer covers aprons and taxiways, roads no longer run across a
+  runway, and the runway's centreline has evenly spaced 30 m stripes
 - Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
   halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
   radar, the legend, the cards and in link previews

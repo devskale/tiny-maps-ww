@@ -307,7 +307,7 @@ def cmd_manifest(_):
     if "fonts" in tiles["packs"]:
         pack("fonts", "Schrift der Karte", "hidden", [], needs=())
     if "at" in tiles["packs"]:
-        at_files = core + at_top + files_under("data/at/c", "data/at/d", "data/oesterreich", "data/stands", "data/taxiways", "data/welt", "underlay")
+        at_files = core + at_top + files_under("data/at/c", "data/at/d", "data/oesterreich", "data/stands", "data/taxiways", "data/paving", "data/welt", "underlay")
         for slug in CITIES_AT:
             at_files += files_under(f"data/{slug}", skip=("data/wien/bkm/",))
         pack("at", "Österreich", "land", at_files, pages=["/oesterreich"] + [f"/{slug}" for slug in CITIES_AT], info="Karte, Orte, Fahrpläne")

@@ -882,6 +882,17 @@ function moving(p, P, sp, dt, up, first) {
 
 // keep(lon, lat): which aircraft to show at all (the Austria map: only those over Austria, the land around is sea there);
 // one that leaves that area fades out like one gone from the readings
+// where an airport's runways, taxiways and their markings go among the map's layers: over the streets, the tracks and
+// the close-up ground (site/boden.mjs puts its streets right after "haupt"), so a road mapped across a runway or a
+// taxiway (an airside road, crossing at its marked place) does not run over them; under the labels and everything
+// added later. Also site/taxi-markings.mjs's
+export function airportStackBefore(map) {
+  const order = map.getLayersOrder();
+  let i = -1;
+  order.forEach((id, k) => { if (/^(piste|haupt|boden-|gleis|schienen|aircraft-runway|taxi-|runway-edges)/.test(id)) i = k; });
+  return order[i + 1] ?? order.find((id) => map.getLayer(id)?.type === "symbol");
+}
+
 export function startAircraft(map, maplibregl, { base, fps = "30", paused = () => false, onTap = () => {}, onHover = () => {}, minZoom: minZoom0 = 6, beforeId, keep = null } = {}) {
   let minZoom = minZoom0;
   let on = true, fpsMode = fps, gl = null;
@@ -910,33 +921,34 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   function markings() {
     if (marked || !GROUND || !apts.length) return;
     marked = true;
-    import(new URL("./taxi-markings.mjs" + ver, import.meta.url).href).then((m) => m.startTaxiMarkings(map, apts, GROUND, { beforeId: modelLayer.id })).catch(() => {});
+    import(new URL("./taxi-markings.mjs" + ver, import.meta.url).href).then((m) => m.startTaxiMarkings(map, apts, GROUND, { beforeId: modelLayer.id, stackBefore: airportStackBefore })).catch(() => {});
   }
   // the runways drawn on the map (the tiles have their aprons and taxiways but not the runways at most airports): the
-  // paving in the aprons' colour under the labels, and close up the dashed centreline the aircraft land on
+  // paving in the aprons' colour over the roads (an airside road mapped across a runway does not run over it) and
+  // under the labels, and close up the centreline the aircraft land on: ICAO's stripes, 30 m long with 20 m gaps, from
+  // beyond the threshold markings and numbers (about 70 m from each threshold) on. Lines of their own, so they keep
+  // their length in metres at every zoom (a dash pattern scales with the line's width and starts again on every tile:
+  // its gaps came out uneven)
   function pavement(list) {
     const fs = [];
     for (const a of list) for (let [la1, lo1, la2, lo2, w, , e1 = 0, e2 = 0] of a.rw) {
       const kx = 111320 * Math.cos(a.lat * R), dx = (lo2 - lo1) * kx, dy = (la2 - la1) * 111320, L = Math.hypot(dx, dy);
       const ox = ((-dy / L) * w) / 2 / kx, oy = ((dx / L) * w) / 2 / 111320;
+      const at = (m) => [lo1 + ((dx / L) * m) / kx, la1 + ((dy / L) * m) / 111320];
+      for (let m = 70; m + 30 <= L - 70; m += 50) fs.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [at(m), at(m + 30)] } });
       // (the paving beyond the thresholds too)
       lo1 -= ((dx / L) * e1) / kx; la1 -= ((dy / L) * e1) / 111320; lo2 += ((dx / L) * e2) / kx; la2 += ((dy / L) * e2) / 111320;
       fs.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lo1 + ox, la1 + oy], [lo2 + ox, la2 + oy], [lo2 - ox, la2 - oy], [lo1 - ox, la1 - oy], [lo1 + ox, la1 + oy]]] } });
-      fs.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[lo1, la1], [lo2, la2]] } });
     }
     const add = () => {
       // (cheap first: this runs on every change of the style, and reading the whole style is not)
       if (map.getSource("aircraft-runways") || !map.getLayer("piste")) return;
-      const st = map.getStyle();
       map.addSource("aircraft-runways", { type: "geojson", data: { type: "FeatureCollection", features: fs } });
-      // (over the map's own airport paving, runways and taxiways, under everything else)
-      let i = -1;
-      st.layers.forEach((l, k) => { if (/^piste/.test(l.id)) i = k; });
-      const before = (i >= 0 ? st.layers[i + 1] : st.layers.find((l) => l.type === "symbol"))?.id;
+      const before = airportStackBefore(map);
       const colour = (map.getLayer("piste") && map.getPaintProperty("piste", "fill-color")) || "#AEB6C3";
       map.addLayer({ id: "aircraft-runways", type: "fill", source: "aircraft-runways", minzoom: 9, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": colour } }, before);
-      map.addLayer({ id: "aircraft-runway-centre", type: "line", source: "aircraft-runways", minzoom: 14, filter: ["==", ["geometry-type"], "LineString"],
-        paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.6, 20, 18], "line-dasharray": [3, 2] } }, before);
+      map.addLayer({ id: "aircraft-runway-centre", type: "line", source: "aircraft-runways", minzoom: 14, filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "butt" },
+        paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.6, 20, 18] } }, before);
     };
     add();
     map.on("styledata", add);

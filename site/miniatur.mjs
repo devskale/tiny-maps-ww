@@ -645,7 +645,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, the far view's thin tracks.
   // Close up the tracks stay: the clean streets (site/boden.mjs) cover the photo's, and the rails lie on top of them
   // in the model railway's colours (boden.mjs gives them those)
-  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "taxi-paving", "taxi-paving-lane",
+  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "piste-linie", "piste-grund", "piste-saum", "piste-saum-osm", "piste-flaeche", "taxi-paving", "taxi-paving-lane",
     "weg", "gasse", "gleis", "bezirk-grenze"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];
   // a toy house: plaster walls in a few tones (picked from the height: the tiles' houses carry nothing else, and

@@ -235,6 +235,7 @@ python3 -I scripts/fetch_city.py bregenz 75073   # one city: slug and OpenStreet
 python3 -I scripts/addresses.py                  # every address in Austria, from the BEV's address register
 python3 -I scripts/fetch_taxi.py                 # the taxi ranks of Austria and each city (one Overpass request)
 python3 -I scripts/fetch_stands.py               # stand and gate numbers at the 46 airports (one request)
+python3 -I scripts/fetch_paving.py               # the 46 airports' paved ground, from a Geofabrik extract (osmium)
 sh scripts/deploy.sh                             # build all data, stamp versions, write pages, upload
 sh scripts/deploy.sh none                        # code and pages only
 ```
