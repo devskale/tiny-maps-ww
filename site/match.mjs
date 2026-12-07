@@ -298,6 +298,9 @@ export async function refine(b, ix, opts = {}) {
   const dTop = dist(here, [top.e.x, top.e.y]);
   let list = [...cands.values()].filter((c) => c.e === top.e || dist(here, [c.e.x, c.e.y]) < C.far || dist(here, [c.e.x, c.e.y]) < dTop * 2);
   if (list.length < 2) return b;
+  // (weighed first, of the four: the name heard, then those of its sound, then those like it, then the list's rest)
+  const rank = (c) => (c.e === top.e ? 0 : c.same ? 1 : alike(c.e, top.e) ? 2 : 3);
+  list = list.map((c, i) => [c, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
   let ask = null, weighed = false;
   // (weighed only where it can change something: words that name nothing as written, or a name like the one heard;
   // each name costs a few decoder steps, about 35 ms on a PC)

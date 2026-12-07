@@ -197,8 +197,8 @@ the street said; "top 2": it is in the first two; "wrong": the first row is anot
 | | top 1 | top 2 | wrong | asked "A oder B?" (the street said among the two) |
 |---|---|---|---|---|
 | before, all | 72 % | 80 % | 18 % | - |
-| after, all | 73 % | 82 % | 10 % | 23 % (23 %) |
-| before / after, clean | 75 / 77 % | 84 / 87 % | 19 / 9 % | 25 % |
+| after, all | 72 % | 82 % | 10 % | 23 % (22 %) |
+| before / after, clean | 75 / 76 % | 84 / 86 % | 19 / 9 % | 25 % |
 | before / after, noisy | 66 / 65 % | 71 / 73 % | 17 / 12 % | 19 % |
 | one sound, spelt otherwise | 55 / 55 % | 75 / 76 % | 32 / 10 % | 71 % (70 %) |
 | a vowel or two apart | 73 / 74 % | 79 / 82 % | 20 / 15 % | 7 % |
