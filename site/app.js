@@ -1905,8 +1905,12 @@ onViewIdle(() => { roofHeights(); const z = roofZoom(map.getCenter(), map.getZoo
 
 /* ---------- camera: tilting brings the buildings up ---------- */
 const mode = $("mode"), orbit = $("orbit");
+// (navTilt: a navigation is starting and will tilt the map. The houses stand up with the tap, not as the tilt passes
+// eight degrees a fifth of a second into the flight: showing a layer makes the map work every tile through again,
+// and that came in the middle of the move)
+let navTilt = false;
 function setBuildings() {
-  const tilted = map.getPitch() > 8;
+  const tilted = navTilt || map.getPitch() > 8;
   mode.setAttribute("aria-pressed", String(tilted));
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
@@ -4552,9 +4556,11 @@ function followGate(on) {
   if (g.own) return;
   const own = (g.own = map.triggerRepaint);
   map.triggerRepaint = function () {
-    if (!(following?.every > 0)) return own.call(map);
+    // (riding along too, see startRide's step; and a navigation's camera, see navFrame)
+    const every = following ? following.every : riding ? riding.every : nav.on ? nav.every : 0;
+    if (!(every > 0)) return own.call(map);
     g.held = true;
-    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, following.every + 100);
+    g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, every + 100);
   };
 }
 function followPaint() {
@@ -4760,7 +4766,7 @@ function followStep(ts) {
   if (moving) f.handAt = now;
   // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
   const was = f.every > 0;
-  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" || cool() ? 50 : 33;
   f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
@@ -4966,8 +4972,21 @@ function startRide(v) {
   $("cardEgo").onclick = () => setView(riding?.ego ? "top" : "ego");
   $("cardSide").onclick = () => setView(riding?.side ? "top" : "side");
   camLimits();
-  const step = () => {
+  const step = (ts) => {
     if (!riding) return;
+    // (on a phone thirty frames a second, as flying along keeps to, and twenty on Sparsam anywhere; every frame the
+    // screen has with "60 fps" chosen, on a computer, and while a hand looks round or zooms (and half a second after).
+    // Before, a phone drew the whole map on every screen frame, in the driver's view at one and a half times the
+    // pixels' side. The gate holds the vehicles' own frames for the camera's next step, see followGate)
+    const at0 = Number.isFinite(ts) && ts > 0 ? Math.max(ts, riding.stepAt || 0) : performance.now(), fps = localStorage.getItem("tv-fps");
+    if (map.isMoving() || at0 - (riding.pinchAt || -1e9) < 250) riding.handAt = at0;
+    // (cool or no longer: the driver's and the side view drawn finer or not from now, see egoSharp)
+    const cold = cool();
+    if (cold !== riding.cold) { riding.cold = cold; if (riding.ego || riding.side) egoSharp(true); }
+    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" || cold ? 50 : PHONE_COOL ? 33 : 0;
+    if (riding.stepAt && at0 - riding.stepAt < riding.every - 4) { riding.raf = requestAnimationFrame(step); return; }
+    riding.stepAt = at0;
+    followGate(true);
     const vehicles = vehOf(riding.key);
     const turned = vehicles.turnedInto?.(riding.key);
     if (turned != null && vehicles.ride(turned)) {
@@ -4990,7 +5009,7 @@ function startRide(v) {
       }
     }
     if (at) {
-      riding.lost = 0;
+      riding.lostAt = 0;
       const now = performance.now(), dt = Math.min(0.1, (now - riding.t) / 1000); riding.t = now;
       if (riding.bear == null) riding.bear = at.bearing;
       else { const d = ((at.bearing - riding.bear + 540) % 360) - 180; riding.bear += d * Math.min(1, dt * 1.5); }
@@ -5001,13 +5020,14 @@ function startRide(v) {
       // (looking around: the camera stays where the person put it; a pinch in progress keeps its own zoom)
       // (from above the camera keeps following while zooming too: the zoom goes round the middle, see startRide)
       const pinching = performance.now() - (riding.pinchAt || 0) < 250;
-      if (riding.free || (pinching && (riding.ego || riding.side))) {}
+      if (riding.free || (pinching && (riding.ego || riding.side))) { riding.sent = null; }
       else if (riding.side && !at.under) sideCam(riding, now, dt);
       else if (riding.ego && !at.under) {
         const c = egoSmooth(riding, to, now);
         // (the eye at 3 m at least: lower down, MapLibre's choice of tiles for a view that flat sometimes left the
         // ground in front empty, the picture's own colour under the houses; not in a driver's cab, whose eye is the driver's)
-        try { map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], riding.cab ? c.alt : Math.max(3, c.alt), riding.bear + (riding.lookB || 0), 84 + (riding.lookP || 0) + (riding.cab?.rest || 0))); } catch {}
+        const alt = riding.cab ? c.alt : Math.max(3, c.alt), cb = riding.bear + (riding.lookB || 0), cp = 84 + (riding.lookP || 0) + (riding.cab?.rest || 0);
+        rideCam(riding, [c.lng, c.lat, alt, cb, cp], () => map.jumpTo(map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], alt, cb, cp)));
       } else {
         riding.cam = null;
         // (on the phone the card covers the lower part of the map: the vehicle in the middle of the part above it. The
@@ -5019,12 +5039,16 @@ function startRide(v) {
         const back = riding.back, f = back ? Math.min(1, (now - back.t) / 700) : 1, e = f * f * (3 - 2 * f);
         if (back && f >= 1) riding.back = null;
         const center = back ? [back.c.lng + (to.lng - back.c.lng) * e, back.c.lat + (to.lat - back.c.lat) * e] : [to.lng, to.lat];
-        map.jumpTo({ center, zoom: back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch: back ? back.p + (55 - back.p) * e : 55, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } });
+        const zoom = back ? back.z + (riding.zoom - back.z) * e : pinching ? map.getZoom() : riding.zoom, pitch = back ? back.p + (55 - back.p) * e : 55;
+        if (pinching) riding.sent = null;
+        rideCam(riding, [center[0], center[1], zoom, pitch, riding.bear, riding.padS], () => map.jumpTo({ center, zoom, pitch, bearing: riding.bear, padding: { top: 0, bottom: riding.padS, left: 0, right: 0 } }));
       }
     // the trip has ended (or left the map): out after 3 s. In the apps, while the app announces this ride, the camera
     // waits for the vehicle instead (after the page slept it takes a moment to be drawn again); the app says when
     // the ride is over
-    } else if (++riding.lost > 180 && !appRideFor(riding.v)) { stopRide(); return; }
+    } else if (at0 - (riding.lostAt ||= at0) > 3000 && !appRideFor(riding.v)) { stopRide(); return; }
+    // (this step's frame, and what the gate held for it)
+    if (followGate.held) followPaint();
     riding.raf = requestAnimationFrame(step);
   };
   riding.raf = requestAnimationFrame(step);
@@ -5064,7 +5088,8 @@ function sideCam(r, now, dt) {
   const c = egoSmooth(r, { lng: s.lng + (g * Math.cos(h) * D) / kx, lat: s.lat - (g * Math.sin(h) * D) / 110540, alt: s.alt + E }, now);
   // (towards the vehicle's middle, 1.6 m up)
   const pitch = Math.max(0, Math.min(89, 90 - ((Math.atan2(E - 1.6, D) + Math.atan2(pad / 2, f)) * 180) / Math.PI + (r.lookP || 0)));
-  try { map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, r.sbear - 90 * g + (r.lookB || 0), pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }); } catch {}
+  const sb = r.sbear - 90 * g + (r.lookB || 0);
+  rideCam(r, [c.lng, c.lat, c.alt, sb, pitch], () => map.jumpTo({ ...map.calculateCameraOptionsFromCameraLngLatAltRotation([c.lng, c.lat], c.alt, sb, pitch), padding: { top: 0, bottom: 0, left: 0, right: 0 } }));
 }
 // (the room beside it: the houses on either side, along lines from its middle out to where the camera would stand,
 // there and from 16 m behind to 32 m ahead (the camera moves on with it: a house coming up lifts it in time, a cross
@@ -5220,6 +5245,15 @@ function egoSmooth(r, at, now) {
   s.lng += x / kx; s.lat += y / ky;
   return s;
 }
+// the ride's camera, placed only where it changed: at a stop the vehicle stands and so does the camera, and placing it
+// again drew the whole map anew for the same picture (as following leaves it, see followStep). A hand or an ease
+// moving the map: placed as before. sig: where and how it looks, the first two in degrees
+function rideCam(r, sig, place) {
+  const was = r.sent;
+  if (was && !map.isMoving() && was.length === sig.length && sig.every((x, i) => Math.abs(x - was[i]) < (i < 2 ? 1e-9 : 1e-3))) return;
+  r.sent = sig;
+  try { place(); } catch {}
+}
 /* the driver's view drawn finer than the screen and scaled down by the browser: seen that flat, the far roof lines,
    kerbs and window rows are thinner than a pixel and crawled from frame to frame. Real antialiasing (MSAA) would mix
    Miniatur's roof key colours at every lid's edge into colours no lid has; drawn finer, each pixel stays one colour
@@ -5227,7 +5261,7 @@ function egoSmooth(r, at, now) {
    when saving power, and never more than about 8 million pixels */
 let egoRatio = 0;
 function egoSharp(on) {
-  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData();
+  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData() && !cool();
   if (!want) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
   const base = egoRatio || map.getPixelRatio(), c = map.getCanvasContainer();
   const r = Math.min(base * 1.5, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
@@ -5351,6 +5385,7 @@ function stopRide() {
   $("rideRecenter").hidden = true;
   const pad = riding.pad;
   riding = null;
+  if (!following) followGate(false);
   document.body.classList.remove("riding");
   hashQuiet(false);
   try { map.scrollZoom.enable(); map.touchZoomRotate.enable(); } catch {}
@@ -5387,6 +5422,7 @@ $("rideRecenter").addEventListener("click", () => {
   box.addEventListener("pointermove", (e) => {
     if (!look || !(riding?.ego || riding?.side) || !e.isPrimary) return;
     // (from the cab as turning one's head: a drag right looks right, as in the cockpit; beside it the view is pulled round)
+    riding.handAt = performance.now();
     riding.lookB = look.b + (riding.ego ? 1 : -1) * (e.clientX - look.x) * 0.25;
     riding.lookP = Math.max(-34, Math.min(1 - (riding.cab?.rest || 0), look.p - (e.clientY - look.y) * 0.15));
     if (Math.abs(riding.lookB) > 2 || riding.lookP < -2) $("rideRecenter").hidden = false;
@@ -5703,7 +5739,8 @@ function cabinSay(f, key, facts) {
   const langs = LANG === "de" && DACH.test(facts.cs || "") ? ["de", "en"] : [LANG];
   const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
   if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
-  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's M2 or F2)
+  // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's male "M2" or female
+  // "F2", the names tts/en.mjs maps to its voices)
   const make = ([l, text]) => (l === "de"
     ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
     : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
@@ -5781,11 +5818,14 @@ function flyPhase(f, a, P) {
   // (the take-off's calls made ahead, in the cockpit on the ground: the crew's own voices, the V1 in the synthetic one)
   if (f.view === "cockpit" && a.ground && f.cabin && flySound() && a.cls !== "H" && !f.toWords) {
     f.toWords = true;
-    const fam = flyFamily(a), V1 = { airbus: [0.699, -0.53], boeing: [0.698, -0.268] }[fam] || [0.698, -0.268];
-    const W = { speed: [fam === "airbus" ? "one hundred knots" : "eighty knots", "pm"], v1: ["vee one", "auto"], rotate: ["rotate", "pm"], positive: ["positive rate", "pm"], gearup: ["gear up", "pf"] };
+    const fam = flyFamily(a), V1 = { airbus: [0.659, -0.237], boeing: [0.665, 0.026] }[fam] || [0.665, 0.026];
+    // (each call: [words, who, speed, pitch shift]; the pilot monitoring's and the pilot flying's at the pitch and
+    // length the voice before gave them, see RA_VOICE)
+    const W = { speed: fam === "airbus" ? ["one hundred knots", "pm", 1.081, 0.16] : ["eighty knots", "pm", 1.07, 0.062], v1: ["vee one", "auto", ...V1],
+      rotate: ["rotate", "pm", 1.025, 0.358], positive: ["positive rate", "pm", 0.872, 0.087], gearup: ["gear up", "pf", 1.147, 0.634] };
     enVoice().then((e) => e && f.cabin?.prepareTakeoff((k) => {
-      const [text, who] = W[k];
-      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.1, pitchShift: -0.05, pitchRange: 1 } : { voice: "M2", speed: 1.05, pitchShift: 0.15, pitchRange: 1 });
+      const [text, who, speed, pitchShift] = W[k];
+      return e.synthesize(text, { voice: "M2", speed, pitchShift, pitchRange: who === "auto" ? 0 : 1 });
     }));
   }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)
@@ -5812,13 +5852,15 @@ function calloutWords(f, family) {
 // the flight deck voice's pitch and length as measured on recordings of real callouts (YIN pitch tracker, the length
 // above -30 dB of the word's peak): Airbus about 115 Hz, 50 to 20 about 0.35 s, ten 0.30 s, retard 0.5 s; Boeing the
 // same lengths at about 150 Hz. Found by making, measuring and correcting each word three times (the voice says a
-// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz)
+// short word higher than a long one: one shift for all left fifty at 205 Hz and one hundred at 145 Hz). Fitted again
+// for tiny-voca-english's male voice (asked for as "M2", tts/en.mjs): each word, the V1 and the take-off calls at the
+// pitch (within 4 Hz) and length (within 0.04 s) the voice before gave them
 const RA_VOICE = {
-  airbus: { "two thousand five hundred": [1.08, -0.531], "one thousand": [1.032, -0.342], "five hundred": [1.005, -0.509], minimums: [0.881, -0.331],
-    "one hundred": [1.182, -0.479], fifty: [0.765, -0.583], forty: [0.804, -0.728], thirty: [0.714, -0.547], twenty: [0.883, -0.731], ten: [0.794, -0.693],
-    retard: [0.927, -0.629] },
-  boeing: { "five hundred": [1.007, -0.244], minimums: [0.877, -0.072], "one hundred": [1.149, -0.235], fifty: [0.801, -0.408], forty: [0.792, -0.468],
-    thirty: [0.706, -0.291], twenty: [0.878, -0.467], ten: [0.797, -0.426] },
+  airbus: { "two thousand five hundred": [1.067, -0.25], "one thousand": [0.92, -0.243], "five hundred": [0.88, -0.292], minimums: [0.71, -0.189],
+    "one hundred": [1.023, -0.277], fifty: [0.73, -0.221], forty: [0.68, -0.161], thirty: [0.667, -0.187], twenty: [0.826, -0.261], ten: [0.688, -0.199],
+    retard: [0.746, -0.197] },
+  boeing: { "five hundred": [0.899, -0.034], minimums: [0.723, 0.07], "one hundred": [1.009, -0.022], fifty: [0.816, 0.036], forty: [0.64, 0.084],
+    thirty: [0.695, 0.069], twenty: [0.807, 0.023], ten: [0.729, 0.082] },
 };
 // the cockpit in 3D (site/cockpit3d.mjs): the family's flight deck as the map's top layer, drawn from the captain's eye
 // with the map's own camera there (its field of view wider in the cockpit, the map turned as the head turns), the
@@ -6111,6 +6153,27 @@ function flyStrip(a) {
 // low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
 // gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
 // whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+/* "cool": the camera led by the map (following, riding or flying along, navigating) steps twenty times a second
+   instead of thirty, as on Sparsam, and the driver's view is not drawn finer, while
+   - the battery is low (under 20 % and not charging, where the browser tells: Chrome on Android; Safari does not), or
+   - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
+     cool: true }; the apps can send it from the system's thermal state), or
+   - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
+   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+function cool() {
+  const now = performance.now();
+  // (asked with every step of such a camera: more than five seconds without one starts the count again)
+  if (now - (cool.seen || 0) > 5000) cool.since = now;
+  cool.seen = now;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+}
+try {
+  navigator.getBattery?.().then((b) => {
+    const set = () => { cool.low = !b.charging && b.level <= 0.2; };
+    set(); b.addEventListener("levelchange", set); b.addEventListener("chargingchange", set);
+  }).catch(() => {});
+} catch { /* not told */ }
+addEventListener("tinymaps", (e) => { if (e.detail?.kind === "device.heat") cool.app = !!e.detail.cool; });
 // a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
 // (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
 const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
@@ -6205,7 +6268,7 @@ function flyStep(ts) {
   // Otherwise, on a phone to keep it cool: thirty a second also in turns and low over the ground, faster only under a
   // finger; on "eco" twenty)
   const fps = localStorage.getItem("tv-fps");
-  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" || cool() ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
   // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
@@ -8643,7 +8706,7 @@ function voiceSearch() {
       // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
-        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-en.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
+        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-english.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
         engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
         audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
       pick: (it) => { hideSuggest(); found(it); },
@@ -9146,11 +9209,12 @@ function navFrame(ts) {
   // the screen's own frames with half a frame to spare
   const per = glide.prevTs ? Math.min(50, Math.max(4, ts - glide.prevTs)) : 16.7;
   glide.prevTs = ts;
-  const every = nav.fps === "60" ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
+  // (the flight in as the navigation starts: every frame the screen has, for its two seconds)
+  const every = nav.fps === "60" || glide.intro ? 0 : nav.fps === "eco" || cool() ? 50 : 1000 / 30;
   if (every && glide.t && ts - glide.t < every - per / 2) return;
   const dt = glide.t ? Math.min(0.25, (ts - glide.t) / 1000) : 0;
   glide.t = ts;
-  if (!stepGlide(dt, performance.now())) return;
+  if (!stepGlide(dt, performance.now())) { nav.every = 0; return; }
   const p = glide.pos;
   // the dot: its size grows with the zoom as the map's own one did, a thing on the street
   const z = map.getZoom(), px = Math.round(32 * Math.max(1, 1.4 + (z - 14) * 0.3) * 2) / 2;
@@ -9160,7 +9224,8 @@ function navFrame(ts) {
   // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
-  if (hand) glide.hand = true;
+  // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
+  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
     // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
     glide.hand = false;
@@ -9172,14 +9237,34 @@ function navFrame(ts) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
-    glide.zoom += (Math.max(13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
-    glide.pitch += (58 - glide.pitch) * k(0.5);
-    glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
+    const zoomTo = Math.max(13, Math.min(20, auto + nav.zoomOff));
     let c = p;
-    if (glide.blend < 1) {
-      glide.blend = reduceMotion ? 1 : Math.min(1, glide.blend + dt / 0.9);
-      const e = 1 - (1 - glide.blend) ** 3;
-      c = [glide.from[0] + (p[0] - glide.from[0]) * e, glide.from[1] + (p[1] - glide.from[1]) * e];
+    if (glide.blend < 1 && !reduceMotion) {
+      // the flight in as the navigation starts: one move from the camera as it was to the dot, its zoom, turn and tilt
+      // together on one curve that starts and ends at rest. (Before, each eased on its own from the first frame at
+      // its fastest: the map turned ten degrees and tilted five in the first frame, at thirty frames a second, with
+      // the map's own frames drawn in between.) Longer the further it zooms and turns, 1.2 to 2.4 s. The direction
+      // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
+      // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
+      // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: glide.h, t: 0,
+        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(p),
+        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, glide.h)) / 300)) });
+      I.t += dt;
+      I.h = (I.h + angleTo(I.h, glide.h) * k(0.2) + 360) % 360;
+      const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
+      glide.zoom = I.z + (zoomTo - I.z) * e;
+      glide.pitch = I.p + (58 - I.p) * e;
+      glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
+      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows)
+      const left = Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
+      c = [p[0] + (I.c[0] - p[0]) * left, p[1] + (I.c[1] - p[1]) * left];
+      if (u >= 1) glide.intro = null;
+    } else {
+      glide.blend = 1; glide.intro = null;
+      glide.zoom += (zoomTo - glide.zoom) * k(1.2);
+      glide.pitch += (58 - glide.pitch) * k(0.5);
+      glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
     }
     const o = glide.cam;
     if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
@@ -9188,12 +9273,29 @@ function navFrame(ts) {
       drew = true;
     }
   }
+  // (through the middle of the flight in the map asks for no new tiles: see navTiles)
+  navTiles(!!glide.intro?.hold && glide.intro.t > 0.05 && glide.blend < 0.68);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
-  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later)
-  if (drew) map.redraw();
+  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
+  // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
+  // its own it came between two of the camera's frames, up to sixty frames a second with every other one the same view)
+  nav.every = nav.follow && !hand ? Math.max(17, every) : 0;
+  if (nav.every) followGate(true);
+  const held = followGate.held;
+  if (held) { clearTimeout(followGate.timer); followGate.timer = 0; followGate.held = false; }
+  if (drew || held) map.redraw();
   navTexts(false);
+}
+// the flight in as a navigation starts passes four zoom levels in two seconds: the map asked for the tiles of each
+// level on the way (about 150 tiles of all its sources worked through and handed to the graphics chip while it moved,
+// most of them for a view already left). Held from the flight's second frame to two thirds of the way, it flies over
+// the tiles it has and then loads only those of the view it lands in (warmed before, see navWarmTiles)
+function navTiles(hold) {
+  if (!!glide.tilesHeld === hold) return;
+  glide.tilesHeld = hold;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -9316,8 +9418,26 @@ function unlockAudio() {
 // the GPS gets ready while the route is on screen with "Los": the first precise fix is there before the drive starts
 // (a few minutes at most, and only once the position was allowed)
 let warm = 0, warmUntil = 0, warmLast = null;
+// the map's tiles around where a navigation will start, fetched while the route is looked at (with "Los" on the
+// screen): the flight in then finds them in the browser's cache instead of waiting for the network half way down
+function navWarmTiles() {
+  try {
+    if (!bg.tpl || !player.pos || saveData()) return;
+    for (const [z, r] of [[14, 1], [13, 0]]) {
+      const [cx, cy] = lonLatToTile(z, player.pos[0], player.pos[1]);
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
+    }
+  } catch { /* the map is still starting */ }
+}
 function gpsWarm(on) {
   if (on && !warm && player.pos && !nav.on) {
+    navWarmTiles();
     warmUntil = Date.now() + 3 * 60000;
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
@@ -9337,9 +9457,10 @@ async function startNav() {
   nav.fps = localStorage.getItem("tv-fps") || "30";
   Object.assign(nav, { on: true, route: null, fix: null, anchor: null, trail: [], lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
     reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
-  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, from: map.getCenter().toArray(), cam: null, trimS: -1 });
+  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
+  navTilt = true; setBuildings();
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
   // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
@@ -9372,6 +9493,8 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
   puck.remove(); glide.hidden = true;
   showPlayer();
@@ -9810,8 +9933,8 @@ async function addressAt(point, lngLat) {
 }
 
 /* ---------- spoken directions, with a speech model running in the page ----------
-   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca by n4ze3m
-   (github.com/n4ze3m/tiny-voca, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
+   German: tiny-voca-de (github.com/marselnenaj/tiny-voca-de, model about 20 MB, and its Vocos post-filter, 16.5 MB, tts/vocos.mjs). English: tiny-voca-english by
+   oddadmix (huggingface.co/oddadmix/tiny-voca-english, trained on tiny-voca by n4ze3m, 8 MB, plain JavaScript). Turkish, Polish, Croatian, Bosnian and Serbian: Piper-format VITS voices
    (tts/vits.mjs, see docs/voices.md), their sentences from /i18n/<lang>.json "voice" (voiceText, voiceCount). Loaded when a navigation starts, then cached. No other voice: until it is ready, the
    navigation shows "Stimme lädt" and keeps the latest announcement to say once it can. */
 const voice = { on: localStorage.getItem("tv-voice") !== "off", chime: localStorage.getItem("tv-chime") !== "off", said: new Set(), engine: null, loading: null, ctx: null, src: null, queue: [], busy: false };
