@@ -637,6 +637,9 @@ body.taking .trip { display: none !important; }
 /* radar, bottom left: centred on the player, turning with the camera */
 .radar { position: absolute; left: var(--edge-l); bottom: var(--edge-b); width: var(--radar-w); height: 150px; overflow: hidden; background: var(--land); border: 3px solid rgb(9 15 26 / .85); pointer-events: none; }
 #radarMap { position: absolute; inset: 0; }
+/* the world zoomed out to the globe: the radar's street map says nothing there, it fades out where it stands (app.js) */
+body.globe-far .radar { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+@media (prefers-reduced-motion: reduce) { .radar, body.globe-far .radar { transition: none; } }
 .radar-me { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; will-change: transform; z-index: 2; }
 .radar-wp, .radar-n { position: absolute; left: 50%; top: 50%; will-change: transform; }
 .radar-wp { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink); }

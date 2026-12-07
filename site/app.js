@@ -616,7 +616,8 @@ try {
         padding: innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 } } }
       : LAND_BOX?.length === 4 && LAND_BOX.every(Number.isFinite) ? { bounds: [[LAND_BOX[0], LAND_BOX[1]], [LAND_BOX[2], LAND_BOX[3]]], fitBoundsOptions: { padding: landPad(), maxZoom: 8 } }
       : HOME),
-    maxBounds: BOUNDS, minZoom: WORLD ? 1.2 : 4.3, maxZoom: 21, maxPitch: 62,
+    // (the world on a phone a little further out: at 1.2 the whole globe ran under the buttons on the right)
+    maxBounds: BOUNDS, minZoom: WORLD ? (innerWidth <= 640 ? 1 : 1.2) : 4.3, maxZoom: 21, maxPitch: 62,
     hash: "map", attributionControl: false, fadeDuration: 200,
     // sharp enough on any phone, without drawing 3x3 pixels per point
     pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
@@ -2031,6 +2032,70 @@ function setOrbit(on) { orbiting = on; orbit.setAttribute("aria-pressed", String
 { const sel = $("setOrbit"); if (sel) { sel.value = localStorage.getItem("tv-orbit") || "normal"; sel.addEventListener("change", () => localStorage.setItem("tv-orbit", sel.value)); } }
 orbit.addEventListener("click", () => setOrbit(!orbiting));
 for (const ev of ["mousedown", "touchstart", "wheel"]) map.getCanvasContainer().addEventListener(ev, () => orbiting && setOrbit(false), { passive: true });
+// The world zoomed out to the whole globe: it lies flat and north up in the middle of the free space, whole, wherever
+// the 3D button left the camera (tilted, the globe slid down behind the bar and the footer). Tilt and turn follow the
+// zoom, no animation of their own, so nothing pulls against a hand: from globeTilt out the tilt may be at most a
+// shrinking share of the steepest and the turn of a half turn, none at all from where the flat globe just fits the free
+// space (globeFlat). Zooming in again brings back the tilt and the turn you had; tilting or turning by hand on the way
+// changes what comes back (as far as it can be drawn: tilting up against the limit keeps the tilt you had). The zoom is
+// read as it would be at the equator: the globe is drawn the same size at every latitude, so over Europe the same globe
+// has a lower zoom. (Not while a vehicle, an aircraft or a navigation leads the camera, nor for the flat comparison; the
+// orbit keeps turning.) Out there the radar, a street map of the middle, fades out and rests until you come back in.
+if (WORLD) {
+  // the zoom (at the equator) at which the flat globe fills 85 % of the free space: its radius on screen r for a radius
+  // R in pixels, seen from 1.5 screen heights D, is r = D R / sqrt(D^2 + 2 D R); solved for R
+  const globeFlat = () => {
+    const c = map.getCanvas(), p = map.getPadding(), H = c.clientHeight, D = 1.5 * H;
+    const r = 0.425 * Math.min(c.clientWidth - p.left - p.right, H - p.top - p.bottom);
+    const R = (r * r + r * Math.sqrt(r * r + D * D)) / D;
+    return r > 0 ? Math.max(1.35, Math.log2((R * 2 * Math.PI) / 512)) : 1.35;
+  };
+  const globeTilt = (flat) => Math.max(4, flat + 1.5);
+  const before = map._camera?.transformCameraUpdate ?? map.transformCameraUpdate;
+  const turn = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+  const far = (zoom, lat) => zoom - Math.log2(Math.cos((lat * Math.PI) / 180));
+  const led = () => { try { return !!(flying || COMPARE.on || following || riding || nav.on); } catch { return false; } };
+  // (seen: what was drawn since the camera last stood still. A zoom or a flight keeps asking for the tilt it started
+  // from, not for the one drawn since: only a value never drawn is a change. So the tilt you had is let go only once
+  // the camera stands still in close again, not in the middle of the zoom that brought it back)
+  let held = null, last = null, seen = [];
+  const known = (v, key) => seen.some((o) => Math.abs(turn(v - o[key])) <= 0.01);
+  map.on("moveend", () => {
+    if (held && far(map.getZoom(), map.getCenter().lat) >= globeTilt(globeFlat())) held = null;
+    seen = held && last ? [last] : [];
+  });
+  const globeCam = (s) => {
+    const a = (before && before(s)) || {};
+    if (led()) { held = null; return a; }
+    const zoom = a.zoom ?? s.zoom, pitch = a.pitch ?? s.pitch, bearing = a.bearing ?? s.bearing;
+    const flat = globeFlat(), t = Math.min(1, Math.max(0, (far(zoom, (a.center ?? s.center).lat) - flat) / (globeTilt(flat) - flat))), k = t * t * (3 - 2 * t);
+    if (k >= 1 && !held) return a;
+    const capP = map.getMaxPitch() * k, cap = 180 * k * k;
+    if (!held) held = { pitch, bearing };
+    else {
+      // (beyond what can be drawn here, a hand only presses against the limit: what you had stays)
+      if (!known(pitch, "pitch")) held.pitch = pitch <= capP ? pitch : Math.max(held.pitch, pitch);
+      if (!known(bearing, "bearing") && (orbiting || Math.abs(turn(bearing)) <= cap)) held.bearing = bearing;
+    }
+    const b = turn(held.bearing);
+    last = { pitch: Math.min(held.pitch, capP), bearing: orbiting ? bearing : Math.sign(b) * Math.min(Math.abs(b), cap) };
+    seen.push(last);
+    return { ...a, ...last };
+  };
+  map.setTransformCameraUpdate(globeCam);
+  // (a link that opens tilted far out)
+  map.jumpTo({ pitch: map.getPitch() });
+  let away = false;
+  const radarRest = () => {
+    const z = far(map.getZoom(), map.getCenter().lat), tilt = globeTilt(globeFlat()), now = !led() && (away ? z < tilt + 0.1 : z < tilt - 0.1);
+    if (now === away) return;
+    away = now; document.body.classList.toggle("globe-far", away);
+    if (!away) try { syncRadar(); } catch {}
+  };
+  map.on("move", radarRest); radarRest();
+  // (the 3D button shows the tilt as drawn: MapLibre tells only of the tilt it was asked for)
+  map.on("move", () => { if (!navTilt && (map.getPitch() > 8) !== (mode.getAttribute("aria-pressed") === "true")) setBuildings(); });
+}
 $("zin").addEventListener("click", () => map.zoomIn());
 $("zout").addEventListener("click", () => map.zoomOut());
 let northTaps = [];
@@ -2529,7 +2594,7 @@ function pinToFrame(dx, dy, pad) {
 }
 // The radar follows the player arrow, closer in than the big map, flat, as a plain road map.
 function syncRadar() {
-  if (!radar || document.body.classList.contains("navigating")) return;
+  if (!radar || document.body.classList.contains("navigating") || document.body.classList.contains("globe-far")) return;
   // (flying along the camera moves every frame, each a move and a moveend: the radar five times a second is enough, and
   // not at all where it is hidden)
   if (flying) {

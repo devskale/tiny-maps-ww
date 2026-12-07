@@ -145,6 +145,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- The world zoomed out all the way, also from the 3D view: the globe lies flat, north up and whole in the middle of the
+  free space instead of sliding down behind the bars. The tilt and the turn ease out with the zoom and come back as
+  you zoom in again. On a phone the globe goes a little further out, clear of the buttons on the right. The radar
+  fades out over the globe and comes back closer in
 - Navigating on a phone: the turn card sits on a band across the top, so no street names peek out round it; the
   houses stand lower (towers and landmarks as they are), so the road ahead is not hidden; a street's name shows once
   per stretch; and when you look around, an arrow at the edge points to where you are (a tap brings you back)
