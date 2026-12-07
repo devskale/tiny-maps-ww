@@ -25,6 +25,15 @@
 .charge-plug-sub.is-busy { text-align: right; color: #FFB45E; }
 .charge-plug-sub:empty { display: none; }
 .charge-meta { margin: 8px 0 0; font: 500 15px/1.3 var(--font-ui); color: var(--dim); }
+.charge-plug-price { grid-column: 1 / -1; font: 500 15px/1.25 var(--font-ui); color: var(--fg); }
+/* E-Control's logo (a link to www.e-control.at), the source and their disclaimers, right beside their data */
+.charge-source { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.charge-source-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.charge-source-head .charge-meta { margin: 0; }
+.charge-logo { display: inline-flex; flex: none; padding: 4px 6px; background: #fff; border-radius: 3px; line-height: 0; }
+.charge-logo img { width: 76px; height: auto; }
+.charge-logo:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.charge-disclaimer { margin: 0; font: 500 12px/1.35 var(--font-ui); color: var(--dim); hyphens: manual; }
 
 /* the list: a sheet of its own, above the planner and above the navigation's bottom bar */
 /* (on a computer in the planner's own place and size: it stands in for the planner until closed, the route stays in view) */

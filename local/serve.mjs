@@ -8,6 +8,7 @@
 import worker from "../worker.js";
 import { createRelay } from "../relay/air.mjs";
 import { createRailRelay } from "../relay/rail.mjs";
+import { createChargeRelay } from "../relay/charge.mjs";
 
 const SITE = new URL("../site/", import.meta.url);
 const PORT = Number(Deno.env.get("PORT")) || 8787;
@@ -109,6 +110,10 @@ const AIR = Deno.env.get("AIR") !== "off" ? createRelay({ origins: "", always: "
 // the trains' real time: the train relay (relay/rail.mjs) under /rail, reading a feed only while a map looks at its
 // trains; RAIL_RT=off leaves it out
 const RAIL = Deno.env.get("RAIL_RT") !== "off" && Deno.env.get("AIR") !== "off" ? createRailRelay({ origins: "", base: "/rail", quiet: true }) : null;
+// the chargers' live status (relay/charge.mjs) under /ev, only with an E-Control key of your own in a file
+// (CHARGE_KEY_FILE; E-Control binds a key to the domains it was registered for), or for trying it the made-up E-Control
+// of scripts/fake_econtrol.mjs (CHARGE_API=http://127.0.0.1:8799 and a file holding its fake key). Without: unknown
+const CHARGE = Deno.env.get("CHARGE_KEY_FILE") ? createChargeRelay({ origins: "", base: "/ev", stateDir: "" }) : null;
 function serve(port, sub) {
   const origin = `http://localhost:${port}`;
   const local = { maps: `http://localhost:${PORT}`, world: `http://localhost:${PORT + 1}` };
@@ -118,6 +123,7 @@ function serve(port, sub) {
     const url = new URL(request.url);
     if (AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/"))) return AIR.handle(request, info);
     if (RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/"))) return RAIL.handle(request, info);
+    if (CHARGE && url.pathname.startsWith("/ev/")) return CHARGE.handle(request, info);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     // the visitor's country, which Cloudflare adds to every request online (worker.js opens the world over it): here
     // Austria, as this program opened before the world moved to its start page; COUNTRY=DE ./tiny-maps or ?cc=DE in the
@@ -141,7 +147,7 @@ function serve(port, sub) {
     // the pages learn both local addresses: the hand-over page goes on to the first, the maps know the second as the
     // world's former address (see OLD_WORLD in app.js)
     if ((res.headers.get("Content-Type") || "").startsWith("text/html") && res.ok) {
-      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}${RAIL ? ' data-rail="/rail"' : ""}`);
+      const html = (await res.text()).replace(/<html\b/, `<html data-maps="${local.maps}" data-world="${local.world}"${AIR ? ' data-air="/air"' : ""}${RAIL ? ' data-rail="/rail"' : ""}${CHARGE ? ' data-charge="/ev"' : ""}`);
       const out = new Response(html, res);
       // no https here, so no HSTS
       out.headers.delete("Strict-Transport-Security");

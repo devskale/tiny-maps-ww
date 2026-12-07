@@ -2519,11 +2519,14 @@ function setupRadarBlips() {
 }
 
 /* ---------- charging stations (site/charging.mjs, docs/charging.md): the charger card, "Freie Ladestation in der Nähe"
-   in the planner (car) and while driving, as a stop or the new destination. The live status needs a shared reading
-   (a relay outside Cloudflare, see the doc), whose address goes here (and into the pages' connect-src); local/serve.mjs
-   or a test may name one on the page (data-charge). Empty: no live status, nothing is asked, the status says unknown */
-const CHARGE_ONLINE = "";
-const chargeBase = () => document.documentElement.dataset.charge || CHARGE_ONLINE;
+   in the planner (car) and while driving, as a stop or the new destination. The live status comes from E-Control
+   through the charging relay (relay/charge.mjs) at CHARGE_ONLINE (also in the pages' connect-src); local/serve.mjs or a
+   test may name one on the page (data-charge). It answers only maps.nenaj.at and world.nenaj.at: elsewhere (a copy on
+   another computer) no live status, nothing is asked, the status says unknown */
+function chargeBase() {
+  const CHARGE_ONLINE = "https://charge.nenaj.at";
+  return document.documentElement.dataset.charge || (/(^|\.)nenaj\.at$/.test(location.hostname) ? CHARGE_ONLINE : "");
+}
 let chargeMod = null;
 function charging() {
   return import(`./charging.mjs?v=${V}`).then((m) => {
