@@ -3829,7 +3829,7 @@ async function showAirBoard(place) {
         kids.push(grid);
       }
       const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
-      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: j.avinor.credit.href, target: "_blank", rel: "noopener" }));
+      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
       kids.push(p, airCredit(air?.sources()));
       box.replaceChildren(...kids);
       box.hidden = false;
@@ -4163,7 +4163,8 @@ function showVehicle(v) {
         // (each timetable it comes from: a train running through two countries is in two feeds)
         const p = Object.assign(document.createElement("p"), { className: "stop-src" });
         const [pre, post] = tr("Fahrplan: {source}", { source: "\u0000" }).split("\u0000");
-        const link = (href, text) => Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", textContent: text });
+        // (an address from the timetables' index: http(s) only, as for a place's website)
+        const link = (href, text) => Object.assign(document.createElement("a"), { href: /^https?:\/\//.test(href || "") ? href : "#", target: "_blank", rel: "noopener", textContent: text });
         const parts = (train.src || [0]).map((i) => trains.sources[i]).filter(Boolean).flatMap((s, i) => [...(i ? ["; "] : []), link(s.source, s.credit), ", ", link(s.licence_url, s.licence)]);
         p.append(pre, ...parts, post || "");
         src.push(p);
