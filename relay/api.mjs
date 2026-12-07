@@ -8,8 +8,9 @@
 //   going first beyond API_CACHE_MB; with API_CACHE_DIR the long-lived ones (an hour and more: routes, searches,
 //   addresses) also on disk, so a restart does not ask the services again. Off by default.
 // - The request worker.js sees: as from the map itself on this computer (maps.localhost, or world.localhost for a tab
-//   still open on world.nenaj.at, whose answers worker.js scopes to the world), with the visitor's address in
-//   CF-Connecting-IP for its per-address limits, and the country in request.cf from CF-IPCountry.
+//   still open on world.nenaj.at, whose answers worker.js scopes to the world), with a pseudonym of the visitor's
+//   address in CF-Connecting-IP for its per-address limits (a keyed hash, the key only in memory and new every day:
+//   no address is kept anywhere here), and the country in request.cf from CF-IPCountry.
 // - Only our own pages: an Origin of maps.nenaj.at, world.nenaj.at or the apps (API_ORIGINS), else 403 before any
 //   work. The answer carries Access-Control-Allow-Origin "*": Cloudflare's cache in front keeps one copy per address
 //   for every page (it does not vary by Origin), and what it keeps is public anyway.
@@ -258,6 +259,17 @@ export function createApiRelay(opts = {}) {
   const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Live-Every, X-Live-Fresh, X-Api" };
   const plain = (status, text, extra = {}) => new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Api": "relay", ...extra } });
 
+  let salt = crypto.getRandomValues(new Uint8Array(32)), saltDay = Math.floor(Date.now() / 86400000);
+  async function pseudonym(ip) {
+    const day = Math.floor(Date.now() / 86400000);
+    if (day !== saltDay) { salt = crypto.getRandomValues(new Uint8Array(32)); saltDay = day; }
+    const data = new Uint8Array([...salt, ...new TextEncoder().encode(ip)]);
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  // (the counts of the minutes gone are dropped every minute)
+  const prune = setInterval(() => { const min = Math.floor(Date.now() / 60000); for (const [k, v] of perIp) if (v.min !== min) perIp.delete(k); }, 60000);
+  Deno.unrefTimer?.(prune);
   function tooFast(ip) {
     const now = Date.now(), sec = Math.floor(now / 1000), min = Math.floor(now / 60000);
     let e = perIp.get(ip);
@@ -292,9 +304,12 @@ export function createApiRelay(opts = {}) {
     // only our own pages (and the apps, which ask as the website): anyone else gets no free proxy
     if (!okOrigin(origin)) { stats.refused.origin++; return plain(403, "only for maps.nenaj.at"); }
     stats.requests++;
-    // the visitor's address: from Cloudflare behind the tunnel, else the connection's; one IPv6 subscriber is one /64
+    // the visitor's address: from Cloudflare behind the tunnel, else the connection's; one IPv6 subscriber is one /64.
+    // Counted only as a pseudonym (a hash with a key that lives in memory and changes every day and at every start):
+    // no address is kept here, nor in worker.js's own counts
     let ip = (trustProxy && req.headers.get("CF-Connecting-IP")?.trim()) || info?.remoteAddr?.hostname || "?";
     if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    ip = await pseudonym(ip);
     if (tooFast(ip)) {
       stats.refused.rate++;
       return new Response(JSON.stringify({ error: "busy" }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "10", "Cache-Control": "no-store", ...CORS, "X-Api": "relay" } });
@@ -324,7 +339,7 @@ export function createApiRelay(opts = {}) {
   }
   const timer = setInterval(() => cache.sweep?.().catch(() => {}), 600000);
   Deno.unrefTimer?.(timer);
-  return { handle, cache, stats, ctx, pending, close: () => clearInterval(timer) };
+  return { handle, cache, stats, ctx, pending, close: () => { clearInterval(timer); clearInterval(prune); } };
 }
 
 if (import.meta.main) {
