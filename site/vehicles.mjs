@@ -1555,6 +1555,28 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     HOOK.__vehCourse = (pi, d) => courseAt(P[pi], d);
     HOOK.__vehSpaced = (key) => spaced.get(key);
   }
+  // A body leans out of a bend on its springs, the more the faster it goes: its roll (radians, to the left of its way)
+  // -ROLL times its speed squared times the course's curvature at its middle (metres, see smoothOf), at most ROLL_MAX:
+  // a tram at 18 km/h in a curve of 20 m about 0.9 degrees, a bus at its fastest through a corner 1.7. Its speed:
+  // how far it went since the last frame, eased over half a second (per trip, forgotten after 2,000)
+  const ROLL = 0.012, ROLL_MAX = 0.03, speeds = new Map(), RL_A = [0, 0], RL_B = [0, 0], RL_C = [0, 0];
+  function speedOf(q) {
+    const t = performance.now(), o = speeds.get(q.key);
+    if (!o) { if (speeds.size > 2000) speeds.clear(); speeds.set(q.key, { a: q.along, t, v: 0 }); return 0; }
+    const dt = (t - o.t) / 1000, da = q.along - o.a;
+    if (dt <= 0) return o.v;
+    if (dt > 2 || Math.abs(da) > 60) o.v = 0;
+    else o.v += (Math.abs(da) / dt - o.v) * Math.min(1, dt / 0.5);
+    o.a = q.along; o.t = t;
+    return o.v;
+  }
+  // (the course's curvature at mid: its turn from 3 m before to 3 m after, on the course placeParts just used)
+  function rollOf(mid, v) {
+    cityAt(mid - 3, RL_A); cityAt(mid, RL_B); cityAt(mid + 3, RL_C);
+    const ax = RL_B[0] - RL_A[0], ay = RL_B[1] - RL_A[1], bx = RL_C[0] - RL_B[0], by = RL_C[1] - RL_B[1];
+    const k = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / 3;
+    return Math.max(-ROLL_MAX, Math.min(ROLL_MAX, -ROLL * v * v * k));
+  }
   function buildModels(matrix) {
     ghost.n = ghost.m = 0;
     xrayAt.length = 0;
@@ -1579,9 +1601,12 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const under = q.under, outline = [0, 0, 0], ad = under ? -1 : adOf(q.pi, q.key);
       if (ad >= 0) adWanted(ad);
       placeParts(p, V, q.along, q.side);
+      const speed = trains || under ? 0 : speedOf(q);
       xrayOn = q.key === xrayKey && !under;
       for (let k = 0; k < V.parts.length; k++) {
         const part = V.parts[k], l = part.len, { bx, by, ux, uy, mid } = poses[k];
+        // (its body leaning out of a bend: the roll in the length of its way, see CAR_VS; turned round, the other way)
+        const roll = speed > 0.5 ? rollOf(mid, speed) : 0, rx = ux * (1 + roll), ry = uy * (1 + roll), qx = -ux * (1 - roll), qy = -uy * (1 - roll);
         // on a viaduct: up on its deck; on a ramp tilted along its length, from the height at its back to the height
         // at its front (level parts at their own heights would show steps)
         const liftB = under ? 0 : liftAt(p, mid - l / 2), liftF = under ? 0 : liftAt(p, mid + l / 2);
@@ -1601,20 +1626,20 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // (the joint to the part behind: in this part's own frame, behind its back)
         // (a bellows bent: its angle and the gap, as one number; a portal's flags: see CAR_VS)
         const bend = part.joint && poses[k].bend ? poses[k].bend + 8 * Math.round(part.gap * 100) : 0;
-        if (part.ji != null) put(part.ji, ox, oy, ux, uy, sx, sy, sz, liftB, slope, part.jflags, -1, V, p, bend);
+        if (part.ji != null) put(part.ji, ox, oy, rx, ry, sx, sy, sz, liftB, slope, part.jflags, -1, V, p, bend);
         // a part turned round (the cab at a train's back): drawn from its front, pointing back. Its details (bogies,
         // wheels, the gear on the roof, a pantograph) only close up, where they are more than a pixel or two
         if (part.rev) {
-          put(detail ? part.mi : part.li, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
-          if (detail && part.di != null) put(part.di, ox + ux * l * sx, oy + uy * l * sy, -ux, -uy, sx, sy, sz, liftF, -slope, 1, -1, V, p);
+          put(detail ? part.mi : part.li, ox + ux * l * sx, oy + uy * l * sy, qx, qy, sx, sy, sz, liftF, -slope, part.inner ? 3 : 1, sign, V, p);
+          if (detail && part.di != null) put(part.di, ox + ux * l * sx, oy + uy * l * sy, qx, qy, sx, sy, sz, liftF, -slope, 1, -1, V, p);
         } else {
-          put(detail ? part.mi : part.li, ox, oy, ux, uy, sx, sy, sz, liftB, slope, (part.inner ? 2 : 0) + (part.ji == null ? part.jflags : 0), sign, V, p, part.ji == null ? bend : 0);
-          if (detail && part.di != null) put(part.di, ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+          put(detail ? part.mi : part.li, ox, oy, rx, ry, sx, sy, sz, liftB, slope, (part.inner ? 2 : 0) + (part.ji == null ? part.jflags : 0), sign, V, p, part.ji == null ? bend : 0);
+          if (detail && part.di != null) put(part.di, ox, oy, rx, ry, sx, sy, sz, liftB, slope, 0, -1, V, p);
         }
         if (ad >= 0) {
           // its ads (see ADS): the band on a long middle module; the panel over the joint behind this part (the k-th
           // from the front) at the gap's middle, along the mean of this part's heading and the next one's
-          if (part.mesh === FLX_2) put(geo.ad.band[ad], ox, oy, ux, uy, sx, sy, sz, liftB, slope, 0, -1, V, p);
+          if (part.mesh === FLX_2) put(geo.ad.band[ad], ox, oy, rx, ry, sx, sy, sz, liftB, slope, 0, -1, V, p);
           const nx = poses[k + 1];
           if (part.joint && nx && k + 1 < V.parts.length) {
             const h = part.gap / 2, mx = ux + nx.ux, my = uy + nx.uy, ml = Math.hypot(mx, my) || 1;
@@ -2370,12 +2395,19 @@ void main() {
   }
   // (an ad panel over a joint, in a curve: out from the side by the centimetres in its flags, see the panels' put)
   if (i_t.y >= 1000.0) s += sign(s) * (i_t.y - 1000.0) / 100.0;
-  vec2 xy = i_o.xy + vec2((i_o.z * a - i_o.w * s) * i_s.x, (i_o.w * a + i_o.z * s) * i_s.y);
-  float z = (a_p.z + i_s.w + i_t.x * a) * i_s.z;
+  // (its way's length is 1 plus its roll: the body leaning out of a bend about a line half a metre up, its wheels
+  // and bogies below that not, see rollOf)
+  float ul = length(i_o.zw), roll = (ul - 1.0) * smoothstep(0.3, 0.8, a_p.z);
+  vec2 u = i_o.zw / ul;
+  float pz = a_p.z - s * roll;
+  s += (a_p.z - 0.5) * roll;
+  n = vec3(n.x, n.y + n.z * roll, n.z - n.y * roll);
+  vec2 xy = i_o.xy + vec2((u.x * a - u.y * s) * i_s.x, (u.y * a + u.x * s) * i_s.y);
+  float z = (pz + i_s.w + i_t.x * a) * i_s.z;
   gl_Position = u_matrix * vec4(xy, z, 1.0);
   v_p = a_p; v_uv = a_m.yz; v_m = a_m.x; v_t = i_t.yz;
   v_c1 = i_c1; v_c2 = i_c2; v_c3 = i_c3; v_c4 = i_c4;
-  v_wn = vec3(i_o.z * n.x - i_o.w * n.y, i_o.w * n.x + i_o.z * n.y, n.z);
+  v_wn = vec3(u.x * n.x - u.y * n.y, u.x * n.y + u.y * n.x, n.z);
   vec3 d = u_eye - vec3(xy, z);
   v_view = vec3(d.x, -d.y, d.z);
 }`;
