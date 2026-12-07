@@ -16,7 +16,9 @@ after=$(readlink site/data/rail-eu 2>/dev/null || true)
 [ -z "$NO_DEPLOY" ] || exit 0
 why=
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || why="the checkout is not on main"
-[ -n "$why" ] || [ -z "$(git status --porcelain --untracked-files=no)" ] || why="the checkout has changes"
+# (the charging stations in site/data/at/c and d are refreshed by every deploy, scripts/charging.py: those changes
+# alone do not count; the next deploy writes them again anyway)
+[ -n "$why" ] || [ -z "$(git status --porcelain --untracked-files=no | grep -v ' site/data/at/[cd]/')" ] || why="the checkout has changes"
 if [ -z "$why" ]; then
   git fetch -q origin main || why="git fetch failed"
 fi
