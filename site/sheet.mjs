@@ -431,7 +431,8 @@ sheets.mapPath = () => new URL(href).pathname;
 function showAddress(want) {
   if (want === shown) return;
   shown = want;
-  try { replace(history.state, "", want ? withPath(href, want) : href); } catch {}
+  const st = history.state && typeof history.state === "object" ? history.state : {};
+  try { replace(want && st[MARK] ? { ...st, tvPath: 1 } : history.state, "", want ? withPath(href, want) : href); } catch {}
 }
 function keepAddress() {
   if (location.href === href) return;
@@ -445,8 +446,8 @@ function syncBack() {
   const any = OPEN.some(backs), want = any ? wantPath() : null;
   if (any && !marked()) {
     const st = { ...(history.state && typeof history.state === "object" ? history.state : {}), [MARK]: 1 };
-    // (with the map's path in it: forward to this step again later, with no sheet open, shows the map's address)
-    if (want) { st.tvMap = new URL(href).pathname; shown = want; }
+    // (marked as a step that showed a sheet's path: forward to it again later, with no sheet open, shows the map's)
+    if (want) { st.tvPath = 1; shown = want; }
     try { if (want) history.pushState(st, "", withPath(href, want)); else history.pushState(st, ""); } catch {}
     return;
   }
@@ -458,9 +459,9 @@ addEventListener("popstate", () => {
   // step of its own again from syncBack)
   shown = null;
   if (stepping) { stepping = false; keepAddress(); syncBack(); return; }
-  if (marked()) {   // (forward again: nothing opens by itself, and the address is the map's)
-    const m = history.state?.tvMap;
-    if (m && location.pathname !== m) try { replace(history.state, "", withPath(location.href, m)); } catch {}
+  if (marked()) {   // (forward again: nothing opens by itself, and the address is the map's, its path as it is now)
+    const m = new URL(href).pathname;
+    if (history.state?.tvPath && location.pathname !== m) try { replace(history.state, "", withPath(location.href, m)); } catch {}
     href = location.href;
     return;
   }

@@ -254,9 +254,6 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Impressum and Datenschutz (Legal notice and Privacy in English) open in a sheet over the map, on the website and in
   the iOS app: the map stays as it was, back or Esc closes the sheet, and the address shows /impressum while it is
   open so it can be shared. Opening the address directly still shows the page on its own
-- Coming back to the map with the browser's back button, as the browser kept it: a flight's cabin sounds work again
-  (leaving switched them off for good), a running navigation is known to your other windows again, and Helsinki's
-  live positions connect anew
 - The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the
   others they count requests under a pseudonym with a key that changes every day, and every server drops a minute's
   counts within seconds of the minute's end (the aircraft search's hourly share after its hour)

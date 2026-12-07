@@ -87,8 +87,12 @@ export const close = () => { if (isOpen()) ui.sheet.dismiss("x"); };
 // the page's <main>, built again from what KEEP and ATTRS allow, its ids made the sheet's own (lg-...)
 function rebuild(src, into) {
   for (const n of src.childNodes) {
-    // (a word with a hyphen, Open-Source-Projekte, never splits at the end of a line: the hyphen does not break)
-    if (n.nodeType === 3) { into.append(n.data.replace(/(?<=\p{L})-(?=\p{L})/gu, "\u2011")); continue; }
+    // (a word with a hyphen, Open-Source-Projekte, never splits at the end of a line: the hyphen does not break. Not in
+    // a link's text, an address or a web address: copied, those must stay as they are)
+    if (n.nodeType === 3) {
+      into.append(src.closest?.("a") ? n.data : n.data.replace(/\S+/g, (w) => (/[./@:]/.test(w) ? w : w.replace(/(?<=\p{L})-(?=\p{L})/gu, "\u2011"))));
+      continue;
+    }
     if (n.nodeType !== 1) continue;
     const tag = n.tagName.toUpperCase();
     if (DROP.has(tag) || n.classList.contains("back")) continue;
