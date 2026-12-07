@@ -1680,9 +1680,10 @@ const CITY_LAND_Z = 14.1;
 // (held as the navigation's flight in holds them, see navTiles)
 // (tilted 45 degrees rather than 55: the far part of a tilted view is what costs, about a sixth of the tiles)
 // (a wide screen lands half a step closer: it still shows several kilometres, and half the tiles to work through)
-// (a phone lands a fifth of a step closer than before: in Paris, the densest map, a sixth fewer bytes for about as many
-// blips. The flight takes 1.6 to 2.4 s by how far it zooms, not 3.2 s always)
-const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0.2), pitch: 45, ms: 2400 };
+// (the flight takes 1.6 to 2.4 s by how far it zooms, not 3.2 s always: the map settles 0.5 to 1.3 s sooner, in Paris
+// on a phone about as soon as before, as its tiles are the largest. A phone landing closer, at 14.3, loaded as many
+// bytes there and showed fewer blips: it stays at 14.1)
+const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0), pitch: 45, ms: 2400 };
 function warmCity(at) {
   try {
     if (!bg.tpl || saveData()) return;
