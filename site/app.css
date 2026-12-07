@@ -589,7 +589,8 @@ noscript .notice { z-index: 9; }
   .controls #orbit, .controls #zin, .controls #zout, .controls #home { display: none; }
   .controls .gap { margin-top: 0; }
   /* one bottom sheet look for the place card and the trip */
-  .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); }
+  .card, .trip { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; transform: none; border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+  /* (the second shadow: the sheet's own colour below its bottom edge, so a sheet stretched upwards never shows the map under it) */
   .card::before, .trip::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: rgb(255 255 255 / .25); flex: none; }
   .card { max-height: 62%; z-index: 5; padding: 6px 14px 0; }
   /* folded to its title: the map above is free, a tap on it unfolds it again */
@@ -917,7 +918,7 @@ noscript .notice { z-index: 9; }
   .off-n { font-size: 16px; }
 }
 @media (max-width: 640px) {
-  .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 7; gap: 12px; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35); font-size: 16px; }
+  .settings { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 7; gap: 12px; padding: 0 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); font-size: 16px; }
   .settings::before { content: ""; display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .settings-head { min-height: 44px; margin-top: -4px; padding-inline-start: 0; }
   .settings-head h2 { font-size: 26px; }

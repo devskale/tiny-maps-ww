@@ -6490,7 +6490,9 @@ function makeSheet(el, { states, close, get, set }) {
       g = s.begin(); g.y0 = y0; g.base = g.off;   // (from where the finger went down: the sheet stays under it)
     }
     e.preventDefault();
-    const raw = g.base + (y - g.y0) / g.m.k, o = raw < 0 ? -rubber(-raw, g.hL) : raw;
+    // (pulled past its tallest state it gives a little, at most 28 px, as a phone's own sheets do: before it could follow
+    // the finger by up to its own height and come loose from the bottom of the screen)
+    const raw = g.base + (y - g.y0) / g.m.k, o = raw < 0 ? -rubber(-raw, Math.min(g.hL, 28)) : raw;
     g.o = o;
     s.place(g, o);
     const t = e.timeStamp || performance.now();   // (when the finger was there, not when the page got to it)
