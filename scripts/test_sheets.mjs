@@ -155,10 +155,10 @@ await run("card", async () => {
   s = await rest(page, "#card");
   ok(!/peek/.test(s.cls) && near(s.top, half, 4), "a tap on the title: half again", JSON.stringify(s));
   // a flick down goes one stop, a second closes
-  await finger(cdp, W / 2, s.top + 30, s.top + 130, { ms: 70, hold: 0, steps: 5 });
+  await finger(cdp, W / 2, s.top + 30, s.top + 130, { ms: 30, hold: 0, steps: 3 });
   s = await rest(page, "#card");
   ok(/peek/.test(s.cls), "a flick down from half: the title", JSON.stringify(s));
-  await finger(cdp, W / 2, s.top + 30, s.top + 110, { ms: 70, hold: 0, steps: 5 });
+  await finger(cdp, W / 2, s.top + 30, s.top + 110, { ms: 30, hold: 0, steps: 3 });
   await burst(page, "card-fling-close");
   s = await rest(page, "#card");
   ok(s.hidden, "a flick down from the title: closed", JSON.stringify(s));
@@ -203,7 +203,7 @@ await run("report", async () => {
   ok(c.shown && near(c.top, card0.top, 4), "the card under it is where it was", JSON.stringify(c));
   // a flick
   s = await openIt();
-  await finger(cdp, W / 2, s.top + 30, s.top + 140, { ms: 70, hold: 0, steps: 5 });
+  await finger(cdp, W / 2, s.top + 30, s.top + 140, { ms: 30, hold: 0, steps: 3 });
   ok(!(await rest(page, "#report")).shown, "a flick down closes the report");
   // a short drag springs back
   s = await openIt();
@@ -279,7 +279,7 @@ await run("trip", async () => {
   s = await rest(page, "#trip");
   await shot(page, "trip-full");
   ok(/expanded/.test(s.cls) && near(s.bottom, H) && s.top <= half, "dragged up: the planner at full", JSON.stringify(s));
-  await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 70, hold: 0, steps: 5 });
+  await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 30, hold: 0, steps: 3 });
   s = await rest(page, "#trip");
   ok(s.shown && !/expanded/.test(s.cls), "a flick down from full: half", JSON.stringify(s));
   // the keyboard
@@ -293,7 +293,7 @@ await run("trip", async () => {
   await keyboard(page, 0);
   s = await rest(page, "#trip");
   ok(near(s.bottom, H), "keyboard down: on the bottom edge again", JSON.stringify(s));
-  await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 70, hold: 0, steps: 5 });
+  await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 30, hold: 0, steps: 3 });
   ok((await rest(page, "#trip")).hidden, "a flick down from half: closed");
   await ctx.close();
 });
