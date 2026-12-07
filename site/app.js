@@ -2866,7 +2866,7 @@ function voiceCommands() {
       asr: hears ? () => voiceSearch().then(({ api }) => api) : null,
       say: (text) => speakThen(String(text || "").replace(/\s+([.,?])/g, "$1")), hold: voiceHold,
       unlock: () => { if (voice.on) { unlockAudio(); loadVoice(); } },
-      onOpen: () => navMenu(false),
+      onOpen: () => navMenu(false), onStyle: () => { if (nav.on) navFit(true); },
       onClose: () => { if (nav.on && localStorage.getItem("tv-wake") === "on" && wakeMod && !wakeMod.on) wakeWord(true); },
       nav: { eta: navEta, where: navWhere, repeat: navRepeat, end: () => stopNav(), setVoice, volume: voiceVolume,
         share: () => { if (nav.on && waypoint) share("nav", $("navShare")); },

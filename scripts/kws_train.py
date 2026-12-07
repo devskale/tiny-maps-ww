@@ -159,7 +159,8 @@ class Sounds:
         """1.28 s plus a little: the clip ending near the end (a wake word within its last 0.2 s), sound around it"""
         n = WIN + HOP * (T - 1)
         clip = trim(clip)
-        clip = speed(clip, rng.uniform(0.86, 1.18))
+        # (faster and higher, slower and lower: as other mouths and other tempers say it)
+        clip = speed(clip, rng.uniform(0.8, 1.25))
         if rng.random() < 0.3:
             clip = reverb(clip)
         clip = clip / (rms(clip) + 1e-9)
@@ -311,7 +312,13 @@ def main():
             else:
                 xs.append(src.background())
             ys.append(0)
-        return norm(np.stack([logmel(x) for x in xs])), np.array(ys, np.float32)
+        f = norm(np.stack([logmel(x) for x in xs]))
+        # (a few neighbouring bands blanked in a third of the windows: no single band may carry the word)
+        for i in range(len(f)):
+            if rng.random() < 0.33:
+                a0 = rng.integers(0, NMEL - 5)
+                f[i, :, a0 : a0 + rng.integers(2, 6)] = 0
+        return f, np.array(ys, np.float32)
 
     def _batch(job):
         # (one share of the windows, in a process of its own with its own random numbers)
@@ -330,7 +337,7 @@ def main():
         p = init()
         m = {k: np.zeros_like(v) for k, v in p.items()}
         v2 = {k: np.zeros_like(v) for k, v in p.items()}
-        shares, rounds, B = int(os.environ.get("KWS_SHARES", "260")), int(os.environ.get("KWS_ROUNDS", "30")), 200
+        shares, rounds, B = int(os.environ.get("KWS_SHARES", "260")), int(os.environ.get("KWS_ROUNDS", "8")), 200
         with get_context("fork").Pool(min(28, os.cpu_count() or 4)) as pool:   # (fork: the workers see the sounds loaded above)
             made = pool.map(_job, [(1000 + i, False) for i in range(shares)], chunksize=1)
             test = pool.map(_job, [(9000 + i, True) for i in range(12)], chunksize=1)
@@ -350,7 +357,7 @@ def main():
                     m[k] = 0.9 * m[k] + 0.1 * gk
                     v2[k] = 0.999 * v2[k] + 0.001 * gk * gk
                     p[k] -= (lr * (m[k] / (1 - 0.9 ** step)) / (np.sqrt(v2[k] / (1 - 0.999 ** step)) + 1e-8)).astype(np.float32)
-            if r % 3 == 0 or r == rounds:
+            if r % 2 == 0 or r == rounds:
                 sc = 1 / (1 + np.exp(-forward(p, xt)))
                 print(f"round {r} loss {loss:.4f}  held-out windows: hit {np.mean(sc[yt > 0] > 0.5):.3f} false {np.mean(sc[yt == 0] > 0.5):.4f}", flush=True)
 

@@ -110,6 +110,20 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Voice commands while navigating, in German and English: tap the microphone in the navigation's bar and say what you
+  need. "Stopp Tankstelle" (or supermarket, pharmacy, toilet, cash machine, charger) offers up to three places on the
+  way with their detour in minutes, read out once and chosen with "eins", "zwei", "drei" or a tap; the destination
+  comes after the stop. Also: "Wie lange noch", "Wo bin ich", "Nochmal", "Zu Fuß weiter", "Nach Hause", "Zur Arbeit",
+  "Teile meine Ankunftszeit", "Stimme aus", "Leiser", "Stopp überspringen" and "Navigation beenden" (asked back
+  once). Recognised on the device, nothing is sent
+- "Hey Maps": switched on in the settings (or when the map asks once at the start of a navigation), the two words
+  wake the microphone without a tap. Off by default; the microphone is open only while a navigation runs, a small
+  model on the device waits for the words, nothing is recorded or sent
+- A stop on the way without the voice: "Stopp am Weg" under "Mehr" in the navigation's bar, or a long press on the
+  map and "Als Stopp hinzufügen". A reload on the way to the stop keeps the stop and the destination
+- The empty search offers kinds of place to tap (fuel, chargers, supermarkets, pharmacies, cash machines, toilets:
+  the nearest five), the places chosen last and, after a drive, where the car was parked; both are kept only on the
+  device and can be forgotten with one tap
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
   bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar

@@ -85,7 +85,10 @@ export function setup(o) {
   const t = (s, vars) => { for (const k in vars || {}) s = s.split(`{${k}}`).join(vars[k]); return s; };
   if (!document.querySelector("link[data-vc]")) {
     const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: new URL("./voice-command.css" + Q, import.meta.url).href });
-    l.dataset.vc = "1"; document.head.append(l);
+    l.dataset.vc = "1";
+    // (the bar is laid out anew once the microphone has its width)
+    l.addEventListener("load", () => o.onStyle?.());
+    document.head.append(l);
   }
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const mic = el("button", "nav-mic");
