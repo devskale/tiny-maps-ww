@@ -44,6 +44,7 @@ export function setup(ctx) {
   addEventListener("resize", place);
   // (the keyboard coming and going: the room above it is the sheet's)
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(place).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });   // (--kb: another keyboard height)
   visualViewport?.addEventListener("resize", place);
 }
 

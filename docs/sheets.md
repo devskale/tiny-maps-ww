@@ -119,8 +119,25 @@ That branch brings two surfaces of its own with their own grip, Esc and shade. T
 ## The iOS app
 
 The page relies on what the app already does: `--kb` in px and `body.kb-up` with `html[data-kb-native="1"]`, the
-document not scrolling, `env(safe-area-inset-bottom)`. See "native side" in the migration's report for what the app
-should check (the back swipe, the home bar's first swipe, 120 Hz).
+document not scrolling, `env(safe-area-inset-bottom)`. Nothing in the app has to change for the sheets. What the app's
+side should know and check on a device (a desktop browser cannot show these):
+
+- **The keyboard.** Every sheet stands on `bottom: var(--kb)`; a sheet with a text field (the planner, "Stimmt etwas
+  nicht?") sizes itself against it. Set `--kb` and `body.kb-up` together, when the keyboard starts to move; a new
+  height while it is up (the suggestions bar) only needs `--kb` set again.
+- **Back.** A sheet now makes one step in the web view's history while it is open. A back swipe or a back button that
+  calls the web view's `goBack` closes the sheet on top and stays on the page. A shell that handles back itself
+  should ask `canGoBack` first.
+- **The home bar.** A drag that starts in the bottom 20 px must reach the page as touch events (the first swipe goes
+  to the page): the card at its title and every sheet's foot live there.
+- **Momentum and bounce.** Only `.sheet-body` scrolls, with `overscroll-behavior: contain`; the foot is not sticky
+  any more. To look at on a device: the body's bounce at its top must not carry the sheet, and nothing shows under
+  the foot.
+- **120 Hz.** Glides are Web Animations on `translate`; a finger moves the sheet once per touch event.
+- **The ride question** (`#rideExplain`) put away by a swipe: the ride starts without `ride.permission`, and the
+  question comes again at the next ride.
+- **No accessory bar over the keyboard**: the report's text field is a multi-line field (Return is a new line); the
+  keyboard goes with a tap outside the field. An own "done" key would be the app's.
 
 ## Test
 
