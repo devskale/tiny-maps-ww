@@ -204,7 +204,7 @@ deno run -A local/serve.mjs               # or this: the same Worker on http://l
 ```
 
 `/` is the world, `/oesterreich` Austria, every city has its own path, and the APIs run through the local Worker too
-(`API=http://127.0.0.1:8793` with `API_ALLOW_LOCAL=1 deno run -A relay/api.mjs` beside it: the pages ask that relay
+(`API=http://127.0.0.1:8796` with `API_ALLOW_LOCAL=1 deno run -A relay/api.mjs` beside it: the pages ask that relay
 first, as online).
 The local server also runs the aircraft relay (`AIR=off` turns it off, `AIR_REPLAY=<file>` plays a recording).
 `local/serve.mjs` is what the portable app runs; `.github/workflows/portable.yml` compiles it for every system.

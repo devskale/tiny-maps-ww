@@ -24,8 +24,8 @@
 //   Nothing per request: no address, no search text, no coordinates.
 // - GET /health: counts only.
 //
-//   deno run --allow-net=<the services>,127.0.0.1:8793 --allow-env --allow-read=/opt/api relay/api.mjs
-//   API_PORT=8793, API_HOST=127.0.0.1
+//   deno run --allow-net=<the services>,127.0.0.1:8796 --allow-env --allow-read=/opt/api relay/api.mjs
+//   API_PORT=8796, API_HOST=127.0.0.1
 //   API_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net
 //   API_ALLOW_LOCAL=1        also http://localhost:<port> and http://127.0.0.1:<port> (the program for your own computer
 //                            with API=https://api.nenaj.at, and testing)
@@ -355,7 +355,7 @@ export function createApiRelay(opts = {}) {
 }
 
 if (import.meta.main) {
-  const port = num("API_PORT", 8793), hostname = env("API_HOST", "127.0.0.1");
+  const port = num("API_PORT", 8796), hostname = env("API_HOST", "127.0.0.1");
   const relay = createApiRelay();
   const server = Deno.serve({
     port, hostname,

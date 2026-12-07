@@ -8,7 +8,7 @@ ask it first:
 
 ```
  the page (site/app.js apiFetch)
-   1. https://api.nenaj.at/api/...   Cloudflare (cache rule) -> tunnel "maps-planes" -> 127.0.0.1:8793 relay/api.mjs
+   1. https://api.nenaj.at/api/...   Cloudflare (cache rule) -> tunnel "maps-planes" -> 127.0.0.1:8796 relay/api.mjs
    2. /api/... on maps.nenaj.at      the Cloudflare Worker (worker.js), as before
                                       both: worker.js -> Wiener Linien, FOSSGIS (routing, Valhalla), Photon,
                                             Nominatim, nextbike, Stadt Wien
@@ -54,7 +54,7 @@ The state lives in the page (per tab) and is gone with a reload.
 
 | | |
 |---|---|
-| Listens | `127.0.0.1:8793` (`API_PORT`, `API_HOST`) |
+| Listens | `127.0.0.1:8796` (`API_PORT`, `API_HOST`) |
 | Answers | `GET`/`HEAD /api/*` (every interface of `worker.js`), `OPTIONS` (CORS), `GET /health` (counts only) |
 | Origins | `API_ORIGINS`: `https://maps.nenaj.at`, `https://world.nenaj.at`, `tinymaps://app`, `https://appassets.androidplatform.net`; `API_ALLOW_LOCAL=1` adds `http://localhost:<port>` and `http://127.0.0.1:<port>` (the program on your own computer). Anything else, a missing `Origin` included: 403 before any work |
 | CORS | `Access-Control-Allow-Origin: *` on every answer to an allowed origin, `Access-Control-Expose-Headers: X-Live-Every, X-Live-Fresh, X-Api`. Not the origin itself: Cloudflare's cache keeps one copy per address for every page and does not vary by `Origin` (see the cache rule), so an echoed origin would break the other page |
@@ -137,7 +137,7 @@ rail 8792):
    sudo install -m 644 relay/api-relay.service /etc/systemd/system/api-relay.service
    ```
 
-   (Root owns the code, the `api` user only runs it. The unit: `User=api`, `127.0.0.1:8793`, Deno's `--allow-net`
+   (Root owns the code, the `api` user only runs it. The unit: `User=api`, `127.0.0.1:8796`, Deno's `--allow-net`
    only the seven services and its own port, `--allow-env` only its own variables, `--allow-read=/opt/api` and its
    state and cache folders, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, no capabilities,
    `MemoryMax=400M`, `TasksMax=64`.)
@@ -145,21 +145,21 @@ rail 8792):
 
    ```
    sudo systemctl daemon-reload && sudo systemctl enable --now api-relay
-   curl -s 127.0.0.1:8793/health                                                     # ok: true
-   curl -s -o /dev/null -w '%{http_code}\n' 127.0.0.1:8793/api/stoerungen            # 403 (no Origin)
-   curl -s -H 'Origin: https://maps.nenaj.at' 127.0.0.1:8793/api/stoerungen | head -c 200   # {"lines":[...
-   journalctl -u api-relay -n 20                                                     # "api relay on http://127.0.0.1:8793"
+   curl -s 127.0.0.1:8796/health                                                     # ok: true
+   curl -s -o /dev/null -w '%{http_code}\n' 127.0.0.1:8796/api/stoerungen            # 403 (no Origin)
+   curl -s -H 'Origin: https://maps.nenaj.at' 127.0.0.1:8796/api/stoerungen | head -c 200   # {"lines":[...
+   journalctl -u api-relay -n 20                                                     # "api relay on http://127.0.0.1:8796"
    systemd-analyze security api-relay | tail -1
    ```
 3. The tunnel (ingress, I do this): in the tunnel "maps-planes", before the catch-all, beside air, charge and rail:
 
    ```
      - hostname: api.nenaj.at
-       service: http://127.0.0.1:8793
+       service: http://127.0.0.1:8796
    ```
 
    (dashboard: Zero Trust, Networks, Tunnels, maps-planes, Public Hostname: `api` . `nenaj.at`, HTTP,
-   `127.0.0.1:8793`; or the same through the API like the other three.)
+   `127.0.0.1:8796`; or the same through the API like the other three.)
 4. DNS (you): `api.nenaj.at` CNAME `<tunnel id>.cfargotunnel.com`, proxied (orange cloud): the same target as
    `air.nenaj.at`'s CNAME (Cloudflare, nenaj.at, DNS). With the dashboard's Public Hostname this record is created by
    itself.
