@@ -380,6 +380,7 @@
   "frei": "ελεύθερο",
   "reserviert": "κρατημένο",
   "{n} reserviert": "Κρατημένα: {n}",
+  "{n} ohne Status": "Χωρίς κατάσταση: {n}",
   "{p} pro Minute": "{p} ανά λεπτό",
   "Startgebühr {p}": "Τέλος έναρξης {p}",
   "Blockiergebühr {p} pro Minute": "Τέλος κατάληψης {p} ανά λεπτό",

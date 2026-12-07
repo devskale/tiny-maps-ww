@@ -380,6 +380,7 @@
   "frei": "szabad",
   "reserviert": "foglalva",
   "{n} reserviert": "Lefoglalva: {n}",
+  "{n} ohne Status": "Állapot nélkül: {n}",
   "{p} pro Minute": "{p}/perc",
   "Startgebühr {p}": "Indítási díj {p}",
   "Blockiergebühr {p} pro Minute": "Foglalási díj {p}/perc",

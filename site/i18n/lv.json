@@ -380,6 +380,7 @@
   "frei": "brīvs",
   "reserviert": "rezervēts",
   "{n} reserviert": "Rezervēti: {n}",
+  "{n} ohne Status": "Bez statusa: {n}",
   "{p} pro Minute": "{p} minūtē",
   "Startgebühr {p}": "Sākuma maksa {p}",
   "Blockiergebühr {p} pro Minute": "Aizņemšanas maksa {p} minūtē",

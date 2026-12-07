@@ -380,6 +380,7 @@
   "frei": "livre",
   "reserviert": "reservado",
   "{n} reserviert": "Reservados: {n}",
+  "{n} ohne Status": "Sem status: {n}",
   "{p} pro Minute": "{p} por minuto",
   "Startgebühr {p}": "Taxa de início {p}",
   "Blockiergebühr {p} pro Minute": "Taxa de ocupação {p} por minuto",

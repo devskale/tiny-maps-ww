@@ -380,6 +380,7 @@
   "frei": "kosong",
   "reserviert": "ditempah",
   "{n} reserviert": "Ditempah: {n}",
+  "{n} ohne Status": "Tanpa status: {n}",
   "{p} pro Minute": "{p} seminit",
   "Startgebühr {p}": "Caj permulaan {p}",
   "Blockiergebühr {p} pro Minute": "Caj sekatan {p} seminit",

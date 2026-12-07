@@ -380,6 +380,7 @@
   "frei": "פנויה",
   "reserviert": "שמורה",
   "{n} reserviert": "שמורות: {n}",
+  "{n} ohne Status": "ללא סטטוס: {n}",
   "{p} pro Minute": "{p} לדקה",
   "Startgebühr {p}": "דמי התחלה {p}",
   "Blockiergebühr {p} pro Minute": "דמי חסימה {p} לדקה",

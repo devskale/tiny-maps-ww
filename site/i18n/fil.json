@@ -380,6 +380,7 @@
   "frei": "bakante",
   "reserviert": "nakareserba",
   "{n} reserviert": "Nakareserba: {n}",
+  "{n} ohne Status": "Walang status: {n}",
   "{p} pro Minute": "{p} bawat minuto",
   "Startgebühr {p}": "Bayad sa pagsisimula {p}",
   "Blockiergebühr {p} pro Minute": "Bayad sa pag-okupa {p} bawat minuto",

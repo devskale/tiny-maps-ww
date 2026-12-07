@@ -380,6 +380,7 @@
   "frei": "volno",
   "reserviert": "rezervováno",
   "{n} reserviert": "Rezervováno: {n}",
+  "{n} ohne Status": "Bez stavu: {n}",
   "{p} pro Minute": "{p} za minutu",
   "Startgebühr {p}": "Startovací poplatek {p}",
   "Blockiergebühr {p} pro Minute": "Poplatek za blokování {p} za minutu",

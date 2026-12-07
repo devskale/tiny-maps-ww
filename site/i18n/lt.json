@@ -380,6 +380,7 @@
   "frei": "laisva",
   "reserviert": "rezervuota",
   "{n} reserviert": "Rezervuota: {n}",
+  "{n} ohne Status": "Be būsenos: {n}",
   "{p} pro Minute": "{p} už minutę",
   "Startgebühr {p}": "Pradžios mokestis {p}",
   "Blockiergebühr {p} pro Minute": "Užėmimo mokestis {p} už minutę",

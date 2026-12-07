@@ -380,6 +380,7 @@
   "frei": "iko wazi",
   "reserviert": "imehifadhiwa",
   "{n} reserviert": "Zimehifadhiwa: {n}",
+  "{n} ohne Status": "Bila hali: {n}",
   "{p} pro Minute": "{p} kwa dakika",
   "Startgebühr {p}": "Ada ya kuanza {p}",
   "Blockiergebühr {p} pro Minute": "Ada ya kuzuia {p} kwa dakika",

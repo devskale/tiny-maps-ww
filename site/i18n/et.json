@@ -380,6 +380,7 @@
   "frei": "vaba",
   "reserviert": "broneeritud",
   "{n} reserviert": "Broneeritud: {n}",
+  "{n} ohne Status": "Olekuta: {n}",
   "{p} pro Minute": "{p} minutis",
   "Startgebühr {p}": "Alustamistasu {p}",
   "Blockiergebühr {p} pro Minute": "Blokeerimistasu {p} minutis",

@@ -380,6 +380,7 @@
   "frei": "ว่าง",
   "reserviert": "จองแล้ว",
   "{n} reserviert": "จองแล้ว: {n}",
+  "{n} ohne Status": "ไม่มีสถานะ: {n}",
   "{p} pro Minute": "{p} ต่อนาที",
   "Startgebühr {p}": "ค่าเริ่มต้น {p}",
   "Blockiergebühr {p} pro Minute": "ค่าจอดแช่ {p} ต่อนาที",

@@ -380,6 +380,7 @@
   "frei": "bo'sh",
   "reserviert": "band qilingan",
   "{n} reserviert": "Band qilingan: {n}",
+  "{n} ohne Status": "Holatsiz: {n}",
   "{p} pro Minute": "daqiqasiga {p}",
   "Startgebühr {p}": "Boshlash to'lovi {p}",
   "Blockiergebühr {p} pro Minute": "Band qilish to'lovi daqiqasiga {p}",

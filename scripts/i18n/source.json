@@ -380,6 +380,7 @@
   "frei": "free",
   "reserviert": "reserved",
   "{n} reserviert": "{n} reserved",
+  "{n} ohne Status": "{n} without status",
   "{p} pro Minute": "{p} per minute",
   "Startgebühr {p}": "Start fee {p}",
   "Blockiergebühr {p} pro Minute": "Blocking fee {p} per minute",

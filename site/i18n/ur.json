@@ -380,6 +380,7 @@
   "frei": "خالی",
   "reserviert": "محفوظ",
   "{n} reserviert": "محفوظ: {n}",
+  "{n} ohne Status": "بغیر حالت: {n}",
   "{p} pro Minute": "{p} فی منٹ",
   "Startgebühr {p}": "آغاز فیس {p}",
   "Blockiergebühr {p} pro Minute": "رکاوٹ فیس {p} فی منٹ",

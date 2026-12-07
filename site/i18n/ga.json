@@ -380,6 +380,7 @@
   "frei": "saor",
   "reserviert": "curtha in áirithe",
   "{n} reserviert": "Curtha in áirithe: {n}",
+  "{n} ohne Status": "Gan stádas: {n}",
   "{p} pro Minute": "{p} sa nóiméad",
   "Startgebühr {p}": "Táille tosaithe {p}",
   "Blockiergebühr {p} pro Minute": "Táille blocála {p} sa nóiméad",

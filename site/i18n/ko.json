@@ -380,6 +380,7 @@
   "frei": "비어 있음",
   "reserviert": "예약됨",
   "{n} reserviert": "예약됨: {n}",
+  "{n} ohne Status": "상태 없음: {n}",
   "{p} pro Minute": "분당 {p}",
   "Startgebühr {p}": "시작 요금 {p}",
   "Blockiergebühr {p} pro Minute": "점유 요금 분당 {p}",

@@ -45,7 +45,7 @@ const get = async (q, origin = "https://maps.nenaj.at", ip = "1.2.3.4") => {
 /* nothing asked yet: a view gets an empty answer that says a reading is coming */
 {
   const { r, j } = await get("?bbox=16.30,48.17,16.33,48.19");
-  check("first view: 200, CORS for maps.nenaj.at, max-age 30", r.status === 200 && r.headers.get("Access-Control-Allow-Origin") === "https://maps.nenaj.at" && r.headers.get("Cache-Control") === "public, max-age=30");
+  check("first view: 200, CORS for maps.nenaj.at, max-age 5 while a reading is coming", r.status === 200 && r.headers.get("Access-Control-Allow-Origin") === "https://maps.nenaj.at" && r.headers.get("Cache-Control") === "public, max-age=5");
   check("first view: no data yet, wait", j.t === null && j.wait === 1 && Object.keys(j.s).length === 0, JSON.stringify(j));
 }
 /* the grid: the cell looked at first, within the hour's budget, cut-off cells split */
@@ -55,9 +55,12 @@ check("reads went out, one per tick at most", fake.state.requests - before > 0 &
 check("cells cut off at 50 stations were split", [...relay._leaves.keys()].some((id) => id.includes("/")), [...relay._leaves.keys()].join(" "));
 check("points known", relay._points.size > 300, relay._points.size);
 {
-  const { j } = await get("?bbox=16.30,48.17,16.33,48.19");
+  const { r, j } = await get("?bbox=16.30,48.17,16.33,48.19");
   const ids = Object.keys(j.s);
   check("view: the points in it", ids.length > 5 && j.t > 0, ids.length);
+  check("view read: max-age 30, no wait", r.headers.get("Cache-Control") === "public, max-age=30" && !j.wait, JSON.stringify([r.headers.get("Cache-Control"), j.wait]));
+  // (points with UNKNOWN pass as given: the map counts them apart, not as occupied)
+  check("view: UNKNOWN statuses kept as given", Object.values(relay._points).length === 0 && [...relay._points.values()].some((q) => q.rec.p[0][2] === "UNKNOWN"));
   check("view: the form {p: [[plug, kw, status]]}", ids.every((id) => Array.isArray(j.s[id].p) && typeof j.s[id].p[0][0] === "string" && j.s[id].p[0][2]));
   check("view: a point outside is not in it", !ids.includes("AT*VIE*E5250"));
 }
@@ -142,10 +145,10 @@ check("31 ids: 400", (await get("?evse=" + Array.from({ length: 31 }, (_, i) => 
   await refused.close();
   console.log = realLog;
   const text = out.join("\n"), bad = out.slice(refusedOut).join("\n");
-  check("probe: structure, counts, two records", text.includes("structure:") && /parsed: 50 stations/.test(text) && text.includes("two records as given:") && text.includes("evseId"), text.slice(0, 400));
+  check("probe: structure, counts, two records", text.includes("structure:") && /parsed: 50 stations/.test(text) && /farthest \d+ m/.test(text) && text.includes("two records as given:") && text.includes("evseId"), text.slice(0, 400));
   check("probe: accepted said plainly, exit 0", text.includes("KEY ACCEPTED") && text.includes("ACCEPTED by E-Control") && okCode === 0);
   check("probe: refused said plainly with E-Control's text, exit 3", bad.includes("KEY REFUSED: E-Control answered 401") && bad.includes("Registrierung") && bad.includes("REFUSED by E-Control") && badCode === 3, bad);
-  check("probe: a 7-character key: its length and form, never the key", bad.includes("key: 7 characters, NOT in the form of a UUID") && !bad.includes(short), bad);
+  check("probe: a 7-character key: its length and form, never the key", bad.includes("key: 7 characters, not in the form of a UUID") && !bad.includes(short), bad);
   check("probe: the key never printed (an error page repeating it is not shown)", !text.includes(FAKE_KEY));
   check("probe: without a key it says so", await probe([], { key: "" }) === 1);
 }

@@ -380,6 +380,7 @@
   "frei": "آزاد",
   "reserviert": "رزرو شده",
   "{n} reserviert": "رزرو شده: {n}",
+  "{n} ohne Status": "بدون وضعیت: {n}",
   "{p} pro Minute": "{p} در هر دقیقه",
   "Startgebühr {p}": "هزینه شروع {p}",
   "Blockiergebühr {p} pro Minute": "هزینه اشغال {p} در هر دقیقه",

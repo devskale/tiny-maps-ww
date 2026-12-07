@@ -380,6 +380,7 @@
   "frei": "slobodno",
   "reserviert": "rezervisano",
   "{n} reserviert": "Rezervisano: {n}",
+  "{n} ohne Status": "Bez statusa: {n}",
   "{p} pro Minute": "{p} po minuti",
   "Startgebühr {p}": "Početna naknada {p}",
   "Blockiergebühr {p} pro Minute": "Naknada za blokiranje {p} po minuti",

@@ -380,6 +380,7 @@
   "frei": "空き",
   "reserviert": "予約済み",
   "{n} reserviert": "予約済み：{n}",
+  "{n} ohne Status": "状態不明：{n}",
   "{p} pro Minute": "1 分あたり {p}",
   "Startgebühr {p}": "開始料金 {p}",
   "Blockiergebühr {p} pro Minute": "占有料金 1 分あたり {p}",

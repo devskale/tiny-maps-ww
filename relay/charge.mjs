@@ -352,7 +352,7 @@ export function createChargeRelay(opts = {}) {
       const used = leavesIn(b);
       for (const c of used) c.wanted = now;
       const found = [...points].filter(([, p]) => inBox(p.pos, b));
-      return reply(req, answer(found, used, now), 30);
+      { const a = answer(found, used, now); return reply(req, a, a.wait ? 5 : 30); }
     }
     if (q.has("evse")) {
       const ids = q.get("evse").split(",").map((s) => s.trim()).filter(Boolean);
@@ -372,7 +372,7 @@ export function createChargeRelay(opts = {}) {
         if (p.length === 2 && p.every(Number.isFinite)) { const c = leafAt(p); if (c) used.add(c); }
       }
       for (const c of used) c.wanted = now;
-      return reply(req, answer(found, [...used], now), 30);
+      { const a = answer(found, [...used], now); return reply(req, a, a.wait ? 5 : 30); }
     }
     return reply(req, { error: "bbox= or evse=" }, 60, 400);
   }
@@ -410,10 +410,10 @@ export async function probe(paths, o = {}) {
   const scrub = (s) => (key ? String(s).split(key).join("<key>") : String(s));
   const out = (s) => console.log(scrub(s));
   if (!key) { out("no key: run under the unit's LoadCredential (CREDENTIALS_DIRECTORY) or set CHARGE_KEY_FILE"); return 1; }
-  // (about the key only its length and form, never the key: the key shown on E-Control's registration page has the
-  // form of a UUID, 36 characters)
+  // (about the key only its length and form, never the key; the form is a hint only: E-Control's own apps use keys in
+  // the form of a UUID, 36 characters, a user key may differ. The verdict is E-Control's answer below)
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
-  console.log(`key: ${key.length} characters, ${uuid ? "in the form of a UUID" : "NOT in the form of a UUID (E-Control's keys look like 8-4-4-4-12 hex digits): check the file"}`);
+  console.log(`key: ${key.length} characters${uuid ? ", in the form of a UUID" : ", not in the form of a UUID (a hint only: E-Control's own apps use 8-4-4-4-12 hex digits; the answer below decides)"}`);
   const api = (o.api ?? env("CHARGE_API", "https://api.e-control.at/charge/1.0")).replace(/\/$/, "");
   const referer = o.referer ?? env("CHARGE_REFERER", "https://maps.nenaj.at/");
   out(`Referer sent: ${referer}`);
@@ -442,6 +442,13 @@ export async function probe(paths, o = {}) {
     const st = stationsOf(j), pts = st.flatMap((s) => s.points);
     const count = (f) => { const m = {}; for (const p of pts) { const k = String(f(p)); m[k] = (m[k] || 0) + 1; } return m; };
     out(`parsed: ${st.length} stations (${st.filter((s) => s.pos).length} with a position), ${pts.length} points with an EVSE id (${pts.filter((p) => p.pos).length} with a position)`);
+    // (how far the search reaches: the nearest N whatever the distance, or all within a radius; the grid's cells and
+    // their split assume the first. Try a dense and a sparse place: the same count at different distances is a cap)
+    const q = new URL("http://x" + path).searchParams, at = [Number(q.get("longitude")), Number(q.get("latitude"))];
+    if (at.every(Number.isFinite) && st.some((s) => s.pos)) {
+      const ds = st.filter((s) => s.pos).map((s) => dist(s.pos, at)).sort((a, b) => a - b);
+      out(`distance from the point asked: nearest ${Math.round(ds[0])} m, median ${Math.round(ds[ds.length >> 1])} m, farthest ${Math.round(ds[ds.length - 1])} m`);
+    }
     out("status: " + JSON.stringify(count((p) => p.rec.p[0][2])));
     out("plugs: " + JSON.stringify(count((p) => p.rec.p[0][0])));
     out("with a price per kWh: " + pts.filter((p) => p.rec.ct != null).length + ", per minute: " + pts.filter((p) => p.rec.cm != null).length + ", free of charge true/false: " + pts.filter((p) => p.rec.free === true).length + "/" + pts.filter((p) => p.rec.free === false).length);

@@ -380,6 +380,7 @@
   "frei": "නිදහස්",
   "reserviert": "වෙන් කර ඇත",
   "{n} reserviert": "වෙන් කර ඇත: {n}",
+  "{n} ohne Status": "තත්ත්වයක් නැත: {n}",
   "{p} pro Minute": "මිනිත්තුවකට {p}",
   "Startgebühr {p}": "ආරම්භක ගාස්තුව {p}",
   "Blockiergebühr {p} pro Minute": "අවහිර ගාස්තුව මිනිත්තුවකට {p}",

@@ -380,6 +380,7 @@
   "frei": "libera",
   "reserviert": "prenotata",
   "{n} reserviert": "Prenotati: {n}",
+  "{n} ohne Status": "Senza stato: {n}",
   "{p} pro Minute": "{p} al minuto",
   "Startgebühr {p}": "Costo di avvio {p}",
   "Blockiergebühr {p} pro Minute": "Penale di sosta {p} al minuto",

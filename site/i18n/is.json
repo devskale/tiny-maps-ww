@@ -380,6 +380,7 @@
   "frei": "laust",
   "reserviert": "frátekið",
   "{n} reserviert": "Frátekin: {n}",
+  "{n} ohne Status": "Án stöðu: {n}",
   "{p} pro Minute": "{p} á mínútu",
   "Startgebühr {p}": "Upphafsgjald {p}",
   "Blockiergebühr {p} pro Minute": "Biðgjald {p} á mínútu",

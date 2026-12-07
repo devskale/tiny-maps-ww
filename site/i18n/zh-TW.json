@@ -380,6 +380,7 @@
   "frei": "空閒",
   "reserviert": "已預約",
   "{n} reserviert": "已預約：{n}",
+  "{n} ohne Status": "無狀態：{n}",
   "{p} pro Minute": "每分鐘 {p}",
   "Startgebühr {p}": "啟動費 {p}",
   "Blockiergebühr {p} pro Minute": "佔位費每分鐘 {p}",

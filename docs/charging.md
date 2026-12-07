@@ -88,7 +88,7 @@ E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs 
   "cb": 10, "free": false}}}`. Per point its plug(s) (`ccs+chademo` for a point with two), power and status as
   E-Control gave it, and the ad-hoc price in cent per kWh (`ct`), per minute (`cm`), start fee (`cs`) and blocking fee
   per minute (`cb`), unchanged. An id takes the points whose id starts with it and `*` ("...0008*1"). `Cache-Control:
-  max-age=30`. Answered only with an `Origin` of maps.nenaj.at or world.nenaj.at (403 otherwise; CORS for those two),
+  max-age=30` (5 while a reading of a cell asked for is coming). Answered only with an `Origin` of maps.nenaj.at or world.nenaj.at (403 otherwise; CORS for those two),
   at most 6 a second and 40 a minute per address (`CF-Connecting-IP` behind the tunnel). `GET /health`: counts only
   (key present, reads, failures, last status, requests this hour, points, cells), no data.
 - **The key.** From `$CREDENTIALS_DIRECTORY/econtrol.key` (systemd `LoadCredential=`), sent only as the header
@@ -144,8 +144,8 @@ E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs 
      --allow-read=/opt/charge,/run/credentials /opt/charge/relay/charge.mjs --probe
    ```
 
-   It says first the key's length and whether it has the form of a UUID (the key shown on E-Control's registration
-   page, and in their own apps, is 8-4-4-4-12 hex digits; never the key itself), then per request `KEY ACCEPTED` or
+   It says first the key's length and whether it has the form of a UUID (a hint only: E-Control's own apps use
+   such keys, 8-4-4-4-12 hex digits, a user key may differ; never the key itself), then per request `KEY ACCEPTED` or
    `KEY REFUSED: E-Control answered 401. Its text: ...` (their error text, the key cut out), and at the end one line
    with the verdict; exit code 0 accepted, 3 refused, 2 no verdict. Refused: check that the file holds exactly the
    key from the e-mail or "Mein Account", and that maps.nenaj.at is among the key's domains (the Referer sent).
@@ -243,7 +243,7 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
 - **Charger card** (`site/charging.mjs`, loaded only when a charger's card opens or the list is used): per plug and
   power the points ("Typ 2, 11 kW, 2 Ladepunkte"), operator and address from OSM. With live status: "1 von 2 frei"
   large with a square per point (its status as the title), per plug and power "x von y frei", occupied, reserved and
-  out of order counted, and the ad-hoc price of that plug as E-Control gives it ("Bei Direktzahlung: 0,4999 € pro kWh,
+  out of order counted (a point whose status is UNKNOWN or missing is not counted as occupied: "x von y frei" counts the points with a status, the plug row says "n ohne Status", none with a status is "Stand unbekannt"), and the ad-hoc price of that plug as E-Control gives it ("Bei Direktzahlung: 0,4999 € pro kWh,
   Blockiergebühr 0,10 € pro Minute": every digit, nothing rounded); below it E-Control's logo as an image link to
   www.e-control.at, "Stand 14:32. Datenquelle: E-Control", their liability text word for word (German on every
   language's page) and our outage disclaimer ("Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine
@@ -267,5 +267,5 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
   route to the charger is there; without one the drive goes on to the old goal ("keine Route gefunden"). The kept
   destination is in the link (`weiter`, `wn`), so a reload on the way keeps it; it is dropped when the drive ends by
   hand, when another goal is set or when a drive starts that does not go to a charger. With live status the chosen
-  charger is asked again every 60 s on the way (only that one); if it has no free point any more, a plain warning
+  charger is asked again every 60 s on the way (only that one); if it has no free point any more (at least one point with a status, none free), a plain warning with E-Control's logo, source and disclaimers
   offers the next free one.

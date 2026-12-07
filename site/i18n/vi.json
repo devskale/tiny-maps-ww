@@ -380,6 +380,7 @@
   "frei": "trống",
   "reserviert": "đã đặt trước",
   "{n} reserviert": "Đã đặt trước: {n}",
+  "{n} ohne Status": "Không có trạng thái: {n}",
   "{p} pro Minute": "{p} mỗi phút",
   "Startgebühr {p}": "Phí bắt đầu {p}",
   "Blockiergebühr {p} pro Minute": "Phí chiếm chỗ {p} mỗi phút",

@@ -380,6 +380,7 @@
   "frei": "kosong",
   "reserviert": "dipesan",
   "{n} reserviert": "Dipesan: {n}",
+  "{n} ohne Status": "Tanpa status: {n}",
   "{p} pro Minute": "{p} per menit",
   "Startgebühr {p}": "Biaya mulai {p}",
   "Blockiergebühr {p} pro Minute": "Biaya pemblokiran {p} per menit",

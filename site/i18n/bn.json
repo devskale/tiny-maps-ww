@@ -380,6 +380,7 @@
   "frei": "খালি",
   "reserviert": "সংরক্ষিত",
   "{n} reserviert": "সংরক্ষিত: {n}",
+  "{n} ohne Status": "অবস্থা অজানা: {n}",
   "{p} pro Minute": "প্রতি মিনিট {p}",
   "Startgebühr {p}": "শুরুর ফি {p}",
   "Blockiergebühr {p} pro Minute": "ব্লকিং ফি প্রতি মিনিট {p}",

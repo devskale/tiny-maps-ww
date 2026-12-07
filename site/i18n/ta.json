@@ -380,6 +380,7 @@
   "frei": "காலி",
   "reserviert": "முன்பதிவு செய்யப்பட்டது",
   "{n} reserviert": "முன்பதிவு: {n}",
+  "{n} ohne Status": "நிலை இல்லை: {n}",
   "{p} pro Minute": "நிமிடத்திற்கு {p}",
   "Startgebühr {p}": "தொடக்கக் கட்டணம் {p}",
   "Blockiergebühr {p} pro Minute": "தடுப்புக் கட்டணம் நிமிடத்திற்கு {p}",

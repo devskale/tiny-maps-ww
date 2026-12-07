@@ -380,6 +380,7 @@
   "frei": "libre",
   "reserviert": "réservée",
   "{n} reserviert": "Réservés : {n}",
+  "{n} ohne Status": "Sans statut : {n}",
   "{p} pro Minute": "{p} par minute",
   "Startgebühr {p}": "Frais de démarrage {p}",
   "Blockiergebühr {p} pro Minute": "Frais d'occupation {p} par minute",

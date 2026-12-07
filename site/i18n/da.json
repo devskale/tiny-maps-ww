@@ -380,6 +380,7 @@
   "frei": "ledig",
   "reserviert": "reserveret",
   "{n} reserviert": "{n} reserveret",
+  "{n} ohne Status": "{n} uden status",
   "{p} pro Minute": "{p} pr. minut",
   "Startgebühr {p}": "Startgebyr {p}",
   "Blockiergebühr {p} pro Minute": "Blokeringsgebyr {p} pr. minut",

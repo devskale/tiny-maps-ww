@@ -33,10 +33,10 @@ export async function fakeStations(file = new URL("../site/data/at/laden.json", 
 }
 
 function point(st, id, minute) {
-  // (Hohenbergstraße 58, the doc's example: always both points free)
+  // (Hohenbergstraße 58, the doc's example: always both points free; Altmannsdorfer Straße 76a: always UNKNOWN)
   const roll = id.startsWith("AT*VNA*E1120570008") ? 0 : hash(id + ":" + minute) % 100;
   let acc = 0, status = "UNKNOWN";
-  for (const [s, w] of STATES) { acc += w; if (roll < acc) { status = s; break; } }
+  if (!id.startsWith("AT*VNA*E1120570004")) for (const [s, w] of STATES) { acc += w; if (roll < acc) { status = s; break; } }
   const free = hash(id) % 11 === 0, dc = st.plug === "ccs" || st.plug === "chademo";
   const [key, consumerName] = PLUG[st.plug] || ["DOMESTIC_F", "OTHER"];
   return {

@@ -380,6 +380,7 @@
   "frei": "свободна",
   "reserviert": "резервирана",
   "{n} reserviert": "Резервирани: {n}",
+  "{n} ohne Status": "Без статус: {n}",
   "{p} pro Minute": "{p} на минута",
   "Startgebühr {p}": "Такса за старт {p}",
   "Blockiergebühr {p} pro Minute": "Такса за блокиране {p} на минута",

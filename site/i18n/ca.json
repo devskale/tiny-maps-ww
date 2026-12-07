@@ -380,6 +380,7 @@
   "frei": "lliure",
   "reserviert": "reservat",
   "{n} reserviert": "Reservats: {n}",
+  "{n} ohne Status": "Sense estat: {n}",
   "{p} pro Minute": "{p} per minut",
   "Startgebühr {p}": "Tarifa d'inici {p}",
   "Blockiergebühr {p} pro Minute": "Tarifa per bloqueig {p} per minut",

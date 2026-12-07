@@ -380,6 +380,7 @@
   "frei": "wolna",
   "reserviert": "zarezerwowana",
   "{n} reserviert": "Zarezerwowane: {n}",
+  "{n} ohne Status": "Bez statusu: {n}",
   "{p} pro Minute": "{p} za minutę",
   "Startgebühr {p}": "Opłata startowa {p}",
   "Blockiergebühr {p} pro Minute": "Opłata za blokowanie {p} za minutę",

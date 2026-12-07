@@ -380,6 +380,7 @@
   "frei": "vapaa",
   "reserviert": "varattu",
   "{n} reserviert": "Varattu: {n}",
+  "{n} ohne Status": "Ilman tilaa: {n}",
   "{p} pro Minute": "{p}/min",
   "Startgebühr {p}": "Aloitusmaksu {p}",
   "Blockiergebühr {p} pro Minute": "Varausmaksu {p}/min",

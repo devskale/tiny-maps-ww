@@ -380,6 +380,7 @@
   "frei": "i lirë",
   "reserviert": "i rezervuar",
   "{n} reserviert": "Të rezervuara: {n}",
+  "{n} ohne Status": "Pa status: {n}",
   "{p} pro Minute": "{p} në minutë",
   "Startgebühr {p}": "Tarifë fillimi {p}",
   "Blockiergebühr {p} pro Minute": "Tarifë bllokimi {p} në minutë",

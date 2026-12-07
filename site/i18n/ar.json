@@ -380,6 +380,7 @@
   "frei": "متاحة",
   "reserviert": "محجوزة",
   "{n} reserviert": "محجوزة: {n}",
+  "{n} ohne Status": "بلا حالة: {n}",
   "{p} pro Minute": "{p} لكل دقيقة",
   "Startgebühr {p}": "رسوم البدء {p}",
   "Blockiergebühr {p} pro Minute": "رسوم الانتظار {p} لكل دقيقة",
