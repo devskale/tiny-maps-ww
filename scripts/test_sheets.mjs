@@ -302,7 +302,9 @@ await run("trip", async () => {
 
 /* ---------- phone: a vehicle's card, its stop list scrolls, then the sheet moves ---------- */
 await run("vehicle", async () => {
-  const ctx = await phone(), page = await open(ctx, "/wien?test#map=16.6/48.2105/16.3640"), cdp = await ctx.newCDPSession(page);
+  // (a short phone, 390 x 620: the list of stops is longer than the card at full)
+  const Hs = 620, ctx = await browser.newContext({ viewport: { width: W, height: Hs }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, locale: "de-AT" });
+  const page = await open(ctx, "/wien?test#map=16.6/48.2105/16.3640"), cdp = await ctx.newCDPSession(page);
   await page.waitForFunction(() => window.__vehStep && window.__vehicles, null, { timeout: 60000 }).catch(() => {});
   await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; window.__vehFreezeAt = Math.round(performance.now()) + 1000; });
   await sleep(2500);
@@ -320,7 +322,7 @@ await run("vehicle", async () => {
     if (key == null) break;
     await sleep(1200);
     const pt = await page.evaluate((key) => { const parts = window.__vehPartPx(key); return parts ? parts[Math.floor(parts.length / 2)].c : null; }, key);
-    if (!pt || pt[0] < 40 || pt[0] > W - 60 || pt[1] < 130 || pt[1] > 420) { console.log("(vehicle", key, "not in reach at", JSON.stringify(pt), ")"); continue; }
+    if (!pt || pt[0] < 40 || pt[0] > W - 60 || pt[1] < 130 || pt[1] > 330) { console.log("(vehicle", key, "not in reach at", JSON.stringify(pt), ")"); continue; }
     await tap(cdp, Math.round(pt[0]), Math.round(pt[1]));
     opened = await page.waitForFunction(() => !document.getElementById("card").hidden && document.getElementById("card").dataset.kind === "fahrzeug", null, { timeout: 2500 }).then(() => true, () => false);
     if (!opened) { console.log("(a tap on vehicle", key, "at", JSON.stringify(pt.map(Math.round)), "opened", await page.evaluate(() => document.getElementById("card").hidden ? "nothing" : document.getElementById("card").dataset.kind), ")"); await page.evaluate(() => { if (!document.getElementById("card").hidden) document.getElementById("cardClose").click(); if (!document.getElementById("trip").hidden) document.getElementById("tripClose").click(); }); await sleep(600); }
@@ -335,23 +337,23 @@ await run("vehicle", async () => {
   if (!s.scrolls) { console.log("skip: this vehicle's stop list is too short to scroll"); await ctx.close(); return; }
   const full = s.top;
   // a finger going up in the list scrolls the list, the sheet stays
-  await finger(cdp, W / 2, 600, 380);
+  await finger(cdp, W / 2, 470, 280);
   await sleep(500);
   s = await at(page, "#card");
   ok(s.scroll > 40 && near(s.top, full), "at full a finger going up scrolls the list, the sheet stays", JSON.stringify(s));
   await shot(page, "vehicle-scrolled");
   // the foot stays on the bottom edge, nothing shows below it
   const foot = await page.evaluate(() => { const f = document.querySelector("#card .sheet-foot, #card .card-ride-row"); const r = f?.getBoundingClientRect(); return r ? { bottom: Math.round(r.bottom), top: Math.round(r.top) } : null; });
-  ok(foot && foot.bottom <= H + 1 && foot.bottom >= H - 40, "the foot (Mitfahren) stays on the bottom edge while the list scrolls", JSON.stringify(foot));
+  ok(foot && foot.bottom <= Hs + 1 && foot.bottom >= Hs - 40, "the foot (Mitfahren) stays on the bottom edge while the list scrolls", JSON.stringify(foot));
   // going down with the list scrolled: the list first, the sheet stays
-  await finger(cdp, W / 2, 400, 480);
+  await finger(cdp, W / 2, 300, 370);
   await sleep(400);
   s = await at(page, "#card");
   ok(near(s.top, full) && /expanded/.test(s.cls), "a finger going down scrolls the list back first, the sheet stays", JSON.stringify(s));
   await page.evaluate(() => { const c = document.getElementById("card"); (c.querySelector(".sheet-body") || c).scrollTop = 0; });
   await sleep(200);
   // at its top: the same move takes the sheet
-  await finger(cdp, W / 2, 400, 640);
+  await finger(cdp, W / 2, 300, 520);
   s = await rest(page, "#card");
   ok(!/expanded/.test(s.cls) && s.top > full + 40, "with the list at its top the same move takes the sheet down", JSON.stringify(s));
   // new content while open (the stop list redraws every 2 s): the sheet stays put
