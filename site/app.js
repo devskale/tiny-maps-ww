@@ -65,7 +65,8 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 {
   const sub = location.hostname.split(".")[0], path = location.pathname.match(/^\/([a-z]+)\/?$/)?.[1];
   // (the world at "/" and the capitals are world pages: data-city "welt")
-  const expected = sub === "maps" ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
+  // (not on the status bar test page, maps.nenaj.at/pwa-test: the Wien page at an address that names no map)
+  const expected = sub === "maps" && location.pathname !== "/pwa-test" ? (CITIES[path] && !CITIES[path].mode ? path : "welt") : null;
   // (twice at most: the first reload can still be answered by the old service worker, which keeps the page it controls
   // even after it is unregistered and knows nothing of "fresh"; by the second it is gone. Never more, so never a loop)
   const tries = Number(new URLSearchParams(location.search).get("fresh") || 0);
@@ -9474,7 +9475,18 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
     const cs = getComputedStyle(probe), app = $("app").getBoundingClientRect();
     line.textContent = `Anzeige ${innerWidth}x${innerHeight}, Bildschirm ${screen.width}x${screen.height}, Karte ${Math.round(app.top)} bis ${Math.round(app.bottom)}, ` +
       `Rand oben ${parseInt(cs.paddingTop)} unten ${parseInt(cs.paddingBottom)}, ${IN_APP ? "App" : "Browser"}, verschoben ${Math.round(scrollY)}`;
+    // the status bar test page (data-bar, see boot.js) says a little more, so one screenshot tells which of the ways
+    // iOS sizes such an app this phone took (Bogen: page PWA Statusleiste)
+    if (document.documentElement.dataset.bar) {
+      const h = (v) => { probe.style.height = v; const x = Math.round(probe.getBoundingClientRect().height); probe.style.height = "0"; return x; };
+      // (Safari 26 and later name iOS 18.6 in the user agent whatever the version: its own version is nearer the truth)
+      const vv = window.visualViewport, ios = navigator.userAgent.match(/Version\/(\d+)\.(\d+)(?:\.(\d+))?/) || navigator.userAgent.match(/OS (\d+)_(\d+)(?:_(\d+))? like Mac OS X/);
+      const style = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.content || "-";
+      line.textContent += `; Test: Leiste ${style}, Sichtfenster ${vv ? Math.round(vv.height) + " ab " + Math.round(vv.offsetTop) : "-"}, ` +
+        `lvh ${h("100lvh")} dvh ${h("100dvh")} svh ${h("100svh")}, standalone ${navigator.standalone ? "ja" : "nein"}, Version ${ios ? ios.slice(1).filter(Boolean).join(".") : "-"}`;
+    }
   };
+  if (document.documentElement.dataset.bar) addEventListener("resize", () => setTimeout(show, 300));
   $("creditToggle").addEventListener("click", show);
   show();
 }

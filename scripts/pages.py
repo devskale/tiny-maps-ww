@@ -110,6 +110,8 @@ for slug, c in cities.items():
     open(os.path.join(ROOT, "c", f"{slug}.html"), "w").write(h)
     if c.get("mode") == "world":
         world_page = h
+    if slug == "wien":
+        wien_page = h
     # a city's page also as a plain file at its own address (maps.nenaj.at/wien is site/wien.html; /wien/ is sent on
     # to /wien by Cloudflare). The world is "/", which the Worker answers (it adds the visitor's country, and the
     # cities' former addresses move on from there: vienna.nenaj.at/). (These files are build output, in .gitignore.)
@@ -124,6 +126,28 @@ for slug, c in cities.items():
     # of them are listed, so a page that ever differs still runs)
     for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
         hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
+# A test of the iPhone home-screen app with the see-through status bar (black-translucent: the map runs up under the
+# clock), apart from the real apps: maps.nenaj.at/pwa-test is the Wien page with that bar style, marked data-bar="clear"
+# for its own few rules (app.css, boot.js), and its own app (name "tiny maps test", its own id and start), so it sits on
+# the home screen next to the real one. iOS fixes the bar style when the app is added; the real apps keep "default"
+# (boot.js says why). Not in the sitemap (scripts/seo.py lists the maps by their data), noindex. Bogen: PWA Statusleiste
+TEST = "pwa-test"
+h = wien_page
+for a, b in (('<html lang="de-AT" data-city="wien">', '<html lang="de-AT" data-city="wien" data-bar="clear">'),
+             ('<meta name="apple-mobile-web-app-status-bar-style" content="default">',
+              '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="robots" content="noindex">'),
+             ('<meta name="apple-mobile-web-app-title" content="Wien">', '<meta name="apple-mobile-web-app-title" content="tiny maps test">'),
+             ('<link rel="manifest" href="/m/wien.webmanifest">', f'<link rel="manifest" href="/m/{TEST}.webmanifest">')):
+    assert h.count(a) == 1, a
+    h = h.replace(a, b)
+man = json.load(open(os.path.join(ROOT, "m", "wien.webmanifest")))
+# (display standalone alone, as in the setups that reached the edge in the WebKit reports; the real apps also name fullscreen)
+man.update({"id": f"/?app={TEST}", "name": "tiny maps test", "short_name": "tiny maps test", "start_url": f"/{TEST}?source=app", "display": "standalone"})
+man.pop("display_override", None)
+json.dump(man, open(os.path.join(ROOT, "m", f"{TEST}.webmanifest"), "w"), ensure_ascii=False)
+open(os.path.join(ROOT, f"{TEST}.html"), "w").write(h)
+for kind, pattern in (("css", r"<style>([\s\S]*?)</style>"), ("js", r'<script type="module">([\s\S]*?)</script>')):
+    hashes[kind].add(base64.b64encode(hashlib.sha256(re.search(pattern, h).group(1).encode()).digest()).decode())
 # the capitals with live public transport: the world page, opening on the city (data-focus), with its own title,
 # address and description (English, as the world page), and its own preview picture (described here for those who
 # cannot see it)
@@ -167,7 +191,7 @@ LAND = json.load(open(os.path.join(ROOT, "data", "welt", "laender.json")))
 # Worker answers (worker.js, wrangler.jsonc run_worker_first)
 TAKEN = ({s for s, c in cities.items() if not c.get("mode")} | {s for s, F in feeds.items() if F.get("page") == "world"}
          | {f for f in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, f))}
-         | {"welt", "world", "move", "index", "404", "impressum", "datenschutz", "legal", "privacy", "sitemap", "robots", "llms"})
+         | {"welt", "world", "move", "index", "404", "impressum", "datenschutz", "legal", "privacy", "sitemap", "robots", "llms", TEST})
 LAND_REDIRECTS = []
 for L in LAND:
     s, de = L["s"], L["de"]
@@ -256,6 +280,7 @@ hp = os.path.join(ROOT, "_headers")
 hd = open(hp).read()
 block = ("# >>> static pages (scripts/pages.py)\n"
          + "".join(f"{path}\n  ! Content-Security-Policy\n  Content-Security-Policy: {CSP}\n  Cache-Control: no-cache\n" for path in ["/p/*", *static])
+         + f"/{TEST}\n  ! Content-Security-Policy\n  Content-Security-Policy: {CSP}\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n"
          + f"/move\n  ! Content-Security-Policy\n  Content-Security-Policy: {MOVE_CSP}\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n"
          + "# <<< static pages\n")
 hd = re.sub(r"# >>> static pages[\s\S]*?# <<< static pages\n", "", hd) + block
