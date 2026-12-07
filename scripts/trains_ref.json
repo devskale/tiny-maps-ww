@@ -2850,5 +2850,1225 @@
     ]
    }
   ]
+ },
+ "rlTGVD": {
+  "title": "TGV Duplex / Euroduplex (2N2): 2 power cars, 8 trailers (doors, floors estimated)",
+  "H": 4.318,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     6.7
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     20.395
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     15.45
+    ]
+   }
+  ]
+ },
+ "rlTGVM": {
+  "title": "TGV M (Avelia Horizon): car lengths estimated to its 202 m",
+  "H": 4.32,
+  "floor": 0.45,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 18.15,
+    "doors": [
+     6.2
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 24.0,
+    "doors": [
+     19.85
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     19.38
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     4.15
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     19.38
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     4.15
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     19.38
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 24.0,
+    "doors": [
+     4.15
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 18.15,
+    "doors": [
+     11.95
+    ]
+   }
+  ]
+ },
+ "rlPBKA": {
+  "title": "Eurostar red set (ex Thalys PBKA / PBA, TGV Réseau): heights estimated",
+  "H": 3.42,
+  "floor": 1.1,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     6.7
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     20.395
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     15.45
+    ]
+   }
+  ]
+ },
+ "rlE320": {
+  "title": "Eurostar e320 (class 374): 16 cars",
+  "H": 3.89,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 25.7,
+    "doors": [
+     8.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 25.7,
+    "doors": [
+     16.9
+    ]
+   }
+  ]
+ },
+ "rlCORAIL": {
+  "title": "Intercités: BB 26000 and 7 Corail coaches (estimates)",
+  "H": 4.05,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "BB 26000",
+    "len": 17.71,
+    "doors": []
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   }
+  ]
+ },
+ "rlCORL": {
+  "title": "Coradia Liner B 85000, 6 cars (estimates)",
+  "H": 3.97,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 19.9,
+    "doors": [
+     13.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 19.9,
+    "doors": [
+     6.65
+    ]
+   }
+  ]
+ },
+ "rlSM3": {
+  "title": "Pendolino (VR Sm3): 6 cars, 158.90 m (car lengths estimated)",
+  "H": 3.73,
+  "floor": 1.27,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 27.15,
+    "doors": [
+     25.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     24.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     24.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     1.9
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.15,
+    "doors": [
+     1.9
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 27.15,
+    "doors": [
+     1.9
+    ]
+   }
+  ]
+ },
+ "rlSM5": {
+  "title": "FLIRT (HSL Sm5): 4 cars, 75.2 m (car lengths estimated)",
+  "H": 4.4,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 21.5,
+    "doors": [
+     10.85
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 16.1,
+    "doors": [
+     4.75,
+     11.35
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 16.1,
+    "doors": [
+     4.75,
+     11.35
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 21.5,
+    "doors": [
+     10.65
+    ]
+   }
+  ]
+ },
+ "rlSM4": {
+  "title": "Sm4 (CAF): 2 cars of 26.45 m",
+  "H": 4.4,
+  "floor": 0.58,
+  "cars": [
+   {
+    "label": "car",
+    "len": 26.45,
+    "doors": [
+     7.65,
+     21.3
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.45,
+    "doors": [
+     5.15,
+     18.8
+    ]
+   }
+  ]
+ },
+ "rlSM2": {
+  "title": "Sm2 (Valmet): 2 cars of 26.625 m, 53.25 m",
+  "H": 4.0,
+  "floor": 1.1,
+  "cars": [
+   {
+    "label": "motor car",
+    "len": 26.625,
+    "doors": [
+     6.8,
+     19.8
+    ]
+   },
+   {
+    "label": "driving trailer",
+    "len": 26.625,
+    "doors": [
+     6.8,
+     19.8
+    ]
+   }
+  ]
+ },
+ "rlVRIC": {
+  "title": "VR InterCity: Sr3 and 7 double-deck coaches of 26.40 m (the last the Edo cab car)",
+  "H": 5.2,
+  "floor": 0.55,
+  "cars": [
+   {
+    "label": "Sr3",
+    "len": 18.98,
+    "doors": []
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Ed",
+    "len": 26.4,
+    "doors": [
+     4.9,
+     21.5
+    ]
+   },
+   {
+    "label": "Edo",
+    "len": 26.4,
+    "doors": [
+     7.1,
+     21.5
+    ]
+   }
+  ]
+ },
+ "rlN73": {
+  "title": "Class 73: 4 cars, 108.48 m (car lengths, width, height estimated)",
+  "H": 4.1,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 27.12,
+    "doors": [
+     7.8,
+     25.5
+    ]
+   },
+   {
+    "label": "car",
+    "len": 27.12,
+    "doors": [
+     25.5
+    ]
+   },
+   {
+    "label": "car",
+    "len": 27.12,
+    "doors": [
+     1.6
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 27.12,
+    "doors": [
+     1.6,
+     19.3
+    ]
+   }
+  ]
+ },
+ "rlN74": {
+  "title": "Class 74 / 75 (FLIRT): 5 cars, about 105.6 m (estimates)",
+  "H": 4.2,
+  "floor": 0.8,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 23.2,
+    "doors": [
+     11.55
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 19.73,
+    "doors": [
+     5.15,
+     14.55
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 19.73,
+    "doors": [
+     5.15,
+     14.55
+    ]
+   },
+   {
+    "label": "middle",
+    "len": 19.73,
+    "doors": [
+     5.15,
+     14.55
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 23.2,
+    "doors": [
+     11.65
+    ]
+   }
+  ]
+ },
+ "rlFLY78": {
+  "title": "Flytoget Class 78 (CAF Oaris): 4 cars, about 107 m (estimates)",
+  "H": 4.2,
+  "floor": 0.8,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 26.75,
+    "doors": [
+     8.65,
+     21.1
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.75,
+    "doors": [
+     6.15,
+     20.6
+    ]
+   },
+   {
+    "label": "car",
+    "len": 26.75,
+    "doors": [
+     6.15,
+     20.6
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 26.75,
+    "doors": [
+     5.65,
+     18.1
+    ]
+   }
+  ]
+ },
+ "rlNEL18": {
+  "title": "El 18 and 7 coaches (estimates)",
+  "H": 4.05,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "El 18",
+    "len": 18.5,
+    "doors": []
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   },
+   {
+    "label": "coach",
+    "len": 26.5,
+    "doors": [
+     1.1,
+     25.4
+    ]
+   }
+  ]
+ },
+ "rlS103": {
+  "title": "AVE S-103 (Velaro E): 8 cars, 200.32 m (as the ICE 3)",
+  "H": 3.89,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 25.835,
+    "doors": [
+     8.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     23.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     23.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     23.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.775,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 25.835,
+    "doors": [
+     17.0
+    ]
+   }
+  ]
+ },
+ "rlS112": {
+  "title": "AVE S-112 (Talgo 350.2): 2 power cars of 20.0 m, 12 cars of 13.14 m (estimates)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     12.2
+    ]
+   }
+  ]
+ },
+ "rlALVIA": {
+  "title": "Alvia S-130 / S-730: 2 power cars of 20.0 m, 11 Talgo cars of 13.14 m (estimates)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "Talgo car",
+    "len": 13.14,
+    "doors": [
+     11.8
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     12.2
+    ]
+   }
+  ]
+ },
+ "rlS106": {
+  "title": "Avlo S-106 (Talgo Avril): 2 power heads and 12 wide cars, about 200 m (estimates)",
+  "H": 4.0,
+  "floor": 0.76,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     7.8
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "Avril car",
+    "len": 13.6,
+    "doors": [
+     12.25
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 20.0,
+    "doors": [
+     12.2
+    ]
+   }
+  ]
  }
 }
