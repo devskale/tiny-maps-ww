@@ -66,6 +66,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby

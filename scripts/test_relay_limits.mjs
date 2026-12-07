@@ -55,6 +55,20 @@ const SITE = { headers: { Origin: "https://maps.nenaj.at" } };
   ok(passed <= 10, `100 requests in one second from one IPv6 /64: ${passed} answered (at most 10)`);
   relay.close();
 }
+/* the aircraft relay: every request to adsb.lol in a day together, traces and searches from many addresses */
+{
+  let t = Date.UTC(2026, 11, 8, 12);
+  const relay = createRelay({ manual: true, origins: "https://maps.nenaj.at", noRoutes: true, metar: "off", stateDir: "", log() {}, clock: () => t, lolPerDay: 12 });
+  const n0 = asked.filter((u) => u.includes("adsb.lol")).length;
+  for (let i = 0; i < 20; i++) { t += 1000; await relay.handle(new Request("http://x/trace?hex=" + (0x500000 + i).toString(16)), from("10.1.0." + i)); }
+  for (let i = 0; i < 20; i++) { t += 1000; await relay.handle(new Request("http://x/find?q=OAL" + (100 + i)), from("10.2.0." + i)); }
+  const lol = asked.filter((u) => u.includes("adsb.lol")).length - n0;
+  ok(lol === 12, `20 tracks and 20 searches from 40 addresses with AIR_LOL_PER_DAY=12: ${lol} went to adsb.lol`);
+  t += 86400000;
+  await relay.handle(new Request("http://x/trace?hex=5000ff"), from("10.3.0.1"));
+  ok(asked.filter((u) => u.includes("adsb.lol")).length - n0 === 13, "the next day: adsb.lol again");
+  relay.close();
+}
 /* the charging relay */
 {
   const relay = createChargeRelay({ key: "k", tick: 0, origins: "https://maps.nenaj.at", stateDir: "", quiet: true, fetch: async () => new Response("[]") });

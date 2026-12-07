@@ -3281,7 +3281,8 @@ async function capitalVehicles(slug) {
     now: () => cityClock(F.tz), nowMs,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
-    feed: rt.feedFor(F, T, idx, `?v=${V}`),
+    // (a city whose whole feed the train relay reads for every map together: read there, see site/rt.mjs)
+    feed: rt.feedFor(F.rt?.relay && RAIL_RT ? { ...F, rt: { ...F.rt, relayUrl: RAIL_RT + F.rt.relay } } : F, T, idx, `?v=${V}`),
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
     // (its fleet in its own colours and models: vehicles.mjs, LIVERY)
     city: slug,
@@ -4050,7 +4051,8 @@ async function showAirBoard(place) {
         kids.push(grid);
       }
       const p = el("p", "air-note", tr("Gelandet und gestartet aus den Positionen der Flugzeuge.") + " ");
-      p.append(Object.assign(el("a", "", tr("Flugdaten von Avinor.")), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
+      // (Avinor's terms: every page with its data says "Flydata fra Avinor", in those words, linked to avinor.no)
+      p.append(Object.assign(el("a", "", "Flydata fra Avinor"), { href: /^https?:\/\//.test(j.avinor.credit.href || "") ? j.avinor.credit.href : "#", target: "_blank", rel: "noopener" }));
       kids.push(p, airCredit(air?.sources()));
       box.replaceChildren(...kids);
       box.hidden = false;

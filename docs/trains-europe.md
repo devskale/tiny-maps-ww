@@ -218,6 +218,12 @@ to ten minutes. Never the Worker. The feeds (no key, no registration; details an
 The train number from the feed (Digitraffic's trainNumber, Entur's trip id as the timetable has it, Renfe's label,
 SNCF's trip id "OCESN3970F...", Eurostar's "9006-1207").
 
+The relay also hands on one city's whole feed as it comes (`GET /raw/<id>`, `RAW` in `relay/rail.mjs`, off with
+`RAIL_RAW=off`): Oslo's buses, trams and T-bane (`no-rut`, Entur's TripUpdates of Ruter, about 200 KB, same client
+name), read every 30 s for every map together while a map asked in the last minute and a half; the first map to ask
+waits for the reading (12 s at most). Each map read it every minute straight from Entur before, every one under the
+same `ET-Client-Name` (`site/data/feeds.json` "relay", `site/rt.mjs`); now only when the relay does not answer.
+
 Checked by day on 7 Dec at 12:16, one request per address: Fintraffic 145 trains with positions (100 of them numbers
 of the build; the rest freight and works trains); Entur 90 vehicles (Vy 66, Flytoget 15, Go-Ahead 9): Vy's vehicle id
 is the train ("2234-2026-12-07" beside the trip "VYG:ServiceJourney:2234_905608-R"), Flytoget's and Go-Ahead's name

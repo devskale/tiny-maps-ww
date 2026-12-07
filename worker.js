@@ -242,6 +242,15 @@ export default {
       const site = request.headers.get("Sec-Fetch-Site");
       if (site ? site !== "same-origin" : !fromHere(request, url)) return new Response("not here", { status: 403 });
       if (tooMany(request, url.pathname)) return slowDown();
+      // where this runs (see "towards the services"): the relay says so, Cloudflare's runtime names itself
+      MODE = env?.API_GATE === "relay" ? "relay"
+        : env?.API_GATE === "edge" || globalThis.navigator?.userAgent === "Cloudflare-Workers" ? "edge" : "own";
+      // (API_RELAY is set only for the Worker, in wrangler.jsonc: wherever it is set, the relay is asked first)
+      if (MODE !== "relay" && env?.API_RELAY) {
+        const relayed = await viaRelay(url, env, ctx);
+        // (the live times carry this Worker's pace, LIVE_EVERY and LIVE_FRESH of wrangler.jsonc, not the relay's)
+        if (relayed) return url.pathname === "/api/live" || url.pathname === "/api/live2" ? paced(relayed, env) : relayed;
+      }
     }
     // a link preview's picture, and a shared link of a page that is a file (docs/link-previews.md)
     if (url.pathname.startsWith("/og/")) return ogImage(url, env, ctx);
@@ -393,9 +402,11 @@ async function trip(url, ctx) {
   if (wheelchair) for (const [k, v] of Object.entries({ imparedOptionsActive: "1", wheelchair: "on", noSolidStairs: "on", noEscalators: "on", lowPlatformVhcl: "on" })) q.set(k, v);
   if (date) q.set("itdDate", date);
   if (time) q.set("itdTime", time);
-  const up = await fetch("https://www.wienerlinien.at/ogd_routing/XML_TRIP_REQUEST2?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  let up;
+  try { up = await ask("https://www.wienerlinien.at/ogd_routing/XML_TRIP_REQUEST2?" + q, { headers: { Accept: "application/json" } }); } catch (e) { if (e instanceof Busy) return slowDown(); throw e; }
   if (!up?.ok) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
-  const raw = await up.json();
+  const raw = await up.json().catch(() => null);
+  if (!raw) return new Response("upstream answer", { status: 502 });
   const pt = (p) => ({ name: (p.nameWO || p.name || "").replace(/^Wien[ ,]+/, ""), time: p.dateTime?.rtTime || p.dateTime?.time || "" });
   const trips = (raw.trips || []).slice(0, 4).map((t) => ({
     duration: t.duration, changes: +t.interchange || 0,
@@ -414,39 +425,128 @@ async function trip(url, ctx) {
   return res;
 }
 
-// Routes for all of Austria from the FOSSGIS OSRM servers (routing.openstreetmap.de): car, bike and foot.
-// Their policy: attribution, a real user agent and referrer, at most one request a second, no heavy use. So: only
-// points in Austria, answers cached for an hour, and each Worker instance waits a second between upstream requests.
-const PROFILES = { car: "routed-car", bike: "routed-bike", foot: "routed-foot" };
-// Each request books its own time slot, a set gap after the last one; nothing waits on another request's promise,
-// and when the queue is longer than five seconds the request is turned away instead of piling up.
-const OSRM_SLOT = { next: 0 }, NOMINATIM_SLOT = { next: 0 }, PHOTON_SLOT = { next: 0 };
+/* ---------- towards the services: one way out for every request (docs/upstream-limits.md) ----------
+   How hard this file may ask depends on where it runs (MODE, set with every request):
+   - "relay": relay/api.mjs on my own server (env.API_GATE=relay). One process for every visitor: its fetch
+     (upstreamFetch) spaces and caps each service for everyone together, so here only the pauses a service asks for.
+   - "edge": the Cloudflare Worker. Its isolates share no memory, so no cap kept here holds for everyone: each /api/
+     question goes to the relay (env.API_RELAY, viaRelay below), and the services are asked from here only while the
+     relay cannot be reached. Then spaced wider than anywhere else, and never Nominatim: its "absolute maximum of 1
+     request per second" is for the whole application, which many isolates could not keep.
+   - "own": the program on your own computer and the apps (worker.js in the page): one person, the spacing below.
+   Each request books its own time slot, a set gap after the last one; when the queue is longer than `wait` ms it is
+   turned away (Busy) instead of piling up. A service that answers 429 (or 503 with a Retry-After) is not asked again
+   for as long as it says (10 s to 10 minutes, a minute when it does not say); the Wiener Linien's "Abfragelimit
+   erreicht" (messageCode 316) counts as such an answer. A Busy is answered 429 {"error":"busy"}, never 502: a 502
+   makes the map try the Worker instead (site/app.js apiFetch), which would ask the service once more. */
+let MODE = "own";
+// ms between two requests to the service from this process: [own, edge] (Infinity: not from here)
+const GAP = {
+  "nominatim.openstreetmap.org": [1100, Infinity],
+  "photon.komoot.io": [250, 1000],
+  "routing.openstreetmap.de": [1000, 3000],
+  "valhalla1.openstreetmap.de": [1000, 3000],
+  "www.wienerlinien.at": [0, 200],
+  "gbfs.nextbike.net": [0, 1000],
+  "data.wien.gv.at": [0, 1000],
+};
+const UA = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
+const GATES = new Map();   // host -> { next: the next free slot (ms), paused: not before (ms) }
 class Busy extends Error {}
-function slot(s, gap) {
-  const now = Date.now(), at = Math.max(now, s.next);
-  if (at - now > 5000) throw new Busy();
-  s.next = at + gap;
+const gateOf = (host) => GATES.get(host) || (GATES.set(host, { next: 0, paused: 0 }), GATES.get(host));
+function slot(host, wait = 5000) {
+  const g = gateOf(host), now = Date.now();
+  if (g.paused > now) throw new Busy();
+  const gap = MODE === "relay" ? 0 : GAP[host]?.[MODE === "edge" ? 1 : 0] ?? 0;
+  if (gap === Infinity) throw new Busy();
+  if (!gap) return null;
+  const at = Math.max(now, g.next);
+  if (at - now > wait) throw new Busy();
+  g.next = at + gap;
   return at > now ? new Promise((r) => setTimeout(r, at - now)) : null;
 }
+function pauseHost(host, seconds) {
+  const s = Number.isFinite(seconds) && seconds > 0 ? Math.min(600, Math.max(10, seconds)) : 60;
+  gateOf(host).paused = Math.max(gateOf(host).paused, Date.now() + s * 1000);
+}
+// one request to a service: the user agent, the spacing, the pauses. The service's answer, or null when there was none
+// (no connection, a timeout); Busy when the service may not be asked now
+async function ask(url, init = {}, wait = 5000) {
+  const host = new URL(url).hostname;
+  await slot(host, wait);
+  let res;
+  try {
+    res = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: init.signal || AbortSignal.timeout(9000) });
+  } catch (e) {
+    // (the relay's own cap on this service: busy, see relay/api.mjs upstreamFetch)
+    if (e?.busy) throw new Busy();
+    return null;
+  }
+  if (res.status === 429 || (res.status === 503 && res.headers.has("Retry-After"))) {
+    pauseHost(host, Number(res.headers.get("Retry-After")));
+    await res.body?.cancel();
+    throw new Busy();
+  }
+  return res;
+}
+// the Wiener Linien's realtime answers: "Abfragelimit erreicht" (messageCode 316) is a 200 with that code
+async function wlJson(res, host = "www.wienerlinien.at") {
+  const j = await res.json();
+  if (j?.message?.messageCode === 316) { pauseHost(host, 60); throw new Busy(); }
+  return j;
+}
+const busyOr = (fallback) => (e) => { if (e instanceof Busy) throw e; return fallback; };
+// how long a live answer is kept: on Cloudflare, asking the services itself, a little longer
+const liveAge = (s) => (MODE === "edge" ? Math.max(s, 30) : s);
+
+/* The Worker's /api/ on Cloudflare: every question to the relay first (env.API_RELAY, api.nenaj.at: relay/api.mjs,
+   the same file with caps for everyone together), its answer kept in this data centre's cache as long as it says.
+   Whatever the relay answers is the answer, a refusal or a failing service too. Only when the relay cannot be reached
+   (no connection, no answer in time, or not the relay answering: the tunnel's own error page) the Worker asks the
+   services itself, and then does not try the relay again for a minute. */
+const RELAY = { downUntil: 0 };
+const RELAYED = new Set(["/api/departures", "/api/trip", "/api/route", "/api/geocode", "/api/reverse", "/api/stoerungen", "/api/raeder", "/api/baustellen", "/api/fahrzeug", "/api/live", "/api/live2"]);
+async function viaRelay(url, env, ctx) {
+  if (!RELAYED.has(url.pathname) || Date.now() < RELAY.downUntil) return null;
+  const q = new URLSearchParams(url.search);
+  // (world.nenaj.at's tabs ask without scope=world: the relay hears it from the address)
+  if (worldScope(url)) q.set("scope", "world");
+  q.sort();
+  const qs = q.toString() ? "?" + q : "";
+  const key = new Request(`https://cache.local/relay1${url.pathname.slice(4)}${qs}`);
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const down = () => { RELAY.downUntil = Date.now() + 60000; return null; };
+  let r;
+  try {
+    r = await fetch(String(env.API_RELAY).replace(/\/+$/, "") + url.pathname + qs,
+      { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(/^\/api\/(route|trip)$/.test(url.pathname) ? 12000 : 5000) });
+  } catch { return down(); }
+  if (r.headers.get("X-Api") !== "relay") { await r.body?.cancel(); return down(); }
+  const out = new Response(r.body, r);
+  for (const h of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers", "X-Content-Type-Options"]) out.headers.delete(h);
+  if (r.ok && /max-age=[1-9]/.test(out.headers.get("Cache-Control") || "")) ctx.waitUntil(caches.default.put(key, out.clone()));
+  return out;
+}
+
+// Routes for all of Austria from the FOSSGIS OSRM servers (routing.openstreetmap.de): car, bike and foot.
+// Their policy: attribution, a real user agent and referrer, at most one request a second, no heavy use. So: only
+// points in Austria, answers cached for an hour, and requests spaced (ask, above).
+const PROFILES = { car: "routed-car", bike: "routed-bike", foot: "routed-foot" };
 async function osrm(profile, path) {
-  await slot(OSRM_SLOT, 1000);
-  const up = await fetch(`https://routing.openstreetmap.de/${PROFILES[profile]}/${path}`,
-    { headers: { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
-  return up && (up.ok || up.status === 400) ? up.json() : null;
+  const up = await ask(`https://routing.openstreetmap.de/${PROFILES[profile]}/${path}`);
+  return up && (up.ok || up.status === 400) ? up.json().catch(() => null) : null;
 }
 // Walking and wheelchair routes from Valhalla, also run by the FOSSGIS (valhalla1.openstreetmap.de, same policy as
 // above): its costs are set per request, so a walk keeps to streets and pavements rather than driveways and back
 // yards, and a wheelchair route leaves out steps and steep ramps (as far as OpenStreetMap records them).
-const VALHALLA_SLOT = { next: 0 };
 const WALK = { walkway_factor: 1, sidewalk_factor: 0.9, alley_factor: 3, driveway_factor: 6, service_factor: 1.6, use_living_streets: 0.6 };
 async function valhalla(a, b, wheelchair) {
-  await slot(VALHALLA_SLOT, 1000);
   const body = { locations: [{ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] }], costing: "pedestrian", directions_type: "maneuvers",
     costing_options: { pedestrian: wheelchair ? { ...WALK, type: "wheelchair", max_grade: 8 } : { ...WALK, type: "foot" } } };
-  const up = await fetch("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)),
-    { headers: UA_ROUTE, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  const up = await ask("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)));
   if (!up?.ok) return null;
-  const legv = (await up.json()).trip?.legs?.[0];
+  const legv = (await up.json().catch(() => null))?.trip?.legs?.[0];
   if (!legv?.shape) return null;
   const line = decode6(legv.shape);
   // the same turn list as the car routes give: a move wherever the way really bends (judged 15 m before and after,
@@ -468,7 +568,6 @@ async function valhalla(a, b, wheelchair) {
   }
   return { metres: Math.round(cum[cum.length - 1]), seconds: Math.round(legv.summary?.time || cum[cum.length - 1] / 1.3), line: line.map((p) => p.map((n) => +n.toFixed(5))), steps };
 }
-const UA_ROUTE = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
 // Valhalla's shapes: Google's polyline encoding at six decimals
 function decode6(str) {
   const out = []; let i = 0, lat = 0, lon = 0;
@@ -494,11 +593,10 @@ function encode6(line) {
 }
 async function speedLimits(line, metres) {
   if (line.length < 2 || line.length > 8000) return null;
-  await slot(VALHALLA_SLOT, 1000);
   const body = { encoded_polyline: encode6(line), costing: "auto", shape_match: "map_snap",
     filters: { attributes: ["edge.speed_limit", "edge.length"], action: "include" } };
-  const up = await fetch("https://valhalla1.openstreetmap.de/trace_attributes", { method: "POST", body: JSON.stringify(body),
-    headers: { ...UA_ROUTE, "Content-Type": "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  const up = await ask("https://valhalla1.openstreetmap.de/trace_attributes", { method: "POST", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" } });
   if (!up?.ok) return null;
   const edges = (await up.json()).edges || [];
   const total = edges.reduce((n, e) => n + (e.length || 0) * 1000, 0);
@@ -541,10 +639,12 @@ async function carRouteInner(url, ctx) {
     return res;
   };
   // on foot and by wheelchair: Valhalla first; a plain walk falls back to OSRM, a wheelchair route never does
+  // (Valhalla busy: a walk takes OSRM, another service; a wheelchair route says busy rather than "no route")
   if (profile === "foot") {
-    const v = await valhalla(a, b, wheelchair).catch(() => null);
+    let busy = false;
+    const v = await valhalla(a, b, wheelchair).catch((e) => { busy = e instanceof Busy; return null; });
     if (v) { if (!withSteps) delete v.steps; v.walk = []; return send(v); }
-    if (wheelchair) return new Response(JSON.stringify({ line: [] }), { headers: { "Content-Type": "application/json" } });
+    if (wheelchair) return busy ? slowDown() : new Response(JSON.stringify({ line: [] }), { headers: { "Content-Type": "application/json" } });
   }
   let d = await leg(profile, a, b, withSteps);
   let walkTail = null, walkHead = null, walkTailMetres = 0, walkHeadMetres = 0;
@@ -588,11 +688,11 @@ async function carRouteInner(url, ctx) {
 }
 
 // Address search. First Photon (photon.komoot.io, komoot's search over OpenStreetMap): about three times faster
-// than Nominatim and made for search while typing; fair use, so each Worker instance spaces its requests by a
-// quarter second and every answer is cached for a day. When Photon does not answer, Nominatim
-// (nominatim.openstreetmap.org: no autocomplete, so only for a search on Enter; one request a second, a real user
-// agent, attribution). Either way the server asks, never the visitor's browser.
-const UA = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
+// than Nominatim and made for search while typing; fair use, so requests are spaced (ask, above) and every answer is
+// cached for a day. When Photon fails (no answer, an error), Nominatim (nominatim.openstreetmap.org: no autocomplete,
+// so only for a search on Enter; one request a second for the whole application, a real user agent, attribution,
+// results cached). Not when Photon is only busy: its load never moves onto Nominatim. Either way the server asks,
+// never the visitor's browser.
 const AUSTRIA_BOX = "9.5,46.3,17.2,49.1";
 async function geocode(url, ctx) {
   const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
@@ -606,29 +706,28 @@ async function geocode(url, ctx) {
   const key = new Request(`https://cache.local/geocode3/${world ? "w/" : ""}${lang}/${box}/${encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
-  let list = null;
-  try { list = await photon(q, box, world, lang); } catch (e) { if (!(e instanceof Busy)) throw e; }
-  if (!list && !typing) {
-    try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
-    list = await nominatim(q, box, world, lang);
+  let list = null, busy = false;
+  try { list = await photon(q, box, world, lang); } catch (e) { if (!(e instanceof Busy)) throw e; busy = true; }
+  if (!list && !typing && !busy) {
+    try { list = await nominatim(q, box, world, lang); } catch (e) { if (!(e instanceof Busy)) throw e; busy = true; }
   }
-  if (!list) return new Response("[]", { status: 502, headers: { "Content-Type": "application/json" } });
+  if (!list) return busy ? slowDown() : new Response("[]", { status: 502, headers: { "Content-Type": "application/json" } });
   const res = new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
 }
 async function photon(q, box, world, lang) {
-  await slot(PHOTON_SLOT, 250);
   const [w, s, e, n] = box ? box.split(",").map(Number) : [];
   const params = new URLSearchParams({ q, limit: "10", lang });
   if (box) { params.set("lat", ((s + n) / 2).toFixed(3)); params.set("lon", ((w + e) / 2).toFixed(3)); }
   if (!world) params.set("bbox", AUSTRIA_BOX);
-  const up = await fetch("https://photon.komoot.io/api/?" + params, { headers: UA, signal: AbortSignal.timeout(4000) }).catch(() => null);
+  // (a search is answered while someone types: it waits for its slot two and a half seconds at most)
+  const up = await ask("https://photon.komoot.io/api/?" + params, { signal: AbortSignal.timeout(4000) }, 2500);
   if (!up?.ok) return null;
   const want = q.match(/\d+[a-z]?/i)?.[0]?.toLowerCase();
   const low = (t) => (t || "").toLowerCase();
   const seen = new Set(), list = [];
-  for (const f of (await up.json()).features || []) {
+  for (const f of (await up.json().catch(() => ({}))).features || []) {
     const p = f.properties || {}, street = [p.street, p.housenumber].filter(Boolean).join(" ");
     const place = [p.postcode, p.city || p.town || p.village || p.county].filter(Boolean).join(" ");
     const name = p.name || street || place;
@@ -650,10 +749,11 @@ async function photon(q, box, world, lang) {
   return list.sort((a, b) => a.rank - b.rank).slice(0, 8).map(({ rank, ...r }) => r);
 }
 async function nominatim(q, box, world, lang) {
-  const up = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "8", "accept-language": lang, addressdetails: "1", ...(box ? { viewbox: box } : {}), ...(world ? {} : { countrycodes: "at" }) })}`,
-    { headers: UA, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  const up = await ask(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "8", "accept-language": lang, addressdetails: "1", ...(box ? { viewbox: box } : {}), ...(world ? {} : { countrycodes: "at" }) })}`, {}, 2500);
   if (!up?.ok) return null;
-  return (await up.json()).map((r) => {
+  const found = await up.json().catch(() => null);
+  if (!Array.isArray(found)) return null;
+  return found.map((r) => {
     const a = r.address || {};
     const street = [a.road || a.pedestrian || a.footway, a.house_number].filter(Boolean).join(" ");
     const place = a.city || a.town || a.village || a.municipality || "";
@@ -662,8 +762,8 @@ async function nominatim(q, box, world, lang) {
 }
 
 // The address at a point, for a right-click or long press outside Austria (in Austria the map reads the address
-// register's own files and never asks here). Photon's reverse search first, Nominatim's when Photon does not answer,
-// with the same spacing, fair use and one-day cache as the search. The answer is the house nearest the point within
+// register's own files and never asks here). Photon's reverse search first, Nominatim's when Photon fails (not when it
+// is only busy), with the same spacing, fair use and one-day cache as the search. The answer is the house nearest the point within
 // 40 m, or one whose outline the point lies in: { street, nr, postcode, place, cc, pos }; else only the street with
 // its place; else {}. A house number farther away would name the wrong house, so it is never given. Names come in the
 // place's own language, as on its street signs and letters (München, not Munich), whatever the page's language.
@@ -680,13 +780,12 @@ async function reverse(url, ctx) {
   const key = new Request(`https://cache.local/reverse1/${x},${y}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
-  let out = null;
-  try { out = await photonReverse(x, y); } catch (e) { if (!(e instanceof Busy)) throw e; }
-  if (!out) {
-    try { await slot(NOMINATIM_SLOT, 1100); } catch { return slowDown(); }
-    out = await nominatimReverse(x, y);
+  let out = null, busy = false;
+  try { out = await photonReverse(x, y); } catch (e) { if (!(e instanceof Busy)) throw e; busy = true; }
+  if (!out && !busy) {
+    try { out = await nominatimReverse(x, y); } catch (e) { if (!(e instanceof Busy)) throw e; busy = true; }
   }
-  if (!out) return new Response("{}", { status: 502, headers: { "Content-Type": "application/json" } });
+  if (!out) return busy ? slowDown() : new Response("{}", { status: 502, headers: { "Content-Type": "application/json" } });
   const res = new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
@@ -708,11 +807,10 @@ function pickReverse(lon, lat, list) {
   return street ? { ...pick(street), nr: "" } : {};
 }
 async function photonReverse(lon, lat) {
-  await slot(PHOTON_SLOT, 250);
-  const up = await fetch("https://photon.komoot.io/reverse?" + new URLSearchParams({ lon, lat, limit: "10", radius: "0.1" }),
-    { headers: UA, signal: AbortSignal.timeout(4000) }).catch(() => null);
+  const up = await ask("https://photon.komoot.io/reverse?" + new URLSearchParams({ lon, lat, limit: "10", radius: "0.1" }),
+    { signal: AbortSignal.timeout(4000) }, 2500);
   if (!up?.ok) return null;
-  return pickReverse(lon, lat, ((await up.json()).features || []).map((f) => {
+  return pickReverse(lon, lat, ((await up.json().catch(() => ({}))).features || []).map((f) => {
     const p = f.properties || {}, e = p.extent;   // (Photon's extent: west, north, east, south)
     return { street: p.street || (p.type === "street" ? p.name || "" : ""), nr: p.housenumber || "", postcode: p.postcode || "",
       place: p.city || p.town || p.village || p.locality || p.district || p.county || "", cc: p.countrycode || "",
@@ -720,8 +818,7 @@ async function photonReverse(lon, lat) {
   }));
 }
 async function nominatimReverse(lon, lat) {
-  const up = await fetch("https://nominatim.openstreetmap.org/reverse?" + new URLSearchParams({ lon, lat, format: "jsonv2", zoom: "18", addressdetails: "1" }),
-    { headers: UA, signal: AbortSignal.timeout(9000) }).catch(() => null);
+  const up = await ask("https://nominatim.openstreetmap.org/reverse?" + new URLSearchParams({ lon, lat, format: "jsonv2", zoom: "18", addressdetails: "1" }), {}, 2500);
   if (!up?.ok) return null;
   const r = await up.json().catch(() => null);
   if (!r) return null;
@@ -743,11 +840,14 @@ async function departures(url, ctx) {
   const q = new URLSearchParams({ type_dm: "stopID", name_dm: diva, mode: "direct", outputFormat: "JSON", limit: "60", useRealtime: "1" });
   // the Wiener Linien's own lines come from their real-time monitor (true countdowns, a late bus still listed after its
   // planned minute); the board gives the rest, S-Bahn and regional trains, by the timetable
+  let busy = false;
+  const quiet = (e) => { if (e instanceof Busy) busy = true; return null; };
   const [up, mon] = await Promise.all([
-    fetch("https://www.wienerlinien.at/ogd_routing/XML_DM_REQUEST?" + q, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000) }).catch(() => null),
-    fetch(`https://www.wienerlinien.at/ogd_realtime/monitor?diva=${diva}`, { headers: UA, signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ask("https://www.wienerlinien.at/ogd_routing/XML_DM_REQUEST?" + q, { headers: { Accept: "application/json" } }).catch(quiet),
+    ask(`https://www.wienerlinien.at/ogd_realtime/monitor?diva=${diva}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) })
+      .then((r) => (r?.ok ? wlJson(r) : null)).catch(quiet),
   ]);
-  if (!up?.ok && !mon) return new Response("upstream " + (up?.status || "timeout"), { status: 502 });
+  if (!up?.ok && !mon) return busy ? slowDown() : new Response("upstream " + (up?.status || "timeout"), { status: 502 });
   const raw = up?.ok ? await up.json().catch(() => ({})) : {};
   const KIND = { ptMetro: "U-Bahn", ptTram: "Straßenbahn", ptTramWLB: "Badner Bahn", ptTrainS: "S-Bahn" };
   const real = new Map();
@@ -777,7 +877,7 @@ async function departures(url, ctx) {
     const e = lines.get(k);
     if (e.mins.length < 3) e.mins.push(+d.countdown);
   }
-  const res = new Response(JSON.stringify({ lines: [...lines.values()] }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=20" } });
+  const res = new Response(JSON.stringify({ lines: [...lines.values()] }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${liveAge(20)}` } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
 }
@@ -788,16 +888,21 @@ async function cachedJson(name, maxAge, make, ctx) {
   const hit = await caches.default.match(key);
   if (hit) return hit;
   let body;
-  // (why it failed goes to the log and into the answer: a status of the service, a timeout, an answer that is no JSON)
-  try { body = await make(); } catch (e) { const why = String(e?.message || e).slice(0, 80); console.log("upstream failed", name.slice(0, 24), why); return new Response("upstream " + why, { status: 502 }); }
+  // (why it failed goes to the log and into the answer: a status of the service, a timeout, an answer that is no JSON;
+  // a service that may not be asked now: busy)
+  try { body = await make(); } catch (e) {
+    if (e instanceof Busy) return slowDown();
+    const why = String(e?.message || e).slice(0, 80); console.log("upstream failed", name.slice(0, 24), why); return new Response("upstream " + why, { status: 502 });
+  }
   const res = new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` } });
   ctx.waitUntil(caches.default.put(key, res.clone()));
   return res;
 }
 const getJson = async (u) => {
-  const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(9000) });
-  if (!r.ok) throw new Error("status " + r.status + " " + (r.headers.get("Retry-After") ? "retry-after " + r.headers.get("Retry-After") : ""));
-  return r.json();
+  const r = await ask(u, { headers: { Accept: "application/json" } });
+  if (!r) throw new Error("no answer");
+  if (!r.ok) { await r.body?.cancel(); throw new Error("status " + r.status); }
+  return new URL(u).hostname === "www.wienerlinien.at" ? wlJson(r) : r.json();
 };
 
 // Disruptions on the Wiener Linien and lifts out of order (open data, CC BY 4.0), a minute old at most
@@ -856,7 +961,7 @@ async function vehicleAt(url, ctx) {
   // in one order, so the same stops in another order are the same cache entry
   const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 8);
   if (!ids.length) return new Response("bad stop", { status: 400 });
-  return cachedJson("fahrzeug/" + ids.join(","), 20, async () => {
+  return cachedJson("fahrzeug/" + ids.join(","), liveAge(20), async () => {
     const q = ids.map((id) => "stopId=" + id).join("&");
     const d = await getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + q);
     const out = [];
@@ -888,10 +993,15 @@ async function liveTimes(url, ctx) {
   // map asks for at once. Different sets stay different keys: each view asks for its own)
   const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)).map((x) => String(Number(x))))].sort((a, b) => a - b).slice(0, 120);
   if (!ids.length) return new Response("bad stop", { status: 400 });
-  return cachedJson("live3/" + ids.join(","), 20, async () => {
-    // (the Wiener Linien answer an error now and then, gone a moment later: asked once more after 400 ms)
+  return cachedJson("live3/" + ids.join(","), liveAge(20), async () => {
+    // (the Wiener Linien answer an error now and then, gone a moment later: asked once more after 400 ms. Not after a
+    // refusal: busy, a limit or a 4xx is not asked again)
     const u = "https://www.wienerlinien.at/ogd_realtime/monitor?" + ids.map((id) => "stopId=" + id).join("&");
-    const d = await getJson(u).catch(async () => { await new Promise((r) => setTimeout(r, 400)); return getJson(u); });
+    const d = await getJson(u).catch(async (e) => {
+      if (e instanceof Busy || /^status 4/.test(e?.message || "")) throw e;
+      await new Promise((r) => setTimeout(r, 400));
+      return getJson(u);
+    });
     const out = [];
     for (const m of d.data?.monitors || []) {
       const rbl = m.locationStop?.properties?.attributes?.rbl;

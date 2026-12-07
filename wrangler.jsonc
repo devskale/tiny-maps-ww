@@ -34,9 +34,11 @@
     { "pattern": "eisenstadt.nenaj.at", "custom_domain": true },
     { "pattern": "world.nenaj.at", "custom_domain": true }
   ],
-  // the pace of the live readings, in seconds (see paced() in worker.js); LIVE_EVERY 0 stops them for every open page.
+  // the pace of the live readings, in seconds (see paced() in worker.js); LIVE_EVERY 0 stops them for every open page
+  // API_RELAY: where the Worker's /api/ questions go first (relay/api.mjs, whose caps hold for every visitor together);
+  // the services are asked from here only while it cannot be reached (worker.js viaRelay, docs/upstream-limits.md)
   // OG_RELAY: where the link previews' pictures are drawn (relay/og.mjs, docs/link-previews.md); "off" keeps the pages'
   // static pictures. Shared links (/s/<page>?s=..., always run by the Worker) and the pictures (/og/*) cost one request each.
-  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25", "OG_RELAY": "https://api.nenaj.at" },
+  "vars": { "LIVE_EVERY": "120", "LIVE_FRESH": "25", "API_RELAY": "https://api.nenaj.at", "OG_RELAY": "https://api.nenaj.at" },
   "workers_dev": false
 }
