@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "แบบข้อความ: รายการ “ใกล้เคียง” ปุ่ม {key}",
   "Zur Liste „In der Nähe“": "ไปที่รายการ “ใกล้เคียง”",
   "Die Liste kennt bisher nur Orte in Österreich.": "ตอนนี้รายการรู้จักเฉพาะสถานที่ในออสเตรีย",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "รูปทรงคมชัดแบบวิดีโอเกม ใช้ข้อมูลน้อย"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "รูปทรงคมชัดแบบวิดีโอเกม ใช้ข้อมูลน้อย",
+  "Rechtliches": "ข้อมูลทางกฎหมาย",
+  "Als eigene Seite öffnen": "เปิดเป็นหน้าแยก"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

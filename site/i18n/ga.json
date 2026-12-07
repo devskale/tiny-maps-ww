@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Mar théacs: an liosta “In aice láimhe”, eochair {key}.",
   "Zur Liste „In der Nähe“": "Go dtí an liosta “In aice láimhe”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Go dtí seo níl ar eolas ag an liosta ach áiteanna san Ostair.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Cruthanna glana mar a bheadh i bhfíschluiche. Is beag sonraí a lódálann sé."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Cruthanna glana mar a bheadh i bhfíschluiche. Is beag sonraí a lódálann sé.",
+  "Rechtliches": "Faisnéis dhlíthiúil",
+  "Als eigene Seite öffnen": "Oscail mar leathanach ar leith"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

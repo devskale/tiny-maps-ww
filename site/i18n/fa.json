@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "به صورت متن: فهرست «نزدیک»، کلید {key}.",
   "Zur Liste „In der Nähe“": "به فهرست «نزدیک»",
   "Die Liste kennt bisher nur Orte in Österreich.": "این فهرست فعلاً فقط مکان‌های اتریش را می‌شناسد.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "شکل‌های ساده مثل بازی ویدیویی. داده کمی بارگیری می‌کند."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "شکل‌های ساده مثل بازی ویدیویی. داده کمی بارگیری می‌کند.",
+  "Rechtliches": "اطلاعات حقوقی",
+  "Als eigene Seite öffnen": "باز کردن به‌صورت صفحهٔ جداگانه"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Jako text: seznam „V okolí“, klávesa {key}.",
   "Zur Liste „In der Nähe“": "Na seznam „V okolí“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Seznam zatím zná jen místa v Rakousku.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čisté tvary jako ve videohře. Načítá málo dat."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čisté tvary jako ve videohře. Načítá málo dat.",
+  "Rechtliches": "Právní informace",
+  "Als eigene Seite öffnen": "Otevřít jako samostatnou stránku"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

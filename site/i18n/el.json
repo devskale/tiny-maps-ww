@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ως κείμενο: η λίστα «Κοντά», πλήκτρο {key}.",
   "Zur Liste „In der Nähe“": "Στη λίστα «Κοντά»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Προς το παρόν η λίστα γνωρίζει μόνο μέρη στην Αυστρία.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Καθαρά σχήματα όπως σε βιντεοπαιχνίδι. Φορτώνει λίγα δεδομένα."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Καθαρά σχήματα όπως σε βιντεοπαιχνίδι. Φορτώνει λίγα δεδομένα.",
+  "Rechtliches": "Νομικά",
+  "Als eigene Seite öffnen": "Άνοιγμα ως ξεχωριστή σελίδα"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

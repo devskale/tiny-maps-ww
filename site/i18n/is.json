@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sem texti: listinn „Í grennd“, lykill {key}.",
   "Zur Liste „In der Nähe“": "Á listann „Í grennd“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Enn sem komið er þekkir listinn aðeins staði í Austurríki.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skýr form eins og í tölvuleik. Hleður litlum gögnum."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skýr form eins og í tölvuleik. Hleður litlum gögnum.",
+  "Rechtliches": "Lagalegar upplýsingar",
+  "Als eigene Seite öffnen": "Opna sem sérstaka síðu"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

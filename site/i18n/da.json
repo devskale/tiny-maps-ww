@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Som tekst: listen »I nærheden«, tast {key}.",
   "Zur Liste „In der Nähe“": "Til listen »I nærheden«",
   "Die Liste kennt bisher nur Orte in Österreich.": "Indtil videre kender listen kun steder i Østrig.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Klare former som i et computerspil. Henter kun lidt data."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Klare former som i et computerspil. Henter kun lidt data.",
+  "Rechtliches": "Juridisk",
+  "Als eigene Seite öffnen": "Åbn som selvstændig side"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

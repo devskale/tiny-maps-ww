@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Como texto: la lista “Cerca”, tecla {key}.",
   "Zur Liste „In der Nähe“": "Ir a la lista “Cerca”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Por ahora la lista solo conoce lugares en Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpias como en un videojuego. Carga pocos datos."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpias como en un videojuego. Carga pocos datos.",
+  "Rechtliches": "Información legal",
+  "Als eigene Seite öffnen": "Abrir como página aparte"
  },
  "cats": {
   "sehenswert": "Lugares de interés",

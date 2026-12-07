@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Metin olarak: “Yakında” listesi, {key} tuşu.",
   "Zur Liste „In der Nähe“": "“Yakında” listesine git",
   "Die Liste kennt bisher nur Orte in Österreich.": "Liste şimdilik yalnızca Avusturya'daki yerleri biliyor.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Video oyunundaki gibi net şekiller. Az veri yükler."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Video oyunundaki gibi net şekiller. Az veri yükler.",
+  "Rechtliches": "Yasal bilgiler",
+  "Als eigene Seite öffnen": "Ayrı sayfa olarak aç"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

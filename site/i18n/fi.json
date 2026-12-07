@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Tekstinä: luettelo ”Lähellä”, näppäin {key}.",
   "Zur Liste „In der Nähe“": "Luetteloon ”Lähellä”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Luettelo tuntee toistaiseksi vain Itävallan paikat.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selkeät muodot kuin videopelissä. Lataa vähän dataa."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selkeät muodot kuin videopelissä. Lataa vähän dataa.",
+  "Rechtliches": "Oikeudelliset tiedot",
+  "Als eigene Seite öffnen": "Avaa omana sivunaan"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

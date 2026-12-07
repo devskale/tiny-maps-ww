@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Текстом: список «Поруч», клавіша {key}.",
   "Zur Liste „In der Nähe“": "До списку «Поруч»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Поки що список знає лише місця в Австрії.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чіткі форми, як у відеогрі. Завантажує мало даних."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чіткі форми, як у відеогрі. Завантажує мало даних.",
+  "Rechtliches": "Правова інформація",
+  "Als eigene Seite öffnen": "Відкрити окремою сторінкою"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

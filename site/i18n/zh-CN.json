@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "文字版：「附近」列表，按键 {key}。",
   "Zur Liste „In der Nähe“": "前往「附近」列表",
   "Die Liste kennt bisher nur Orte in Österreich.": "目前列表只收录奥地利的地点。",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "像电子游戏一样简洁的造型。加载的数据很少。"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "像电子游戏一样简洁的造型。加载的数据很少。",
+  "Rechtliches": "法律信息",
+  "Als eigene Seite öffnen": "作为单独页面打开"
  },
  "cats": {
   "sehenswert": "景点",
