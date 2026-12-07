@@ -74,6 +74,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
+  phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
+  another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
+  Following keeps it in that same free part
 - Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
@@ -124,6 +128,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
+- No more lag just before the navigation's flight in lands: the map's tiles come in the middle of the move, not at
+  its end, and the trains (not shown while navigating) no longer load their regions then
 - Tapping a city flies there in 1.6 to 2.4 s by how far it zooms, instead of 3.2 s always
 - Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
   straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
@@ -253,6 +259,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
   a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
   a picture of it on the real streets in the map's look, with the name in the lettering of the district names
+- A city, a country or the world shared as it is gets the same kind of picture: its city map in the map's colours and
+  its name in the middle, with "Stadtplan" or "Karte" above it
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
