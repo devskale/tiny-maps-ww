@@ -241,7 +241,13 @@ function renderCard(s, loading) {
 /* ---------- "Freie Ladestation in der Nähe": the list in the planner and during navigation ---------- */
 let sheet = null;
 const pick = { where: "me", kw: 0, plug: "", open: -1, list: [], seq: 0 };
-try { Object.assign(pick, JSON.parse(localStorage.getItem("tv-charge") || "{}")); } catch {}
+// (only what save() writes, each of its kind: a stored value with other names in it would overwrite the list itself)
+try {
+  const o = JSON.parse(localStorage.getItem("tv-charge") || "{}") || {};
+  if (typeof o.where === "string") pick.where = o.where;
+  if (typeof o.kw === "number") pick.kw = o.kw;
+  if (typeof o.plug === "string") pick.plug = o.plug;
+} catch {}
 pick.open = -1;
 function fits(st) {
   if (st.flag) return false;
