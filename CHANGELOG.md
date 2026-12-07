@@ -50,6 +50,8 @@ v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
+  are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
 - Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
   all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
