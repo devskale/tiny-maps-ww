@@ -384,7 +384,8 @@ what the app does:
 | What | Who uses it | In the iOS app |
 | --- | --- | --- |
 | `navigator.geolocation` | the location button, navigation | refused by WebKit: bridge.js answers it from Core Location |
-| `navigator.share`, `navigator.clipboard` | the share button | not there: bridge.js opens the share sheet, or copies to the pasteboard |
+| `navigator.share`, `navigator.clipboard` | the share buttons, the photo mode, the favourites' file | not there: bridge.js opens the share sheet (links and files, files up to 25 MB as base64), or copies to the pasteboard; a page download (`<a download>`, blob:) also lands in the share sheet |
+| scrolling, zoom, tap flash, callouts | the page is one fixed screen | the web view neither scrolls nor zooms (a focused field cannot push the page up, the keyboard only shrinks the visual viewport the page measures as `--kb`); bridge.js turns off the tap flash, the long-press callout and text selection outside fields |
 | `navigator.wakeLock` | navigation keeps the screen on | not there: bridge.js turns the idle timer off while a lock is held |
 | `crypto.subtle` | `worker.js`, only for the security policy of its HTML pages | not needed: the layer runs only `/api/` requests through `worker.js` |
 | service worker, Cache Storage | the website keeps its files on the device | not needed: the pages register none in the apps, the layer brings its own `caches.default` |
@@ -665,6 +666,58 @@ names them as `remote` (`/asr/` from `https://maps.nenaj.at`): the page asks for
 app, after its own question with the size; the app fetches the file from the website the first time (static files,
 no Worker request), checks it against the SHA-256 in `asr/manifest.json`, keeps it in Application Support (not in
 the backup) and serves it from there afterwards, also offline. ONNX Runtime comes with the voice in the bundle.
+
+`begin(lang, context)` also hands over the 100 street, stop and station names nearest the map (`nearNames` in
+`site/match.mjs`); the app sets them as the analyzer's contextual strings (`AnalysisContext`, tag "names"). Apple's
+SpeechTranscriber does not use contextual strings yet (DictationTranscriber does, and takes a custom language model,
+`SFSpeechLanguageModel`, as well), so for now they change nothing; an older app leaves them out. The names that sound
+alike are sorted out on the page either way (docs/voice-search.md, "Names that sound alike").
+
+### Hey Maps in the app
+
+"Hey Maps" (docs/wake-word.md) is off until the person switches it on, and listens only while a navigation runs. The
+page's side is done and works in the app as it is today, in the foreground: `site/wake-word.mjs` asks the app for
+samples with `window.__tinymaps.mic.start` (16 kHz blocks, as the voice search does) and scores them on the page with
+the same code as on the website (`Kws` in `site/kws-worklet.js`). Because the app has one recording, the page stops
+that feed when the word was heard, lets the command use the microphone, and starts it again when the command is over.
+That costs a bridge message about every 64 ms while a navigation runs, and it ends when the app leaves the
+foreground. The native side below removes both limits. It is not built yet; this is what it needs:
+
+1. **`KwsController` (Swift)**, fed from the tap `MicController` already has (`AVAudioEngine`, 16 kHz mono Float32):
+   a port of `Kws` (about 150 lines): 25 ms Hann window, 20 ms hop, 512-point FFT (`vDSP_fft_zrip`), 32 mel bands from
+   80 to 7600 Hz, log, a ring of 64 frames; every third frame each band's mean is taken off and the model runs: two
+   convolutions over time (8 frames x 32 bands to 32 channels, then 5 x 32 to 32, stride 2, ReLU), the maximum over
+   the four parts in `seg`, a dense layer of 32 with ReLU, one output through a sigmoid (`cblas_sgemv` is enough:
+   17,000 weights). Awake when two scores in a row reach `threshold`, then deaf for 2 s. The weights are read from
+   the web bundle's `kws/hey-maps.json` (base64 Float32, little-endian, with their shapes), so an update over the air
+   brings a new model without an App Store release.
+2. **A parity test** like `scripts/test_kws.mjs`: `report.json` of the training holds one clip's scores ("parity":
+   the file, the silence before and after it, the scores); the Swift code must give them within 0.02.
+3. **The bridge**: `kws.start { threshold? }`, `kws.stop`, `kws.mute { on }` from the page; `kws.hit { score }` to the
+   page. bridge.js offers `window.__tinymaps.kws = { start(onHit) -> Promise, stop(), mute(on) }` only when the app has
+   the controller: the page then uses it instead of scoring samples itself (already written, `site/wake-word.mjs`).
+4. **Never hearing itself**: the page mutes through `kws.mute` while its voice speaks, but the app knows better when
+   sound really plays: no scoring while `nav.say` plays and for 0.6 s after. (`setVoiceProcessingEnabled(true)` on the
+   input node would cancel the echo instead, but it changes how music sounds; not needed with the mute.)
+5. **One engine for the word and the command**: after `kws.hit` the page calls `mic.start` and `speech.begin` for the
+   command. The engine keeps running; the command's consumer is attached to the same tap, no stop and start in
+   between (a gap loses the first syllable of the command).
+6. **The audio session** while it listens: `.playAndRecord` with `.mixWithOthers`, `.defaultToSpeaker` and
+   `.allowBluetoothA2DP`, the built-in microphone as the preferred input, so music over Bluetooth stays in A2DP
+   quality and CarPlay or a headset is not switched to the hands-free profile. Back to `.playback` on `kws.stop`.
+7. **When it listens**: from `kws.start` (the page sends it only while a navigation runs and the setting is on) to
+   `kws.stop` (navigation ended, setting off). With the screen locked it may go on only while the navigation's
+   background audio is active; iOS shows the orange microphone dot the whole time, which is honest. The app stops it
+   by itself if the page has not confirmed a running navigation for 30 s (a page that died must not leave a
+   microphone open).
+8. **Privacy**: the samples live in a ring of 1.6 s in memory, nothing is written or sent.
+   `NSMicrophoneUsageDescription` gets a sentence for it, German and English: "Mit „Hey Maps“ bleibt das Mikrofon
+   während einer Navigation offen und wartet auf diese zwei Wörter. Nichts wird aufgenommen oder gesendet." / "With
+   “Hey Maps” the microphone stays open during a navigation and waits for these two words. Nothing is recorded or
+   sent."
+9. **To measure on an iPhone** before it ships: the share of one core while it listens (expected well under 1 %, see
+   docs/wake-word.md), the battery over an hour's drive with and without it, false wake-ups per hour with the radio
+   on, and how many of 50 spoken "Hey Maps" wake it at arm's length in a car.
 
 ## Updates without the App Store
 

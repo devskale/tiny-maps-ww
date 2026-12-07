@@ -1,6 +1,7 @@
 #if os(iOS)
 import AppCore
 import Observation
+import ObjectiveC
 import SwiftUI
 import WebKit
 
@@ -9,6 +10,8 @@ import WebKit
 @MainActor @Observable
 final class PageState {
     var night = false
+    /// the page's own colour (its theme-color) behind the status bar, as iOS draws it for the website's home-screen app
+    var bar = Color(red: 46 / 255, green: 145 / 255, blue: 176 / 255)
     /// a link to the website opened in the app (onOpenURL), shown by the web view once
     var link: URL?
     /// one of the app's own sheets (Sheets.swift)
@@ -29,7 +32,7 @@ struct MapView: UIViewRepresentable {
 }
 
 @MainActor
-final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     /// the world, as maps.nenaj.at opens, over the phone's own country (see the country script below)
     static let start = URL(string: "tinymaps://app/")!
     /// the sea around Austria (the page's own background): what shows before the first picture instead of white
@@ -40,6 +43,21 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let files: AppSchemeHandler
     private let bridge = Bridge()
     private var watch: NSKeyValueObservation?
+    private var offsetWatch: NSKeyValueObservation?
+    private var keyboardWatch: [NSObjectProtocol] = []
+    private var keyboardHeight = -1
+
+    private func keyboard(_ frame: CGRect?) {
+        var h = 0
+        if let frame, let window = webView.window, !frame.isEmpty {
+            let mine = webView.convert(webView.bounds, to: window)
+            h = max(0, Int((mine.maxY - frame.minY).rounded()))
+        }
+        guard h != keyboardHeight else { return }
+        keyboardHeight = h
+        bridge.send(["kind": "keyboard", "h": h])
+        AccessoryFree.apply(to: webView)
+    }
 
     init(page: PageState) {
         self.page = page
@@ -91,6 +109,14 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         // the page never moves as a whole, and a swipe on the map is the map's
         webView.scrollView.bounces = false
+        // The page is one screen that never scrolls or zooms as a whole (the map pans and zooms itself, its lists
+        // scroll inside): the web view's own scrolling and zooming are off, so a focused field does not shove the
+        // page up or zoom in. The keyboard then only shrinks the visual viewport, which the page measures (--kb in
+        // app.js) to stand its sheets on the keyboard, as on the home-screen app
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.minimumZoomScale = 1
+        webView.scrollView.maximumZoomScale = 1
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = false
         webView.isOpaque = false
@@ -118,6 +144,22 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         NavController.shared.userAgent = manifest.upstream.userAgent
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }
+        }
+        // The keyboard: its height over the web view goes to the page at once, as --kb (bridge.js), where the planner
+        // and the search stand on top of it; WebKit's own measure (the visual viewport) stays the full screen in an app
+        // whose view the keyboard does not shrink. And no bar of arrows and "Done" above it: the keyboard's search key
+        // is enough, as in Maps
+        for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+            keyboardWatch.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let hide = note.name == UIResponder.keyboardWillHideNotification
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+                MainActor.assumeIsolated { self?.keyboard(hide ? nil : end) }
+            })
+        }
+        AccessoryFree.apply(to: webView)
+        // (WebKit still scrolls its view to show a focused field even with scrolling off: back to the top at once)
+        offsetWatch = webView.scrollView.observe(\.contentOffset, options: [.new]) { sv, _ in
+            MainActor.assumeIsolated { if sv.contentOffset != .zero { sv.contentOffset = .zero } }
         }
         // Siri, the Shortcuts app and other apps open the map through the router (Router.swift); a request that came
         // before this web view existed (the app started for it) is opened instead of the start page
@@ -203,6 +245,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
                 let r = Double((n >> 16) & 255), g = Double((n >> 8) & 255), b = Double(n & 255)
                 let night = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.25
                 if self.page.night != night { self.page.night = night }
+                self.page.bar = Color(red: r / 255, green: g / 255, blue: b / 255)
             }
         }
     }
@@ -214,6 +257,9 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     /* ---------- what stays in the app, what goes to Safari ---------- */
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // a download of the page's own (a file it made, <a download>, a blob: address): kept and offered in the share
+        // sheet, as Safari offers it in Downloads
+        if action.shouldPerformDownload { return .download }
         guard let url = action.request.url else { return .cancel }
         if AppSchemeHandler.isApp(url) {
             // a page of the app that would open in a new window opens in this one
@@ -242,6 +288,37 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         UIApplication.shared.open(url)
     }
 
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        response.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+
+    private var downloads: [ObjectIdentifier: URL] = [:]
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = suggestedFilename.isEmpty ? "tiny-maps" : suggestedFilename.replacingOccurrences(of: "/", with: "-")
+        let url = folder.appendingPathComponent(name)
+        downloads[ObjectIdentifier(download)] = url
+        return url
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)), var top = webView.window?.rootViewController else { return }
+        while let shown = top.presentedViewController { top = shown }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        ShareAnchor.place(sheet, in: webView)
+        top.present(sheet, animated: true)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+        downloads.removeValue(forKey: ObjectIdentifier(download))
+        tmLog("tiny maps download failed: %@", "\(error)")
+    }
+
     /* ---------- the page's life ---------- */
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -257,3 +334,26 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 }
 #endif
+
+/// WebKit puts a bar with arrows and "Done" over the keyboard of a web page's field (its content view's
+/// inputAccessoryView). The content view gets a subclass of its own class once, whose inputAccessoryView is nil
+@MainActor
+enum AccessoryFree {
+    static func apply(to webView: WKWebView) {
+        guard let content = webView.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
+        guard let base: AnyClass = object_getClass(content) else { return }
+        let name = "\(NSStringFromClass(base))_TinyMapsNoAccessory"
+        if NSStringFromClass(base) == name { return }
+        var sub: AnyClass? = NSClassFromString(name)
+        if sub == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let selector = #selector(getter: UIResponder.inputAccessoryView)
+            let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            if let method = class_getInstanceMethod(UIView.self, selector) {
+                class_addMethod(made, selector, imp_implementationWithBlock(none), method_getTypeEncoding(method))
+            }
+            objc_registerClassPair(made)
+            sub = made
+        }
+        if let sub { object_setClass(content, sub) }
+    }
+}

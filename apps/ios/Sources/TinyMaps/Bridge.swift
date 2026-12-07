@@ -40,7 +40,10 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "geo.stop":
             if wanted.removeValue(forKey: id) != nil { locate(fresh: false) }
         case "share":
-            share(id: id, url: body["url"] as? String ?? "", text: body["text"] as? String ?? "")
+            ShareAnchor.take(body["at"])
+            share(id: id, url: body["url"] as? String ?? "", text: body["text"] as? String ?? "", files: body["files"] as? [[String: Any]] ?? [])
+        case "anchor":
+            ShareAnchor.take(body["at"])
         case "copy":
             UIPasteboard.general.string = body["text"] as? String ?? ""
             answer(["kind": "done", "id": id, "ok": true])
@@ -51,7 +54,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "voice.kind":
             VoiceChoice.system = (body["kind"] as? String) == "system"
         case "log":
-            NSLog("tiny maps page %@: %@", body["level"] as? String ?? "", body["text"] as? String ?? "")
+            tmLog("tiny maps page %@: %@", body["level"] as? String ?? "", body["text"] as? String ?? "")
         case "page.ready":
             // the map is up (an update on trial is confirmed by this)
             UpdateManager.shared.pageReady()
@@ -154,20 +157,28 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
 
     /* ---------- the share sheet ---------- */
 
-    private func share(id: Int, url: String, text: String) {
-        let items: [Any] = (URL(string: url).map { [$0] } ?? []) + (text.isEmpty ? [] : [text])
+    private func share(id: Int, url: String, text: String, files: [[String: Any]]) {
+        // files from the page (the photo mode's picture, the favourites' file): written to a folder of their own,
+        // shared as files with their names
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
+        var fileURLs: [URL] = []
+        for f in files {
+            guard let b64 = f["data"] as? String, let data = Data(base64Encoded: b64) else { continue }
+            let raw = (f["name"] as? String ?? "file").replacingOccurrences(of: "/", with: "-")
+            let name = raw.isEmpty || raw.hasPrefix(".") ? "tiny-maps" : raw
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let u = folder.appendingPathComponent(name)
+            if (try? data.write(to: u)) != nil { fileURLs.append(u) }
+        }
+        // (with files the page's link and text are left out: the file is what is shared, as on the website)
+        let items: [Any] = fileURLs.isEmpty ? (URL(string: url).map { [$0] } ?? []) + (text.isEmpty ? [] : [text]) : fileURLs
         guard let webView, !items.isEmpty, var top = webView.window?.rootViewController else {
             answer(["kind": "done", "id": id, "ok": false])
             return
         }
         while let shown = top.presentedViewController { top = shown }
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        // on an iPad the sheet is a popover and needs a place to come from: the middle of the map
-        if let popover = sheet.popoverPresentationController {
-            popover.sourceView = webView
-            popover.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
-            popover.permittedArrowDirections = []
-        }
+        ShareAnchor.place(sheet, in: webView)
         sheet.completionWithItemsHandler = { [weak self] _, completed, _, _ in
             MainActor.assumeIsolated { self?.answer(["kind": "done", "id": id, "ok": completed]) }
         }
@@ -180,6 +191,28 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
     /// One message to bridge.js in the page
     private func answer(_ message: [String: Any]) {
         webView?.callAsyncJavaScript("window.__tinymaps?.answer(m)", arguments: ["m": message], in: nil, in: .page, completionHandler: nil)
+    }
+}
+
+/// Where a share sheet comes from on an iPad (a popover there): the button the finger last pressed, as the page
+/// reported it (CSS pixels are the web view's points, the page never zooms), else the middle of the map
+@MainActor
+enum ShareAnchor {
+    private static var rect: CGRect?
+    static func take(_ value: Any?) {
+        guard let r = value as? [String: Any], let x = r["x"] as? Double, let y = r["y"] as? Double,
+              let w = r["w"] as? Double, let h = r["h"] as? Double, w >= 0, h >= 0 else { return }
+        rect = CGRect(x: x, y: y, width: max(w, 1), height: max(h, 1))
+    }
+    static func place(_ sheet: UIViewController, in view: UIView) {
+        guard let popover = sheet.popoverPresentationController else { return }
+        popover.sourceView = view
+        if let r = rect, view.bounds.intersects(r) {
+            popover.sourceRect = r
+        } else {
+            popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
     }
 }
 

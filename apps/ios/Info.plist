@@ -33,6 +33,8 @@
 	</array>
 	<!-- the default navigation app (EU, iOS 18.4 and newer): other apps hand routes and places over as
 	     geo-navigation:///directions?destination=... and geo-navigation:///place?coordinate=... (GeoNavigation.swift) -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

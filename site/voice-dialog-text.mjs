@@ -4,6 +4,9 @@
 export const TALK = {
   de: {
     confirm: "Meinst du {name}?",
+    // two names that sound alike (voice-dialog.mjs pairOf): "Meinst du Aignerstraße mit a oder Eignerstraße mit e?"
+    pair: "Meinst du {a} oder {b}?",
+    spelt: "mit {x}",
     again: "Ich hab dich nicht verstanden. Sag es bitte nochmal.",
     retry: "Sag es bitte nochmal.",
     repeat: "Sag {numbers}.",
@@ -29,6 +32,7 @@ export const TALK = {
     speaking: "Die Karte fragt nach. Das Mikrofon ist zu, solange sie spricht.",
     hintWhich: "Sag {words} oder eine Zahl. Tippen geht immer.",
     hintYes: "Sag „ja“ oder „nein“. Tippen geht immer.",
+    hintPair: "Sag „eins“ oder „zwei“. Tippen geht immer.",
     hintAgain: "Sag den Ort noch einmal. Tippen geht immer.",
     hintMode: "Die Route startet mit deiner Antwort.",
     heard: "Gehört: „{text}“.",
@@ -38,6 +42,8 @@ export const TALK = {
   },
   en: {
     confirm: "Did you mean {name}?",
+    pair: "Did you mean {a} or {b}?",
+    spelt: "with {x}",
     again: "Sorry, I did not catch that. Please say it again.",
     retry: "Please say it again.",
     repeat: "Say {numbers}.",
@@ -60,6 +66,7 @@ export const TALK = {
     speaking: "The map is asking back. The microphone is off while it speaks.",
     hintWhich: "Say {words} or a number. Tapping always works.",
     hintYes: "Say “yes” or “no”. Tapping always works.",
+    hintPair: "Say “one” or “two”. Tapping always works.",
     hintAgain: "Say the place again. Tapping always works.",
     hintMode: "The route starts with your answer.",
     heard: "Heard: “{text}”.",

@@ -109,15 +109,30 @@
     // closing the share sheet is an AbortError, as in browsers (the page takes it as "not shared")
     else w.reject(w.op === "share" ? new DOMException("Share canceled", "AbortError") : new DOMException("Write failed", "NotAllowedError"));
   };
-  function share(data = {}) {
-    try {
-      const url = data.url == null ? "" : new URL(String(data.url), location.href).href;
-      return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url });
-    } catch (e) {
-      return Promise.reject(e);
-    }
+  // files (the photo mode's picture, the favourites' file) go to the app as base64, at most 25 MB together
+  const MAX_FILES = 25 * 1024 * 1024;
+  const fileOk = (files) => Array.isArray(files) && files.length > 0 && files.every((f) => f instanceof Blob)
+    && files.reduce((a, f) => a + f.size, 0) <= MAX_FILES;
+  const base64 = (blob) => new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(blob);
+  });
+  async function share(data = {}) {
+    const url = data.url == null ? "" : new URL(String(data.url), location.href).href;
+    const files = data.files == null ? [] : fileOk(data.files)
+      ? await Promise.all(data.files.map(async (f, i) => ({ name: f.name || `tiny-maps-${i + 1}`, type: f.type || "", data: await base64(f) })))
+      : (() => { throw new TypeError("These files cannot be shared"); })();
+    return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url, files, at: tapAt });
   }
-  const canShare = (data) => !!data && ["url", "text", "title"].some((k) => data[k] != null);
+  // where the finger last went down (the share button): the share sheet comes from there on an iPad; a download
+  // link tells the app before its file arrives
+  let tapAt = null;
+  const rectOf = (el) => { const r = el?.getBoundingClientRect?.(); return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; };
+  addEventListener("pointerdown", (e) => { tapAt = rectOf(e.target?.closest?.("button, a, [role=button], label") || e.target); }, true);
+  addEventListener("click", (e) => { const a = e.target?.closest?.("a[download]"); if (a) post({ op: "anchor", at: rectOf(a) || tapAt }); }, true);
+  const canShare = (data) => !!data && (data.files != null ? fileOk(data.files) : ["url", "text", "title"].some((k) => data[k] != null));
   const clipboard = { writeText: (text) => ask({ op: "copy", text: String(text) }) };
 
   /* ---------- navigator.wakeLock: the screen stays on (during navigation) ---------- */
@@ -151,6 +166,40 @@
   };
   // a page that is hidden loses its wake locks, as in browsers; app.js asks again when it is shown
   document.addEventListener("visibilitychange", () => { if (document.hidden) for (const s of [...locks]) s.release(); });
+
+  // the page's sounds in the phone's log: each audio context the page makes (the siren, the cabin, the radio, the
+  // voice) and each change of its state (running, suspended, interrupted), so a sound that stays silent can be told
+  {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (A) {
+      let n = 0;
+      const Wrapped = function (...args) {
+        const ctx = new A(...args), id = ++n;
+        const where = (new Error().stack || "").split("\n").slice(2, 3).join("").replace(/\?v=\w+/g, "").trim().slice(0, 120);
+        post({ op: "log", level: "info", text: `audio ${id} made (${ctx.state}) ${where}` });
+        ctx.addEventListener?.("statechange", () => post({ op: "log", level: "info", text: `audio ${id} ${ctx.state}` }));
+        return ctx;
+      };
+      Wrapped.prototype = A.prototype;
+      try { window.AudioContext = Wrapped; if (window.webkitAudioContext) window.webkitAudioContext = Wrapped; } catch {}
+    }
+  }
+
+  // a phone app's feel where the page has none of its own: no grey flash on a tap, no callout (copy, look up, share)
+  // on a long press, and no text selection, except in fields and where the page asks for it (user-select: text)
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`* { -webkit-tap-highlight-color: transparent; }
+      html { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      input, textarea, [contenteditable], [contenteditable] * { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }`);
+    // (and no zoom when a field gets the focus, which iOS does for text under 16 px: the page never zooms in the app)
+    const adopt = () => {
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      const vp = document.querySelector('meta[name="viewport"]');
+      if (vp && !/maximum-scale/.test(vp.content)) vp.content += ", maximum-scale=1, user-scalable=no";
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", adopt, { once: true }); else adopt();
+  } catch {}
 
   // the map is up (html data-map="ready", boot.js): the app confirms an update of the web part on trial by it
   {
@@ -207,7 +256,8 @@
   const speech = Object.freeze({
     check: (lang) => speechAsk("speech.check", "speech.status", { lang }),
     prepare: () => speechAsk("speech.prepare", "speech.ready").then((m) => !!m.ok),
-    begin: (lang) => post({ op: "speech.begin", lang }),
+    // (context: names to expect, the streets and stops near the map; the app keeps at most 100)
+    begin: (lang, context) => post({ op: "speech.begin", lang, ...(Array.isArray(context) ? { context: context.slice(0, 100).map(String) } : {}) }),
     finish: () => speechAsk("speech.finish", "speech.result").then((m) => ({ nbest: m.nbest || [], conf: m.conf || [] })),
     cancel: () => post({ op: "speech.cancel" }),
   });
@@ -224,6 +274,14 @@
   // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
   const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
   // (the ride along, the navigation and the saved places for Siri: docs/apps.md)
+  // the keyboard's height over the page, from the app (MapView.swift): the page's --kb and body.kb-up (app.js, which
+  // measures it from the visual viewport in a browser, and leaves that to the app here: html data-kb-native)
+  answers.keyboard = ({ h }) => {
+    const root = document.documentElement, up = h > 80;
+    root.dataset.kbNative = "1";
+    root.style.setProperty("--kb", (up ? Math.round(h) : 0) + "px");
+    document.body?.classList.toggle("kb-up", up);
+  };
   // (live: a pinned departure and an aircraft followed in the Dynamic Island, LiveController)
   const RIDE = /^(ride|nav|mic|speech|voice|live)\.[a-z]+$|^favs$|^app\.sheet$|^log$/;
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({

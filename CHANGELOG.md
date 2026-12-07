@@ -123,6 +123,20 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
 - Tapping a city anywhere in the world lands where its blips are: sights, viewpoints, museums, stations, cafés and
   restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet
+- Voice commands while navigating, in German and English: tap the microphone in the navigation's bar and say what you
+  need. "Stopp Tankstelle" (or supermarket, pharmacy, toilet, cash machine, charger) offers up to three places on the
+  way with their detour in minutes, read out once and chosen with "eins", "zwei", "drei" or a tap; the destination
+  comes after the stop. Also: "Wie lange noch", "Wo bin ich", "Nochmal", "Zu Fuß weiter", "Nach Hause", "Zur Arbeit",
+  "Teile meine Ankunftszeit", "Stimme aus", "Leiser", "Stopp überspringen" and "Navigation beenden" (asked back
+  once). Recognised on the device, nothing is sent
+- "Hey Maps", an experiment in the settings (off unless you switch it on): the two words wake the microphone without
+  a tap. The microphone is then open only while a navigation runs, a small model on the device waits for the words,
+  nothing is recorded or sent. It sometimes misses the words and may react to conversation
+- A stop on the way without the voice: "Stopp am Weg" under "Mehr" in the navigation's bar, or a long press on the
+  map and "Als Stopp hinzufügen". A reload on the way to the stop keeps the stop and the destination
+- The empty search offers kinds of place to tap (fuel, chargers, supermarkets, pharmacies, cash machines, toilets:
+  the nearest five), the places chosen last and, after a drive, where the car was parked; both are kept only on the
+  device and can be forgotten with one tap
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
   bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar
@@ -144,6 +158,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   works at any time. Only with the map's voice switched on and already on the device; the microphone is closed while
   the map speaks and open for one answer
 - The typed search forgives misspellings ("Weiringergasse" finds the Weyringergasse)
+- Voice search no longer guesses between street names that sound alike: both show in the first two rows, and where
+  the recording does not tell them apart the map asks which one was meant; the typed search lists a street spelt the
+  other way too
 - Cards and sheets on phones can no longer be pulled up and away from the bottom of the screen
 - A country page opened with a saved view that does not show its island now fits the island instead of leaving it
   somewhere on the globe
@@ -182,6 +199,20 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
+  between its heights (title, half, full), goes one step with a flick, gives a little when pulled past its top and
+  closes when you swipe it down. That now includes "Stimmt etwas nicht?", the share menu, "Mitnehmen und sichern",
+  the question before a navigation and the charging lists, which could not be swiped before
+- Esc and the browser's back button (the back gesture on a phone) close the card or dialog on top first, then the
+  one under it, and stay on the page
+- A dialog opened from a card ("Stimmt etwas nicht?", share) dims the map behind it on a phone; a tap on the dimmed
+  map closes the dialog and nothing else
+- The route planner asks again in place: switching between Jetzt, Ab and An, another way to go, barrier-free or the
+  half-minute refresh no longer closes the sheet and opens it again. The list stays, dimmed, a small spinner turns,
+  and the sheet moves once when the answer is there
+- In a card only the middle part scrolls: "Route hierher" and the ride buttons stay under it as a row of their own
+- "Stimmt etwas nicht?" stands on the keyboard and keeps the text field and the send button in view
+- On a computer the settings can be moved by their title bar
 - A small GitHub mark in the footer links to the source code.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
   OpenStreetMap records it.
@@ -226,6 +257,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 **Fixes**
 - Riding along with the card pulled up, the next stop's sign no longer lies over the card's head: the card ends under it
 - "Wo steigst du aus?" in the apps: the whole row of a stop is the button, its name and time too, not only the dot
+- A tap beside "Stimmt etwas nicht?" on a phone closed it and went on to the map under it as well
+- Nothing flashes under "Route hierher" any more while a card scrolls
 - Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
   where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
   (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)

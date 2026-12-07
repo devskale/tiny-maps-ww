@@ -90,6 +90,38 @@ eq("confirm: the house number lost", D.tier({ conf: -0.2, b: b("schulgasse", 0.9
 eq("again: barely believed", D.tier({ conf: -1.1, b: b("karlsplatz", 1.03, "Karlsplatz") }), "again");
 eq("silent: noise", D.tier({ conf: -1.4, b: b("karlsplatz", 1.03, "Karlsplatz") }), "silent");
 eq("sure: words the map does not know go on as typed", D.tier({ conf: -1.1, b: { u: { kind: "text", text: "blabla" }, i: 0 } }), "sure");
+eq("pair: two names that sound alike stayed close", D.tier({ conf: -0.2, b: b("aignerstrasse", 1.03, "Aignerstraße", 0, { ask: [{}, {}] }) }), "pair");
+
+// ---------------------------------------------------------------- names that sound alike (site/match.mjs refine)
+eq("one sound: ä and e", M.vkey("Bäckerweg"), M.vkey("Beckerweg"));
+eq("one sound: ai and ei", M.vkey("Aignerstraße"), M.vkey("Eignerstraße"));
+eq("one sound: b and p, dt and t", [M.vkey("Neubauerweg") === M.vkey("Neupauerweg"), M.vkey("Hardter Straße") === M.vkey("Harter Straße")], [true, true]);
+eq("not one sound: a vowel apart", M.vkey("Hammerweg") === M.vkey("Humerweg"), false);
+const linz = fs.existsSync(new URL("data/linz/names.json", root)) ? M.makeIndex(JSON.parse(fs.readFileSync(new URL("data/linz/names.json", root))), []) : null;
+if (linz) {
+  const here = [14.28635, 48.30587], find = (n) => linz.list.find((e) => e.n === n && e.k === "street");
+  eq("Linz: Aignerstraße sounds like Eignerstraße", M.soundsLike(find("Aignerstraße"), linz).filter((x) => x.same).map((x) => x.e.n), ["Eignerstraße"]);
+  const heard = async (said, score) => { const r = await M.refine(M.bestReading(said, linz, { here }), linz, { here, score }); return { rows: r.u.hits.slice(0, 2).map((h) => h.e.n), ask: r.u.ask?.map((e) => e.n) || null }; };
+  // the phone's recogniser (nothing weighed): one sound, so both, the name heard first
+  eq("heard \"Aignerstraße\": asked, both rows", await heard(["Aignerstraße"]), { rows: ["Aignerstraße", "Eignerstraße"], ask: ["Aignerstraße", "Eignerstraße"] });
+  // the page's model weighs them: the recording speaks clearly for the other spelling, still asked, that one first
+  const favour = (name, by) => async (texts) => texts.map((t) => (t.includes(name) ? -2 : -2 - by));
+  eq("weighed for Eignerstraße: asked, Eignerstraße first", await heard(["Aignerstraße"], favour("Eignerstraße", 4)), { rows: ["Eignerstraße", "Aignerstraße"], ask: ["Eignerstraße", "Aignerstraße"] });
+  // a vowel apart (Hammerweg, Humerweg): asked when the recording does not tell them apart, not when it does
+  eq("weighed, Humerweg close to Hammerweg: asked", (await heard(["Hammerweg"], async (t) => t.map(() => -3))).ask, ["Hammerweg", "Humerweg"]);
+  eq("weighed, Hammerweg clearly: no question", (await heard(["Hammerweg"], favour("Hammerweg", 12))).ask, null);
+  eq("a name without one of its sound: no question", (await heard(["Brahmsstraße"])).ask, null);
+  // the question and its answers: the name said again decides nothing
+  const items = ["Aignerstraße", "Eignerstraße"].map((n) => { const e = find(n); return { name: n, n, k: "street", e, pos: [e.x, e.y] }; });
+  const pq = D.pairOf(items, { lang: "de" });
+  eq("pair question", pq.say, "Meinst du Aignerstraße mit a oder Eignerstraße mit e?");
+  eq("pair question (en)", D.pairOf(items, { lang: "en" }).say, "Did you mean Aignerstraße with a or Eignerstraße with e?");
+  eq("\"Die zweite\"", D.whichOf(["Die zweite.", "Die zweite"], pq.choices), { pick: 1 });
+  eq("\"Eins\"", D.whichOf(["Eins.", "1."], pq.choices), { pick: 0 });
+  eq("the name again: not understood", D.whichOf(["Eignerstraße.", "Aignerstraße"], pq.choices), null);
+  // typed: a misspelt street is still found
+  eq("typed \"brahmsgase\"", M.bestNames("brahmsgase", linz, here, null, 3)[0]?.e.n, "Brahmsgasse");
+}
 
 if (errs.length) { console.log("FAILED\n" + errs.join("\n")); process.exit(1); }
 console.log("ok");

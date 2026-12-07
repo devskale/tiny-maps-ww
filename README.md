@@ -35,6 +35,11 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
   The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
+- **Voice commands while navigating** (German and English): tap the microphone, or say "Hey Maps" once you have
+  switched that on, then "Stopp Tankstelle", "Wie lange noch", "Wo bin ich", "Zu Fuß weiter", "Nach Hause" or
+  "Navigation beenden". A stop on the way is a choice of up to three places with their detour, answered by voice or a
+  tap, and the destination comes after it. All of it is recognised on the device
+  (see [docs/voice-commands.md](docs/voice-commands.md) and [docs/wake-word.md](docs/wake-word.md)).
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
 - **Miniatur, the photo look (settings):** the map painted as a model world, in the browser's own shaders. Austria from
@@ -269,7 +274,10 @@ No cookies, no ads, no accounts. Settings live in the link, and the voice switch
 browser's own storage. Route and search requests go through my own server (api.nenaj.at, or the Worker when it
 does not answer) to the services named below, never with your IP address. The voice search
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
-or stored, and what was heard goes into the search like typed text. A shared link carries the shared place (its name and point,
+or stored, and what was heard goes into the search like typed text. "Hey Maps" is off until you switch it on; then the
+microphone is open only while a navigation runs, a small model in the browser waits for the two words, and nothing is
+recorded, stored or sent. The places you chose last in the search and where you parked are kept only in the browser.
+A shared link carries the shared place (its name and point,
 for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
 carries your own position ([docs/link-previews.md](docs/link-previews.md)).
 
@@ -352,6 +360,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in
   [`site/licenses/piper-voices-NOTICE.txt`](site/licenses/piper-voices-NOTICE.txt) and [docs/voices.md](docs/voices.md).
+- Wake word ("Hey Maps"): a small model of my own, trained on speech from the map's own voices; the speech it must not
+  react to includes [MInDS-14](https://huggingface.co/datasets/PolyAI/minds14) recordings by PolyAI (CC BY 4.0)
 - Voice search: [Moonshine Streaming](https://huggingface.co/moonshine-ai) tiny by Moonshine AI (MIT), one model per
   language, in the ONNX export by Masterx (MIT), checked against the official weights and made smaller by
   [`scripts/asr_models.py`](scripts/asr_models.py) ([docs/voice-search.md](docs/voice-search.md)).

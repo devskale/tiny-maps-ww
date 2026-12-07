@@ -3,7 +3,8 @@
 // so the app records (bridge.js window.__tinymaps.mic) and the speech models come from the website through the app on
 // first use (manifest "remote"). A stand-in for the app answers mic.start and plays a recording (a 16-bit WAV) as
 // 16 kHz samples, then silence. Checks: the microphone shows; the question with the size, the download through the
-// app's address; listening ends after the speech; something is heard (a list or text in the field).
+// app's address; listening ends after the speech; something is heard (a list or text in the field); with --apple, the
+// names near the map go along with speech.begin.
 //   node apps/ios/Tests/mic.mjs <playwright-core/index.mjs> <address of local/phone/serve.mjs> <speech.wav>
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -29,6 +30,7 @@ const app = ([speech, apple]) => {
   let timer = 0;
   window.webkit = { messageHandlers: { tinymaps: { postMessage(m) {
     state.sent.push(m.op);
+    if (m.op === "speech.begin") state.context = m.context || null;
     if (m.op === "mic.start") setTimeout(() => {
       answer({ kind: "mic.started" });
       const all = Uint8Array.from(atob(speech), (c) => c.charCodeAt(0)), f = new Float32Array(all.buffer);
@@ -75,6 +77,9 @@ if (APPLE) {
   await waitFor(() => window.__app.sent.includes("mic.stop"), 30000, "the end of listening");
   const ops = await page.evaluate(() => window.__app.sent.join());
   check(!fetched.length && /speech\.check.*speech\.prepare.*speech\.begin.*mic\.start.*speech\.finish/.test(ops), `Apple's recogniser, no model fetched: ${ops}`);
+  // (the names near the map, for the recogniser to expect: at most 100, Stephansplatz among them in the centre)
+  const near = await page.evaluate(() => window.__app.context);
+  check(Array.isArray(near) && near.length > 0 && near.length <= 100 && near.some((n) => /Stephansplatz/.test(n)), `the names near the map handed over: ${near ? near.length + ", " + near.slice(0, 3).join(", ") : "none"}`);
 } else {
 await page.click("#findMic");
   const asked = await waitFor(() => document.querySelector(".vs-sheet .go"), 15000, "the question");

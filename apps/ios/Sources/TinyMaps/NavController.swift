@@ -105,7 +105,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         guard let r = Self.decode(NavRoute.self, m["route"]), let phrases = Self.decode(NavPhrases.self, m["phrases"]),
               let profile = NavEngine.Profile(rawValue: m["profile"] as? String ?? "") else {
             // (the page then announces itself: it waits for nav.started)
-            NSLog("tiny maps: nav.start not readable (route %@, phrases %@)", String(describing: Self.decode(NavRoute.self, m["route"]) != nil),
+            tmLog("tiny maps: nav.start not readable (route %@, phrases %@)", String(describing: Self.decode(NavRoute.self, m["route"]) != nil),
                   String(describing: Self.decode(NavPhrases.self, m["phrases"]) != nil))
             return
         }
@@ -253,7 +253,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         let now = Date()
         started = started.filter { now.timeIntervalSince($0.value) < 120 }
         if started[text] != nil {
-            NSLog("tiny maps voice: dropped (said already): %@", text)
+            tmLog("tiny maps voice: dropped (said already): %@", text)
             return
         }
         started[text] = now
@@ -268,7 +268,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         let item = queue.removeFirst()
         // (no clip and Apple's voice not chosen: nothing is said, and the music is not ducked for it)
         if item.url == nil && !VoiceChoice.system {
-            NSLog("tiny maps voice: silent (%@, Apple's voice not chosen): %@", item.why, item.text)
+            tmLog("tiny maps voice: silent (%@, Apple's voice not chosen): %@", item.why, item.text)
             playNext()
             return
         }
@@ -282,17 +282,17 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             p.delegate = self
             player = p
             if p.play() {
-                NSLog("tiny maps voice: page (%@): %@", item.why, item.text)
+                tmLog("tiny maps voice: page (%@): %@", item.why, item.text)
                 return
             }
         }
         // (no clip: Apple's voice only when the person chose it in the settings; else this sentence is not said)
         guard VoiceChoice.system else {
-            NSLog("tiny maps voice: silent (%@, Apple's voice not chosen): %@", item.why, item.text)
+            tmLog("tiny maps voice: silent (%@, Apple's voice not chosen): %@", item.why, item.text)
             after()
             return
         }
-        NSLog("tiny maps voice: system (%@): %@", item.url != nil ? "the clip did not play" : item.why, item.text)
+        tmLog("tiny maps voice: system (%@): %@", item.url != nil ? "the clip did not play" : item.why, item.text)
         let u = AVSpeechUtterance(string: item.text)
         u.voice = AVSpeechSynthesisVoice(language: lang) ?? AVSpeechSynthesisVoice(language: String(lang.prefix(2)))
         speech.usesApplicationAudioSession = true
@@ -302,7 +302,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private func quiet() {
         guard speaking else { return }
         speaking = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSetup.afterVoice()
     }
 
     private func stopAudio() {
