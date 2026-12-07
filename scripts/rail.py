@@ -369,7 +369,9 @@ def coupled(out, tinfo, stops):
                     for q in grid.get((gx + dx, gy + dy), ()):
                         if feed_of(q) != feed_of(par) and C(q) != C(par) and dist(pos[q], pos[par]) < 400:
                             cpar[C(q)] = C(par)
-    same_stop = lambda a, b: a == b or (feed_of(a) != feed_of(b) and dist(a, b) < 150)
+    # (and one feed's two stop points at the same place, within a metre, one platform: Eurostar gives the same train
+    # Bruxelles-Midi's platform 3 and the station itself, both on track 3, under two numbers, 9339 and 9439)
+    same_stop = lambda a, b: a == b or dist(a, b) < (150 if feed_of(a) != feed_of(b) else 1)
     idx = {}
     for u in at:
         f = tinfo[u]["full"]
