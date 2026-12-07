@@ -121,9 +121,15 @@ function serve(port, sub) {
     // only this computer by its own name: a web page that points another name at 127.0.0.1 (DNS rebinding) is refused
     if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(request.headers.get("host") || "")) return new Response("not here", { status: 403 });
     const url = new URL(request.url);
-    if (AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/"))) return AIR.handle(request, info);
-    if (RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/"))) return RAIL.handle(request, info);
-    if (CHARGE && url.pathname.startsWith("/ev/")) return CHARGE.handle(request, info);
+    // the relays inside this program answer this program's own pages only, as the Worker's /api does: another web
+    // page open in the same browser could otherwise have them ask the internet from this computer (the open ADS-B
+    // data, the day's tracks, the chargers with a key of your own), unseen and on this address's allowance. A
+    // request typed into the address bar or made by a program (the launcher) carries no such mark and passes
+    const site = request.headers.get("Sec-Fetch-Site"), foreign = !!site && site !== "same-origin" && site !== "none";
+    const relay = AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/")) ? AIR
+      : RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/")) ? RAIL
+      : CHARGE && url.pathname.startsWith("/ev/") ? CHARGE : null;
+    if (relay) return foreign ? new Response("not here", { status: 403 }) : relay.handle(request, info);
     url.protocol = "https:"; url.hostname = `${sub}.localhost`; url.port = "";
     // the visitor's country, which Cloudflare adds to every request online (worker.js opens the world over it): here
     // Austria, as this program opened before the world moved to its start page; COUNTRY=DE ./tiny-maps or ?cc=DE in the
