@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "비디오 게임처럼 깔끔한 모양. 데이터를 적게 사용합니다.",
   "Startlauf": "이륙 활주",
   "Ausrollen": "착륙 활주",
-  "Rollt auf die Startbahn": "활주로 진입 중"
+  "Rollt auf die Startbahn": "활주로 진입 중",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "인터넷 연결로 추정한 대략적인 위치: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "위치 접근이 허용되지 않았습니다. 인터넷 연결로 추정한 대략적인 위치: {place}."
  },
  "cats": {
   "sehenswert": "명소",

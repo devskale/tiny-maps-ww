@@ -136,6 +136,9 @@ try {
   check(r.status === 404, "a path outside /api/: 404");
   r = await ask("/api/stoerungen", { method: "POST" }); await r.body?.cancel();
   check(r.status === 405, "POST: 405");
+  // the city of a visitor's connection is the Worker's alone (Cloudflare's request.cf): none here, even with a country
+  r = await ask("/api/where", { headers: { "CF-IPCountry": "AT" } }); await r.body?.cancel();
+  check(r.status === 404 && /no-store/.test(r.headers.get("Cache-Control") || ""), "/api/where: 404 on the relay, not cached", `(${r.status})`);
 
   // every interface
   const n0 = asked.length;

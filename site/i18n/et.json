@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selged kujundid nagu videomängus. Laadib vähe andmeid.",
   "Startlauf": "Stardijooks",
   "Ausrollen": "Maandumisjärgne jooks",
-  "Rollt auf die Startbahn": "Sõidab rajale"
+  "Rollt auf die Startbahn": "Sõidab rajale",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Ligikaudne asukoht sinu internetiühenduse järgi: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Asukoht pole lubatud. Ligikaudne asukoht sinu internetiühenduse järgi: {place}."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

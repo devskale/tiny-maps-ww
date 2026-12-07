@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpas como num videojogo. Carrega poucos dados.",
   "Startlauf": "Corrida de descolagem",
   "Ausrollen": "Corrida após a aterragem",
-  "Rollt auf die Startbahn": "A alinhar na pista"
+  "Rollt auf die Startbahn": "A alinhar na pista",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Localização aproximada pela tua ligação à internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Localização não permitida. Localização aproximada pela tua ligação à internet: {place}."
  },
  "cats": {
   "sehenswert": "Locais de interesse",

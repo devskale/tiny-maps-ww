@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skýr form eins og í tölvuleik. Hleður litlum gögnum.",
   "Startlauf": "Flugtaksbrun",
   "Ausrollen": "Lendingarbrun",
-  "Rollt auf die Startbahn": "Ekur inn á brautina"
+  "Rollt auf die Startbahn": "Ekur inn á brautina",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Áætluð staðsetning út frá nettengingunni þinni: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Staðsetning er ekki leyfð. Áætluð staðsetning út frá nettengingunni þinni: {place}."
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ভিডিও গেমের মতো পরিষ্কার আকার। কম ডেটা লোড করে।",
   "Startlauf": "উড্ডয়নের দৌড়",
   "Ausrollen": "অবতরণের পর দৌড়",
-  "Rollt auf die Startbahn": "রানওয়েতে সারিবদ্ধ হচ্ছে"
+  "Rollt auf die Startbahn": "রানওয়েতে সারিবদ্ধ হচ্ছে",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "আপনার ইন্টারনেট সংযোগ থেকে আনুমানিক অবস্থান: {place}।",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "অবস্থানের অনুমতি দেওয়া হয়নি। আপনার ইন্টারনেট সংযোগ থেকে আনুমানিক অবস্থান: {place}।"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

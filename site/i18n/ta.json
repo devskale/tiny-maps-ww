@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "வீடியோ கேம் போன்ற தெளிவான வடிவங்கள். குறைந்த தரவே ஏற்றப்படும்.",
   "Startlauf": "புறப்பாட்டு ஓட்டம்",
   "Ausrollen": "தரையிறங்கிய பின் ஓட்டம்",
-  "Rollt auf die Startbahn": "ஓடுதளத்தில் நுழைகிறது"
+  "Rollt auf die Startbahn": "ஓடுதளத்தில் நுழைகிறது",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "உங்கள் இணைய இணைப்பின் மூலம் தோராயமான இருப்பிடம்: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "இருப்பிடம் அனுமதிக்கப்படவில்லை. உங்கள் இணைய இணைப்பின் மூலம் தோராயமான இருப்பிடம்: {place}."
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Tiszta formák, mint egy videojátékban. Kevés adatot tölt le.",
   "Startlauf": "Felszállási nekifutás",
   "Ausrollen": "Kigurulás leszállás után",
-  "Rollt auf die Startbahn": "Felsorakozik a pályára"
+  "Rollt auf die Startbahn": "Felsorakozik a pályára",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Hozzávetőleges hely az internetkapcsolatod alapján: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "A helymeghatározás nincs engedélyezve. Hozzávetőleges hely az internetkapcsolatod alapján: {place}."
  },
  "cats": {
   "sehenswert": "Látnivalók",

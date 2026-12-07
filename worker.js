@@ -26,7 +26,7 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
@@ -254,6 +254,8 @@ export default {
       // where this runs (see "towards the services"): the relay says so, Cloudflare's runtime names itself
       MODE = env?.API_GATE === "relay" ? "relay"
         : env?.API_GATE === "edge" || globalThis.navigator?.userAgent === "Cloudflare-Workers" ? "edge" : "own";
+      // the city your internet connection belongs to, for the location button when the browser has no position
+      if (url.pathname === "/api/where") return whereFrom(request, env);
       // (API_RELAY is set only for the Worker, in wrangler.jsonc: wherever it is set, the relay is asked first)
       if (MODE !== "relay" && env?.API_RELAY) {
         const relayed = await viaRelay(url, env, ctx);
@@ -361,6 +363,33 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+/* /api/where: roughly where the visitor is, for the location button when the browser cannot give a position (a computer
+   without GPS or Wi-Fi positioning, or the position not allowed). Only Cloudflare's own data about the request
+   (request.cf: the country and the city the connection belongs to, with its middle), asked of no other service. The
+   answer holds only the country, the city and that middle rounded to a tenth of a degree (about 10 km), never more;
+   nothing is logged or kept, and no cache may keep it. Answered on Cloudflare only: the API relay (relay/api.mjs) gets
+   the request through Cloudflare's tunnel without that data and has no geo-IP data of its own, and the program on your
+   own computer (local/serve.mjs) knows no city either (there only its test hook, WHERE_TEST, makes one up). Everywhere
+   else 404, and the map says the position is not available, as before. */
+function whereFrom(request, env) {
+  const no = () => new Response("not here", { status: 404, headers: { "Cache-Control": "no-store, private" } });
+  if (MODE === "relay" || (MODE === "own" && env?.WHERE_TEST !== "1")) return no();
+  const cf = request.cf || {};
+  const text = (v) => String(v ?? "").replace(/[\u0000-\u001f<>"&]/g, "").trim().slice(0, 60);
+  const cc = text(cf.country).toUpperCase();
+  // (Tor: the city would be the exit's, somewhere else)
+  if (cc === "T1") return no();
+  const country = /^[A-Z]{2}$/.test(cc) && cc !== "XX" && cc !== "T1" ? cc : "";
+  const lat = Number(cf.latitude), lon = Number(cf.longitude);
+  // (a point only with its city: without one Cloudflare's point may be the middle of the country, which is no place)
+  const city = text(cf.city);
+  const at = !!city && cf.latitude != null && cf.longitude != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !!(lat || lon);
+  if (!country && !at) return no();
+  const out = { country };
+  if (at) { out.city = city; out.lat = Math.round(lat * 10) / 10; out.lon = Math.round(lon * 10) / 10; }
+  return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store, private", "X-Robots-Tag": "noindex" } });
+}
 
 // world.nenaj.at's one page (site/move.html with site/move.js): it reads what this browser kept there (favourites,
 // settings) and goes on to the same place on maps.nenaj.at. No-cache, so a later deploy can change it.

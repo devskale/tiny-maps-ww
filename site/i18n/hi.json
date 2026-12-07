@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "वीडियो गेम जैसी साफ़ आकृतियाँ। कम डेटा लोड होता है।",
   "Startlauf": "टेकऑफ़ के लिए दौड़",
   "Ausrollen": "लैंडिंग के बाद दौड़",
-  "Rollt auf die Startbahn": "रनवे पर आ रहा है"
+  "Rollt auf die Startbahn": "रनवे पर आ रहा है",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "आपके इंटरनेट कनेक्शन से अनुमानित लोकेशन: {place}।",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "लोकेशन की अनुमति नहीं दी गई। आपके इंटरनेट कनेक्शन से अनुमानित लोकेशन: {place}।"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

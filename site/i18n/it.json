@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme nitide come in un videogioco. Carica pochi dati.",
   "Startlauf": "Corsa di decollo",
   "Ausrollen": "Corsa di atterraggio",
-  "Rollt auf die Startbahn": "Si allinea in pista"
+  "Rollt auf die Startbahn": "Si allinea in pista",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione approssimativa in base alla tua connessione internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione non consentita. Posizione approssimativa in base alla tua connessione internet: {place}."
  },
  "cats": {
   "sehenswert": "Da vedere",

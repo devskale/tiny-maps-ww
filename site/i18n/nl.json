@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Strakke vormen zoals in een videogame. Laadt weinig gegevens.",
   "Startlauf": "Startaanloop",
   "Ausrollen": "Uitrol na landing",
-  "Rollt auf die Startbahn": "Lijnt op op de baan"
+  "Rollt auf die Startbahn": "Lijnt op op de baan",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Geschatte locatie op basis van je internetverbinding: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Locatie niet toegestaan. Geschatte locatie op basis van je internetverbinding: {place}."
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "شکل‌های ساده مثل بازی ویدیویی. داده کمی بارگیری می‌کند.",
   "Startlauf": "دویدن برای برخاستن",
   "Ausrollen": "دویدن پس از فرود",
-  "Rollt auf die Startbahn": "قرار گرفتن روی باند"
+  "Rollt auf die Startbahn": "قرار گرفتن روی باند",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "اجازه دسترسی به موقعیت داده نشده است. موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

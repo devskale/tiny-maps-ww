@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чёткие формы, как в видеоигре. Загружает мало данных.",
   "Startlauf": "Разбег",
   "Ausrollen": "Пробег после посадки",
-  "Rollt auf die Startbahn": "Выруливает на полосу"
+  "Rollt auf die Startbahn": "Выруливает на полосу",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Примерное местоположение по твоему интернет-подключению: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Доступ к геопозиции не разрешён. Примерное местоположение по твоему интернет-подключению: {place}."
  },
  "cats": {
   "sehenswert": "Достопримечательности",

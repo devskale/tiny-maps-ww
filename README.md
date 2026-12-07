@@ -282,6 +282,9 @@ listens only after a tap on its microphone; the recording is recognised in the b
 or stored, and what was heard goes into the search like typed text. "Hey Maps" is off until you switch it on; then the
 microphone is open only while a navigation runs, a small model in the browser waits for the two words, and nothing is
 recorded, stored or sent. The places you chose last in the search and where you parked are kept only in the browser.
+When the browser cannot give a position and you press the location button, the map asks the Worker only for the city
+your internet connection belongs to (Cloudflare's own data, rounded to a tenth of a degree, not stored) and shows that
+city as approximate, never as your position.
 A shared link carries the shared place (its name and point,
 for a route from a chosen start also its line) in its address, so that messengers can show a preview of it; it never
 carries your own position: a view around you goes in rounded to about a kilometre (only a parking spot you share

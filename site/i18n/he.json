@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "צורות נקיות כמו במשחק וידאו. טוען מעט נתונים.",
   "Startlauf": "ריצת המראה",
   "Ausrollen": "ריצת נחיתה",
-  "Rollt auf die Startbahn": "מתיישר על המסלול"
+  "Rollt auf die Startbahn": "מתיישר על המסלול",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "מיקום משוער לפי חיבור האינטרנט שלך: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "הגישה למיקום לא אושרה. מיקום משוער לפי חיבור האינטרנט שלך: {place}."
  },
  "cats": {
   "sehenswert": "אתרים",

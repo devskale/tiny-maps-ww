@@ -701,7 +701,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Jasni oblici kao u video igri. Učitava malo podataka.",
   "Startlauf": "Zalet za polijetanje",
   "Ausrollen": "Usporavanje nakon slijetanja",
-  "Rollt auf die Startbahn": "Izlazi na pistu"
+  "Rollt auf die Startbahn": "Izlazi na pistu",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Približna lokacija prema tvojoj internet vezi: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Lokacija nije dopuštena. Približna lokacija prema tvojoj internet vezi: {place}."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

@@ -165,6 +165,8 @@ const EN = {
   "Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.":
     "Location is blocked. Allow it for tiny maps in your phone's settings.",
   "Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.": "Location not allowed. Allow it in your browser's site settings.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Approximate location from your internet connection: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Location not allowed. Approximate location from your internet connection: {place}.",
   "Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.": "Location not available right now. Try again outdoors.",
   "{city} mit allen Details öffnen": "Open {city} with full detail", "Tipp auf die Karte, wo du losgehst.": "Tap the map where you start.",
   "Suche gerade nicht erreichbar.": "Search is not available right now.", "Für die Navigation brauche ich deinen echten Standort.": "Navigation needs your real location.",

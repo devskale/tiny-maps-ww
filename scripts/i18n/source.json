@@ -737,7 +737,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Clean shapes like in a video game. Light on data.",
   "Startlauf": "Take-off roll",
   "Ausrollen": "Landing roll",
-  "Rollt auf die Startbahn": "Lining up"
+  "Rollt auf die Startbahn": "Lining up",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Approximate location from your internet connection: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Location not allowed. Approximate location from your internet connection: {place}."
  },
  "cats": {
   "sehenswert": "Sights",

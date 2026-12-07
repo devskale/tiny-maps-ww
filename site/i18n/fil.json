@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Malinis na hugis gaya sa video game. Kaunting data lang.",
   "Startlauf": "Takbo sa paglipad",
   "Ausrollen": "Takbo pagkalapag",
-  "Rollt auf die Startbahn": "Pumupuwesto sa runway"
+  "Rollt auf die Startbahn": "Pumupuwesto sa runway",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Tinatayang lokasyon mula sa iyong koneksyon sa internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Hindi pinapayagan ang lokasyon. Tinatayang lokasyon mula sa iyong koneksyon sa internet: {place}."
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

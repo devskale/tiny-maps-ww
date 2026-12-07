@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forma të qarta si në një lojë video. Ngarkon pak të dhëna.",
   "Startlauf": "Vrapim për ngritje",
   "Ausrollen": "Frenim pas uljes",
-  "Rollt auf die Startbahn": "Hyn në pistë"
+  "Rollt auf die Startbahn": "Hyn në pistë",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Vendndodhje e përafërt sipas lidhjes sate të internetit: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Vendndodhja nuk lejohet. Vendndodhje e përafërt sipas lidhjes sate të internetit: {place}."
  },
  "cats": {
   "sehenswert": "Pamje turistike",

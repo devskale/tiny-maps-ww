@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Чіткі форми, як у відеогрі. Завантажує мало даних.",
   "Startlauf": "Розбіг",
   "Ausrollen": "Пробіг після посадки",
-  "Rollt auf die Startbahn": "Вирулює на смугу"
+  "Rollt auf die Startbahn": "Вирулює на смугу",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Приблизне місцезнаходження за твоїм інтернет-з'єднанням: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Доступ до геолокації не дозволено. Приблизне місцезнаходження за твоїм інтернет-з'єднанням: {place}."
  },
  "cats": {
   "sehenswert": "Пам’ятки",

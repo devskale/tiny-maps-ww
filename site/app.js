@@ -7630,11 +7630,66 @@ function placeMe(p) {
 // opened on maps.nenaj.at/ with no place of its own in the link, and the position already allowed in this browser:
 // the map goes there once it stands, as the button would. Never asked for here: the question only comes with a tap
 if (WORLD && !FOCUS && !LAND_PAGE && !hadHash && !hashParams().has("land") && navigator.permissions?.query) {
-  navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") map.once("idle", () => locBtn.click()); }).catch(() => {});
+  navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") map.once("idle", () => { locBtn.noRough = true; locBtn.click(); }); }).catch(() => {});
+}
+/* no position from the browser (a computer without GPS or Wi-Fi positioning, the position not allowed, no answer in
+   time): only after a press of the button, the map asks its own Worker which city your internet connection belongs to
+   (worker.js /api/where, Cloudflare's own data, to a tenth of a degree) and flies there. That is not your position: no
+   arrow moves, no route or navigation starts from it, and the note says where it comes from. Asked of the Worker on
+   this address itself, never of api.nenaj.at (which has no such data); where there is none (the apps, the program on
+   your own computer, offline) the answer is not ok and the map says, as before, that there is no position */
+async function roughPlace(denied) {
+  let w = null;
+  try {
+    const r = await fetch("/api/where", { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
+    if (r.ok && (r.headers.get("Content-Type") || "").includes("json")) w = await r.json();
+  } catch {}
+  const lat = Number(w?.lat), lon = Number(w?.lon), cc = /^[A-Z]{2}$/.test(w?.country || "") ? w.country : "";
+  // (a point only with its city's name: else the country)
+  const p = w && typeof w.city === "string" && w.city && Number.isFinite(lat) && Number.isFinite(lon) && w.lat != null && w.lon != null ? [lon, lat] : null;
+  // the country, for its name and its box (laender.json "a2", "mb"), also on the pages that do not load it at the start
+  let land = null;
+  if (cc) land = ((await (COUNTRY_LIST || fetch(`/data/welt/laender.json?v=${DV}`).then((r) => r.json())).catch(() => [])) || []).find((c) => c.a2 === cc) || null;
+  const box = land?.mb?.length === 4 && land.mb.every(Number.isFinite) ? land.mb : null;
+  if (!p && !box) return false;
+  const city = typeof w.city === "string" ? w.city.slice(0, 60) : "";
+  const place = (p && city) || (land ? landName(land) : "") || city;
+  // (a city: close enough that a city with its own page (/linz) opens as if flown into, see enterCity and worldPlace;
+  // the rounding is up to about 7 km, so no closer. A country: fitted as the world page fits the visitor's country)
+  const zoom = innerWidth < 640 ? 10 : 11, pad = innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 };
+  const bounds = box && [[box[0], box[1]], [box[2], box[3]]];
+  // outside Austria from one of Austria's pages, or off the island of a country's page (/oesterreich, /deutschland):
+  // on the world map as a whole, which says the same there (see roughNote below)
+  const at = p || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const away = WORLD ? ISLAND.size > 0 && !(ISLAND_RINGS && onIsland(at)) : cc ? cc !== "AT" : !!BOUNDS && !inside(at);
+  const cam = away && (p ? { center: { lng: lon, lat }, zoom } : map.cameraForBounds(bounds, { maxZoom: 7.5, padding: pad }));
+  if (cam) {
+    const c = cam.center, cl = Array.isArray(c) ? { lng: c[0], lat: c[1] } : c, world = cityUrl(CITIES.welt), same = location.pathname === world;
+    location.assign(world + location.search + `#map=${(+cam.zoom).toFixed(2)}/${(+cl.lat).toFixed(4)}/${(+cl.lng).toFixed(4)}&ungefaehr=${denied ? 2 : 1}:${encodeURIComponent(place)}`);
+    // (the world's own address with an island picked: only the part after # changes, so the page loads anew)
+    if (same) location.reload();
+    return true;
+  }
+  const dur = reduceMotion ? 0 : 2400;
+  if (p) map.flyTo({ center: p, zoom, pitch: 0, bearing: 0, duration: dur, essential: true });
+  else map.fitBounds(bounds, { maxZoom: 7.5, padding: pad, pitch: 0, bearing: 0, duration: dur });
+  roughNote(denied, place);
+  return true;
+}
+const roughNote = (denied, place) => flash(tr(denied ? "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}." : "Ungefährer Standort über deine Internetverbindung: {place}.", { place }));
+// arrived on the world map from one of Austria's pages (above): the note there, and the part goes from the address
+{
+  const r = WORLD ? /^([12]):(.*)$/.exec(new URLSearchParams(hashAtStart.slice(1)).get("ungefaehr") || "") : null;
+  if (new URLSearchParams(location.hash.slice(1)).has("ungefaehr")) linkParam("ungefaehr");
+  if (r) map.once("idle", () => roughNote(r[1] === "2", r[2].replace(/[\u0000-\u001f]/g, "").slice(0, 60)));
 }
 locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
-  const fail = (err) => {
+  // (not for the press the page makes itself at the start, when the position is already allowed, nor for "Mein
+  // Standort" in the route planner, which needs your real position: there the note as before)
+  const rough = !locBtn.noRough; locBtn.noRough = false;
+  const fail = async (err) => {
+    if (rough && await roughPlace(err.code === 1)) { delete locBtn.dataset.busy; return; }
     delete locBtn.dataset.busy;
     // inside the apps the permission belongs to the app, not to a browser, and the phone asks only once
     if (err.code === 1) flash(PHONE_APP
@@ -8064,7 +8119,7 @@ function setStart(pos, name) {
 function useMyPosition() {
   startPick = null; startMarker.remove(); startToLink();
   if (player.pos) { setStartField("Mein Standort"); $("tripAsk").hidden = true; if (waypoint) updateRoute(); }
-  else $("locate").click();
+  else { locBtn.noRough = true; locBtn.click(); }
 }
 function askStart() {
   $("trip").hidden = false;

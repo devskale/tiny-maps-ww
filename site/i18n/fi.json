@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selkeät muodot kuin videopelissä. Lataa vähän dataa.",
   "Startlauf": "Lentoonlähtökiito",
   "Ausrollen": "Laskukiito",
-  "Rollt auf die Startbahn": "Rullaa kiitotielle"
+  "Rollt auf die Startbahn": "Rullaa kiitotielle",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Likimääräinen sijainti internetyhteytesi perusteella: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Sijaintia ei ole sallittu. Likimääräinen sijainti internetyhteytesi perusteella: {place}."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

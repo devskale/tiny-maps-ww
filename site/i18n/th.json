@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "รูปทรงคมชัดแบบวิดีโอเกม ใช้ข้อมูลน้อย",
   "Startlauf": "วิ่งขึ้น",
   "Ausrollen": "วิ่งหลังลงจอด",
-  "Rollt auf die Startbahn": "กำลังเข้าทางวิ่ง"
+  "Rollt auf die Startbahn": "กำลังเข้าทางวิ่ง",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ยังไม่ได้อนุญาตตำแหน่ง ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

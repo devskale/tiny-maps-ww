@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Bentuk yang kemas seperti dalam permainan video. Memuatkan sedikit data.",
   "Startlauf": "Larian berlepas",
   "Ausrollen": "Larian selepas mendarat",
-  "Rollt auf die Startbahn": "Masuk ke landasan"
+  "Rollt auf die Startbahn": "Masuk ke landasan",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Anggaran lokasi daripada sambungan internet anda: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Lokasi tidak dibenarkan. Anggaran lokasi daripada sambungan internet anda: {place}."
  },
  "cats": {
   "sehenswert": "Tempat menarik",

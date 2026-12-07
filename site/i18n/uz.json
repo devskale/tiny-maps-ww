@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Videoo‘yindagidek aniq shakllar. Kam ma’lumot yuklaydi.",
   "Startlauf": "Uchish uchun yugurish",
   "Ausrollen": "Qoʻnishdan keyingi yugurish",
-  "Rollt auf die Startbahn": "Uchish yoʻlagiga chiqmoqda"
+  "Rollt auf die Startbahn": "Uchish yoʻlagiga chiqmoqda",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Internet ulanishingiz boʻyicha taxminiy joylashuv: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Joylashuvga ruxsat berilmagan. Internet ulanishingiz boʻyicha taxminiy joylashuv: {place}."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

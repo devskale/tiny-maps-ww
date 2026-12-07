@@ -702,7 +702,9 @@
   "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Klare former som i et computerspil. Henter kun lidt data.",
   "Startlauf": "Startløb",
   "Ausrollen": "Udrulning efter landing",
-  "Rollt auf die Startbahn": "Kører ind på banen"
+  "Rollt auf die Startbahn": "Kører ind på banen",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Omtrentlig placering ud fra din internetforbindelse: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Placering er ikke tilladt. Omtrentlig placering ud fra din internetforbindelse: {place}."
  },
  "cats": {
   "sehenswert": "Seværdigheder",
