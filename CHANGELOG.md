@@ -61,6 +61,8 @@ v1.0.46 on.
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped
   after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go
+- Looking down from the 3D cockpit at cruising height no longer freezes the page (the map loaded some 10,000 tiles
+  at full detail; now its detail follows the real distance to the ground)
 - The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
