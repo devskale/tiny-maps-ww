@@ -1,11 +1,11 @@
 // The voice search in the browser against a local server (local/serve.mjs, site/asr linked): the microphone is
 // replaced by recordings (16 kHz WAV) played into the page, so the whole path runs: the question with the size, the
 // download into the service worker's cache, listening and the end of speech, recognition in the worker, the list to
-// tap. Each case says what it must give: a list with a row, text in the field, or "nothing heard" (silence and noise
-// alone must never give text). Also: a misspelt street typed, a blocked microphone, the device's own sample rate (the
+// tap. Each case says what it must give: a list with a row, text in the field, "nothing heard" (silence and street
+// noise), or never a place ("noplace": other voices talking nearby may be heard as words). Also: a misspelt street typed, a blocked microphone, the device's own sample rate (the
 // resampler), a language without a model (no button), Chinese (text passed on).
 //   node scripts/test_voice_search.mjs <playwright-core index.mjs> <base url> <cases.json>
-// cases.json: [{ "wav": "/path.wav", "want": "list" | "text" | "nothing" | "any", "row": "regex", "lang": "de", "rate": "device" }]
+// cases.json: [{ "wav": "/path.wav", "want": "list" | "text" | "nothing" | "noplace" | "any", "row": "regex", "lang": "de", "rate": "device" }]
 import fs from "node:fs";
 import { launch } from "./browser.mjs";
 const [pw, base, casesFile] = process.argv.slice(2);
@@ -101,7 +101,7 @@ for (const c of cases) {
     pages[key] = pg;
   }
   const r = await speak(pg, c);
-  const ok = (c.want === "any" ? !["?", "error"].includes(r.got) : r.got === c.want) && (!c.row || (r.rows || []).some((x) => new RegExp(c.row, "i").test(x)));
+  const ok = (c.want === "any" ? !["?", "error"].includes(r.got) : c.want === "noplace" ? ["nothing", "text"].includes(r.got) : r.got === c.want) && (!c.row || (r.rows || []).some((x) => new RegExp(c.row, "i").test(x)));
   if (!ok) errs.push(`case ${c.wav.split("/").pop()}: want ${c.want}${c.row ? " " + c.row : ""}, got ${JSON.stringify(r)}`);
   step(`${ok ? "ok  " : "BAD "} ${c.wav.split("/").pop()} (${key}): ${r.got} ${JSON.stringify(r.rows || r.field || r.msg || "").slice(0, 140)} ${r.ms} ms`);
 }
