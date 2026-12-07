@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca-க்கு பதிலாக Apple குரல் பேசும். அது வேறுபட்டு ஒலிக்கும், சில இடம் மற்றும் தெருப் பெயர்களைத் தவறாகச் சொல்லும்.",
   "Nur Aussicht": "காட்சி மட்டும்",
   "Alles wieder zeigen": "அனைத்தையும் மீண்டும் காட்டு",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "காட்சி மட்டும். அனைத்தையும் மீண்டும் காட்ட காட்சியைத் தட்டவும்."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "காட்சி மட்டும். அனைத்தையும் மீண்டும் காட்ட காட்சியைத் தட்டவும்.",
+  "Hitzeschutz": "வெப்பப் பாதுகாப்பு",
+  "Automatisch": "தானியங்கி",
+  "Nach 30 Min.": "30 நிமிடங்களுக்குப் பிறகு",
+  "Aus": "அணை"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

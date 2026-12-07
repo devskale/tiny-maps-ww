@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca o'rniga Apple ovozi gapiradi. U boshqacha eshitiladi va ba'zi joy va ko'cha nomlarini noto'g'ri aytadi.",
   "Nur Aussicht": "Faqat manzara",
   "Alles wieder zeigen": "Hammasini qayta koʻrsatish",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Faqat manzara. Hammasini qayta koʻrsatish uchun manzaraga bosing."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Faqat manzara. Hammasini qayta koʻrsatish uchun manzaraga bosing.",
+  "Hitzeschutz": "Qizib ketishdan himoya",
+  "Automatisch": "Avtomatik",
+  "Nach 30 Min.": "30 daqiqadan keyin",
+  "Aus": "O‘chiq"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

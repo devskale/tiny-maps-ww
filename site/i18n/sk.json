@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Namiesto tiny voca hovorí hlas Apple. Znie inak a niektoré názvy miest a ulíc vyslovuje nesprávne.",
   "Nur Aussicht": "Len výhľad",
   "Alles wieder zeigen": "Znova zobraziť všetko",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Len výhľad. Ťuknutím na výhľad sa všetko znova zobrazí."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Len výhľad. Ťuknutím na výhľad sa všetko znova zobrazí.",
+  "Hitzeschutz": "Ochrana pred prehriatím",
+  "Automatisch": "Automaticky",
+  "Nach 30 Min.": "Po 30 min",
+  "Aus": "Vypnuté"
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

@@ -118,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -6497,13 +6497,22 @@ function flyStrip(a) {
    - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
      cool: true }; the apps can send it from the system's thermal state), or
    - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
-   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+   "60 fps" chosen in the settings is the visitor's word and stays, and so is the setting "Hitzeschutz" (tv-cool):
+   Automatisch as above, "Nach 30 Min." the same with half an hour instead of ten minutes, Aus never. docs/performance.md */
 function cool() {
-  const now = performance.now();
+  const now = performance.now(), when = localStorage.getItem("tv-cool") || "auto";
   // (asked with every step of such a camera: more than five seconds without one starts the count again)
   if (now - (cool.seen || 0) > 5000) cool.since = now;
   cool.seen = now;
-  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+  if (when === "off") return false;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > (when === "late" ? 1800000 : 600000)));
+}
+{
+  const sel = $("setCool");
+  if (sel) {
+    sel.value = ["auto", "late", "off"].includes(localStorage.getItem("tv-cool")) ? localStorage.getItem("tv-cool") : "auto";
+    sel.addEventListener("change", () => { if (sel.value === "auto") localStorage.removeItem("tv-cool"); else localStorage.setItem("tv-cool", sel.value); });
+  }
 }
 try {
   navigator.getBattery?.().then((b) => {

@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "Në vend të tiny voca flet zëri i Apple. Tingëllon ndryshe dhe i shqipton gabim disa emra vendesh dhe rrugësh.",
   "Nur Aussicht": "Vetëm pamja",
   "Alles wieder zeigen": "Shfaq gjithçka përsëri",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Vetëm pamja. Prek pamjen për të shfaqur gjithçka përsëri."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Vetëm pamja. Prek pamjen për të shfaqur gjithçka përsëri.",
+  "Hitzeschutz": "Mbrojtja nga nxehtësia",
+  "Automatisch": "Automatike",
+  "Nach 30 Min.": "Pas 30 min",
+  "Aus": "Joaktive"
  },
  "cats": {
   "sehenswert": "Pamje turistike",

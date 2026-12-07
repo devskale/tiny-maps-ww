@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "tiny voca vietā runā Apple balss. Tā skan citādi un dažus vietu un ielu nosaukumus izrunā nepareizi.",
   "Nur Aussicht": "Tikai skats",
   "Alles wieder zeigen": "Rādīt visu atkal",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tikai skats. Pieskaries skatam, lai atkal rādītu visu."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Tikai skats. Pieskaries skatam, lai atkal rādītu visu.",
+  "Hitzeschutz": "Aizsardzība pret pārkaršanu",
+  "Automatisch": "Automātiski",
+  "Nach 30 Min.": "Pēc 30 min",
+  "Aus": "Izslēgts"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "I stället för tiny voca talar Apples röst. Den låter annorlunda och uttalar vissa orts- och gatunamn fel.",
   "Nur Aussicht": "Bara utsikten",
   "Alles wieder zeigen": "Visa allt igen",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Bara utsikten. Tryck på bilden för att visa allt igen."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Bara utsikten. Tryck på bilden för att visa allt igen.",
+  "Hitzeschutz": "Värmeskydd",
+  "Automatisch": "Automatiskt",
+  "Nach 30 Min.": "Efter 30 min",
+  "Aus": "Av"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

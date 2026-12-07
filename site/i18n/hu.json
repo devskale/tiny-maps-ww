@@ -655,7 +655,11 @@
   "Statt tiny voca spricht die Stimme von Apple. Sie klingt anders und spricht manche Orts- und Straßennamen nicht richtig aus.": "A tiny voca helyett az Apple hangja beszél. Másképp szól, és néhány hely- és utcanevet rosszul mond.",
   "Nur Aussicht": "Csak a kilátás",
   "Alles wieder zeigen": "Minden újra látszik",
-  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Csak a kilátás. Koppints a képre, és minden újra megjelenik."
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Csak a kilátás. Koppints a képre, és minden újra megjelenik.",
+  "Hitzeschutz": "Túlmelegedés elleni védelem",
+  "Automatisch": "Automatikus",
+  "Nach 30 Min.": "30 perc után",
+  "Aus": "Ki"
  },
  "cats": {
   "sehenswert": "Látnivalók",
