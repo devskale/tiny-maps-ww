@@ -1,0 +1,3 @@
+/* The Live Activities' words are German in the source (Sources/TinyMapsLive); this file only tells iOS that the
+   extension speaks German */
+"Beenden" = "Beenden";

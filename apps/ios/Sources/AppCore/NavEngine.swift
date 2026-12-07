@@ -130,6 +130,16 @@ public final class NavEngine {
     /// seconds left, as the page shows them: the route's time by the share of the way still ahead
     public var secondsLeft: Double { route.seconds * left / max(1, total) }
 
+    /// The move ahead of the last position with the metres to it, and the move after it: what the Live Activity shows
+    /// (LiveController). nil once no move is left
+    public var ahead: (step: NavStep, metres: Double, then: NavStep?)? {
+        let at = done ?? 0
+        for (i, m) in moves.enumerated() where m.at > at + 8 {
+            return (m.step, m.at - at, i + 1 < moves.count ? moves[i + 1].step : nil)
+        }
+        return nil
+    }
+
     /// Every sentence this route may need, the nearest moves first: the page renders them with its voice ahead
     public func sentences(limit: Int = 40) -> [String] {
         var out: [String] = [], seen = Set<String>()

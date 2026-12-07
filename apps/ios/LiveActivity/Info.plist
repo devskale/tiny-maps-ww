@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- the widget extension with tiny maps' Live Activities (Sources/TinyMapsLive; docs/apps.md, "Dynamic Island and
+	     Live Activities"). Its bundle id is an App ID of its own in the developer account -->
+	<key>CFBundleIdentifier</key>
+	<string>at.nenaj.tinymaps.LiveActivity</string>
+	<key>CFBundleDisplayName</key>
+	<string>tiny maps</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>de</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>de</string>
+		<string>en</string>
+	</array>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.widgetkit-extension</string>
+	</dict>
+	<!-- the map's own typeface (Barlow Condensed, SIL Open Font License: site/licenses/barlow-OFL.txt) -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>BarlowCondensed-SemiBold.ttf</string>
+		<string>BarlowCondensed-Bold.ttf</string>
+	</array>
+</dict>
+</plist>

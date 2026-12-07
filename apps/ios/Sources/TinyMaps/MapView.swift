@@ -109,6 +109,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         RideController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         // navigating: the app's announcements and its new routes to this page (the navigation outlives the page)
         NavController.shared.toPage = { [weak bridge] in bridge?.send($0) }
+        LiveController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         MicController.shared.toPage = { [weak bridge] in bridge?.send($0) }
         if #available(iOS 26, *) {
             SpeechController.shared.toPage = { [weak bridge] in bridge?.send($0) }

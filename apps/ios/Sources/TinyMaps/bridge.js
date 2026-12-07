@@ -224,7 +224,8 @@
   // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
   const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
   // (the ride along, the navigation and the saved places for Siri: docs/apps.md)
-  const RIDE = /^(ride|nav|mic|speech|voice)\.[a-z]+$|^favs$|^app\.sheet$|^log$/;
+  // (live: a pinned departure and an aircraft followed in the Dynamic Island, LiveController)
+  const RIDE = /^(ride|nav|mic|speech|voice|live)\.[a-z]+$|^favs$|^app\.sheet$|^log$/;
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
     answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
     post: (m) => { if (m && RIDE.test(m.op)) post(m); },

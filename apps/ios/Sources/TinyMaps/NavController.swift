@@ -34,7 +34,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private var lastReroute = Date.distantPast
     private var routing = false
     /// the page's "Ansagen" switch: off, nothing is said (the navigation itself goes on)
-    private var muted = false
+    private(set) var muted = false
 
     private let location = CLLocationManager()
     private var player: AVAudioPlayer?
@@ -108,6 +108,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         try? FileManager.default.createDirectory(at: clipDir, withIntermediateDirectories: true)
         engine = NavEngine(route: r, profile: profile, phrases: phrases)
         goal = (m["goal"] as? [NSNumber])?.map(\.doubleValue) ?? (r.line.last ?? [])
+        LiveController.shared.navGoal = m["name"] as? String ?? ""
         lang = m["lang"] as? String ?? "de-AT"
         rerouted = nil
         muted = false
@@ -122,6 +123,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     func stop(_ reason: String?) {
         guard engine != nil else { return }
         engine = nil
+        LiveController.shared.navEnded(arrived: reason == "arrived")
         location.stopUpdatingLocation()
         location.allowsBackgroundLocationUpdates = false
         rerouted = nil
@@ -205,6 +207,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
                     stop("arrived")
                 }
             }
+            // the Dynamic Island and the lock screen (LiveController)
+            if self.engine === engine { LiveController.shared.nav(engine, muted: muted) }
         }
     }
 
