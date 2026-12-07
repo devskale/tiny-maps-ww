@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "valstis, pilsētas, lielie ceļi",
   "jede Hausnummer, auch ohne Netz": "katrs mājas numurs, arī bez savienojuma",
   "jeder Gebäudeteil mit echter Höhe": "katra ēkas daļa īstajā augstumā",
-  "Straßen und Fassaden im Detail": "Detalizētas ielas un fasādes"
+  "Straßen und Fassaden im Detail": "Detalizētas ielas un fasādes",
+  "Startet in {n} s": "Sāksies pēc {n} s"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

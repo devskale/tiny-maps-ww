@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "maat, kaupungit, päätiet",
   "jede Hausnummer, auch ohne Netz": "jokainen talonumero, myös ilman yhteyttä",
   "jeder Gebäudeteil mit echter Höhe": "jokainen rakennuksen osa todellisessa korkeudessaan",
-  "Straßen und Fassaden im Detail": "Yksityiskohtaiset kadut ja julkisivut"
+  "Straßen und Fassaden im Detail": "Yksityiskohtaiset kadut ja julkisivut",
+  "Startet in {n} s": "Alkaa {n} s kuluttua"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

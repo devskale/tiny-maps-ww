@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "دول، مدن، طرق رئيسية",
   "jede Hausnummer, auch ohne Netz": "كل رقم بيت، حتى دون اتصال",
   "jeder Gebäudeteil mit echter Höhe": "كل جزء من المبنى بارتفاعه الحقيقي",
-  "Straßen und Fassaden im Detail": "شوارع وواجهات مفصّلة"
+  "Straßen und Fassaden im Detail": "شوارع وواجهات مفصّلة",
+  "Startet in {n} s": "يبدأ خلال {n} ث"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

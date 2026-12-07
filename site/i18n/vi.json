@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "quốc gia, thành phố, đường lớn",
   "jede Hausnummer, auch ohne Netz": "mọi số nhà, cả khi không có mạng",
   "jeder Gebäudeteil mit echter Höhe": "mọi phần của tòa nhà ở đúng chiều cao thật",
-  "Straßen und Fassaden im Detail": "Đường phố và mặt tiền chi tiết"
+  "Straßen und Fassaden im Detail": "Đường phố và mặt tiền chi tiết",
+  "Startet in {n} s": "Bắt đầu sau {n} giây"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "shtete, qytete, rrugë kryesore",
   "jede Hausnummer, auch ohne Netz": "çdo numër shtëpie, edhe pa rrjet",
   "jeder Gebäudeteil mit echter Höhe": "çdo pjesë ndërtese në lartësinë e vërtetë",
-  "Straßen und Fassaden im Detail": "Rrugë dhe fasada të detajuara"
+  "Straßen und Fassaden im Detail": "Rrugë dhe fasada të detajuara",
+  "Startet in {n} s": "Nis pas {n} s"
  },
  "cats": {
   "sehenswert": "Pamje turistike",

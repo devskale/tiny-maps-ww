@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "देश, शहर, बड़ी सड़कें",
   "jede Hausnummer, auch ohne Netz": "हर मकान नंबर, इंटरनेट के बिना भी",
   "jeder Gebäudeteil mit echter Höhe": "इमारत का हर हिस्सा अपनी असली ऊँचाई पर",
-  "Straßen und Fassaden im Detail": "विस्तृत सड़कें और अग्रभाग"
+  "Straßen und Fassaden im Detail": "विस्तृत सड़कें और अग्रभाग",
+  "Startet in {n} s": "{n} से. में शुरू"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

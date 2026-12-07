@@ -281,6 +281,7 @@
   "Navigation": "Navigation",
   "Die Route beginnt an deinem Standort. Er bleibt auf diesem Gerät.": "The route starts at your location. It stays on this device.",
   "Navigation starten": "Start navigation",
+  "Startet in {n} s": "Starts in {n} s",
   "Navigation fortsetzen": "Continue navigation",
   "Nur die Route ansehen": "Just view the route",
   "Hier läuft schon eine Navigation nach {goal}. Durch diese ersetzen?": "A navigation to {goal} is already running here. Replace it with this one?",

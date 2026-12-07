@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "나라, 도시, 주요 도로",
   "jede Hausnummer, auch ohne Netz": "모든 번지, 연결 없이도",
   "jeder Gebäudeteil mit echter Höhe": "건물의 각 부분을 실제 높이로",
-  "Straßen und Fassaden im Detail": "도로와 건물 외관 상세 표시"
+  "Straßen und Fassaden im Detail": "도로와 건물 외관 상세 표시",
+  "Startet in {n} s": "{n}초 후 시작"
  },
  "cats": {
   "sehenswert": "명소",

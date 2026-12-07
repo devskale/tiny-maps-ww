@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "страны, города, крупные дороги",
   "jede Hausnummer, auch ohne Netz": "каждый номер дома, даже без сети",
   "jeder Gebäudeteil mit echter Höhe": "каждая часть здания в настоящей высоте",
-  "Straßen und Fassaden im Detail": "Подробные улицы и фасады"
+  "Straßen und Fassaden im Detail": "Подробные улицы и фасады",
+  "Startet in {n} s": "Старт через {n} с"
  },
  "cats": {
   "sehenswert": "Достопримечательности",

@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "países, cidades, estradas principais",
   "jede Hausnummer, auch ohne Netz": "cada número de porta, mesmo sem ligação",
   "jeder Gebäudeteil mit echter Höhe": "cada parte de um edifício à sua altura real",
-  "Straßen und Fassaden im Detail": "Ruas e fachadas detalhadas"
+  "Straßen und Fassaden im Detail": "Ruas e fachadas detalhadas",
+  "Startet in {n} s": "Começa dentro de {n} s"
  },
  "cats": {
   "sehenswert": "Locais de interesse",

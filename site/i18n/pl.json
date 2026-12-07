@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "kraje, miasta, główne drogi",
   "jede Hausnummer, auch ohne Netz": "każdy numer domu, także offline",
   "jeder Gebäudeteil mit echter Höhe": "każda część budynku w prawdziwej wysokości",
-  "Straßen und Fassaden im Detail": "Szczegółowe ulice i elewacje"
+  "Straßen und Fassaden im Detail": "Szczegółowe ulice i elewacje",
+  "Startet in {n} s": "Start za {n} s"
  },
  "cats": {
   "sehenswert": "Atrakcje",

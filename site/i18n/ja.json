@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "国、都市、主要道路",
   "jede Hausnummer, auch ohne Netz": "すべての番地、オフラインでも",
   "jeder Gebäudeteil mit echter Höhe": "建物の各部分を実際の高さで",
-  "Straßen und Fassaden im Detail": "道路と建物の外観を詳細に"
+  "Straßen und Fassaden im Detail": "道路と建物の外観を詳細に",
+  "Startet in {n} s": "{n} 秒後に開始"
  },
  "cats": {
   "sehenswert": "観光スポット",

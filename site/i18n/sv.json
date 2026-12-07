@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "länder, städer, större vägar",
   "jede Hausnummer, auch ohne Netz": "varje husnummer, även offline",
   "jeder Gebäudeteil mit echter Höhe": "varje del av en byggnad i sin verkliga höjd",
-  "Straßen und Fassaden im Detail": "Detaljerade gator och fasader"
+  "Straßen und Fassaden im Detail": "Detaljerade gator och fasader",
+  "Startet in {n} s": "Startar om {n} s"
  },
  "cats": {
   "sehenswert": "Sevärdheter",

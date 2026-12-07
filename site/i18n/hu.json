@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "országok, városok, főutak",
   "jede Hausnummer, auch ohne Netz": "minden házszám, kapcsolat nélkül is",
   "jeder Gebäudeteil mit echter Höhe": "minden épületrész a valódi magasságában",
-  "Straßen und Fassaden im Detail": "Részletes utcák és homlokzatok"
+  "Straßen und Fassaden im Detail": "Részletes utcák és homlokzatok",
+  "Startet in {n} s": "{n} mp múlva indul"
  },
  "cats": {
   "sehenswert": "Látnivalók",

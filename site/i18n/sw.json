@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "nchi, miji, barabara kuu",
   "jede Hausnummer, auch ohne Netz": "kila namba ya nyumba, hata bila mtandao",
   "jeder Gebäudeteil mit echter Höhe": "kila sehemu ya jengo kwa urefu wake halisi",
-  "Straßen und Fassaden im Detail": "Barabara na sura za majengo kwa undani"
+  "Straßen und Fassaden im Detail": "Barabara na sura za majengo kwa undani",
+  "Startet in {n} s": "Inaanza baada ya sekunde {n}"
  },
  "cats": {
   "sehenswert": "Vivutio",

@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "מדינות, ערים, כבישים ראשיים",
   "jede Hausnummer, auch ohne Netz": "כל מספר בית, גם בלי חיבור",
   "jeder Gebäudeteil mit echter Höhe": "כל חלק בבניין בגובהו האמיתי",
-  "Straßen und Fassaden im Detail": "רחובות וחזיתות מפורטים"
+  "Straßen und Fassaden im Detail": "רחובות וחזיתות מפורטים",
+  "Startet in {n} s": "מתחיל בעוד {n} ש׳"
  },
  "cats": {
   "sehenswert": "אתרים",

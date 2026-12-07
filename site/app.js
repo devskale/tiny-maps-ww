@@ -1857,8 +1857,8 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
 // starts it from this device's own position (or carries on with it, after a reload of the window that navigated)
 {
   const h = hashParams(), [x, y] = (h.get("ziel") || "").split(",").map(Number), name = h.get("zn"), mode = h.get("mit");
-  const start = lonLat(h.get("start")), sn = h.get("sn"), navi = h.has("navi");
-  if (navi) { h.delete("navi"); writeHash(h); }
+  const start = lonLat(h.get("start")), sn = h.get("sn"), navi = h.has("navi"), los = navi && h.has("los") && PHONE_APP;
+  if (navi) { h.delete("navi"); h.delete("los"); writeHash(h); }
   if (Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 180 && Math.abs(y) <= 90) map.once("idle", () => {
     if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
     if (name) $("goalInput").value = name;
@@ -1869,9 +1869,49 @@ if (hashParams().has("polar")) map.once("idle", () => openPolarView(false));
       let here = null;
       try { here = sessionStorage.getItem("tv-nav-here"); } catch {}
       const resume = here === `${r5(x)},${r5(y)}`;
-      openTake({ resume, other: resume ? null : navElsewhere() });
+      openTake({ resume: resume || los, other: resume || los ? null : navElsewhere(), auto: los });
     }
   });
+}
+/* ---------- a destination by its words, from the app (Siri, other apps through the default navigation app; docs/apps.md):
+   #suche=<words>, with &navi a navigation, with &los it starts by itself after three seconds (the app opens the page
+   for it, nobody tapped). One clear match is taken at once: a saved place of that name (home and work by their own
+   words), else the only place of this map with exactly that name, else the address search's answer when it gives one.
+   More than one: the planner's list, the nearest first; picking one goes on the same way ---------- */
+let appGo = null;
+{
+  const h = hashParams(), q = (h.get("suche") || "").trim().slice(0, 200), navi = h.has("navi"), los = h.has("los");
+  if (q) {
+    for (const k of ["suche", "navi", "los"]) h.delete(k);
+    writeHash(h);
+    map.once("idle", () => { appSearch(q, { navi, los }).catch(() => {}); });
+  }
+}
+async function appSearch(q, how) {
+  const same = (it) => norm(it.real || it.name) === norm(q);
+  const saved = savedMatches(q), local = localMatches(q);
+  let pick = saved.find(same) || (saved.length === 1 ? saved[0] : null);
+  if (!pick) {
+    const exact = local.filter(same);
+    pick = exact.length === 1 ? exact[0] : null;
+  }
+  let list = [...saved, ...local];
+  if (!pick && !list.length) {
+    list = await geocodeList(q, false).catch(() => []);
+    if (list.length === 1) pick = list[0];
+  }
+  if (pick) { appTake(pick, how); return; }
+  appGo = how;
+  openPlanner("goal");
+  $("goalInput").value = q;
+  $("goalInput").blur();
+  showSuggest("goal", list, list.length ? "" : tr("Nichts gefunden."));
+}
+function appTake(it, how) {
+  $("goalInput").value = it.name;
+  setWaypoint(it.pos, it.real || it.name);
+  map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
+  if (how?.navi) openTake({ resume: true, auto: !!how.los });
 }
 /* ---------- sharing: one link for what is open, made from this page's own address (maps.nenaj.at, world.nenaj.at,
    the portable app on localhost alike), no request to the server, nothing about the person in it. The kinds:
@@ -7104,6 +7144,12 @@ $("cardFav").addEventListener("click", () => toggleSave("star"));
    blips (they take the spot: the place's own blip under it steps aside), with the name from street level on. A setting
    hides them ("tv-favs"). One small source, so 200 of them cost nothing per frame ---------- */
 const favsOn = () => localStorage.getItem("tv-favs") !== "off";
+// the saved places to the app, for Siri ("Navigiere mit tiny maps nach Hause"): on every change and once at the start
+function favsToApp() {
+  if (!PHONE_APP) return;
+  try { window.__tinymaps?.post({ op: "favs", list: savedList().map((x) => ({ kind: x.kind, name: x.name, pos: x.pos })) }); } catch {}
+}
+favsToApp();
 let FAV_FEATS = [];
 function favFeatures() {
   // one picture per spot: home over work over a heart
@@ -7162,6 +7208,7 @@ function favCityCounts() {
 }
 favCityCounts();
 function favsChanged() {
+  favsToApp();
   favCityCounts();
   favFeatures();
   map.getSource("favs")?.setData(favData());
@@ -7876,6 +7923,7 @@ function choose(i) {
   hideSuggest();
   if (suggestFor === "find") { found(it); return; }
   if (suggestFor === "start") { $("startInput").blur(); setStart(it.pos, it.name); }
+  else if (appGo) { const how = appGo; appGo = null; $("goalInput").blur(); appTake(it, how); }
   else { $("goalInput").value = it.name; $("goalInput").blur(); setWaypoint(it.pos, it.name); map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 }); }
 }
 // the address search on the server (Photon, Nominatim as reserve); its order is kept, the distance is shown
@@ -8775,8 +8823,11 @@ function navElsewhere() {
 // resume: this window was navigating there before the reload. other: the goal of a navigation already running here
 // or in another window, which the tap replaces
 let takeOther = null;
-function openTake({ resume = false, other = null, title = goalName(), how = [modeName(), access && tripMode === "fuss" ? tr("Barrierefrei") : ""] } = {}) {
+let takeTimer = 0;
+function openTake({ resume = false, other = null, auto = false, title = goalName(), how = [modeName(), access && tripMode === "fuss" ? tr("Barrierefrei") : ""] } = {}) {
   takeOther = other;
+  clearInterval(takeTimer); takeTimer = 0;
+  $("navTakeGo").style.removeProperty("--take-left");
   const box = $("navTake");
   box.classList.toggle("is-replace", !!other);
   $("navTakeLabel").textContent = tr(resume ? "Navigation" : "Geteilte Navigation");
@@ -8791,8 +8842,20 @@ function openTake({ resume = false, other = null, title = goalName(), how = [mod
   document.body.classList.add("taking");
   fitWords($("navTakeTitle"));
   $("navTakeGo").focus({ preventScroll: true, focusVisible: false });
+  // (opened by the app for Siri or another app: it starts by itself after three seconds, the button filling up as it
+  // counts; a tap on it starts at once, the other button stops the count)
+  if (auto) {
+    const go = $("navTakeGo"), t0 = performance.now(), total = 3000;
+    const tick = () => {
+      const left = Math.max(0, total - (performance.now() - t0));
+      go.style.setProperty("--take-left", (left / total).toFixed(3));
+      go.textContent = tr("Startet in {n} s", { n: Math.ceil(left / 1000) });
+      if (!left) { clearInterval(takeTimer); takeTimer = 0; go.style.removeProperty("--take-left"); go.click(); }
+    };
+    tick(); takeTimer = setInterval(tick, 100);
+  }
 }
-function closeTake() { $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
+function closeTake() { clearInterval(takeTimer); takeTimer = 0; $("navTakeGo").style.removeProperty("--take-left"); $("navTake").hidden = true; document.body.classList.remove("taking"); takeOther = null; }
 $("navTakeGo").addEventListener("click", () => {
   const other = takeOther;
   if (other?.tab && other.tab !== TAB) navChannel?.postMessage({ stop: other.tab });

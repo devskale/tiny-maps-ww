@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "държави, градове, главни пътища",
   "jede Hausnummer, auch ohne Netz": "всеки номер на къща, и без връзка",
   "jeder Gebäudeteil mit echter Höhe": "всяка част от сграда с реалната ѝ височина",
-  "Straßen und Fassaden im Detail": "Подробни улици и фасади"
+  "Straßen und Fassaden im Detail": "Подробни улици и фасади",
+  "Startet in {n} s": "Започва след {n} с"
  },
  "cats": {
   "sehenswert": "Забележителности",

@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "land, byer, hovedveier",
   "jede Hausnummer, auch ohne Netz": "hvert husnummer, også uten nett",
   "jeder Gebäudeteil mit echter Höhe": "hver bygningsdel i sin virkelige høyde",
-  "Straßen und Fassaden im Detail": "Detaljerte gater og fasader"
+  "Straßen und Fassaden im Detail": "Detaljerte gater og fasader",
+  "Startet in {n} s": "Starter om {n} s"
  },
  "cats": {
   "sehenswert": "Severdigheter",

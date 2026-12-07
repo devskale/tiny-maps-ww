@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "tíortha, cathracha, príomhbhóithre",
   "jede Hausnummer, auch ohne Netz": "gach uimhir tí, gan cheangal fiú",
   "jeder Gebäudeteil mit echter Höhe": "gach cuid d'fhoirgneamh ag a fhíorairde",
-  "Straßen und Fassaden im Detail": "Sráideanna agus aghaidheanna mionsonraithe"
+  "Straßen und Fassaden im Detail": "Sráideanna agus aghaidheanna mionsonraithe",
+  "Startet in {n} s": "Tosaíonn i gceann {n} s"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

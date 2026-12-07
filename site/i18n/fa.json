@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "کشورها، شهرها، جاده‌های اصلی",
   "jede Hausnummer, auch ohne Netz": "هر پلاک، حتی بدون اتصال",
   "jeder Gebäudeteil mit echter Höhe": "هر بخش ساختمان با ارتفاع واقعی‌اش",
-  "Straßen und Fassaden im Detail": "خیابان‌ها و نماهای دقیق"
+  "Straßen und Fassaden im Detail": "خیابان‌ها و نماهای دقیق",
+  "Startet in {n} s": "تا {n} ثانیه دیگر شروع می‌شود"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "ülkeler, şehirler, ana yollar",
   "jede Hausnummer, auch ohne Netz": "her kapı numarası, bağlantı olmadan da",
   "jeder Gebäudeteil mit echter Höhe": "binanın her parçası gerçek yüksekliğinde",
-  "Straßen und Fassaden im Detail": "Ayrıntılı sokaklar ve cepheler"
+  "Straßen und Fassaden im Detail": "Ayrıntılı sokaklar ve cepheler",
+  "Startet in {n} s": "{n} sn içinde başlıyor"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

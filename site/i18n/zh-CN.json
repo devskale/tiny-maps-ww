@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "国家、城市、主要道路",
   "jede Hausnummer, auch ohne Netz": "每个门牌号，没有网络也可用",
   "jeder Gebäudeteil mit echter Höhe": "每个建筑部分都按真实高度显示",
-  "Straßen und Fassaden im Detail": "详细的街道和建筑立面"
+  "Straßen und Fassaden im Detail": "详细的街道和建筑立面",
+  "Startet in {n} s": "{n} 秒后开始"
  },
  "cats": {
   "sehenswert": "景点",

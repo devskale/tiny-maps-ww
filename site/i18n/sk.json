@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "krajiny, mestá, hlavné cesty",
   "jede Hausnummer, auch ohne Netz": "každé číslo domu, aj bez pripojenia",
   "jeder Gebäudeteil mit echter Höhe": "každá časť budovy v skutočnej výške",
-  "Straßen und Fassaden im Detail": "Podrobné ulice a fasády"
+  "Straßen und Fassaden im Detail": "Podrobné ulice a fasády",
+  "Startet in {n} s": "Začne o {n} s"
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

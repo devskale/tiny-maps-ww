@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "paesi, città, strade principali",
   "jede Hausnummer, auch ohne Netz": "ogni numero civico, anche offline",
   "jeder Gebäudeteil mit echter Höhe": "ogni parte di un edificio alla sua altezza reale",
-  "Straßen und Fassaden im Detail": "Strade e facciate dettagliate"
+  "Straßen und Fassaden im Detail": "Strade e facciate dettagliate",
+  "Startet in {n} s": "Parte tra {n} s"
  },
  "cats": {
   "sehenswert": "Da vedere",

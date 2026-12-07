@@ -619,7 +619,8 @@
   "Länder, Städte, große Straßen": "ประเทศ เมือง ถนนสายหลัก",
   "jede Hausnummer, auch ohne Netz": "บ้านเลขที่ทุกหลัง แม้ไม่มีการเชื่อมต่อ",
   "jeder Gebäudeteil mit echter Höhe": "อาคารทุกส่วนตามความสูงจริง",
-  "Straßen und Fassaden im Detail": "ถนนและด้านหน้าอาคารแบบละเอียด"
+  "Straßen und Fassaden im Detail": "ถนนและด้านหน้าอาคารแบบละเอียด",
+  "Startet in {n} s": "เริ่มใน {n} วินาที"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",
