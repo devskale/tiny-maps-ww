@@ -25,8 +25,13 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
    reading that names something known wins. The list under the search field shows "Heard: ..." and up to five rows to
    tap. The map never jumps by itself. Without a match the words go to the normal search, as if typed (and from there,
    as typed text does, to the server's address search when the map does not know them).
-6. Silence or noise alone give "nothing heard" and no text; so do the phrases speech models write when nobody spoke
-   ("Vielen Dank.", "Thank you.").
+6. Silence and street noise give "nothing heard" and no text: the gate does not open, or the model's first reading is
+   one of the phrases speech models write when nobody spoke (Moonshine makes "Herr Präsident, liebe Kolleginnen und
+   Kollegen" of street noise, others "Vielen Dank." or "Thank you."), or the model barely believes its reading (below
+   -1.25 mean log-probability per token: 1 % of speech in the bench). People talking nearby can still be taken for
+   speech: their words then show in the field and go to the search like typed text, a place only if they name one.
+   In the browser test 20 clips without speech (silence, street, babble of other voices, at -40 to -15 dBFS) are played
+   through the page; see scripts/test_voice_search.mjs.
 
 `?asrtest` in the address opens a measuring panel on the phone: each step's time (download, loading, the recording, the
 end of speech, encoder and decoder), the four readings, the list, and the last recording as a WAV to save.

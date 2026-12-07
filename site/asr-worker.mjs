@@ -108,7 +108,8 @@ async function run(audio, beams) {
     const seen = new Set(); live = [];
     for (const b of cand) { const k = b.toks.join(","); if (seen.has(k)) continue; seen.add(k); live.push(b); if (live.length === B) break; }
   }
-  return { nbest: live.map((b) => decode(b.toks)), ms: { enc: t1 - t0, dec: performance.now() - t1 } };
+  // (conf: the mean log-probability per token of each reading; noise the model makes words of scores low)
+  return { nbest: live.map((b) => decode(b.toks)), conf: live.map((b) => b.lp / Math.max(1, b.toks.length)), ms: { enc: t1 - t0, dec: performance.now() - t1 } };
 }
 
 let chain = Promise.resolve();

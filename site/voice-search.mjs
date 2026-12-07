@@ -225,7 +225,9 @@ export function setup(o) {
       say("", t(14), "", true); meter.classList.add("is-still");
       await loading;
       const res = await recognize(r.speech, 4);
-      const found = await o.heard(res.nbest);
+      // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
+      // 1 % of speech and most of the noise that got through the gate)
+      const found = (res.conf?.[0] ?? 0) < -1.25 ? { nothing: true } : await o.heard(res.nbest);
       o.log?.({ rec: r, res, found });
       if (!found || found.nothing) { say("info", "", t(16)); return; }
       quiet();
@@ -263,7 +265,7 @@ export function test(o, api) {
     return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
   };
   o.log = ({ rec, res, found }) => {
-    line(`heard ${rec.frames * 20} ms, speech ${rec.speechFrames * 20} ms (${rec.why}), device rate ${rec.rate} Hz\nrecognised in ${ms(res.ms.enc + res.ms.dec)} (encoder ${ms(res.ms.enc)}, decoder ${ms(res.ms.dec)})\nreadings: ${res.nbest.map((s) => JSON.stringify(s)).join(" / ")}\nlist: ${found?.items?.map((i) => i.name).join(" | ") || "-"}`);
+    line(`confidence ${res.conf?.map((c) => c.toFixed(2)).join(" / ")}\nheard ${rec.frames * 20} ms, speech ${rec.speechFrames * 20} ms (${rec.why}), device rate ${rec.rate} Hz\nrecognised in ${ms(res.ms.enc + res.ms.dec)} (encoder ${ms(res.ms.enc)}, decoder ${ms(res.ms.dec)})\nreadings: ${res.nbest.map((s) => JSON.stringify(s)).join(" / ")}\nlist: ${found?.items?.map((i) => i.name).join(" | ") || "-"}`);
     if (rec.all) { save.href = wav(rec.all, 16000); save.hidden = false; }
   };
   box.addEventListener("click", async (e) => {

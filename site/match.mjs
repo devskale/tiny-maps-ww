@@ -95,8 +95,9 @@ export function collapse(q) {
   for (let k = Math.ceil(w.length / 2); k < w.length; k++) if (w.slice(k).every((x, i) => x === w[i])) return w.slice(0, k).join(" ");
   return q;
 }
-// what speech models write when nobody spoke (thanks and subtitle credits from their training data)
-const NOTHING = /^(vielen dank( fur (ihre|eure|die) aufmerksamkeit| furs zuschauen)?|danke( schon| fur (das|s) zuschauen)?|untertitel.*|copyright.*|thank you( (so much|for watching))?|thanks for watching|bye|tschuss|amen|you|musik|music|applaus|ah|oh|hm+|mhm|uh|um)$/;
+// what speech models write when nobody spoke (thanks, subtitle credits and a parliament's opening words from their
+// training data: Moonshine makes "Herr Präsident, liebe Kolleginnen und Kollegen" of street noise)
+const NOTHING = /^((herr|frau) prasident(in)?( liebe kolleginnen und kollegen| meine (sehr geehrten )?damen und herren)?|liebe kolleginnen und kollegen|meine damen und herren|vielen dank( .*)?|danke( schon| fur (das|s) zuschauen)?|untertitel.*|copyright.*|thank you( (so much|for watching))?|thanks for watching|bye|tschuss|amen|you|musik|music|applaus|ah|oh|hm+|mhm|uh|um)$/;
 // (letters in any script count: Japanese, Chinese or Arabic words are something heard, even where the names below,
 // in Latin letters, cannot match them)
 export const heardNothing = (text) => !/[\p{L}\p{N}]/u.test(text) || NOTHING.test(fold(text));
@@ -170,6 +171,8 @@ export function understand(text, ix, { here = [16.3725, 48.2085], catWords = {} 
 }
 // the best reading of a few (a speech model's n best): the first that names something the map knows well, else the first
 export function bestReading(hyps, ix, opts) {
+  // (the first reading is the model's own best: when that is nothing, a lower one naming a place would be a guess)
+  if (!hyps.length || heardNothing(hyps[0])) return { u: { kind: "none", text: "" }, s: 0, text: "" };
   let best = null;
   hyps.forEach((h, i) => {
     const u = understand(h, ix, opts);
