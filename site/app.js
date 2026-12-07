@@ -10863,7 +10863,8 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     $("grpTransitName").textContent = tr($("rowAircraft").hidden ? "Öffis" : "Öffis und Flugzeuge");
     for (const g of panel.querySelectorAll(".set-grp:not(.set-keys):not(#grpOffline)")) {
       const rows = [...g.querySelectorAll(".set-gb > :is(.set-row, .set-look):not([hidden])")];
-      g.hidden = !rows.length;
+      // (the group "iPhone" belongs to the iOS app only: in a browser it stays away whatever rows it has)
+      g.hidden = !rows.length || (g.id === "grpPhone" && !(PHONE_APP && window.webkit?.messageHandlers?.tinymaps));
       g.querySelector(".set-gs").textContent = rows.map((r) => r.querySelector(":scope > :is(span, label, legend)")?.textContent.trim()).filter(Boolean).join(", ");
     }
   };
