@@ -120,6 +120,35 @@ CFL's IC and RE with gtfs.de's to Trier and Koblenz and with SNCF's TGV), depart
 (149 without Luxembourg); open: CFL's TGV 9877 and 9879 lose Luxembourg Gare Centrale and Bettembourg where SNCF lists
 them (on the own ground), not looked into yet.
 
+## Out of draft (7 Dec)
+
+Default build now: ÖBB, gtfs.de, SNCF, Eurostar, Fintraffic, Entur, NTA (Ireland), data.public.lu (Luxembourg);
+Switzerland and Spain stay draft. Build of all eight with the code of this day (`work/ship3`; Austria and gtfs.de the
+live build's own inputs, the others downloaded on 7 Dec): 24,457 trips, 218 trains merged from several feeds, 98 cut
+back, 879 pairs running together (108 listed twice, 643 coupled behind another), 477 files, 16.52 MB, 3.41 MB
+gzipped. Against the live Austria and Germany build (`20261207-fix1`) only the French border changed: 25 gtfs.de ICE
+pieces between Paris, Strasbourg, Saarbrücken, Frankfurt and Stuttgart merged with SNCF's (now one train each with its
+number, ICE 9550 to 9591), four of gtfs.de's Saarbrücken trains without Paris Est where SNCF's train runs, five more
+coupled. Duplicates (`rail_dups.py`): 16, of them the 9 of Austria and Germany, three Eurostars beside a DB ICE at the
+same minute between Aachen, Köln and Essen (different trains), ICE 9585 and 9591 beside a gtfs.de piece, and two CFL
+TGVs beside SNCF's twin portions (TGV 9879 with 12189, 9896 with 12182: SNCF's two coupled sets, the CFL-merged one's
+stops at the station rather than on SNCF's track). Counted within one feed too (`rail_dups.py` without the
+different-source rule): 190 pairs, 136 of them already in the live build (Austria and Germany); open, mostly SNCF's
+coupled TGV sets with two numbers whose merged half stands at the station's middle.
+
+Courses off the tracks: pieces over 3 km whose quarter points lie more than 100 m from any OpenStreetMap track
+(`tracks.json`): before matching Norway again 2,337 km of Norway's own courses (the Bergen, Dovre and Sørland lines
+drawn straight across country), now 312 km (the Sørland line near Kristiansand, the Follo line's tunnel, which
+`tracks.json` leaves out), Spain 663 km (draft), France, Finland, Ireland and Luxembourg none. Austria's live build
+has 1,736 km of such pieces, from ÖBB's own feed: night trains drawn straight from Salzburg to Bruxelles (732 km),
+Augsburg to Dortmund (431 km), Bratislava to Košice (315 km), Villach to Bologna (281 km), Graz to Ljubljana (104
+km): one stop past the border is the next one the ÖBB feed lists, and its course there is a straight line (open).
+
+Missing departures on the own ground (rail.py's check): CFL's TGV 9877 and 9879 at Luxembourg are drawn (merged with
+SNCF's, from Luxembourg at 7:13 and 11:15); the check misses them because CFL lists Bettembourg-frontière, the border
+point, as the next stop. Lille's TGV 9854 is fixed (Eurostar owns no ground). Open: eight gtfs.de ICE at Karlsruhe
+towards Strasbourg and SNCF's ICE 9557 at Forbach. Switzerland was not rebuilt with the new merge rules this day.
+
 ## Far out
 
 From far out (the long-distance trains alone, below zoom 9) the map needs no fine tracks. `rail.py` writes the
