@@ -117,14 +117,75 @@ Slovenia's national GTFS. Each build's `SOURCES.txt` says which applies.
 
 ## Real time
 
-Not yet built. Through a train relay on the VPS (like `relay/air.mjs`: one fetch per feed for everyone, within each
-source's limits), never the Worker. Planned without asking anyone: Fintraffic (GPS and delays), Entur (delays,
-positions of Vy and Flytoget, `ET-Client-Name` header), SNCF and Eurostar GTFS-RT delays, Renfe positions. Not used:
-gtfs.de's real-time stream. Its page says "The feeds are published under a Creative Commons 4.0 (CC BY-SA 4.0)
-license." and "The realtime stream is aggregated from realtime data published by transportation companies under an
-open license, or under a special agreement.", its agency table lists CC BY-SA, CC BY 4.0, DL-DE->BY-2.0, "special
+`relay/rail.mjs`, the train relay (structure as `relay/air.mjs`): each feed read once for everyone at its own
+interval, and only while someone looked at its trains in the last minute and a half (a view over its country, or its
+trains asked for by number); a reading over five minutes old is not handed out; after failures a feed waits longer, up
+to ten minutes. Never the Worker. The feeds (no key, no registration; details and quotes in the 2026-12-07 research):
+
+| Feed (id) | What | Address | Interval | Licence, credit |
+|---|---|---|---|---|
+| Fintraffic (fi) | every train's GPS point | `rata.digitraffic.fi/api/v1/train-locations/latest`, header `Digitraffic-User: tiny-maps-relay`, gzip (mandatory; Deno's fetch asks for it) | 15 s (60 a minute allowed without the header, more with it) | CC BY 4.0, "Fintraffic / digitraffic.fi" |
+| Entur (no) | positions of Vy, Flytoget, Go-Ahead (SJ Nord has none) | `api.entur.io/realtime/v1/gtfs-rt/vehicle-positions?datasource=VYG`, `FLT`, `GOA` (the national feed is 16 MB), header `ET-Client-Name: tiny_maps-relay` (company-application; a stable real name, random ones are prohibited) | 20 s (the feed every 15 s) | NLOD 2.0, "Entur" |
+| Renfe (es) | positions, long distance and Cercanías | `gtfsrt.renfe.com/vehicle_positions_LD.pb`, `vehicle_positions.pb` | 30 s (files max-age 30) | CC BY 4.0, "Renfe" |
+| SNCF (fr) | delays (TGV and Intercités for sure, TER not guaranteed; the next hour) | `proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates` (the national access point's proxy) | 60 s (the feed every 2 min) | ODbL 1.0 (shown on a map, not passed on as a database), "SNCF Voyageurs" |
+| Eurostar (eu) | delays | `integration-storage.dm.eurostar.com/gtfs-prod/gtfs_rt_v2.bin` | 60 s (the feed every 30 s) | Licence Ouverte 2.0, "Eurostar" |
+
+The train number from the feed (Digitraffic's trainNumber, Entur's vehicle id "605-2026-12-06", Renfe's label, SNCF's
+trip id "OCESN3970F...", Eurostar's "9006-1207"). The map (`site/rail.mjs`) asks, from zoom 13 as for the cities' real
+time, for the numbers of the trains in view whose timetable comes from a feed with the same id (fi, no, es, fr, eu: none
+of them is in the build yet, so nothing changes on the map until they are) and gets how late each runs or where it is;
+`vehicles.mjs` (its `feed` hook, as `site/rt.mjs`) shifts the drawn train by its delay or draws it from its live
+position. The card says "Live-Position", "pünktlich" or "{n} min später" and the feed's credit instead of "Nach
+Fahrplan, nicht live" (texts there in all 53 languages already). The relay's address: `https://rail.nenaj.at` online
+(CSP connect-src in `worker.js`, `scripts/pages.py`, `site/_headers`), `/rail` inside the portable app
+(`local/serve.mjs`, off with `RAIL_RT=off` or `AIR=off`). Checked in `scripts/test_rail_relay.mjs` (no network: the
+parser with a train 30 s early, numbers asked for, positions in view, no request while nobody looks) and once against
+the live feeds on 7 Dec 03:30 (Finland 56 trains, Norway 9 with positions; Renfe, SNCF and Eurostar empty at night).
+
+Not used: gtfs.de's real-time stream. Its page says "The feeds are published under a Creative Commons 4.0 (CC BY-SA
+4.0) license." and "The realtime stream is aggregated from realtime data published by transportation companies under
+an open license, or under a special agreement.", its agency table lists CC BY-SA, CC BY 4.0, DL-DE->BY-2.0, "special
 agreement" and "Unbekannt", while the timetable it belongs to is CC BY 4.0. Until gtfs.de says which parts may be
-shared on a public map, it stays out. Austria has no open real-time feed.
+shared on a public map, it stays out. Austria and Switzerland have no open real-time feed without a key.
+
+### Deploying the train relay (on the VPS, beside the aircraft relay)
+
+1. Files: `relay/rail.mjs` to `/opt/rail/relay/rail.mjs` (it imports nothing else).
+2. A user and a unit, `/etc/systemd/system/rail-relay.service`:
+
+```
+[Unit]
+Description=tiny maps train relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rail
+Group=rail
+WorkingDirectory=/opt/rail
+Environment=RAIL_PORT=8792
+Environment=RAIL_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at
+Environment=RAIL_TRUST_PROXY=1
+ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,127.0.0.1:8792 --allow-env --allow-read=/opt/rail /opt/rail/relay/rail.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
+```
+
+   (`useradd --system --no-create-home --shell /usr/sbin/nologin rail`; the deno path as the aircraft relay's unit has it.)
+3. `systemctl daemon-reload && systemctl enable --now rail-relay`; check `curl -s 127.0.0.1:8792/health`.
+4. The public name: in the Cloudflare Tunnel that serves `air.nenaj.at`, an ingress rule `rail.nenaj.at` to
+   `http://127.0.0.1:8792` and the DNS route (`cloudflared tunnel route dns <tunnel> rail.nenaj.at`); then
+   `curl -s "https://rail.nenaj.at/?b=24,60,25.5,60.5"` answers with Helsinki's trains after a few seconds.
+5. Deploy the site (the CSP names `https://rail.nenaj.at`). Nothing shows until a timetable of those countries is in
+   the build.
 
 ## Possible later, with an account or a key (not done)
 
