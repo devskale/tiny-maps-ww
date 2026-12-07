@@ -19,12 +19,14 @@ const SIGNAL = '<svg class="vs-signal" viewBox="0 0 20 20" aria-hidden="true"><p
 // Latin letters, without a number and without a word of a street ("Ich suche meinen Schlüssel", or what a speech model
 // makes of a garbled recording). Words in other scripts go on as before (their names cannot match here anyway)
 const STREETISH = /(strasse|str|gasse|platz|weg|allee|ring|kai|markt|brucke|zeile|street|road|avenue|lane|square|calle|avenida|plaza|duong|pho|kalye)$/;
+// (the nearest of a kind or a chain is a place too: "Billa in der Nähe", "nearest pharmacy")
+const NEARISH = /^(nahe|nachste[nrsm]?|naheste[nrsm]?|umgebung|near|nearby|nearest|closest|cerca|cercana|cercano|malapit|pinakamalapit)$/;
 // (a name that begins with its kind is a place's name however long: "Restaurant zum goldenen Hirschen")
 const PLACEISH = /^(restaurant|gasthaus|gasthof|wirtshaus|heuriger|hotel|pension|cafe|kaffee|kaffeehaus|konditorei|bar|pizzeria|museum|kirche|schule|park|bahnhof|flughafen|apotheke|spital|krankenhaus|theater|kino|hospital|church|school|station|airport|museo|iglesia|hostal)$/;
 export function sentence(text, lang) {
   const w = (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
   if (!w.length || w.some((x) => !/^[a-z0-9]+$/.test(x))) return false;
-  if (w.some((x) => /\d/.test(x) || STREETISH.test(x)) || PLACEISH.test(w[0])) return false;
+  if (w.some((x) => /\d/.test(x) || STREETISH.test(x) || NEARISH.test(x)) || PLACEISH.test(w[0])) return false;
   return w.length >= (lang === "vi" ? 7 : 4);
 }
 
