@@ -6176,13 +6176,11 @@ function flyQuiet(on) {
         // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
         // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
         // (and no finer than the ground nearest the camera needs, see flyTileCap: n is the view's zoom in the source's tiles)
-        // (in the 3D cockpit the tiles' detail as at the eye's resting tilt, wherever the head looks: MapLibre takes i, the
-        // camera's height over the map's middle, for its height over the ground, and the cockpit's middle floats 300 m
-        // along the line of sight, so i went with the look, D times its cosine: the far ring a zoom level coarser looking
-        // at the horizon than resting, and at exactly level (i 0) no answer at all, the tile under the eye split down to
-        // level 22. A quarter of the middle's distance is i at a tilt of 75.5 degrees, about the resting one)
+        // (in the 3D cockpit from the eye's real height over the ground, see ckTileZoom; until the first step has placed
+        // the eye, a quarter of the middle's distance, about the resting tilt's)
         src.calculateTileZoom = (n, r, i, a, fov) => {
-          const E = own(n, r, flying?.ck3 && flying.view === "cockpit" ? a * 0.25 : i, a, fov), C = Math.min(M, n + flyTileCap());
+          const ck = flying?.ck3 && flying.view === "cockpit" ? flying.ck3 : null;
+          const E = ck?.eye && !(CK3_TEST && window.__ckOldLod) ? ckTileZoom(ck.eye, n, r, a, fov) : own(n, r, ck ? a * 0.25 : i, a, fov), C = Math.min(M, n + flyTileCap());
           return E > C ? C : E === E ? E : Math.min(M, n);
         };
         src.calculateTileZoom.fly = true; changed = true;
@@ -6212,6 +6210,30 @@ function flyQuiet(on) {
     hashQuiet(false);
   }
 }
+/* the 3D cockpit's tiles, how fine each one is: from where the eye really is. MapLibre takes the ground for the plane of
+   the map's middle, and the cockpit's middle floats 300 m along the line of sight (see flyStep), some 90 m under the eye
+   at the resting look. Before, the eye was taken for a quarter of that distance (75 m) over the ground at any height:
+   at cruise MapLibre took the land ahead for seen almost edge-on, and its tilt term made it about two zoom levels
+   coarser than its own sum with the real height (an eye 4.8 km up: z 9.3, 7.2 and 5.9 for 10, 30 and 60 km ahead
+   against 11.1, 9.2 and 7.9), and the ground under the aircraft as fine as the source goes (Miniatur's photo at z 19,
+   4.8 km below: 11 MB fetched for one view): the fields and forests as blocks with steps, the photo smeared, the
+   villages on final without their houses (z 12 has none). Here MapLibre's own sum with the eye's real height h: the tile's
+   distance m from the eye, the zoom at which its texels are as large as a CSS pixel there (the map's zoom n is that
+   for the middle, at distance a), MapLibre's own tilt term for this field of view (s / 2 times log2 of the cosine,
+   s 0.66 at a phone's 84 degrees), and on top `bias` levels (ckSharp): the drawn picture has two device pixels per
+   CSS pixel. On the runway (h 6 m) the ground ahead is truly edge-on: there the tilt may take no more than 1.5
+   levels, or the taxiways a kilometre off went to z 12. eye: { h, D, bias } metres, the eye over the ground and the
+   middle's distance (their ratio gives the world's units per metre); r, a in world units, fov in degrees */
+function ckTileZoom(eye, n, r, a, fov) {
+  const H = (a * Math.max(1, eye.h)) / eye.D, m = Math.hypot(r, H), R = Math.PI / 180;
+  if (!(m > 0)) return n;
+  const s = 2 * ((9.314 - 1) / Math.log2(Math.cos((89.25 - fov) * R) / Math.cos(89.25 * R)) - 1);
+  return n + Math.log2(a / m / Math.max(0.5, Math.cos((fov / 2) * R))) + Math.max(-1.5, (s / 2) * Math.log2(H / m)) + eye.bias;
+}
+// how many levels finer than MapLibre's own sum (see ckTileZoom): half a level, none when saving power. Not by the
+// ratio drawn now: that moves by quarter steps when frames come late (flyPace), and every tile would be chosen anew
+// just then
+const ckSharp = () => (CK3_TEST && window.__ckBias != null ? window.__ckBias : flySaving() ? 0 : 0.5);
 // flying along, how many zoom levels the tiles may lie below the view's zoom: the view's zoom belongs to its middle,
 // which the cockpit puts 300 m along the line of sight and the chase camera on the aircraft, both up in the air. The
 // ground is nowhere nearer than the camera's height over it, so no tile needs to be finer than there. Looking down from
@@ -6917,16 +6939,57 @@ try {
   }).catch(() => {});
 } catch { /* not told */ }
 addEventListener("tinymaps", (e) => { if (e.detail?.kind === "device.heat") cool.app = !!e.detail.cool; });
-// a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
-// (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
 const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+/* flying along, the map's device pixels per CSS pixel. Behind and beside the aircraft a phone (touch only) draws one
+   and a half instead of two (44 % fewer pixels for the graphics chip, hardly seen while everything moves). In the 3D
+   cockpit that was the pixelated world: the land lies flat and thin at the top of the windscreen, and its edges stood
+   in steps of pixels a third larger than the map's, the deck's lettering blurred. There the map's full ratio, two, as
+   long as the frames keep up (flyPace lowers it by quarter steps to one and a half, and raises it again while the
+   camera is calm); one and a half when saving power and in the cool mode if Hitzeschutz is left on Automatisch.
+   A computer keeps its full ratio, lowered by the same steps only when its frames come late */
+const flyPx = { cap: Infinity, n: 0, late: 0, t0: 0, prev: 0, wait: 10000, lowAt: -1e9 };
+const flyRatios = () => {
+  const full = Math.min(devicePixelRatio || 1, 2), f = flying, ck = f?.view === "cockpit" && !!f.ck3;
+  if (CK3_TEST && window.__flyRatio) return { full, lo: window.__flyRatio, hi: window.__flyRatio };
+  const lo = PHONE_COOL ? Math.min(full, 1.5) : Math.max(1, full - 0.5);
+  return { full, lo, hi: ck && !flySaving() ? full : PHONE_COOL ? lo : full };
+};
+// the cockpit's finer picture given up: "Sparsam", the browser's data saver, or the cool mode while Hitzeschutz is left
+// on Automatisch (a choice of "Nach 30 Min." or "Aus" keeps the cockpit as fine; cool itself still slows the camera's
+// steps as before)
+const flySaving = () => localStorage.getItem("tv-fps") === "eco" || saveData() || ((localStorage.getItem("tv-cool") || "auto") === "auto" && cool());
 function flyPixels(on) {
   try {
-    if (!PHONE_COOL || !map.setPixelRatio) return;
-    const full = Math.min(devicePixelRatio || 1, 2);
-    if (full <= 1.5) return;
-    map.setPixelRatio(on ? 1.5 : full);
+    if (!map.setPixelRatio) return;
+    let want;
+    if (on && flying) { const { lo, hi } = flyRatios(); want = Math.max(lo, Math.min(hi, flyPx.cap)); }
+    else { want = Math.min(devicePixelRatio || 1, 2); Object.assign(flyPx, { cap: Infinity, n: 0, late: 0, t0: 0, prev: 0, wait: 10000, lowAt: -1e9 }); }
+    if (Math.abs(map.getPixelRatio() - want) > 0.01) {
+      map.setPixelRatio(want);
+      // (the change itself costs a frame or two: not counted as slow)
+      flyPx.t0 = performance.now() + 1500; flyPx.n = flyPx.late = 0;
+    }
   } catch { /* an older MapLibre: as before */ }
+}
+// the 3D cockpit's frames, whether they keep up (see flyPixels): a camera step that comes later than 1.3 of its pace
+// is late; more than one in five late over three seconds lowers the ratio a quarter step, none in thirty raises it
+// again a quarter after a wait (ten seconds, doubled after every lowering, so it does not swing to and fro), with the
+// camera calm. Only while the camera keeps a pace (not with "60 fps" or under a finger), not in the first seconds of
+// the view (its tiles come in), and a pause of half a second (a hidden page, a hang) is no slow frame
+function flyPace(f, now) {
+  const P = flyPx, gap = now - (P.prev || now);
+  P.prev = now;
+  // (another view: its own ratio, counted afresh)
+  if (P.view !== f.view) { P.view = f.view; P.cap = Infinity; P.t0 = 0; P.n = P.late = 0; }
+  if (!(f.every > 0) || gap <= 0 || gap > 500 || now < P.t0) return;
+  if (!P.t0) { P.t0 = now + 4000; return; }
+  P.n++; if (gap > f.every * 1.3) P.late++;
+  if (now - P.t0 < 3000) return;
+  const { lo, hi } = flyRatios(), cur = map.getPixelRatio(), share = P.late / Math.max(1, P.n);
+  if (share > 0.2 && cur > lo + 0.01) { P.cap = Math.max(lo, cur - 0.25); P.lowAt = now; P.wait = Math.min(120000, P.wait * 2); }
+  else if (share < 0.034 && cur < hi - 0.01 && now - P.lowAt > P.wait && now - (f.dragAt || 0) > 2000) P.cap = cur + 0.25 >= hi - 0.01 ? Infinity : cur + 0.25;
+  P.t0 = now; P.n = P.late = 0;
+  if (CK3_TEST) (window.__flyPace ??= []).push({ t: Math.round(now), share: +share.toFixed(2), ratio: cur });
 }
 // flying along: the blips, saved places, traffic lights and the stands' numbers (labels are drawn over the houses, so
 // from the cockpit they showed through the terminal) off the map in every view (they stood up in the side and
@@ -7014,6 +7077,9 @@ function flyStep(ts) {
   f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" || cool() ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
+  // (the 3D cockpit's pixels, by how its frames keep up; see flyPixels)
+  if (f.view === "cockpit" && f.ck3) flyPace(f, now);
+  flyPixels(true);
   // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
   if (flyGate.held) flyPaint();
   const dt = Math.max(0, Math.min(0.25, (now - f.t) / 1000));
@@ -7114,6 +7180,8 @@ function flyStep(ts) {
       if (d0 > 1 && Number.isFinite(c.zoom)) {
         const [tl, tt] = off(lat, lon, o.bearing, D * Math.sin(pr));
         c.center = [tl, tt]; c.elevation = eyeH - D * Math.cos(pr); c.zoom += Math.log2(d0 / D);
+        // (the tiles chosen from the eye's real height, see ckTileZoom; not while the map's camera is left where it was)
+        if (!blind) f.ck3.eye = { h: eyeH, D, bias: ckSharp() };
       }
     } catch { /* as MapLibre gave it */ }
     c.padding = { top: 0, bottom: 0, left: 0, right: 0 }; f.padded = true; f.cam = null;
