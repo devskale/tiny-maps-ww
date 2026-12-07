@@ -118,7 +118,7 @@ let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -332,8 +332,8 @@ function iconSvg(cat) {
   else {
     const col = GLYPH[cat.key] || "#FFFFFF";
     const g = (stroke, width, extra = "", inner = ICONS[icon]) => `<g transform="translate(4 4)" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${extra}>${inner}</g>`;
-    // (a pictogram with colour layers, the Würstelstand's hot dog: each drawn over the rest in its own colour, the
-    // kind's colour where it has none; a fill in it takes that colour as currentColor)
+    // (a pictogram with colour layers, the Würstelstand's hot dog or the kebab shop's spit: each drawn over the rest in
+    // its own colour, the kind's colour where it has none; a fill in it takes that colour as currentColor)
     body = icon === "star"
       ? g(C.ink, 6.4) + `<g transform="translate(4 4)" fill="${col}" stroke="${col}" stroke-width="2.2" stroke-linejoin="round">${ICONS[icon]}</g>`
       : g(C.ink, 6.4) + g(col, 2.4) + (TINTS[icon] || []).map(([m, c, w]) => g(c || col, w || 2.4, ` color="${c || col}"`, m)).join("");
@@ -2529,7 +2529,7 @@ if (matchMedia("(min-width: 641px) and (pointer: fine)").matches) map.once("idle
     setupRadarBlips();
   } catch { radar = null; }
 });
-const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), RW = 232, RH = 150;
+const radarN = $("radarN"), radarMe = $("radarMe"), radarWp = $("radarWp"), radarBox = radarN.parentNode, RW = 232, RH = 150;
 function pinToFrame(dx, dy, pad) {
   const rx = RW / 2 - pad, ry = RH / 2 - pad;
   const k = Math.min(1, rx / Math.abs(dx || 1e-6), ry / Math.abs(dy || 1e-6));
@@ -2538,9 +2538,29 @@ function pinToFrame(dx, dy, pad) {
 // The radar follows the player arrow, closer in than the big map, flat, as a plain road map.
 function syncRadar() {
   if (!radar || document.body.classList.contains("navigating")) return;
+  // (flying along the camera moves every frame, each a move and a moveend: the radar five times a second is enough, and
+  // not at all where it is hidden)
+  if (flying) {
+    const t = performance.now();
+    if (!radarBox.offsetParent || document.body.classList.contains("in-cockpit") || t - (syncRadar.at || 0) < 200) return;
+    syncRadar.at = t;
+  }
   const bearing = map.getBearing();
-  const here = player.pos || [map.getCenter().lng, map.getCenter().lat];
-  radar.jumpTo({ center: here, zoom: Math.max(12, Math.min(18, map.getZoom() + 0.6)), bearing });
+  // (flying along: round the aircraft, as far out as its height asks, the airport whole on the ground (zoom 13), the
+  // country at cruise; its mark the aircraft's heading. The map's own zoom is the camera's, close up behind the
+  // aircraft: the radar showed a few metres of runway, a grey box)
+  const fp = flying ? air?.poseNow?.(flying.hex, performance.now()) : null;
+  const here = fp ? [fp.lon, fp.lat] : player.pos || [map.getCenter().lng, map.getCenter().lat];
+  const zoom = fp ? Math.max(7, Math.min(13, 13 - Math.log2(Math.max(1, (fp.h || 0) / 150)))) : Math.max(12, Math.min(18, map.getZoom() + 0.6));
+  radar.jumpTo({ center: here, zoom, bearing });
+  if (fp) {
+    radarMe.style.display = ""; radarMe.classList.remove("is-edge");
+    radarMe.style.transform = `translate(0px, 0px) rotate(${fp.hdg - bearing}deg)`;
+    const a = (-bearing * Math.PI) / 180, [nx, ny] = pinToFrame(Math.sin(a) * 999, -Math.cos(a) * 999, 12);
+    radarN.style.transform = `translate(${nx}px, ${ny}px)`;
+    radarWp.hidden = true;
+    return;
+  }
   const c = radar.project(here);
   const mark = (el, pos, pad) => {
     const p = radar.project(pos);
@@ -3982,6 +4002,7 @@ function showAircraft(hex) {
   });
   box.hidden = false;
   let info = null, infoAt = 0, tries = 0, off = 0, tripSig = "", asked = false;
+  const phMem = {};
   // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
   // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
   // brings the rest (the profiles, the type's full name) and corrects it
@@ -4002,16 +4023,21 @@ function showAircraft(hex) {
     const m = /^([LDG]):([A-Z0-9]{4})$/.exec(s.st || ""), r = info?.route || s.route, city = (q) => placeName(q.city || q.name || q.icao);
     const at = (icao) => (info?.at?.[icao] ? placeName(info.at[icao]) : r?.to?.icao === icao ? city(r.to) : r?.from?.icao === icao ? city(r.from) : icao);
     let text, cls = "";
-    if (s.ground) {
+    // (the phase as the fly-along strip has it, see airPhaseNow: a transponder that says "in the air" on the runway
+    // rolls here too, it no longer cruises; the words with the places the card knows)
+    const ph = airPhaseNow(s, r, phMem);
+    if (ON_GROUND.has(ph)) {
       const near = r?.to && gcm(s, r.to) < 8000 ? r.to : r?.from && gcm(s, r.from) < 8000 ? r.from : null;
-      text = (s.gs ?? 0) < 3 ? (near ? tr("Parkt in {place}", { place: city(near) }) : tr("Parkt")) : near ? tr("Rollt in {place}", { place: city(near) }) : tr("Rollt");
-    } else if (m?.[1] === "G" || s.goAround) { text = m ? tr("Startet durch in {place}", { place: at(m[2]) }) : tr("Durchstarten"); cls = " is-late"; }
+      text = ph === "parked" ? (near ? tr("Parkt in {place}", { place: city(near) }) : tr("Parkt")) : ph === "taxi" ? (near ? tr("Rollt in {place}", { place: city(near) }) : tr("Rollt"))
+        : tr(PHASE_TEXT[ph]);
+    } else if (ph === "goaround") { text = m ? tr("Startet durch in {place}", { place: at(m[2]) }) : tr("Durchstarten"); cls = " is-late"; }
     else if (m?.[1] === "L") {
       const n = lastEta ? Math.round((lastEta - Date.now()) / 60000) : null;
       text = n != null && n >= 1 && n < 30 ? tr("Landet in {place} in {n} min", { place: at(m[2]), n }) : tr("Landet in {place}", { place: at(m[2]) });
     } else if (m?.[1] === "D") text = tr("Steigt nach dem Start in {place}", { place: at(m[2]) });
-    else if ((s.vr ?? 0) > 500) text = r?.to ? tr("Steigflug nach {place}", { place: city(r.to) }) : tr("Steigflug");
-    else if ((s.vr ?? 0) < -500) text = r?.to ? tr("Sinkflug nach {place}", { place: city(r.to) }) : tr("Sinkflug");
+    else if (ph === "climb") text = r?.to ? tr("Steigflug nach {place}", { place: city(r.to) }) : tr("Steigflug");
+    else if (ph === "approach") text = tr("Landeanflug");
+    else if (ph === "descent") text = r?.to ? tr("Sinkflug nach {place}", { place: city(r.to) }) : tr("Sinkflug");
     else text = tr("Reiseflug");
     stateBig.textContent = text; stateBig.className = cls.trim();
     // how fresh: the real reading's age (the relay's, and since this page got it); amber over 20 s, none past 2 min
@@ -4019,7 +4045,7 @@ function showAircraft(hex) {
     fresh.className = "air-fresh" + (old > 120 ? " is-none" : old > 20 ? " is-old" : "");
     freshText.textContent = old > 120 ? tr("keine aktuellen Daten") : old > 20 ? tr("vor {d}, letzte Messung", { d: old < 90 ? `${old} s` : fmtTime(old) }) : tr("aktualisiert vor {n} s", { n: Math.max(1, old) });
     // (parked: no climb, no course; the last landing when the trace has it)
-    const parked = s.ground && (s.gs ?? 0) < 3;
+    const parked = ph === "parked";
     T.c.dt.parentNode.hidden = parked; T.k.dt.parentNode.hidden = parked;
     T.l.dt.parentNode.hidden = !(parked && lastLanding);
   };
@@ -6262,7 +6288,12 @@ function buildFlyHud() {
   f.times = el("div", "fly-times"); f.t1 = el("span"); f.t2 = el("span"); f.times.append(f.t1, f.t2);
   const vals = el("dl", "fly-vals"), tile = (label) => { const d = el("div"), dd = el("dd"); d.append(el("dt", "", label), dd); vals.append(d); return dd; };
   f.vh = tile(tr("Höhe")); f.vv = tile(tr("Tempo")); f.vk = tile(tr("Kurs"));
-  hud.append(head, prog, f.times, vals);
+  // (the aircraft's data and its licence, while the footer's Quellen step aside: small, in the open strip only; a tap on
+  // a link opens it and does not fold the strip)
+  const credit = el("p", "fly-credit", tr("Daten") + ": "), link = (t, href) => Object.assign(el("a", "", t), { href, target: "_blank", rel: "noopener" });
+  credit.append(link("adsb.fi", "https://adsb.fi"), ", ", link("adsb.lol", "https://adsb.lol"), " (", link("ODbL", "https://opendatacommons.org/licenses/odbl/"), ")");
+  credit.addEventListener("click", (e) => e.stopPropagation());
+  hud.append(head, prog, f.times, vals, credit);
   const ctl = el("nav", "fly-ctl"), views = el("div", "fly-views");
   views.setAttribute("role", "group");
   f.viewBtns = {};
@@ -6287,7 +6318,8 @@ function buildFlyHud() {
   });
   deck.append(lab);
   f.deck = deck;
-  const rb = el("button", "fly-route", tr("Route")); rb.type = "button"; rb.prepend(el("span", "fly-dot"));
+  // (its word in a span of its own: on a narrow phone in the cockpit, beside the 3D/2D switch, only the dot shows)
+  const rb = el("button", "fly-route"); rb.type = "button"; rb.setAttribute("aria-label", tr("Route")); rb.append(el("span", "fly-dot"), el("span", "fly-word", tr("Route")));
   rb.querySelector(".fly-dot").style.background = f.colour;
   rb.addEventListener("click", () => { f.route = !f.route; localStorage.setItem("tv-air-route", f.route ? "on" : "off"); flyRoute(); });
   f.routeBtn = rb;
@@ -6334,10 +6366,10 @@ function cabinSay(f, key, facts) {
   const lines = voice.on && HAS_VOICE ? langs.map((l) => [l, f.cabin.words(l, key, facts)]).filter(([, t]) => t) : [];
   if (!lines.length) { f.cabin.announce(null, 0, undefined, opts); return; }
   // (German: the German voice, DE-M for the captain, DE-F for the crew; English: the English voice's male "M2" or female
-  // "F2", the names tts/en.mjs maps to its voices)
+  // "F2", the names tts/en.mjs maps to its voices, or the voice picked in the settings when it is the role's: see roleVoice)
   const make = ([l, text]) => (l === "de"
     ? loadVoice()?.then(() => voice.engine?.synthesize(text, capt ? 1 : 0))
-    : enVoice().then((e) => e?.synthesize(text, { voice: capt ? "M2" : "F2", speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
+    : enVoice().then((e) => e?.synthesize(text, { voice: roleVoice(capt), speed: 0.95, pitchShift: capt ? -0.15 : 0 })));
   // (a voice that fails, or takes more than 15 s for the sentence once it is loaded: the chime alone. The first load
   // may take a minute on a phone; the announcement waits for it)
   let rung = false;
@@ -6363,9 +6395,13 @@ function flyPhase(f, a, P) {
   else if ((a.vr ?? 0) > 500) ph = ft < 3000 ? "takeoff" : "climb";
   else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
   else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
+  // (on the runway with a transponder that already says "in the air": the strip's roll (airPhaseNow), the take-off's or
+  // the landing's sounds, not the cruise's; and it has not flown yet)
+  const rolling = !a.ground && ON_GROUND.has(f.stripPh);
+  if (rolling) ph = f.stripPh === "lineup" ? "taxi" : f.stripPh;
   f.phase0 = ph;
-  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h, gear: P?.gear, gearDown: P?.gearDown, gearT: P?.gearT });
-  if (!a.ground) f.wasAir = true;
+  f.cabin?.phase(ph, { ground: a.ground || rolling, gs: a.gs, h: P?.h, gear: P?.gear, gearDown: P?.gearDown, gearT: P?.gearT });
+  if (!a.ground && !rolling) f.wasAir = true;
   // (the announcements: what is known, put in words by cabinWords)
   const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
   const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : 0;
@@ -6699,13 +6735,53 @@ function typeName(desc, code, model) {
   if (t && /^(b74f|b48f)$/.test(model || "") && !/F$|freighter/i.test(t)) t += "F";
   return t;
 }
-function flyStrip(a) {
+// what the aircraft flown along with does now, for the strip: from its ground flag, speed (kt), height over the ground
+// as drawn (h, m), climb (ft/min), the relay's state at an airport, the ground logic's take-off roll and lining up, and
+// which end of its route is near. A transponder that says "in the air" on the runway (some switch over as the take-off
+// roll begins), at the field's height and level, is on the runway: it rolls, it does not cruise. Which roll: one that
+// flew or comes in at its destination lands, else it takes off. Level and low it keeps what it did before (a climb or
+// a descent levelling off for a while); cruising only from 6 km up or with nothing before. Pure: tested in node
+// (scripts/test_fly_phase.mjs)
+const PHASE_TEXT = { parked: "Parkt", taxi: "Rollt", lineup: "Rollt auf die Startbahn", takeoff: "Startlauf", rollout: "Ausrollen", climb: "Steigflug",
+  cruise: "Reiseflug", descent: "Sinkflug", approach: "Landeanflug", goaround: "Durchstarten" };
+function airPhase(s) {
+  const gs = s.gs ?? 0, vr = s.vr ?? 0, h = s.h, low = h != null && h < 15;
+  if (s.ground || (low && Math.abs(vr) < 600 && !(s.st === "L" && vr < -150))) {
+    if (s.wasAir) return gs > 40 ? "rollout" : gs < 3 ? "parked" : "taxi";
+    if (s.roll) return "takeoff";
+    // (which roll: the route's end it is at first, then the map's own runway logic (landing, or rolling out after its
+    // readings stopped), else a take-off)
+    if (gs > 40) return s.nearFrom !== s.nearTo ? (s.nearTo ? "rollout" : "takeoff") : s.landing || s.st === "L" ? "rollout" : "takeoff";
+    if (s.lined) return "lineup";
+    return gs < 3 ? "parked" : "taxi";
+  }
+  if (s.st === "G" || s.goAround) return "goaround";
+  if (s.st === "L") return "approach";
+  if (vr > 500) return "climb";
+  if (vr < -500) return s.nearTo && h != null && h < 3000 ? "approach" : "descent";
+  if (h != null && h > 6000) return "cruise";
+  return ["climb", "descent", "approach"].includes(s.prev) ? s.prev : "cruise";
+}
+// the same for any aircraft, the one whose card is open and the one flown along with (one function for both): its
+// height as drawn, the ground logic's take-off roll and lining up, the runway logic's landing or roll-out, which end of
+// its route is near. mem keeps, per card or flight, what it did before and whether it was seen clear of the ground
+// (flew: drawn over 15 m once; the transponder's own "in the air" is not enough)
+const ON_GROUND = new Set(["parked", "taxi", "lineup", "takeoff", "rollout"]);
+function airPhaseNow(a, route, mem = {}, P = air?.poseNow?.(a.hex, performance.now())) {
+  if ((P?.h ?? 0) > 15) mem.flew = true;
+  const g = a.hex ? air?.groundOf?.(a.hex) : null, rs = a.hex ? air?.rideState?.(a.hex) : null;
+  const near = (q) => !!(q && Number.isFinite(q.lat) && Number.isFinite(a.lat) && gcm(a, q) < 8000);
+  return (mem.prev = airPhase({ ground: a.ground, gs: a.gs, vr: a.vr, h: P?.h, st: /^([LDG]):/.exec(a.st || "")?.[1], goAround: a.goAround, roll: g?.roll,
+    lined: g?.lined, wasAir: mem.flew, landing: !!(rs?.landing || a.coast || a.rwMode === "app" || a.rwMode === "out"),
+    nearFrom: near(route?.from), nearTo: near(route?.to), prev: mem.prev }));
+}
+function flyStrip(a, P) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
-  const st = /^([LDG]):/.exec(a.st || "")?.[1];
   // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
   const type = typeName(j.desc, a.t, a.model);
-  f.phase.textContent = tr("Mitfliegen") + " · " + (a.ground ? tr("Am Boden") : st === "L" ? tr("Landeanflug") : st === "G" || a.goAround ? tr("Durchstarten")
-    : (a.vr ?? 0) > 500 ? tr("Steigflug") : (a.vr ?? 0) < -500 ? tr("Sinkflug") : tr("Reiseflug")) + (type ? " · " + type : "");
+  const ph = f.stripPh = airPhaseNow(a, r, f.phMem ??= {}, P);
+  const onGround = ON_GROUND.has(ph);
+  f.phase.textContent = tr("Mitfliegen") + " · " + tr(PHASE_TEXT[ph]) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
   // (no route known: the airline and the type, so a freighter's callsign such as CLX8S says who flies it)
   const airline = j.airline?.name || j.airline || a.airline;
@@ -6733,7 +6809,7 @@ function flyStrip(a) {
   if (!f.over.hidden) f.over.style.top = Math.round(f.hud.getBoundingClientRect().bottom + 10) + "px";
   // (as pilots read them: feet and knots, the metres and km/h small under them)
   const two = (big, small) => [document.createTextNode(big), el("small", "fly-sub", small)];
-  if (a.ground) f.vh.replaceChildren(tr("Am Boden"));
+  if (a.ground || onGround) f.vh.replaceChildren(tr("Am Boden"));
   else if (a.alt != null) f.vh.replaceChildren(...two(fmt(Math.round(a.alt / 10) * 10) + " ft", fmt(Math.round(a.alt * 0.3048)) + " m"));
   else f.vh.replaceChildren("–");
   // (in cruise, as the crew flies it: the Mach number the aircraft reports, from about FL 250 up; the ground speed small)
@@ -6919,7 +6995,7 @@ function flyStep(ts) {
     f.sndAt = now;
     f.cabin.listen({ view: f.view, ear: f.ear, hdg: P.hdg, bearing: (f.cam?.bearing ?? f.bear) + f.lookB, pitch: Math.max(0, Math.min(89, (f.cam?.pitch ?? 70) + f.lookP)), v: P.v, size: P.L });
   }
-  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a); flyPhase(f, a, P); cockpitValues(f, a); }
+  if (now - (f.stripAt || 0) > 500) { f.stripAt = now; flyStrip(a, P); flyPhase(f, a, P); cockpitValues(f, a); }
   if (Date.now() - f.infoAt > (f.view === "cockpit" ? 10000 : 30000)) flyInfo();
   // (its heading smoothed: no swing with every small turn the readings make)
   if (f.bear == null) f.bear = P.hdg;
@@ -7241,7 +7317,7 @@ async function rideClips() {
     if (HAS_VOICE) {
       try {
         await loadVoice();
-        const { audio, rate } = await voice.engine.synthesize(text, 0);
+        const { audio, rate } = await sayVoice(text);
         wav = wavBase64(audio, rate, voice.chime);
       } catch (err) { console.warn("ride voice", err); }
     }
@@ -7776,7 +7852,8 @@ makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = 
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
-  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k() + 14) + "px");
+  // (to the head's bottom edge; the room under it is the stylesheet's: as much as the grip takes above, or the home bar's)
+  card.style.setProperty("--peek", Math.ceil((head.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / cardSheet.k()) + "px");
 }
 $("card").addEventListener("click", (e) => {
   if (!$("card").classList.contains("peek") || e.target.closest("#cardClose")) return;
@@ -9211,7 +9288,7 @@ function voiceSearch() {
       // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
       talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
         files: [...(LANG === "en" ? [`/tts/en/tiny-voca-english.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
-        engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
+        engine: () => (voice.engine ? Promise.resolve() : loadVoice()).then(() => voice.engine && { synthesize: (text) => sayVoice(text) }),
         audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
       pick: (it) => { hideSuggest(); found(it); },
       route: (it, mode) => {
@@ -9825,6 +9902,7 @@ function navFrame(ts) {
   navTiles(!!I?.hold && I.t > 0.05 && !pulse);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
+  navEdge(nav.follow ? null : p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
   // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
   // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
@@ -9846,6 +9924,27 @@ function navTiles(hold) {
   if (!!glide.tilesHeld === hold) return;
   glide.tilesHeld = hold;
   try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
+}
+// (looking around while navigating: when your dot is off the free part of the screen, between the turn card and the
+// bottom bar, a small arrow at its edge points to it; a tap on it brings the camera back, as "Zurück zu mir")
+const navEdgeEl = Object.assign(document.createElement("button"), { type: "button", className: "nav-edge", hidden: true });
+navEdgeEl.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 15-7-4-7 4z" fill="currentColor"/></svg>';
+navEdgeEl.addEventListener("click", () => $("navRecenter").click());
+document.body.append(navEdgeEl);
+function navEdge(p) {
+  let show = false;
+  if (p) {
+    const cv = map.getCanvas().getBoundingClientRect(), q = map.project(p), m = 30;
+    const top = ($("navTop").hidden ? cv.top : $("navTop").getBoundingClientRect().bottom) + m, bottom = $("navBottom").getBoundingClientRect().top - 90;
+    const x = cv.left + q.x, y = cv.top + q.y, left = cv.left + m, right = cv.right - m;
+    if (x < left || x > right || y < top || y > bottom) {
+      show = true;
+      const cx = Math.max(left, Math.min(right, x)), cy = Math.max(top, Math.min(bottom, y));
+      const ang = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
+      navEdgeEl.style.transform = `translate(${Math.round(cx - 22)}px, ${Math.round(cy - 22)}px) rotate(${Math.round(ang)}deg)`;
+    }
+  }
+  if (navEdgeEl.hidden === show) { navEdgeEl.hidden = !show; navEdgeEl.setAttribute("aria-label", $("navRecenter").textContent); }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -10012,7 +10111,7 @@ async function startNav() {
   Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
-  navTilt = true; setBuildings();
+  navTilt = true; setBuildings(); navLook(true);
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   // (the blips' new filter makes the map work all their tiles through again: after the flight in, see whenLanded)
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null;
@@ -10037,6 +10136,20 @@ async function startNav() {
   navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
 }
+// while navigating the houses stand lower, so the road ahead is not hidden behind them from the camera behind you:
+// up to 20 m at a third of their height, rising to their full height at 60 m (towers and landmarks stay as they
+// are); and a street's name comes once per long stretch (700 px) instead of every 160, so the street you turn into
+// reads once. Set with the tap, together with the houses standing up: the map works their tiles through once for all
+const NAV_H = ["coalesce", ["get", "render_height"], 12], NAV_K = ["interpolate", ["linear"], NAV_H, 20, 0.35, 60, 1];
+function navLook(on) {
+  try {
+    if (map.getLayer("haus-3d")) {
+      map.setPaintProperty("haus-3d", "fill-extrusion-height", on ? ["*", NAV_H, NAV_K] : NAV_H);
+      map.setPaintProperty("haus-3d", "fill-extrusion-base", on ? ["*", ["coalesce", ["get", "render_min_height"], 0], NAV_K] : ["coalesce", ["get", "render_min_height"], 0]);
+    }
+    if (map.getLayer("sn-strasse")) map.setLayoutProperty("sn-strasse", "symbol-spacing", on ? 700 : ["interpolate", ["linear"], ["zoom"], 17, 160, 18.5, 400]);
+  } catch (err) { console.warn("nav look", err); }
+}
 function stopNav(arrived = false, fromApp = false) {
   if (!nav.on) return;
   nav.on = false;
@@ -10055,10 +10168,10 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
-  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false); navLook(false);
   if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
-  puck.remove(); glide.hidden = true; glide.padTop = null;
+  puck.remove(); glide.hidden = true; glide.padTop = null; navEdge(null);
   showPlayer();
   $("navRecenter").hidden = true; $("navGps").hidden = true; $("navNote").hidden = true;
   navigator.geolocation.clearWatch(nav.watch); nav.watch = 0;
@@ -10650,7 +10763,7 @@ function voiceEngine(url) {
     let n = 0;
     w.onmessage = ({ data }) => {
       // (a sentence that never comes back, the worker gone, is given up after 20 s, so the queue goes on)
-      if (data.type === "ready") ok({ synthesize: (text, speaker = 0) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
+      if (data.type === "ready") ok({ synthesize: (text, speaker = 0, pick) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); w.postMessage({ type: "say", id, text, speaker, pick }); setTimeout(() => { if (waiting.delete(id)) rej(new Error("voice timeout")); }, 20000); }) });
       else if (data.type === "error") { w.terminate(); w = null; here(); }
       else if (data.type === "audio") { const [res, rej] = waiting.get(data.id) || []; waiting.delete(data.id); data.error ? rej?.(new Error(data.error)) : res?.({ audio: data.audio, rate: data.rate }); }
     };
@@ -10741,7 +10854,7 @@ async function playQueue() {
       const item = voice.queue.shift(), gen = voice.gen || 0;
       if (Date.now() - item.t > 20000 && voice.queue.length) { item.done?.(false); continue; }
       try {
-        const made = await voice.engine.synthesize(item.text, 0), audio = quieted(made.audio), rate = made.rate;
+        const made = await sayVoice(item.text), audio = quieted(made.audio), rate = made.rate;
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
         if (!voice.on || (voice.gen || 0) !== gen) { item.done?.(false); break; }
         if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); appSaid(item, 400 + (1000 * audio.length) / rate + (item.chime && voice.chime ? 420 : 0)); continue; }
@@ -10789,6 +10902,159 @@ function setVoice(on) {
 }
 // (the voice did not load: the button says "try again", and a tap does that instead of switching it off)
 $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").dataset.state === "error") { loadVoice(); return; } setVoice(!voice.on); });
+
+/* ---------- the voice of the announcements, picked in the settings (Bogen "tiny vienna", page "Stimmen"): each language's
+   voices by what they sound like, the first one as before. German: tiny-voca-de's two speakers (0 DE-F, 1 DE-M);
+   English: the eight voices of tiny-voca-english (tts/en.mjs); the Piper voices one each. All voices of a language are
+   in its one model file, so nothing more is downloaded for another voice. Kept per language in this browser
+   ("tv-voice-pick", { de: "1", en: "nf2" }), with the pace ("tv-voice-rate": slow, normal, fast) for every voice.
+   Used for navigation, riding along and the voice search's questions; the cabin and the cockpit keep their roles
+   (roleVoice) ---------- */
+const VOICE_PICK = {
+  de: [["0", "Klar", "weiblich"], ["1", "Klar", "männlich"]],
+  en: [["a000", "Klar", "weiblich"], ["am6", "Klar", "männlich"], ["nf2", "Nachrichten", "weiblich"], ["nm2", "Nachrichten", "männlich"],
+    ["sf1", "Erzählend", "weiblich"], ["sm3", "Erzählend", "männlich"], ["pf4", "Lebhaft", "weiblich"], ["pm2", "Lebhaft", "männlich"]],
+  tr: [["tr", "Klar", "weiblich"]], pl: [["pl", "Klar", "weiblich"]], sh: [["sh", "Klar", "männlich"]],
+};
+const VOICE_RATE = { slow: 0.88, normal: 1, fast: 1.14 };
+const VOICES_HERE = VOICE_PICK[["hr", "bs", "sr", "sr-Latn"].includes(LANG) ? "sh" : LANG] || [];
+const voicePicks = () => { try { const m = JSON.parse(localStorage.getItem("tv-voice-pick") || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
+// (a stored id this language does not have, as from an older page or an import, counts as no choice)
+const voiceId = () => { const id = voicePicks()[LANG]; return VOICES_HERE.some(([v]) => v === id) ? id : VOICES_HERE[0]?.[0]; };
+const voiceRate = () => VOICE_RATE[localStorage.getItem("tv-voice-rate")] || 1;
+// the engine's arguments for a voice: German by its speaker number, the others by name; the pace for all
+const voiceArgs = (id = voiceId()) => { const rate = voiceRate(); return LANG === "de" ? [Number(id) || 0, { rate }] : [0, { voice: id, rate }]; };
+const sayVoice = (text, id) => voice.engine.synthesize(text, ...voiceArgs(id));
+// the cabin's roles in English (the captain male, the crew female, site/cabin.mjs): the voice picked in the settings
+// when it is of the role's kind, else the role's own; the radio altimeter and the take-off calls keep theirs (fitted
+// word by word, RA_VOICE)
+const roleVoice = (male) => {
+  const v = LANG === "en" && VOICES_HERE.find(([id]) => id === voiceId());
+  return v && (v[2] === "männlich") === male ? v[0] : male ? "M2" : "F2";
+};
+const voiceLabel = ([, name, sex]) => tr("{name}, {sex}", { name: tr(name), sex: tr(sex) });
+// the sentence to hear a voice by, as navigation says it
+function voiceSample() {
+  if (LANG === "de") return "In 300 Metern rechts abbiegen in die Mariahilfer Straße.";
+  const what = vt("{what} onto {street}", { what: sayEn({ type: "turn", mod: "right" }), street: "Mariahilfer Straße" });
+  return vt("In {d}, {what}{then}.", { d: sayDist(300), what: what.charAt(0).toLowerCase() + what.slice(1), then: "" });
+}
+// one voice heard at a time: its button shows "loading" while the model comes (the first time only), then "playing"
+// until it ends or is tapped again
+const preview = { btn: null, src: null, gen: 0, n: 0 };
+function previewStop() {
+  preview.gen++;
+  try { preview.src?.stop(); } catch {}
+  preview.src = null;
+  if (preview.btn) {
+    delete preview.btn.dataset.state; preview.btn.setAttribute("aria-label", preview.btn.dataset.label);
+    const sub = preview.btn.closest(".vp-opt")?.querySelector(".vp-sub");
+    if (sub?.dataset.was) { sub.textContent = sub.dataset.was; delete sub.dataset.was; }
+    preview.btn = null;
+  }
+}
+async function previewVoice(id, btn) {
+  const again = preview.btn === btn;
+  previewStop();
+  // (tapped again while it speaks: stopped; in the app its player is told so)
+  if (again) { if (APP && voice.on) { APP.post({ op: "nav.voice", on: false }); APP.post({ op: "nav.voice", on: true }); } return; }
+  const gen = preview.gen;
+  preview.btn = btn; btn.setAttribute("aria-label", tr("Anhalten"));
+  // (the audio is unlocked inside the tap, as for a navigation)
+  try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {}
+  btn.dataset.state = "loading";
+  // (the model not there yet: the row says so under the voice's name until it is)
+  if (!voice.engine) {
+    const sub = btn.closest(".vp-opt")?.querySelector(".vp-sub");
+    if (sub) { sub.dataset.was = sub.textContent; sub.textContent = tr("Stimme lädt"); }
+    btn.setAttribute("aria-label", tr("Stimme lädt"));
+    await loadVoice();
+    if (gen !== preview.gen) return;
+    if (sub?.dataset.was) { sub.textContent = sub.dataset.was; delete sub.dataset.was; }
+    btn.setAttribute("aria-label", tr("Anhalten"));
+  }
+  if (gen !== preview.gen) return;
+  if (!voice.engine) { previewStop(); return; }
+  let made;
+  try { made = await sayVoice(voiceSample(), id); } catch (err) { console.warn("voice sample", err); }
+  if (gen !== preview.gen) return;
+  if (!made?.audio?.length) { previewStop(); return; }
+  const audio = quieted(made.audio), rate = made.rate;
+  btn.dataset.state = "playing";
+  // (in the iOS app through the app, as every sentence: a mark that changes per sample keeps it from being taken
+  // for one already said)
+  if (APP && voice.on) {
+    APP.post({ op: "nav.say", text: voiceSample() + "⁠".repeat((++preview.n % 40) + 1), wav: wavBase64(audio, rate, false), cue: false, lang: appVoiceLang() });
+  } else {
+    if (voice.ctx.state !== "running") await Promise.race([voice.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
+    if (gen !== preview.gen) return;
+    const buf = voice.ctx.createBuffer(1, audio.length, rate);
+    buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
+    const src = preview.src = voice.ctx.createBufferSource();
+    src.buffer = buf; src.connect(voice.ctx.destination); src.start();
+  }
+  setTimeout(() => { if (gen === preview.gen) previewStop(); }, (1000 * audio.length) / rate + 300);
+}
+{
+  const row = $("rowVoicePick"), list = $("voicePick"), cur = $("voicePickBtn"), note = $("noteVoicePick"), rateRow = $("rowVoiceRate");
+  const PLAY = '<svg class="vp-go" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 1.8v10.4l8.6-5.2z" fill="currentColor"/></svg>'
+    + '<svg class="vp-stop" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5" fill="currentColor"/></svg>'
+    + '<svg class="vp-spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="rgb(255 255 255 / .25)" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  const playButton = (v) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "vp-play", innerHTML: PLAY });
+    b.dataset.voice = v[0]; b.dataset.label = tr("Anhören: {voice}", { voice: voiceLabel(v) });
+    b.setAttribute("aria-label", b.dataset.label); b.title = b.dataset.label;
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); previewVoice(v[0], b); });
+    return b;
+  };
+  const shown = () => { const v = VOICES_HERE.find(([id]) => id === voiceId()); $("voicePickName").textContent = v ? voiceLabel(v) : ""; };
+  const pick = (id) => {
+    const m = voicePicks(); m[LANG] = id;
+    try { localStorage.setItem("tv-voice-pick", JSON.stringify(m)); } catch {}
+    shown();
+    // (the app's clips made in the voice before are made again)
+    appNav.sent = new Set(); appRide.sent = new Map();
+  };
+  if (VOICES_HERE.length > 1) {
+    for (const v of VOICES_HERE) {
+      const opt = document.createElement("label");
+      opt.className = "vp-opt";
+      const input = Object.assign(document.createElement("input"), { type: "radio", name: "voicePick", value: v[0], checked: v[0] === voiceId() });
+      input.addEventListener("change", () => input.checked && pick(v[0]));
+      const txt = document.createElement("span");
+      txt.className = "vp-txt";
+      txt.append(Object.assign(document.createElement("span"), { className: "vp-name", textContent: tr(v[1]) }), Object.assign(document.createElement("span"), { className: "vp-sub", textContent: tr(v[2]) }));
+      const bars = document.createElement("span");
+      bars.className = "vp-bars"; bars.setAttribute("aria-hidden", "true"); bars.innerHTML = "<i></i><i></i><i></i>";
+      opt.append(input, txt, bars, playButton(v));
+      list.append(opt);
+    }
+    cur.addEventListener("click", () => {
+      const open = list.hidden;
+      list.hidden = note.hidden = !open; cur.setAttribute("aria-expanded", String(open));
+      if (!open) previewStop();
+    });
+  } else if (VOICES_HERE.length === 1) {
+    // one voice: its name and the button to hear it, nothing to choose
+    const one = Object.assign(document.createElement("span"), { className: "vp-one" });
+    one.append(Object.assign(document.createElement("span"), { id: "voicePickName" }), playButton(VOICES_HERE[0]));
+    cur.replaceWith(one);
+  }
+  shown();
+  note.textContent = tr("Zum Anhören: „{text}“", { text: voiceSample() });
+  const rate = $("setVoiceRate");
+  rate.value = VOICE_RATE[localStorage.getItem("tv-voice-rate")] ? localStorage.getItem("tv-voice-rate") : "normal";
+  rate.addEventListener("change", () => { try { localStorage.setItem("tv-voice-rate", rate.value); } catch {} pick(voiceId()); });
+  // (in a language with announcements; in the iOS app not while Apple's voice speaks instead)
+  const rows = () => {
+    row.hidden = rateRow.hidden = !HAS_VOICE || !VOICES_HERE.length || appSystemVoice();
+    if (row.hidden || list.hidden) { list.hidden = note.hidden = true; cur.setAttribute("aria-expanded", "false"); previewStop(); }
+  };
+  rows();
+  $("setSysVoice").addEventListener("change", rows);
+  // (the settings closed, however: the sample stops)
+  new MutationObserver(() => { if ($("settings").hidden) previewStop(); }).observe($("settings"), { attributes: true, attributeFilter: ["hidden"] });
+}
 
 /* ---------- settings: language, voice, the cue before a turn, step-free routes. The two sound choices stay in this
    browser (localStorage), the language and step-free in the address, as everything else that shapes a view ---------- */
@@ -11087,7 +11353,7 @@ async function appNavClips(texts) {
     if (gen !== appNav.gen || document.hidden) return;
     if (appNav.sent.has(text)) continue;
     let wav = "";
-    try { await loadVoice(); const { audio, rate } = await voice.engine.synthesize(text, 0); wav = wavBase64(audio, rate, voice.chime); } catch { return; }
+    try { await loadVoice(); const { audio, rate } = await sayVoice(text); wav = wavBase64(audio, rate, voice.chime); } catch { return; }
     if (gen !== appNav.gen) return;
     appNav.sent.add(text);
     APP.post({ op: "nav.clip", text, wav });

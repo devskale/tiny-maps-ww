@@ -265,6 +265,41 @@ writes "km" or "Metern". a000 and nf2 tie on intelligibility; a000 got the place
 4.21). The card asks that listeners be told the voice is synthetic: the settings say "The announcements are spoken by
 an AI voice that runs right on your device."
 
+## Picking a voice in the settings (2026-12-07)
+
+The settings' Navigation group has a row "Voice" (Bogen "tiny vienna", page "Stimmen"; `VOICE_PICK` in `app.js`).
+It lists the voices of the page's language by how they sound, not by their ids, each with a button that says a turn
+("In 300 Metern rechts abbiegen in die Mariahilfer Straße", in other languages from the same templates as a real
+announcement) without starting a navigation:
+
+| Language | Voices (name in the settings) | Engine argument |
+|---|---|---|
+| German | Clear, female (DE-F); Clear, male (DE-M) | speaker 0 / 1 of tiny-voca-de |
+| English | Clear (a000, am6), News (nf2, nm2), Storyteller (sf1, sm3), Lively (pf4, pm2), each female and male | `pick.voice` |
+| Turkish, Polish | one voice, female (median pitch of the sample 192 and 223 Hz) | none |
+| Croatian, Bosnian, Serbian | one voice, male (139 Hz) | none |
+
+A language with one voice shows its name and the button, with nothing to choose. All voices of a language are in its
+one model file, so the first sample loads the same file a navigation loads (the button turns while it does) and no
+other voice is ever downloaded. The pick is kept per language (`tv-voice-pick`, `{ "de": "1", "en": "nf2" }`) with a
+speed for all voices (`tv-voice-rate`: slow 0.88, normal 1, fast 1.14 times the voice's own pace; German `speed`,
+English `speed` before its pace factor, the Piper voices' `length_scale` divided by it). Without a pick everything is
+as before: DE-F, and a000 at its pace. The voice worker takes the pick as a third argument (`synthesize(text, speaker,
+pick)`), and `mix.mjs` keeps the voice and the speed in the keys of its memory, so one sentence in two voices is two
+pieces.
+
+The six English voices that were not used before got their pace and gain the way a000 and nm2 did, measured on ten
+announcements in Node against a000 (female) or nm2 (male): am6 1.22 / 1.4, nf2 1.13 / 2.2, sf1 1.52 / 1.01,
+sm3 1.31 / 0.45, pf4 1.18 / 0.42, pm2 1.18 / 1.06. The storyteller voice sf1 speaks slowly by nature and needs the
+largest factor. A male English voice has the German names in its sentences said by DE-M, a female one by DE-F.
+
+The pick is used for navigation, riding along (also the clips made for the iOS app) and the voice search's questions.
+The cabin keeps its roles: the captain is male and the crew female; in English they take the picked voice when it is
+of the role's kind, else nm2 and a000 as before. The radio altimeter's callouts and the take-off calls keep nm2 with
+their settings fitted word by word (`RA_VOICE`). In the iOS app the rows are hidden while "Use the iPhone voice" is on,
+as Apple's voice then speaks. `scripts/test_voice_pick.mjs` hears each voice in the browser and checks the samples
+differ, the pick and the speed survive a reload, and a navigation asks the worker for them.
+
 ## Open
 
 - **The BCS voice's training data is not named.** Its author publishes it under MIT, fine-tuned from a CC BY 4.0

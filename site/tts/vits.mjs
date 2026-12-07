@@ -429,14 +429,15 @@ export async function load(lang = ARGS.get('lang')) {
   const rate = cfg.audio.sample_rate, inf = cfg.inference;
   const lower = (w) => (lang === 'tr' ? w.toLocaleLowerCase('tr') : w.toLowerCase());
   // this voice's samples for a piece of text (numbers already words); names in it, if any, with the mapped sounds
-  const own = async (plain) => {
+  // (pace: the pace picked in the settings, 1 normal; a longer length_scale is slower speech)
+  const own = async (plain, pace = 1) => {
     const chunks = [];
     for (const s of await phonemes(plain, lang, variant, voice, lex)) {
       const x = ids(s);
       const out = await session.run({
         input: new ort.Tensor('int64', BigInt64Array.from(x.map(BigInt)), [1, x.length]),
         input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(x.length)]), [1]),
-        scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale, inf.length_scale, inf.noise_w]), [3]),
+        scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale, inf.length_scale / pace, inf.noise_w]), [3]),
       });
       if (chunks.length) chunks.push(new Float32Array(Math.round(rate * 0.2)));
       chunks.push(out.output.data);
@@ -450,7 +451,9 @@ export async function load(lang = ARGS.get('lang')) {
   return {
     rate,
     ready: german.loading,
-    async synthesize(text) {
+    // (one voice per language: of the settings' `pick` only the pace, { rate })
+    async synthesize(text, speaker, pick = null) {
+      const pace = pick?.rate > 0 ? pick.rate : 1, tag = pace === 1 ? voice : `${voice}/${pace}`, mine = (t) => own(t, pace);
       if (NOMIX) text = text.replace(/[\u2068\u2069]/g, '');
       const plain = normalize(voice === 'sh' ? latin(text) : text, voice, variant);
       const parts = await germanParts(plain, lex, lower);
@@ -458,8 +461,8 @@ export async function load(lang = ARGS.get('lang')) {
       // still loading after all (slow connection): a sentence with a German name waits a little more for it
       if (names && !german.de) await mix.waitFor(german.loading, 8000);
       let audio;
-      if (!names || !german.de) { audio = mix.remembered('all:' + voice + plain); if (!audio) mix.remember('all:' + voice + plain, audio = await own(plain)); }
-      else audio = await mix.mixed(parts, { rate, local: own, de: german.de, tag: voice });
+      if (!names || !german.de) { audio = mix.remembered('all:' + tag + plain); if (!audio) mix.remember('all:' + tag + plain, audio = await mine(plain)); }
+      else audio = await mix.mixed(parts, { rate, local: mine, de: german.de, tag, deRate: pace });
       return { audio: mix.limit(audio), rate };
     },
   };

@@ -46,6 +46,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   timetable ends on 12 December and the 2027 one is not published yet
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
+**Trams and buses in bends**
+- Articulated trams and buses bend as the real ones do: the ULF's modules hang between its portals, which turn
+  halfway with the bend; the Flexity's modules 1, 3 and 5 ride on their bogies with 2 and 4 hung between them; the E2's
+  halves share a bogie under the joint; the articulated bus's rear section is pushed round its turntable. Neighbours
+  always meet in their joint, their ends are rounded, and the bellows stretch on the outside of a bend and fold on the
+  inside, so no module runs into the next one any more. Trams also run on a smoothed track (no jolts at the points of
+  the course), lean a little in fast bends, and show their wheels close up
+
 **Driver's cabs**
 - Taking the driver's view folds the ride's card down to its head and buttons, for every vehicle, so the view out is
   free; "Von oben" opens it again as it was
@@ -74,6 +82,21 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- The aircraft card says what the aircraft does in the same words as flying along: on the runway with a transponder
+  that already says "in the air" it shows the take-off roll or the landing roll, not cruising
+- An aircraft rolling for take-off at the airport its flight starts from is drawn taking off, with the take-off's
+  flaps and sounds, even when its transponder already says "in the air"; before it could be drawn braking as after a
+  landing
+- Flying along, the open strip names the aircraft data and its licence (adsb.fi, adsb.lol, ODbL), while the footer's
+  sources step aside
+- Flying along, the strip says what the aircraft really does: taxiing, lining up, the take-off roll, climbing,
+  cruising, descending, on approach and the landing roll. An aircraft whose transponder already says "in the air" on
+  the runway no longer shows as cruising
+- Flying along, the screen is calmer: the city box at the top and the footer's links step aside (the map's sources
+  stay, small), the buttons are one even row that never breaks a word and stays clear of the radar, and the radar
+  shows the map around the aircraft, the whole airport on the ground and the country from cruise height
+- The flown part of the route lies on the runway and ends behind the tail, instead of floating over the wing and
+  starting in the middle of the aircraft
 - A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
   phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
   another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
@@ -125,9 +148,15 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Airports are paved where they are paved: Vienna's aprons in full, the shoulders along every runway and taxiway, the
   car parks inside the fence; the close-up grass no longer covers aprons and taxiways, roads no longer run across a
   runway, and the runway's centreline has evenly spaced 30 m stripes
+- Navigating on a phone: the turn card sits on a band across the top, so no street names peek out round it; the
+  houses stand lower (towers and landmarks as they are), so the road ahead is not hidden; a street's name shows once
+  per stretch; and when you look around, an arrow at the edge points to where you are (a tap brings you back)
 - Würstelstände have a new blip, a hot dog in two colours: a reddish-brown sausage longer than its yellow bun, both
   halves of the bun, a zigzag of mustard on top. It replaces the lone sausage with a line across it on the map, the
   radar, the legend, the cards and in link previews
+- Kebab shops have a new blip too, a döner spit in two colours: an orange cone of meat with two brown roasted
+  grooves, the skewer's tip above it and its foot below. It replaces the sandwich, which never read as a kebab, on the
+  map, the radar, the legend, the cards, the list pages and in link previews
 - The flight in as a navigation starts no longer stutters when the route arrives: the work that came with it (the
   roadworks along the way, the check for the border, the blips' filter, the microphone's button) waits until the
   camera has landed; on a phone-speed test its longest frame went from 130 to 170 ms to about 50 ms
@@ -219,6 +248,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   was understood more often than the old one, and its makers rate it more natural; it speaks at the same pace and
   loudness, and like before it is an AI voice that runs right on your device. The flight deck's English callouts use its male
   voice at the pitch and length they had before
+- Pick the voice of the announcements in the settings (Navigation, Voice): German has a female and a male voice,
+  English eight; each has a button to hear a turn spoken in it, and the choice stays per language. The speaking speed
+  is slow, normal or fast for every voice. In English the captain and the cabin crew take your voice when it fits
+  their role
 
 **Everywhere**
 - The servers for aircraft, trains and charging stations no longer hold your IP address even in memory: like the
@@ -256,6 +289,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A small GitHub mark in the footer links to the source code.
 - Settings: under the map styles only the chosen style is described, the game look now with its own words.
 - Settings: the iPhone group shows only in the iOS app again, not in the browser.
+- Kebab shops that also sell sausages are kebab shops on the map, not Würstelstände (the name decides, else the main cuisine).
 - A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
 - On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
 - A tram in the colours of one of my projects no longer adds a line about it to its card.

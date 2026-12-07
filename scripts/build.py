@@ -75,7 +75,7 @@ CATS = [
     ("kaffeehaus", "Kaffeehäuser", "coffee", 1),
     ("heuriger", "Heurige", "grape", 1),
     ("wuerstel", "Würstelstände", "wurst", 1),
-    ("kebab", "Kebab", "sandwich", 1),
+    ("kebab", "Kebab", "kebab", 1),
     ("pizza", "Pizza", "pizza", 1),
     ("fastfood", "Fast Food", "hamburger", 1),
     ("eis", "Eissalons", "ice-cream-cone", 1),
@@ -140,9 +140,17 @@ def category(t):
         return "ubahn" if t.get("station") == "subway" or t.get("subway") == "yes" else "bahnhof"
     if "heuriger" in cuisine or t.get("heuriger") not in (None, "no"):
         return "heuriger"
-    if amen == "fast_food" and "sausage" in cuisine:
+    # a kebab shop that also sells sausages is a kebab shop, a Würstelstand that also sells döner a Würstelstand: the
+    # name decides when it says so, else whichever cuisine OpenStreetMap lists first (the main one, by convention)
+    cs = [c.strip() for c in re.split(r"[;,]", cuisine) if c.strip()]
+    name = (t.get("name") or "").lower()
+    kebab_name = re.search(r"keba[bp]|d[öo]ner|d[üu]r[üu]m", name)
+    wurst_name = re.search(r"w[üu]e?rstel|wurst|k[äa]sekrainer", name)
+    if amen == "fast_food" and "sausage" in cs:
+        if not wurst_name and (kebab_name or ("kebab" in cs and cs.index("kebab") < cs.index("sausage"))):
+            return "kebab"
         return "wuerstel"
-    if amen in ("fast_food", "restaurant") and "kebab" in cuisine:
+    if amen in ("fast_food", "restaurant") and ("kebab" in cs or (amen == "fast_food" and kebab_name)):
         return "kebab"
     if amen in ("fast_food", "restaurant") and "pizza" in cuisine:
         return "pizza"
@@ -694,6 +702,18 @@ WURST_TINTS = [
     [_HOTDOG.format(_SAUSAGE), "#DB6E40", None],
     [_HOTDOG.format('<path d="M7 11.9l2-1.8 2 1.8 2-1.8 2 1.8 2-1.8 2 1.8"/>'), None, 2.2],
 ]
+# The kebab shop's döner spit, the same way: a cone of meat higher than wide, its sides only slightly rounded, the
+# skewer through it with its tip above and a foot below. The cone is filled in the kind's orange, two roasted grooves
+# across it in brown (Bogen: page Kebab-Blip; bread, dürüm and flatbread shrank to a wedge, a pill or a bowl)
+_CONE = ("M5.2 3.4h13.6a1.2 1.2 0 0 1 1.2 1.3c-.5 4.8-1.8 9.2-3.6 12.9a1.6 1.6 0 0 1-1.4.9H9a1.6 1.6 0 0 1-1.4-.9"
+         "C5.8 13.9 4.5 9.5 4 4.7a1.2 1.2 0 0 1 1.2-1.3z")
+KEBAB = f'<path d="{_CONE}"/><path d="M12 .8v2.6"/><path d="M12 18.5v3"/><path d="M8.4 21.5h7.2"/>'
+KEBAB_TINTS = [
+    [f'<path d="{_CONE}" fill="currentColor"/>', None, None],
+    ['<path d="M5.8 7.9q6.2 1.8 12.4 0"/><path d="M6.8 12.6q5.2 1.5 10.4 0"/>', "#B85A26", 2.2],
+]
+# drawn for this map instead of a Lucide icon: pictogram and its colour layers
+OWN = {"wurst": (WURST, WURST_TINTS), "kebab": (KEBAB, KEBAB_TINTS)}
 
 
 INK = "#0A121E"
@@ -722,12 +742,12 @@ def icons():
     for _, _, icon, _ in CATS:
         if icon in badges:
             continue
-        out[icon] = WURST if icon == "wurst" else lucide(icon)
-    js = ("// Pictograms: Lucide (ISC licence, lucide.dev), except wurst which is drawn for this map. Written by scripts/build.py.\n"
+        out[icon] = OWN[icon][0] if icon in OWN else lucide(icon)
+    js = ("// Pictograms: Lucide (ISC licence, lucide.dev), except " + " and ".join(OWN) + " which are drawn for this map. Written by scripts/build.py.\n"
           "export const ICONS = " + json.dumps(out, indent=1) + ";\n"
           "export const BADGES = " + json.dumps(badges, indent=1) + ";\n"
           "export const CAT_ICON = " + json.dumps({k: i for k, _, i, _ in CATS}) + ";\n"
-          "export const TINTS = " + json.dumps({"wurst": WURST_TINTS}) + ";\n")
+          "export const TINTS = " + json.dumps({k: t for k, (_, t) in OWN.items()}) + ";\n")
     open(os.path.join(ROOT, "site", "icons.js"), "w").write(js)
     print("icons", len(out), "badges", len(badges))
 
