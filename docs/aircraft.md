@@ -1281,8 +1281,10 @@ with unmapped paving between them, and the paved shoulders along every runway an
 E airport) are not mapped either, so the land's green showed between the mapped grass and the paving drawn at its
 nominal width (the dark bands along the taxiways). Two more: the close-up grass (`boden-gras`, `boden-wiese`,
 setting "Boden") was drawn over everything up to the streets, aprons, runways and taxiways included; and an airside
-road mapped across runway 16/34 (`service`, `access=no`, not a tunnel) ran over the runway, as all roads were drawn
-over the airport's paving.
+roads mapped across runway 11/29 (six `highway=service`, `access=private`, none a tunnel; way 30182165 by the 29
+threshold ends on the centreline, way 95126879 crosses the taxiways beside it) ran over the runway and taxiways, as
+all roads were drawn over the airport's paving. On the photo they are narrow tracks across the grass, interrupted by
+the runway.
 
 - `piste-saum` (`site/app.js`, every airport, from the tiles): the aprons' outlines 15 m wide and the taxiway lines
   38 m wide, in the paving colour, under the grass and fields: where OpenStreetMap maps grass, the grass keeps its
