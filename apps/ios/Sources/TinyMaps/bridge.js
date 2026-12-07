@@ -152,6 +152,14 @@
   // a page that is hidden loses its wake locks, as in browsers; app.js asks again when it is shown
   document.addEventListener("visibilitychange", () => { if (document.hidden) for (const s of [...locks]) s.release(); });
 
+  // the map is up (html data-map="ready", boot.js): the app confirms an update of the web part on trial by it
+  {
+    const seen = () => document.documentElement?.dataset.map === "ready";
+    const tell = () => post({ op: "page.ready" });
+    const watch = new MutationObserver(() => { if (seen()) { watch.disconnect(); tell(); } });
+    if (document.documentElement) watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-map"] });
+  }
+
   // the page's warnings and errors into the phone's log (Console, or pymobiledevice3 syslog), as "tiny maps page: ..."
   {
     let sent = 0;

@@ -50,3 +50,5 @@
 "Das Laden hat nicht geklappt. Versuch es später noch einmal." = "Loading did not work. Try again later.";
 "Laden" = "Load";
 "Abbrechen" = "Cancel";
+"App-Update nötig" = "App update needed";
+"Eine neue Version der Karte braucht ein Update der App. Bis dahin bleibt diese Version." = "A new version of the map needs an update of the app. Until then this version stays.";

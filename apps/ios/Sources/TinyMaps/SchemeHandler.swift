@@ -11,23 +11,36 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     nonisolated static let scheme = "tinymaps"
     nonisolated static let host = "app"
 
-    private let root: URL
-    private let router: Router
-    private let upstream: UpstreamClient
-    private let userAgent: String
+    // the files: an update's own first, then the bundle's (FileView, UpdateManager); replaced when an update is
+    // switched on or rolled back, before the page loads again
+    private var view: FileView
+    private var router: Router
+    private var upstream: UpstreamClient
+    private var userAgent: String
     // the requests still being answered, by task: a task WebKit has stopped gets nothing more (WebKit would raise an
     // exception), and its request to a service is called off
     private var running: [ObjectIdentifier: Task<Void, Never>] = [:]
 
-    init(root: URL, manifest: AppManifest) {
-        self.root = root
-        let base = root
-        self.router = Router(manifest: manifest) { path in
-            var folder: ObjCBool = false
-            return FileManager.default.fileExists(atPath: base.appendingPathComponent(path).path, isDirectory: &folder) && !folder.boolValue
-        }
+    init(view: FileView, manifest: AppManifest) {
+        self.view = view
+        self.router = Self.router(view, manifest)
         self.upstream = UpstreamClient(manifest: manifest, transport: URLSessionTransport())
         self.userAgent = manifest.upstream.userAgent
+    }
+
+    func setView(_ view: FileView, manifest: AppManifest) {
+        self.view = view
+        router = Self.router(view, manifest)
+        upstream = UpstreamClient(manifest: manifest, transport: URLSessionTransport())
+        userAgent = manifest.upstream.userAgent
+    }
+
+    private static func router(_ view: FileView, _ manifest: AppManifest) -> Router {
+        Router(manifest: manifest) { path in
+            guard let url = view.url(path) else { return false }
+            var folder: ObjCBool = false
+            return FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) && !folder.boolValue
+        }
     }
 
     nonisolated static func isApp(_ url: URL) -> Bool {
@@ -44,7 +57,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         let answer = router.answer(method: method, url: url.absoluteString)
         let range = request.value(forHTTPHeaderField: "Range")
         let type = answer.filePath.map { router.manifest.contentType(of: $0) } ?? ""
-        let (root, upstream, agent) = (self.root, self.upstream, self.userAgent)
+        let (view, upstream, agent) = (self.view, self.upstream, self.userAgent)
         let key = ObjectIdentifier(task)
         running[key] = Task {
             let reply: Reply?
@@ -63,7 +76,11 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
                     reply = .plain(404, "not on this device and not to be had now")
                 }
             case .file(let path, let status):
-                reply = await Self.read(root.appendingPathComponent(path), status: status, type: type, range: range, head: method == "HEAD")
+                if let file = view.url(path) {
+                    reply = await Self.read(file, status: status, type: type, range: range, head: method == "HEAD")
+                } else {
+                    reply = .plain(404, "not found")
+                }
             }
             // WebKit may have stopped the task meanwhile (the page gave up on it): then it gets nothing more
             guard running.removeValue(forKey: key) != nil else { return }

@@ -10,6 +10,13 @@
 	<string>1</string>
 	<!-- German: the app's own texts and Siri's sentences are written in German (Intents.swift), English in en.lproj.
 	     Siri learns the sentences of this language when the app is built (App Intents metadata, docs/apps.md) -->
+	<!-- updates of the web part without the App Store (UpdateManager, docs/apps.md): the native version the page may
+	     ask for (scripts/app_manifest.py MIN_NATIVE), and the public key the deploy's manifest is signed with (the
+	     private key: ~/.config/tiny-maps/app-update.key, never in git) -->
+	<key>TinyMapsNativeLevel</key>
+	<integer>1</integer>
+	<key>TinyMapsUpdateKey</key>
+	<string>2HABYJHNzYRGr6W3ovEUtafMv+TwC0nKUsrJw5tAv7o=</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>de</string>
 	<!-- how people may say the app's name to Siri -->

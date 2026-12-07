@@ -42,6 +42,8 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
     }
 
     private var ride: Ride?
+    /// a ride along is running (an update of the web part waits for its end)
+    var active: Bool { ride != nil }
     private let location = CLLocationManager()
     private var fix: RideEngine.Fix?
     private var timer: Timer?

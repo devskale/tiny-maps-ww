@@ -48,9 +48,13 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
             fatalError("tiny maps: the folder Web is not in the app. Build it with scripts/app_bundle.py (docs/apps.md)")
         }
         let manifest: AppManifest
+        // the web part: an update fetched over the air when there is one (UpdateManager), else the bundle's
+        let updates = UpdateManager.shared
+        var view = updates.launchView()
         do {
-            manifest = try AppManifest.load(bundle: root)
-            files = AppSchemeHandler(root: root, manifest: manifest)
+            let bundled = try AppManifest.load(bundle: root)
+            if let m = updates.manifest(view) { manifest = m } else { view = FileView(bundle: root); manifest = bundled }
+            files = AppSchemeHandler(view: view, manifest: manifest)
         } catch {
             fatalError("tiny maps: Web/phone/app.json: \(error)")
         }
@@ -123,6 +127,23 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         if router.pending == nil { webView.load(URLRequest(url: Self.start)) }
         router.load = { [weak webView] url in webView?.load(URLRequest(url: url)) }
+        // an update switched on or rolled back: the files change, the page loads again where it was
+        updates.apply = { [weak self] v, m in
+            guard let self else { return }
+            self.files.setView(v, manifest: m)
+            self.webView.reload()
+        }
+        updates.note = { [weak self] text in self?.notice(text) }
+        Task { try? await Task.sleep(for: .seconds(10)); updates.check() }
+    }
+
+    /// a short native note (an update that needs a newer app)
+    private func notice(_ text: String) {
+        guard var top = webView.window?.rootViewController else { return }
+        while let shown = top.presentedViewController { top = shown }
+        let alert = UIAlertController(title: String(localized: "App-Update nötig"), message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        top.present(alert, animated: true)
     }
 
     /// A link to the website (a universal link, once the site carries apple-app-site-association): the same view in
@@ -215,6 +236,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         bridge.pageGone()
+        UpdateManager.shared.pageStarted()
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

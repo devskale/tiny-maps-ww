@@ -6,6 +6,7 @@ import SwiftUI
 @main
 struct TinyMapsApp: App {
     @State private var page = PageState()
+    @Environment(\.scenePhase) private var phase
 
     init() {
         // a ride along kept from before iOS ended the app goes on (iOS may start the app in the background for it)
@@ -22,6 +23,12 @@ struct TinyMapsApp: App {
                 // a link to maps.nenaj.at or world.nenaj.at opens the same view here (universal links)
                 .onOpenURL { page.link = $0 }
                 .sheet(item: Bindable(page).sheet) { SheetView(sheet: $0) }
+                // updates of the web part: looked for when the app comes to the front (at most every 6 h), switched
+                // on in the background when nothing runs that a reload would break
+                .onChange(of: phase) { _, now in
+                    if now == .active { UpdateManager.shared.check() }
+                    if now == .background { UpdateManager.shared.switchIfSafe(busy: NavController.shared.active || RideController.shared.active) }
+                }
         }
     }
 }
