@@ -93,6 +93,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   take-off (where no receiver saw it, the stretch from the departure airport is drawn dashed and marked as estimated).
   Where no timetable knows the route, the departure the map saw and a marked guess of the destination stand in.
 - **Search by flight number** as on the ticket ("OS 123", "LH 400"), by callsign, registration or airport code. Where the map is crowded, the labels of aircraft on the ground join into one "+3" that zooms in when tapped.
+- **An aircraft's day.** Search its registration (OE-LBA, D-AIZA, N123AB) or callsign, also when it is parked, and
+  open "Today's flights": every flight it made today drawn on the map, the airports with their times, the flight under
+  way in its airline's colour. Tap a flight for its times; tap the live one to follow it.
 - **Fly along**, behind it, beside it or from its cockpit: a 3D flight deck for 17 aircraft families, from the A320 and
   737 to the 787, A350, 747 and A380, the ATR, the Dash 8 and the Cessna, with the instruments moving live (speed
   and Mach as the aircraft reports them, the selected altitude, the radio altitude, an ILS worked out from the

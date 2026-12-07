@@ -166,6 +166,16 @@ Deno, no dependencies. Next to it: `airports.json` (the 46 airports with boards)
   airports the world airport nearest its last point on the ground before (first after), or its first (last) point
   when low. Checked on one real trace (an A350-1000 in cruise: the stretch before has no airport, so it is left out)
   and on made-up ones; ODbL, the card credits "adsb.lol (ODbL)".
+- **An aircraft's day** (`/trace?hex=&paths=1`, the page's "Tagesverlauf"): the same trace fetch (the same ten
+  minutes, the same budget: `/trace` and `/trace?paths=1` share one cache entry) also answers `day`, every flight of
+  the trace with its way simplified (Douglas-Peucker to 200 m, 300 places a flight, 2,000 a day, `[lon, lat]`), the
+  flight under way included (`now`), its airports with their places, and `last`, where the trace last saw the
+  aircraft. `/trace` without `paths` answers exactly as before. The page draws the flights of the viewer's day as
+  lines (earlier ones muted, the one under way in the airline's colour), the airports as dots with their times, and
+  credits "adsb.lol (ODbL)". The search (`/find`) lists under `seen` the aircraft the readings no longer hold (where
+  each was when it left them, kept 36 hours, 60,000 at most, `lastseen.json` in `AIR_STATE_DIR`), those known only by
+  registration (`owners.json`), and a US registration's address worked out from the N-number (the FAA's order,
+  checked against 19 pairs adsb.fi sent); nothing is fetched for a search, the trace only when the day is opened.
 - **Usual times**: the take-offs and landings the relay sees (board airports: from the boards, not worked-out ones;
   other airports: ground to air or back between two readings at most 90 s apart, within 6 km of a world airport),
   per callsign, with the route it had then; no extra request. Kept in memory for 21 days and, with `AIR_STATE_DIR`,
