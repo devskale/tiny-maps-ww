@@ -9468,8 +9468,13 @@ function stopVoice() { voice.queue = []; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
   // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
   // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
-  if (APP && !voice.engine && voice.failed && !voice.busy) {
-    for (const item of voice.queue.splice(0)) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
+  // While the voice is still loading (the start of a navigation), up to 3 s are waited for it; a sentence that waited
+  // longer goes as text, then each next one with the voice as soon as it is there. Every sentence goes once
+  if (APP && !voice.engine && !voice.busy) {
+    const now = Date.now(), late = voice.failed ? voice.queue.splice(0) : voice.queue.filter((it) => now - it.t >= 3000);
+    voice.queue = voice.queue.filter((it) => !late.includes(it));
+    for (const item of late) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
+    if (voice.queue.length) setTimeout(playQueue, Math.max(50, 3050 - (now - voice.queue[0].t)));
     return;
   }
   if (voice.busy || !voice.engine) return;

@@ -189,6 +189,10 @@ html[data-city="welt"] .top-tint { background: #110B2B; } /* the world: the nigh
 html[data-bar="clear"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
   background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
 html[data-bar="clear"][data-map="ready"] .top-tint { opacity: 1; }
+/* the same veil in the phone apps, where the page always runs up under the clock (the iOS app draws the clock in white) */
+html[data-app="phone"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
+  background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
+html[data-app="phone"][data-map="ready"] .top-tint { opacity: 1; }
 
 /* the wanted level: five Wiener Würstel top right (app.js WURST). An earned one in colour with a dark rim, so it holds
    on the light map and on water alike; one not earned yet is a grey silhouette with a faint light rim. The one just
