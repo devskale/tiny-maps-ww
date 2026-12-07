@@ -1,6 +1,7 @@
 #if os(iOS)
 import AppCore
 import Observation
+import ObjectiveC
 import SwiftUI
 import WebKit
 
@@ -43,6 +44,20 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
     private let bridge = Bridge()
     private var watch: NSKeyValueObservation?
     private var offsetWatch: NSKeyValueObservation?
+    private var keyboardWatch: [NSObjectProtocol] = []
+    private var keyboardHeight = -1
+
+    private func keyboard(_ frame: CGRect?) {
+        var h = 0
+        if let frame, let window = webView.window, !frame.isEmpty {
+            let mine = webView.convert(webView.bounds, to: window)
+            h = max(0, Int((mine.maxY - frame.minY).rounded()))
+        }
+        guard h != keyboardHeight else { return }
+        keyboardHeight = h
+        bridge.send(["kind": "keyboard", "h": h])
+        AccessoryFree.apply(to: webView)
+    }
 
     init(page: PageState) {
         self.page = page
@@ -129,6 +144,18 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }
         }
+        // The keyboard: its height over the web view goes to the page at once, as --kb (bridge.js), where the planner
+        // and the search stand on top of it; WebKit's own measure (the visual viewport) stays the full screen in an app
+        // whose view the keyboard does not shrink. And no bar of arrows and "Done" above it: the keyboard's search key
+        // is enough, as in Maps
+        for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+            keyboardWatch.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let hide = note.name == UIResponder.keyboardWillHideNotification
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+                MainActor.assumeIsolated { self?.keyboard(hide ? nil : end) }
+            })
+        }
+        AccessoryFree.apply(to: webView)
         // (WebKit still scrolls its view to show a focused field even with scrolling off: back to the top at once)
         offsetWatch = webView.scrollView.observe(\.contentOffset, options: [.new]) { sv, _ in
             MainActor.assumeIsolated { if sv.contentOffset != .zero { sv.contentOffset = .zero } }
@@ -297,3 +324,26 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
     }
 }
 #endif
+
+/// WebKit puts a bar with arrows and "Done" over the keyboard of a web page's field (its content view's
+/// inputAccessoryView). The content view gets a subclass of its own class once, whose inputAccessoryView is nil
+@MainActor
+enum AccessoryFree {
+    static func apply(to webView: WKWebView) {
+        guard let content = webView.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }) else { return }
+        guard let base: AnyClass = object_getClass(content) else { return }
+        let name = "\(NSStringFromClass(base))_TinyMapsNoAccessory"
+        if NSStringFromClass(base) == name { return }
+        var sub: AnyClass? = NSClassFromString(name)
+        if sub == nil, let made = objc_allocateClassPair(base, name, 0) {
+            let selector = #selector(getter: UIResponder.inputAccessoryView)
+            let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+            if let method = class_getInstanceMethod(UIView.self, selector) {
+                class_addMethod(made, selector, imp_implementationWithBlock(none), method_getTypeEncoding(method))
+            }
+            objc_registerClassPair(made)
+            sub = made
+        }
+        if let sub { object_setClass(content, sub) }
+    }
+}

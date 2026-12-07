@@ -273,6 +273,14 @@
   // post() is how the page tells the app about a ride (app.js, docs/apps.md "Riding along")
   const event = (m) => window.dispatchEvent(new CustomEvent("tinymaps", { detail: m }));
   // (the ride along, the navigation and the saved places for Siri: docs/apps.md)
+  // the keyboard's height over the page, from the app (MapView.swift): the page's --kb and body.kb-up (app.js, which
+  // measures it from the visual viewport in a browser, and leaves that to the app here: html data-kb-native)
+  answers.keyboard = ({ h }) => {
+    const root = document.documentElement, up = h > 80;
+    root.dataset.kbNative = "1";
+    root.style.setProperty("--kb", (up ? Math.round(h) : 0) + "px");
+    document.body?.classList.toggle("kb-up", up);
+  };
   const RIDE = /^(ride|nav|mic|speech|voice)\.[a-z]+$|^favs$|^app\.sheet$|^log$/;
   Object.defineProperty(window, "__tinymaps", { value: Object.freeze({
     answer: (m) => (answers[m?.kind] ? answers[m.kind](m) : event(m)),
