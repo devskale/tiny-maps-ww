@@ -600,7 +600,7 @@ body.taking .trip { display: none !important; }
 /* one small line at the bottom: Impressum, Datenschutz, and the sources behind a tap */
 .foot { position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: var(--foot-b); z-index: 3; display: flex; flex-wrap: wrap; gap: 2px;
   max-width: calc(100% - var(--edge-l) - var(--radar-w) - 12px - var(--edge-r)); }
-.foot a, .foot button { padding: 4px 8px; border: 0; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
+.foot a, .foot button { padding: 5px 8px; border: 0; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 12px/1.2 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; }
 .foot a:hover, .foot button:hover { background: var(--hud-solid); }
 .foot > a, .foot > button { white-space: nowrap; }
 .credit { display: none; position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); z-index: 3; max-width: min(520px, calc(100% - var(--radar-w) - 40px)); margin: 0; padding: 10px 12px; background: var(--hud-solid); color: var(--fg); font: 500 13px/1.45 var(--font-ui); letter-spacing: .02em; }
@@ -694,7 +694,7 @@ noscript .notice { z-index: 9; }
   .bezirk { font-size: 38px; -webkit-text-stroke-width: 5px; }
   /* centred under the map on a phone */
   .foot { left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - var(--edge-l) - var(--edge-r)); justify-content: center; }
-  .foot a, .foot button { padding: 4px 5px; letter-spacing: .02em; }
+  .foot a, .foot button { padding: 5px 5px; letter-spacing: .02em; }
   /* one row on a phone: the author credit moves into the sources (it opens first there) */
   .foot > .by { display: none; }
   .credit { left: var(--edge-l); right: var(--edge-r); max-width: none; }
@@ -738,13 +738,13 @@ noscript .notice { z-index: 9; }
 .land-drop button:hover, .land-drop button:focus, .land-drop button.hi { background: var(--route); color: #fff; }
 .land-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .land-chips:empty { display: none; }
-.land-chip { padding: 4px 8px; border: 0; background: var(--route); color: #fff; font: 700 13px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.land-chip { padding: 5px 8px; border: 0; background: var(--route); color: #fff; font: 700 13px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 .land-acts { display: flex; gap: 4px; margin-top: 6px; }
-.land-acts button { padding: 4px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 700 12px/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.land-acts button { padding: 6px 8px; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); font: 700 12px/1.1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .land-acts button:hover { background: #fff; color: var(--ink); }
 
 /* the world's names, set like a game map */
-.map-county { pointer-events: auto; cursor: pointer; padding: 2px 4px; border: 0; background: none; color: #fff; font: 700 clamp(13px, 1.25vw, 19px)/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
+.map-county { pointer-events: auto; cursor: pointer; padding: 6px 4px; border: 0; background: none; color: #fff; font: 700 clamp(13px, 1.25vw, 19px)/1 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
   text-shadow: 0 1px 2px rgb(10 18 30 / .55), 0 0 10px rgb(10 18 30 / .25); }
 .map-continent { pointer-events: none; color: rgb(255 255 255 / .9); font: 300 clamp(20px, 2.4vw, 34px)/1 "Barlow Condensed", system-ui, sans-serif; letter-spacing: .45em;
   text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 3px rgb(10 18 30 / .35); }
