@@ -69,6 +69,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
+- The aircraft you follow or whose card is open stays clearly visible far out: drawn larger, on a soft ring in its
+  airline's colour with its callsign, above the city pins and place names that used to cover it
 - Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
   all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
   live one to follow it; the card's "flown today" rows open it too
