@@ -110,6 +110,7 @@ them.
 |---|---|---|---|
 | ÖBB GTFS Fahrplan | CC BY 4.0 | ÖBB-Personenverkehr AG | download page asks to accept the portal's terms (accepted by the map's owner) |
 | gtfs.de long-distance (fv_free) | CC BY 4.0 | DELFI e.V., GTFS.de | attributions.txt also names OpenStreetMap contributors |
+| opentransportdata.swiss GTFS (timetable year, permalink) | opentransportdata.swiss terms of use | opentransportdata.swiss (SBB) | free use with the source named; the terms ask for the newest data, refreshed at least twice a week (the timer does); all public transport, the trains kept before pfaedle (rail_europe.py rail_only) |
 | courses matched with pfaedle | ODbL 1.0 | © OpenStreetMap contributors | the built files are a database derived from OSM: ODbL, see `SOURCES.txt` |
 
 Share alike, agreed by the owner: ODbL for SNCF's timetables and every OSM-matched course, CC BY-SA 4.0 for
