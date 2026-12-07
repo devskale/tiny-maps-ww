@@ -1594,7 +1594,8 @@ function setRoute(r) {
     ...(r.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: rounded(w) }, properties: { mode: "fuss" } })),
   ] } : empty;
   map.getSource("route")?.setData(fc);
-  radar?.getSource("route")?.setData(fc);
+  // (the minimap is hidden while navigating: its copy of the route after the flight in, not a second map drawn in it)
+  whenLanded(() => radar?.getSource("route")?.setData(fc));
   // (the roadworks: some tens of milliseconds on a phone for a long route, after the flight in)
   const line = r && mode === "auto" ? r.line : null;
   worksReady = new Promise((done) => whenLanded(() => showRoadworks(line).catch(() => {}).then(done)));
@@ -9550,7 +9551,7 @@ function navTexts(now) {
     const fc = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "LineString", coordinates: [r.p, ...nav.route.line.slice(r.i + 1)] }, properties: { mode } },
       ...(nav.route.walk || []).map((w) => ({ type: "Feature", geometry: { type: "LineString", coordinates: w }, properties: { mode: "fuss" } }))] };
     map.getSource("route")?.setData(fc);
-    radar?.getSource("route")?.setData(fc);
+    // (not the minimap's: it is hidden while navigating, and each copy is a second map's work)
   }
 }
 function navFrame(ts) {
