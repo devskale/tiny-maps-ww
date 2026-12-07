@@ -1539,6 +1539,8 @@ map.on("click", (e) => {
   if (flying) return;
   // (a click while the menu is open only closes it, see below: it must not also set a destination)
   if (!$("ctx").hidden) return;
+  // (an aircraft's day open: a tap on one of its flights comes first, over the towns it passes, see dayHit)
+  if (dayHit(e.point)) return;
   const town = cityTagAt(e.point);
   if (town) {
     map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
@@ -1551,8 +1553,6 @@ map.on("click", (e) => {
   if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) return;
   // (an aircraft too, over the blips: it may fly right over an airport)
   if (air?.hit(e.point)) return;
-  // (an aircraft's day on the map: a tap on one of its flights, see dayHit)
-  if (dayHit(e.point)) return;
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
