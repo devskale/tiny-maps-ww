@@ -104,11 +104,12 @@ def osm():
     subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "rail_osm.py"), "stations", str(seq), str(pseq), str(HOME / "osm" / "station_tracks.json")], check=True)
 
 
-def rail_only(gz, out):
+def rail_only(gz, out, kinds=None):
     """A feed of all public transport (Switzerland's: 1.5 GB of stop times) cut to its trains (route_type 2 and 100 to
     199) before pfaedle: their routes, trips, stop times and stops (with their stations), the calendars and agencies
-    whole. Written into out, streamed."""
-    import csv, io
+    whole; with kinds (SNCF's) only the trips whose first stop point names one of those services. Written into out,
+    streamed."""
+    import csv, io, re
     with zipfile.ZipFile(gz) as z:
         names = {os.path.basename(n): n for n in z.namelist() if n.endswith(".txt")}
         def rows(name):
@@ -126,9 +127,19 @@ def rail_only(gz, out):
             return n
         rail = lambda t: t == "2" or (t.isdigit() and 100 <= int(t) < 200)
         routes = {r["route_id"] for r in rows("routes.txt") if rail(r["route_type"])}
-        write("routes.txt", lambda r: r["route_id"] in routes)
+        want = None
+        if kinds:
+            # (the service of each trip by its first stop: one pass over the stop times first)
+            want, seen = set(), set()
+            for r in rows("stop_times.txt"):
+                if r["trip_id"] not in seen:
+                    seen.add(r["trip_id"])
+                    if re.sub(r"^.*StopPoint:OCE(.+)-[^-]*$", r"\1", r["stop_id"]) in kinds:
+                        want.add(r["trip_id"])
         trips = set()
-        write("trips.txt", lambda r: r["route_id"] in routes and not trips.add(r["trip_id"]))
+        write("trips.txt", lambda r: r["route_id"] in routes and (want is None or r["trip_id"] in want) and not trips.add(r["trip_id"]))
+        used = {r["route_id"] for r in rows("trips.txt") if r["trip_id"] in trips}
+        write("routes.txt", lambda r: r["route_id"] in used)
         stops = set()
         n = write("stop_times.txt", lambda r: r["trip_id"] in trips and not stops.add(r["stop_id"]))
         parents = {r.get("parent_station") for r in rows("stops.txt") if r["stop_id"] in stops} - {None, ""}
@@ -145,7 +156,7 @@ def match(fid, gz):
     work = HOME / fid / "match"
     (work / "in").mkdir(parents=True, exist_ok=True)
     if FEEDS[fid].get("filter") == "rail":
-        rail_only(gz, work / "in")
+        rail_only(gz, work / "in", FEEDS[fid].get("kinds"))
     else:
         with zipfile.ZipFile(gz) as z:
             for n in z.namelist():
@@ -154,7 +165,9 @@ def match(fid, gz):
                 if base.endswith(".txt") and base not in ("pathways.txt",):
                     (work / "in" / base).write_bytes(z.read(n))
     t = time.time()
+    # (redraw: the feed's own courses dropped and matched again)
     subprocess.run([str(PFAEDLE), "-c", str(PFAEDLE.parent.parent / "pfaedle.cfg"), "-x", str(OSM_DIR / "europe-rail.osm.pbf"), "-m", "rail",
+                    *(["-D"] if FEEDS[fid].get("redraw") else []),
                     "-o", str(work / "out"), str(work / "in")], check=True, stdout=open(work / "pfaedle.log", "w"), stderr=subprocess.STDOUT)
     # the big stations' tracks: each train given one of its own there (rail_osm.assign; rail.py takes its course into it)
     import rail_osm

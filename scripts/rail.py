@@ -66,7 +66,7 @@ CELL = 1.0   # the regions: one degree each way (about 75 by 111 km)
 FAR = 5.0    # the long-distance trains' tiles, loaded from further out: five degrees each way
 EPS_FAR = float(os.environ.get("RAIL_EPS_FAR", "80"))   # metres the coarse stretches for far out may stray (f/)
 cell_of_pt = lambda q: (math.floor(q[0] / QS / CELL), math.floor(q[1] / QS / CELL))
-LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight"}
+LONG = {"RJ", "RJX", "NJ", "EN", "EC", "ECE", "IC", "ICE", "D", "IR", "ECB", "TGV", "FR", "EuroNight", "OUIGO", "ICN", "EST"}
 KX = 111320 * math.cos(math.radians(47.6))
 KY = 110540
 
@@ -107,6 +107,7 @@ HOLIDAYS = {
     "AUT": ([(1, 1), (1, 6), (5, 1), (8, 15), (10, 26), (11, 1), (12, 8), (12, 25), (12, 26)], (1, 39, 50, 60)),
     "DEU": ([(1, 1), (5, 1), (10, 3), (12, 25), (12, 26)], (-2, 1, 39, 50)),
     "CHE": ([(1, 1), (8, 1), (12, 25), (12, 26)], (-2, 1, 39, 50)),
+    "FRA": ([(1, 1), (5, 1), (5, 8), (7, 14), (8, 15), (11, 1), (11, 11), (12, 25)], (1, 39, 50)),
 }
 
 
@@ -160,6 +161,8 @@ def rdp(pts, eps):
 def nice(name):
     """A station's name as the trains announce it: without the feed's "Bahnhof" / "Bahnhst" (a halt) at the end."""
     n = re.sub(r"\s+(Bahnhof|Bahnhst|Bhf|Bahnhaltestelle)$", "", name.strip())
+    # (SNCF's halls of one station: "Paris Gare de Lyon Hall 1 - 2")
+    n = re.sub(r"\s+Hall\s+\d+(\s*-\s*\d+)?$", "", n)
     return n or name.strip()
 
 
@@ -483,15 +486,21 @@ def read_feed(fid, conf, zpath, week_arg=None):
     for r in rows(z, prefix, "trips.txt"):
         m = mask.get(r["service_id"], 0)
         if m and r["route_id"] in routes:
+            head = r.get("trip_headsign") or ""
             if conf["numbers"] == "trip":
                 tsn = (r.get("trip_short_name") or "").split()
             elif conf["numbers"] == "desc":
                 tsn = [routes[r["route_id"]].get("route_desc") or "", r.get("trip_short_name") or ""]
+            elif conf["numbers"] == "head":
+                # (SNCF: the number in the headsign; the category by the service, at the first stop below)
+                tsn, head = ["", head.strip()], ""
+            elif conf["numbers"] == "short":
+                tsn = [conf["cat"], (r.get("trip_short_name") or "").strip()]
             else:
                 tsn = (routes[r["route_id"]].get("route_short_name") or "").split()[:1]
             cat = tsn[0] if tsn else ""
             num = tsn[1] if len(tsn) > 1 else ""
-            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, r.get("trip_headsign") or "", r.get("block_id") or "")
+            trips[r["trip_id"]] = (r["route_id"], m, r.get("shape_id", ""), cat, num, head, r.get("block_id") or "")
     print(f"[{fid}]", len(stops), "stops,", len(routes), "train routes,", len(trips), "trips in the week", flush=True)
 
     W, S, E, N = conf.get("box") or (-180, -90, 180, 90)
@@ -521,11 +530,22 @@ def read_feed(fid, conf, zpath, week_arg=None):
         if len(part) < 2:
             return
         rid, m, shape, cat, num, head, block = trips[tid]
+        rs = routes[rid].get("route_short_name") or "" if conf["numbers"] in ("route", "desc") else ""
+        if conf["numbers"] == "head":
+            # (the service in the first stop point's id: "...:StopPoint:OCETGV INOUI-87686006"; others left out)
+            kind = conf["kinds"].get(re.sub(r"^.*StopPoint:OCE(.+)-[^-]*$", r"\1", ids[0]))
+            if not kind:
+                return
+            cat, rs = kind
+            # (its stop headsigns are numbers too: where it ends)
+            head = stops[ids[-1]][0] if ids[-1] in stops else ""
+        elif conf["numbers"] == "short":
+            rs = routes[rid].get("agency_id") or ""
         if not head:
             # (no headsign: the first stop's own, else where it ends)
             head = seq[0][5] or (stops[ids[-1]][0] if ids[-1] in stops else "")
         lab = label(cat, routes[rid]["route_short_name"])
-        out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block, "rs": routes[rid].get("route_short_name") or "" if conf["numbers"] in ("route", "desc") else "",
+        out.append({"feed": fid, "m": m, "shape": shape, "cat": cat, "num": num, "head": nice(head), "lab": lab, "block": block, "rs": rs,
                     "part": [x[:5] for x in part], "beyond": b < len(ids) - 1,
                     "full": [(stops[x[1]][3], x[1], x[2], x[3]) for x in seq if x[1] in stops], "a": a - sum(1 for x in seq[:a] if x[1] not in stops)})
 
@@ -606,6 +626,11 @@ def merge(feeds, stops):
     xy = lambda sk: (stops[sk][1], stops[sk][2])
     near = lambda a, b: math.hypot((xy(a)[0] - xy(b)[0]) * kxb(xy(a)[1]), (xy(a)[1] - xy(b)[1]) * KY) < 800
     longc = lambda t: t["cat"] in LONG
+    # (a feed no other lists the trains of, Eurostar: never merged, never cut back)
+    alone = lambda t: conf[t["feed"]].get("alone", False)
+    # (two trips that both carry a train number, and different ones, are two trains: a TGV and a Eurostar leaving
+    # Bruxelles-Midi for Lille in the same minute)
+    other_number = lambda A, B: bool(A["num"] and B["num"] and A["num"].lstrip("0") != B["num"].lstrip("0"))
     # (the long-distance departures as the feeds list them, for the check at the end)
     before = [((t["feed"], t["lab"], t["num"]), t["m"], [(a[1], a[3], b[1], b[2]) for a, b in zip(t["part"], t["part"][1:])]) for t in trips if longc(t)]
     # every departure by place (0.02 degrees) and minute
@@ -634,7 +659,7 @@ def merge(feeds, stops):
                     for dm in (-2, -1, 0, 1, 2):
                         for tj, kb in idx.get((gx + ddx, gy + ddy, mn + dm), ()):
                             B = trips[tj]
-                            if tj <= ti or B["feed"] == A["feed"] or longc(A) != longc(B) or not A["m"] & B["m"] or (ti, tj) in cand:
+                            if tj <= ti or B["feed"] == A["feed"] or longc(A) != longc(B) or not A["m"] & B["m"] or (ti, tj) in cand or alone(A) or alone(B) or other_number(A, B):
                                 continue
                             fa, fb = A["full"], B["full"]
                             if abs(fa[k][3] - fb[kb][3]) > 120 or not near(fa[k][1], fb[kb][1]):
@@ -720,7 +745,7 @@ def merge(feeds, stops):
         if len(kept) < 2:
             res.append(prim)
             continue
-        numbered = next((T for T in G if conf[T["feed"]]["numbers"] == "trip" and T["num"]), None)
+        numbered = next((T for T in G if conf[T["feed"]]["numbers"] != "route" and T["num"]), None)
         attr = numbered or prim
         # (the check: times that never run back, no stretch without a course from either feed, no stretch faster than
         # 350 km/h; a train failing it stays as its feeds list it, and the rule below cuts the leftovers back)
@@ -824,6 +849,10 @@ def merge(feeds, stops):
         for q, sk, arr, dep, sd in part:
             own = owner_of.get(where(*xy(sk)))
             cover.append(bool(own and own != t["feed"] and seen(own, lc, *xy(sk), dep // 60) & bit))
+        # (a station counts as the owner's only beside another of them: one of its trains at a single station at the
+        # same minute, in Saarbrücken or Mannheim, is another train, not this one's other portion)
+        cover = [c and ((i > 0 and cover[i - 1]) or (i + 1 < len(cover) and cover[i + 1])) for i, c in enumerate(cover)]
+        home = [owner_of.get(where(*xy(sk))) in (None, t["feed"]) for q, sk, arr, dep, sd in part]
         ms = [{rk for rk, mk in seen_m(t["feed"], lc, sk, dep // 60).items() if mk & bit} for q, sk, arr, dep, sd in part]
         # (a station and the next with the same merged train, at a later station of it at the next)
         pair = [i + 1 < len(ms) and any((ri, k2) in ms[i + 1] for ri, k in ms[i] for k2 in range(k + 1, k + 4)) for i in range(len(ms))]
@@ -839,7 +868,8 @@ def merge(feeds, stops):
                 j = i
                 while j + 1 < len(cover) and not cover[j + 1]:
                     j += 1
-                if not best or j - i > best[1] - best[0]:
+                # (the run with the most stations on the trip's own ground, then the longest)
+                if not best or (sum(home[i: j + 1]), j - i) > (sum(home[best[0]: best[1] + 1]), best[1] - best[0]):
                     best = (i, j)
                 i = j + 1
             if not best:
@@ -872,7 +902,7 @@ def merge(feeds, stops):
 
     cut, split, more = 0, 0, []
     for t in res:
-        if t.get("hops"):
+        if t.get("hops") or alone(t):
             continue
         ways = {}
         for d in range(7):

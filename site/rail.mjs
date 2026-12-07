@@ -11,7 +11,9 @@ const KEY_BASE = 50000;
 // the line's badge colour by train category: S-Bahn blue, the regional trains slate and wine, the long-distance
 // trains in ÖBB's dark red (Railjet), night blue (Nightjet) and graphite (IC, EC, D); the City Airport Train its teal
 const CAT_COLOUR = { S: "#1F6FBF", R: "#58646E", RB: "#58646E", SP: "#58646E", ER: "#58646E", OS: "#58646E", RR: "#58646E", REX: "#8E2236", CJX: "#B3263A",
-  RJ: "#B0122C", RJX: "#B0122C", NJ: "#1E2D55", EN: "#1E2D55", IC: "#3F4A55", EC: "#3F4A55", D: "#3F4A55", IR: "#3F4A55", ICE: "#6B7680", ECB: "#3F4A55", CAT: "#00877F", ATB: "#58646E" };
+  RJ: "#B0122C", RJX: "#B0122C", NJ: "#1E2D55", EN: "#1E2D55", IC: "#3F4A55", EC: "#3F4A55", D: "#3F4A55", IR: "#3F4A55", ICE: "#6B7680", ECB: "#3F4A55", CAT: "#00877F", ATB: "#58646E",
+  // (France and Eurostar: the TGV in SNCF's plum, OUIGO its pink, the Intercités night trains night blue, Eurostar its navy)
+  TGV: "#5B2A4E", OUIGO: "#D6247C", ICN: "#1E2D55", EST: "#1B2F5E" };
 export const railColour = (cat) => CAT_COLOUR[cat] || "#58646E";
 const LAT = 47.6, KY = 110540;
 // (metres per degree of longitude at a latitude: as site/vehicles.mjs measures the trains' courses, segment by

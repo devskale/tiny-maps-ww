@@ -72,6 +72,34 @@ sources leaving one station for the same next one in the same minute on a common
 its other portion is not, the two are no longer found coupled (EN 40417 beside IC 417 from Wien, EN 40462 beside EC
 462, NJ 236 and EN 414 at Salzburg-Freilassing); a merged train's portions should be coupled across feeds (open).
 
+## France and Eurostar (draft, 7 Dec)
+
+SNCF's timetable (`fr`) holds TER, TGV INOUI, OUIGO, Intercités, Intercités de nuit, Lyria and the ICE it sells; the
+service is only in the stop points' ids ("StopPoint:OCETGV INOUI-87686006"), the train number in trip_headsign
+(`numbers: "head"`, `kinds`). Its TER (41,000 of 63,000 trips) is left out before pfaedle (rail_europe.py rail_only with
+kinds): 2,249 long-distance trips in the week, matched in 96 s. Eurostar (`eu`) lists one trip per train and day, its
+own courses without distances (matched again, `redraw`, pfaedle -D), times on Brussels' clock.
+
+Merging, found with them:
+- Eurostar is listed by no other feed (`alone`): never merged, never cut back. Before, a Eurostar to Köln was cut back in
+  Germany wherever gtfs.de had any long-distance train at the same minute (Köln, Aachen), and a Eurostar and a TGV
+  leaving Bruxelles-Midi for Lille in the same minute were made one train.
+- Two trips with different train numbers are never one train.
+- The cut-back on another feed's ground counts a station as the owner's only beside another such station (a single
+  one, a train of the owner at Saarbrücken at the same minute, is another train), and keeps the run with the most
+  stations on the trip's own ground (before, SNCF's ICE 9551 lost Paris and Forbach and kept Kaiserslautern to
+  Frankfurt). On Austria and Germany alone: departures without a train 84 to 67, on the own ground 11 to 8, cut back 52
+  to 41, duplicates unchanged (31).
+- gtfs.de lists the line 82 trains in pieces, the French part under the agency SNCF ("ICE 82" Saarbrücken to Forbach,
+  Paris to Saarbrücken): those are not TGVs; a merged train takes SNCF's category (TGV or ICE).
+
+Test build (Austria 30 Nov, gtfs.de 7 Dec, SNCF and Eurostar 7 Dec): 14,676 trips of 4 feeds, 204 trains merged, 8
+left apart; departures without a train 149 of 45,144 (on the trip's own ground: 8 gtfs.de ICE at Karlsruhe towards
+Strasbourg, SNCF's ICE 9557 at Forbach, TGV 9854 at Lille Europe, plus Austria's 8); duplicates 41 (31 of Austria and
+Germany, three Eurostars beside a DB ICE between Aachen, Köln and Essen at the same minute (different trains), the rest
+ICE Paris to Frankfurt beside a gtfs.de piece); 254 files, 12.71 MB, 2.70 MB gzipped (largest n/2_48.json, Paris'
+tracks, 896 KB, 181 KB gzipped).
+
 ## Far out
 
 From far out (the long-distance trains alone, below zoom 9) the map needs no fine tracks. `rail.py` writes the
@@ -110,6 +138,8 @@ them.
 |---|---|---|---|
 | ÖBB GTFS Fahrplan | CC BY 4.0 | ÖBB-Personenverkehr AG | download page asks to accept the portal's terms (accepted by the map's owner) |
 | gtfs.de long-distance (fv_free) | CC BY 4.0 | DELFI e.V., GTFS.de | attributions.txt also names OpenStreetMap contributors |
+| SNCF Voyageurs, TGV INOUI, OUIGO, Intercités, Lyria, ICE (draft) | ODbL 1.0 | SNCF Voyageurs | transport.data.gouv.fr (`Export_OpenData_SNCF_GTFS_NewTripId.zip`, daily); its special conditions allow the credit on a linked sources page; TER left out before pfaedle (`kinds`) |
+| Eurostar (draft) | Licence Ouverte 2.0 | Eurostar | transport.data.gouv.fr (`gtfs_static_commercial_v2.zip`); its courses have no distances along them: matched again (`redraw`) |
 | opentransportdata.swiss GTFS (timetable year, permalink) | opentransportdata.swiss terms of use | opentransportdata.swiss (SBB) | free use with the source named; the terms ask for the newest data, refreshed at least twice a week (the timer does); all public transport, the trains kept before pfaedle (rail_europe.py rail_only) |
 | courses matched with pfaedle | ODbL 1.0 | © OpenStreetMap contributors | the built files are a database derived from OSM: ODbL, see `SOURCES.txt` |
 

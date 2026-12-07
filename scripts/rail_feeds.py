@@ -14,8 +14,17 @@ Per feed:
            on, see rail.py merge)
   numbers  where a trip's category and number are: "trip" (trip_short_name "RJX 862", ÖBB), "route" (the category
            and the line in route_short_name, "ICE 22", no train numbers: gtfs.de), "desc" (the category in
-           route_desc, the number in trip_short_name, the line in route_short_name: "IC" 712 on "IC1", Switzerland)
-  filter   "rail": the feed holds all public transport; only its trains go to pfaedle (rail_europe.py)
+           route_desc, the number in trip_short_name, the line in route_short_name: "IC" 712 on "IC1", Switzerland),
+           "head" (the number in trip_headsign, the category by the service its stop points name, kinds: SNCF's
+           "StopPoint:OCETGV INOUI-87686006"; trips of a service not in kinds are left out), "short" (the number in
+           trip_short_name, the category cat for all, the line the route's agency: Eurostar)
+  kinds    for "head": the service in the stop point's id -> [category, the line as the type picks by it]
+  alone    True: no other feed lists its trains (Eurostar): never merged with another feed's, never cut back on
+           another feed's ground
+  filter   "rail": the feed holds all public transport; only its trains go to pfaedle (rail_europe.py), and of a feed
+           with kinds only the trips of those services
+  redraw   True: its own courses are dropped and matched again by pfaedle (shapes "match"): Eurostar's have no
+           distances along them
   draft    True: left out of the default build (rail_europe.py) until its trains are checked on the map
   shapes   "feed": its own courses (shapes.txt with shape_dist_traveled); "match": none, matched onto
            OpenStreetMap's railways by pfaedle (fetch_rail.py)
@@ -56,6 +65,34 @@ FEEDS = {
         "tz": "Europe/Zurich", "country": "CHE", "owner": ["CHE", "LIE"], "numbers": "desc", "shapes": "match",
         "keep": "box", "box": (5.95, 45.81, 10.5, 47.81), "side": "left", "filter": "rail",
         # (not in the default build until its trains have been checked on the map from 13 December: FEEDS=at,de-fv,ch)
+        "draft": True,
+    },
+    # France: SNCF Voyageurs' timetables of the TGV INOUI, OUIGO, Intercités, Lyria and the ICE it sells (TER left
+    # out: kinds), through transport.data.gouv.fr (ODbL 1.0, the owner agreed to share alike; the national access
+    # point's special conditions: the credit may sit on a linked sources page). The train number in trip_headsign,
+    # the service in the stop points' ids; no courses, no platforms. Daily, about 6 MB
+    "fr": {
+        "name": "SNCF",
+        "url": "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip",
+        "page": "https://transport.data.gouv.fr/datasets/horaires-sncf",
+        "credit": "SNCF Voyageurs", "licence": "ODbL 1.0", "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+        "source": "https://transport.data.gouv.fr/datasets/horaires-sncf",
+        "tz": "Europe/Paris", "country": "FRA", "owner": ["FRA", "MCO"], "numbers": "head", "shapes": "match",
+        "kinds": {"TGV INOUI": ["TGV", "TGV INOUI"], "OUIGO": ["OUIGO", "OUIGO"], "INTERCITES": ["IC", "Intercités"],
+                  "INTERCITES de nuit": ["ICN", "Intercités de nuit"], "ICE": ["ICE", "ICE"], "Lyria": ["TGV", "Lyria"]},
+        "keep": "all", "side": "left", "filter": "rail", "share": "by-sa",
+        "draft": True,
+    },
+    # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,
+    # transport.data.gouv.fr). Its courses lack distances along them: matched again. Times on Brussels' clock
+    "eu": {
+        "name": "Eurostar",
+        "url": "https://integration-storage.dm.eurostar.com/gtfs-prod/gtfs_static_commercial_v2.zip",
+        "page": "https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel",
+        "credit": "Eurostar", "licence": "Licence Ouverte 2.0", "licence_url": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+        "source": "https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel",
+        "tz": "Europe/Brussels", "country": "FRA", "owner": ["GBR", "BEL", "NLD"], "numbers": "short", "cat": "EST",
+        "shapes": "match", "redraw": True, "keep": "all", "side": "left", "alone": True,
         "draft": True,
     },
 }

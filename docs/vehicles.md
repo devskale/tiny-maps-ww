@@ -400,8 +400,8 @@ in 2027 (ICE 3, 4, 5, 23, 40, IC 14, IC 60) are estimates.
   1185, 1200 to 1206, 1211 to 1215, 1220 to 1229; line 22 Hamburg to Hannover alone, 28 to Jena, 62 Frankfurt to
   Stuttgart alone; line 23 half and half with the ICE 4 (12).
 - ICE 3: lines 6, 29, 60 (BR 403); 40 and 41 403 45 %, 3neo 35 %, Velaro D 20 %; 45 Velaro D; 49 3neo 60 %, Velaro D
-  40 %; 47, 77, 78, 79 the 3neo; 82 and 83 to Paris the Velaro D (a share of them is SNCF's TGV Euroduplex: not drawn
-  yet).
+  40 %; 47, 77, 78, 79 the 3neo; 82 by Saarbrücken to Paris the Velaro D; 83 (Stuttgart, München) SNCF's Euroduplex,
+  82 by Strasbourg half and half (where SNCF's timetable is in the build, SNCF's category decides: see France below).
 - ICE L: to Westerland and Oberstdorf (lines 14, 18, 24, 33, 55).
 - IC2 Twindexx: IC 14, 17, 35, 55, 56, 57, 60, 61, 87 (and its Swiss part to Zürich), half with the cab car in front;
   IC 37 ("IC RE1"): the CFL KISS; other IC lines with a number: IC1. gtfs.de's "IC" over night from Basel: Nightjets.
@@ -479,3 +479,40 @@ C2. de.wikipedia, SBB Re 460, SBB IC2000: https://de.wikipedia.org/wiki/SBB_Re_4
 C3. de.wikipedia, SBB RABe 502 (FV-Dosto): https://de.wikipedia.org/wiki/SBB_RABe_502
 C4. de.wikipedia, SBB RABDe 500 (ICN): https://de.wikipedia.org/wiki/SBB_RABDe_500
 C5. Stadler, FLIRT data sheets; de.wikipedia, SBB RABe 521: https://de.wikipedia.org/wiki/SBB_RABe_521
+
+# France's and Eurostar's trains (December 2026)
+
+From SNCF's timetable and Eurostar's (docs/trains-europe.md), modelled in `site/trains.mjs`, Bogen page "Züge Europa",
+section France. Neither timetable names the rolling stock: the type by SNCF's service (the stop points' ids: TGV INOUI,
+OUIGO, Intercités, Intercités de nuit, Lyria, ICE), Eurostar's agency (the Channel trains or the continental ones) and
+the route. Sizes [F1] to [F5]; "estimate" where no source gave the number.
+
+| Type | Cars, length over couplers | Width, roof, floor | Doors | Notes |
+|---|---|---|---|---|
+| TGV Duplex / Euroduplex (2N2) [F1] | 2 power cars 22.15 m, end trailers 21.845 m, 6 trailers 18.70 m on shared bogies: 200.19 m | 2.904 m, 4.318 m; lower deck about 0.6 m, upper 2.55 m (estimate) | one a side per trailer at one end (estimate) | inOui, OUIGO and Lyria the same sets; two coupled 400 m |
+| TGV M (Avelia Horizon) [F2] | 2 power cars about 18.15 m, 7 double-deck trailers about 24.0 and 23.53 m: about 202 m (car lengths estimates) | 2.90 m, 4.32 m, entrance 430 to 617 mm | one wide door a side per trailer on the lower deck (estimate) | in service Paris to Marseille since November 2026, 13 sets by its end |
+| Eurostar red sets (ex Thalys PBKA, PBA) [F3] | the TGV Réseau: power cars and trailers as the Duplex, single deck, 200.19 m | 2.904 m, about 3.42 m, floor about 1.1 m (estimate) | one a side per trailer | PBKA to Köln and Dortmund (15 kV), PBA with them to Brussels and Amsterdam |
+| Eurostar e320 (Velaro, class 374) [F4] | 16 cars, end cars 25.7 m, the others 24.2 m: 390.2 m | 2.95 m, 3.89 m, 1.25 m (Velaro, estimate) | one a side per car | four pantographs; the e300 (class 373) not drawn |
+| Intercités: BB 26000 and Corail [F5] | about 17.7 m and 7 coaches of 26.40 m (estimate) | 2.825 m, 4.05 m | at both ends of a coach | the night trains 9 couchettes; OUIGO Train Classique the same coaches |
+| Coradia Liner B 85000 [F5] | 6 cars on shared bogies, about 109.4 m (estimate) | 2.90 m, 3.97 m, 0.6 m | one a side per car | Intercités Bordeaux to Marseille, Nantes to Bordeaux and Lyon, Paris to Troyes and Mulhouse |
+
+Liveries as colour zones, no logos (estimates by eye): inOui (SNCF's Carmillon) pearl grey over a dark grey lower band;
+OUIGO sky blue over pink; Lyria white over red; the red sets burgundy with a silver roof and a grey band; the e320 white
+over navy; Intercités light grey over the Intercités blue (the night trains darker).
+
+Which type (`pickFr`, estimates, not counted): TGV INOUI a Duplex, one set or two coupled, half and half; Paris to
+Marseille 25 % the TGV M, 35 % one Duplex, 40 % two; to Stuttgart, München and Frankfurt (DB's lines 83 and 82 by
+Strasbourg) the Euroduplex: where SNCF's timetable is in the build the category is SNCF's (a merged line 82 train SNCF
+calls TGV is one), else line 83 the Euroduplex and line 82 by Strasbourg half and half with DB's Velaro D (until now all
+of them were drawn as the Velaro D); SNCF's ICE Paris to Frankfurt by Saarbrücken DB's Velaro D; Lyria the Euroduplex in
+its colours (70 % one, 30 % two); OUIGO the Duplex in its colours, from Paris Austerlitz and Bercy the Corail coaches;
+Intercités by Clermont, Limoges and Toulouse (POLT) the BB 26000 with Corail, the other lines the Coradia Liner;
+Intercités de nuit the couchettes; Eurostar's Channel trains the e320, the continental ones to Germany the PBKA (20 %
+two coupled), to Brussels and Amsterdam the PBA 45 %, PBKA 40 %, two coupled 15 %. Not modelled: TGV Réseau and
+Atlantique sets still in inOui service (drawn as Duplex), the e300, the Intercités Oxygène (CAF, not in service yet).
+
+F1. fr.wikipedia, TGV 2N2 (length, width, height, fleet): https://fr.wikipedia.org/wiki/TGV_2N2 ; car lengths from the TGV Duplex's (22.15, 21.845, 18.70 m), adding up to the 200.19 m
+F2. en.wikipedia, Avelia Horizon: https://en.wikipedia.org/wiki/Avelia_Horizon ; Euronews 6 Nov 2026, the TGV M's first service: https://fr.euronews.com/2026/11/06/sncf-le-tgv-m-nouveau-train-a-grande-vitesse-enfin-sur-les-rails
+F3. en.wikipedia, Thalys PBKA (formation, 200 m, PBA): https://en.wikipedia.org/wiki/Thalys_PBKA
+F4. en.wikipedia, British Rail Class 374 (16 cars, 25.7 and 24.2 m): https://en.wikipedia.org/wiki/British_Rail_Class_374
+F5. estimates from the classes' usual figures (Corail 26.40 m, Coradia Liner about 110 m), not confirmed

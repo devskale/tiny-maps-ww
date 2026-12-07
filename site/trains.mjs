@@ -517,6 +517,114 @@ export function define(K) {
   const flirt = (first = true, last = true, gapAfter = 0) => unit([[FL_E, 20.64, { axle: 0.08, gap: 0.3 }], [FL_P, 15.8, { axle: 0, gap: 0.3 }], [FL_M, 15.8, { axle: 0, gap: 0.3 }], [FL_E, 20.64, { axle: 0.08 }]], first, last, gapAfter);
   T.FLIRT = { kind: "rail", label: "FLIRT (Stadler, SBB RABe 521 / 523)", short: "FLIRT", w: FL.w, h: FL.H + 0.5, parts: flirt(), c1: L("#F2F3F3"), c2: L("#C7CBCE"), c3: L("#3A3D42") };
   T.FLIRTx2 = { ...T.FLIRT, label: "FLIRT, two units", parts: [...flirt(true, false, 1.0), ...flirt(false, true, 0)] };
+
+  /* ---------- France's and Eurostar's trains (docs/vehicles.md, "France's trains"; Bogen page "Züge Europa", section
+     France). Liveries as colour zones: c1 the upper body, c3 the lower band, c2 the roof ---------- */
+  // the TGV's power car (Alstom, TGV Réseau, Duplex and Euroduplex, PBKA): 22.15 m over couplers, 2.81 m wide, about
+  // 4.0 m high, the long 4.8 m nose; Bo'Bo' bogies about 14 m apart, the pantograph over its inner end
+  const TGV_PC = { w: 2.81, H: 4.0, zb: 0.95, r: 0.5 };
+  const TGV_NOSE = nose({ len: 4.8, plan: 0.36, drop: 0.62, rake: 3.1, zw: 1.15, chin: 0.3, curve: 0.9, pow: 1.7, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.95, 0.95, 2.0, 2.95, MT.GLASS, 0.012], [0.5, 0.92, 1.25, 1.4, MT.LAMP, 0.02]] });
+  const tgvPc = (name) => car(name, { ...TGV_PC, len: 21.55, strips: [[1.25, MT.DARK], [1.95, MT.PAINT3], [TGV_PC.H - TGV_PC.r, MT.PAINT]], front: TGV_NOSE,
+    doors: [door(21.55 - 6.4, 0.7, 1.3, 3.1, MT.PAINT3)], roof: [[2.0, 9.5, 0.95, 0.26], [11.0, 14.0, 0.9, 0.2]], bogies: [3.3, 17.3], base: 3.0, wr: 0.46, panto: [2.6], pantoZ: 0.2, under: [5.0, 15.5, 0.55] });
+  const TGV_P = tgvPc("rlTgvPc");
+  // the TGV Duplex / Euroduplex (2N2) trailers on shared (Jakobs) bogies: the end trailers 21.845 m (their outer bogie
+  // their own), the six middle ones 18.70 m; 200.19 m with the power cars; 2.904 m wide, 4.318 m high; two decks
+  // (lower floor about 0.6 m, upper about 2.55 m); one door a side per trailer at one end, about 1.0 m above the rail
+  const DX = { w: 2.904, H: 4.318, zb: 0.35, r: 0.62 };
+  const dxStrips = [[0.6, MT.DARK], [1.0, MT.PAINT3], [1.8, MT.WIN], [2.62, MT.PAINT], [3.45, MT.WIN], [DX.H - DX.r, MT.PAINT]];
+  const dxDoor = (a) => door(a, 0.9, 1.0, 3.0, MT.PAINT3);
+  const DX_E = car("rlDxE", { ...DX, len: 21.545, strips: dxStrips, doors: [dxDoor(1.3)], roof: [[3.0, 6.0, 0.85, 0.12]], bogies: [21.545 - 2.6, 0], base: 3.0, wr: 0.46 });
+  const DX_M = car("rlDxM", { ...DX, len: 18.4, strips: dxStrips, doors: [dxDoor(1.3)], roof: [[8.0, 10.0, 0.8, 0.12]], bogies: [0, 18.4], base: 3.0, wr: 0.46 });
+  // (a set: the power car, eight trailers, the power car turned round; two coupled: 400 m, the inner noses dark)
+  const tgvSet = (pc, E, M, nm, eLen, mLen, first = true, last = true) => [part(pc, 21.55, { gap: 0.6, axle: 0.2, sign: true, inner: !first }),
+    part(E, eLen, { gap: 0.3, axle: 0.12, joint: GANG_DD }), ...Array.from({ length: nm }, (_, i) => part(M, mLen, { gap: 0.3, axle: 0, joint: GANG_DD, rev: i % 2 === 1 })),
+    part(E, eLen, { gap: 0.6, axle: 0.12, joint: GANG_DD, rev: true }), part(pc, 21.55, { gap: last ? 0 : 1.0, axle: 0.2, rev: true, sign: true, joint: GANG_DD, inner: !last })];
+  const duplex = (first, last) => tgvSet(TGV_P, DX_E, DX_M, 6, 21.545, 18.4, first, last);
+  // the liveries: inOui (SNCF's Carmillon: pearl grey, a dark grey lower band), OUIGO (sky blue over pink), Lyria
+  // (white over red)
+  const INOUI = { c1: L("#DFE2E4"), c2: L("#C3C8CC"), c3: L("#4A4F57") };
+  const OUIGO = { c1: L("#45B6E6"), c2: L("#C6CACC"), c3: L("#E3127F") };
+  const LYRIA = { c1: L("#F1F2F2"), c2: L("#C8CCCF"), c3: L("#B8142F") };
+  T.TGVD = { kind: "rail", label: "TGV Duplex / Euroduplex (inOui)", short: "TGV Duplex", w: DX.w, h: DX.H + 0.5, parts: duplex(true, true), ...INOUI };
+  T.TGVDx2 = { ...T.TGVD, label: "TGV Duplex, two sets coupled", parts: [...duplex(true, false), ...duplex(false, true)] };
+  T.OUGD = { kind: "rail", label: "OUIGO (TGV Duplex)", short: "OUIGO Duplex", w: DX.w, h: DX.H + 0.5, parts: duplex(true, true), ...OUIGO };
+  T.OUGDx2 = { ...T.OUGD, label: "OUIGO, two Duplex sets coupled", parts: [...duplex(true, false), ...duplex(false, true)] };
+  T.LYR = { kind: "rail", label: "TGV Lyria (Euroduplex)", short: "TGV Lyria", w: DX.w, h: DX.H + 0.5, parts: duplex(true, true), ...LYRIA };
+  T.LYRx2 = { ...T.LYR, label: "TGV Lyria, two sets coupled", parts: [...duplex(true, false), ...duplex(false, true)] };
+
+  /* the TGV M (Alstom Avelia Horizon, in service Paris to Marseille since November 2026): shorter power cars (about
+     18.15 m), seven double-deck trailers (about 24.0 and 23.53 m: estimates to its about 202 m), 2.90 m wide, 4.32 m
+     high, the low entrance (430 to 617 mm) on the lower deck: one wide door a side per trailer */
+  const TM_NOSE = nose({ len: 4.4, plan: 0.38, drop: 0.7, rake: 3.0, zw: 1.05, chin: 0.25, curve: 0.85, pow: 1.6, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.0, 1.0, 2.1, 3.05, MT.GLASS, 0.012], [0.45, 0.95, 1.2, 1.32, MT.LAMP, 0.02]] });
+  const TM_P = car("rlTgvMPc", { w: 2.9, H: 4.32, zb: 0.6, r: 0.62, len: 17.55, strips: [[1.0, MT.DARK], [1.9, MT.PAINT3], [4.32 - 0.62, MT.PAINT]], front: TM_NOSE,
+    doors: [door(17.55 - 5.9, 0.7, 1.3, 3.1, MT.PAINT3)], roof: [[2.0, 8.5, 0.95, 0.24]], bogies: [3.0, 13.6], base: 3.0, wr: 0.46, panto: [2.4, 8.6], pantoZ: 0.2, under: [4.6, 12.0, 0.55] });
+  const TM = { w: 2.9, H: 4.32, zb: 0.3, r: 0.62 };
+  const tmStrips = [[0.5, MT.DARK], [0.95, MT.PAINT3], [1.85, MT.WIN], [2.6, MT.PAINT], [3.5, MT.WIN], [TM.H - TM.r, MT.PAINT]];
+  const tmDoor = (a) => door(a, 1.3, 0.45, 2.45, MT.PAINT3);
+  const TM_E = car("rlTgvME", { ...TM, len: 23.7, strips: tmStrips, doors: [tmDoor(4.0)], roof: [[8.0, 11.0, 0.85, 0.12]], bogies: [23.7 - 2.6, 0], base: 3.0, wr: 0.46 });
+  const TM_M = car("rlTgvMM", { ...TM, len: 23.23, strips: tmStrips, doors: [tmDoor(4.0)], roof: [[10.0, 13.0, 0.8, 0.12]], bogies: [0, 23.23], base: 3.0, wr: 0.46 });
+  const tgvM = () => [part(TM_P, 17.55, { gap: 0.6, axle: 0.2, sign: true }), part(TM_E, 23.7, { gap: 0.3, axle: 0.12, joint: GANG_DD }),
+    ...Array.from({ length: 5 }, (_, i) => part(TM_M, 23.23, { gap: 0.3, axle: 0, joint: GANG_DD, rev: i % 2 === 1 })), part(TM_E, 23.7, { gap: 0.6, axle: 0.12, joint: GANG_DD, rev: true }),
+    part(TM_P, 17.55, { gap: 0, axle: 0.2, rev: true, sign: true, joint: GANG_DD })];
+  T.TGVM = { kind: "rail", label: "TGV M (Avelia Horizon)", short: "TGV M", w: TM.w, h: TM.H + 0.5, parts: tgvM(), c1: L("#ECEEEF"), c2: L("#C9CDD0"), c3: L("#33373D") };
+
+  /* the red Eurostar sets (ex Thalys: PBKA, to Köln and Dortmund, and PBA), on the TGV Réseau: the power cars as
+     above, eight single-deck trailers (21.845 and 18.70 m, 200.19 m), 2.904 m wide, about 3.42 m high, floor about
+     1.1 m; one door a side per trailer; burgundy, a silver roof, a grey band below the windows */
+  const RS = { w: 2.904, H: 3.42, zb: 0.8, r: 0.55 };
+  const rsStrips = [[1.05, MT.DARK], [1.4, MT.PAINT3], [1.55, MT.PAINT], [2.45, MT.WIN], [RS.H - RS.r, MT.PAINT]];
+  const rsDoor = (a) => door(a, 0.8, 1.1, 3.05, MT.PAINT);
+  const RS_E = car("rlRsE", { ...RS, len: 21.545, strips: rsStrips, doors: [rsDoor(1.3)], bogies: [21.545 - 2.6, 0], base: 3.0, wr: 0.46 });
+  const RS_M = car("rlRsM", { ...RS, len: 18.4, strips: rsStrips, doors: [rsDoor(1.3)], bogies: [0, 18.4], base: 3.0, wr: 0.46 });
+  const thalys = (first, last) => tgvSet(TGV_P, RS_E, RS_M, 6, 21.545, 18.4, first, last).map((q, i) => (i && i < 9 ? { ...q, joint: GANG } : q));
+  const THL = { c1: L("#8C1D2E"), c2: L("#B8BDC2"), c3: L("#5A5F66") };
+  T.PBKA = { kind: "rail", label: "Eurostar red set (ex Thalys PBKA)", short: "Eurostar PBKA", w: RS.w, h: TGV_PC.H + 0.5, parts: thalys(true, true), ...THL };
+  T.PBA = { ...T.PBKA, label: "Eurostar red set (ex Thalys PBA)", short: "Eurostar PBA" };
+  T.PBKAx2 = { ...T.PBKA, label: "Eurostar red sets, two coupled", parts: [...thalys(true, false), ...thalys(false, true)] };
+
+  /* the Eurostar e320 (Siemens Velaro, class 374): 16 cars, the end cars 25.7 m, the others 24.2 m (390.2 m), 2.95 m
+     wide, 3.89 m high, floor about 1.25 m; a door a side per car; pantographs on four cars; white, a navy band below */
+  const VE = { w: 2.95, H: 3.89, zb: 0.9, r: 0.62 };
+  const veStrips = [[1.2, MT.DARK], [1.75, MT.PAINT3], [1.95, MT.PAINT], [2.75, MT.WIN], [VE.H - VE.r, MT.PAINT]];
+  const VE_NOSE = nose({ len: 6.0, plan: 0.36, drop: 0.5, rake: 3.6, zw: 1.25, chin: 0.3, curve: 0.85, pow: 1.6, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-0.95, 0.95, 1.95, 2.95, MT.GLASS, 0.012], [0.55, 0.95, 1.3, 1.44, MT.LAMP, 0.02]] });
+  const veDoor = (a) => door(a, 0.9, 1.25, 3.2, MT.PAINT3);
+  const VE_E = car("rlVeE", { ...VE, len: 25.1, strips: veStrips, front: VE_NOSE, doors: [veDoor(25.1 - 8.5)], roof: [[2.5, 8.0, 0.85, 0.22]], bogies: [25.1 / 2 - 8.69, 25.1 / 2 + 8.69], base: 2.5, wr: 0.46,
+    sign: [25.1 - 12.2, 25.1 - 10.7, 2.8, 3.0], under: [6.5, 16.0, 0.55] });
+  const veMid = (name, panto) => car(name, { ...VE, len: 23.6, strips: veStrips, doors: [veDoor(1.1)], roof: [[2.2, 5.0, 0.85, 0.2]], bogies: [23.6 / 2 - 8.69, 23.6 / 2 + 8.69], base: 2.5, wr: 0.46,
+    panto: panto ? [3.6] : [], under: [5.5, 18.1, 0.55] });
+  const VE_M = veMid("rlVeM", false), VE_P = veMid("rlVeP", true);
+  T.E320 = { kind: "rail", label: "Eurostar e320 (Velaro, 16 cars)", short: "Eurostar e320", w: VE.w, h: VE.H + 0.6, c1: L("#E8EBEE"), c2: L("#C5CACF"), c3: L("#1B2F5E"),
+    parts: train([[VE_E, 25.1, { axle: 0.16 }], ...Array.from({ length: 14 }, (_, i) => [[2, 5, 8, 11].includes(i) ? VE_P : VE_M, 23.6, { rev: i >= 7 }]), [VE_E, 25.1, { rev: true, sign: true, axle: 0.16 }]]) };
+
+  /* Intercités: a BB 26000 (Sybic, about 17.7 m) and Corail coaches (26.40 m, 2.825 m wide, 4.05 m high, doors at
+     both ends); light grey over the Intercités blue; the night trains' couchettes the same; OUIGO Train Classique
+     the same coaches in OUIGO's colours (estimates) */
+  const CO = { w: 2.825, H: 4.05, zb: 1.0, r: 0.45 };
+  const coStrips = [[1.15, MT.DARK], [1.85, MT.PAINT3], [2.9, MT.WIN], [CO.H - CO.r, MT.PAINT]];
+  const CO_M = car("rlCorailM", { ...CO, len: 25.8, strips: coStrips, doors: [door(0.8, 0.8, 1.2, 3.15), door(25.0, 0.8, 1.2, 3.15)], bogies: [25.8 / 2 - 9.5, 25.8 / 2 + 9.5], base: 2.5, under: [6.5, 19.3, 0.6] });
+  const BB26 = loco("rlBb26000", 17.1, [[1.45, MT.DARK], [2.3, MT.PAINT3], [LOK.H - LOK.r, MT.PAINT]], LOKF(1.1), 9.7);
+  const corail = (n) => lokFirst(BB26, 17.1, Array.from({ length: n }, () => [CO_M, 25.8]));
+  const ICL = { c1: L("#E3E6E9"), c2: L("#C3C8CC"), c3: L("#1F3A6E") };
+  T.CORAIL = { kind: "rail", label: "Intercités (BB 26000 and Corail coaches)", short: "Corail", w: CO.w, h: CO.H + 0.5, parts: corail(7), ...ICL };
+  T.ICNC = { kind: "rail", label: "Intercités de nuit (BB 26000 and couchettes)", short: "Corail", w: CO.w, h: CO.H + 0.5, parts: corail(9), c1: L("#DADDE1"), c2: L("#C3C8CC"), c3: L("#16264A") };
+  T.OUGC = { kind: "rail", label: "OUIGO Train Classique (Corail coaches)", short: "OUIGO Classique", w: CO.w, h: CO.H + 0.5, parts: corail(8), ...OUIGO };
+  /* the Coradia Liner (Alstom Régiolis B 85000, Intercités Bordeaux to Marseille, Nantes to Bordeaux and Lyon, Paris
+     to Troyes and Mulhouse): six cars on shared bogies, about 110 m (estimates: end cars 19.6 m, middle 17.4 m), 2.90
+     m wide, about 3.97 m high, floor 0.6 m; a door a side per car */
+  const RG = { w: 2.9, H: 3.97, zb: 0.4, r: 0.55 };
+  const rgStrips = [[0.62, MT.DARK], [1.3, MT.PAINT3], [2.3, MT.WIN], [RG.H - RG.r, MT.PAINT]];
+  const RG_NOSE = nose({ len: 2.8, plan: 0.26, drop: 0.3, rake: 1.5, zw: 1.25, chin: 0.15, curve: 1.05, mats: { [MT.WIN]: MT.GLASS }, cap: { [MT.PAINT]: MT.PAINT, [MT.WIN]: MT.GLASS },
+    items: [[-1.02, 1.02, 1.45, 3.0, MT.GLASS, 0.012], [-0.75, 0.75, 2.82, 3.0, MT.SIGN, 0.03], [0.72, 1.1, 0.95, 1.1, MT.LAMP, 0.02]] });
+  const rgDoor = (a) => door(a, 1.3, 0.62, 2.62, MT.PAINT3);
+  const RG_E = car("rlRgE", { ...RG, len: 19.6, strips: rgStrips, front: RG_NOSE, doors: [rgDoor(6.5)], roof: [[19.6 - 4.4, 19.6 - 1.4, 0.9, 0.26], [8.0, 12.0, 0.85, 0.3]], bogies: [19.6 - 3.0, 0], base: 2.5, wr: 0.42,
+    sign: [19.3 - 5.4, 19.3 - 3.9, 2.4, 2.62] });
+  const rgMid = (name, panto) => car(name, { ...RG, len: 17.1, strips: rgStrips, doors: [rgDoor(8.55)], roof: [[3.0, 7.0, 0.9, 0.3]], bogies: [0, 17.1], base: 2.5, wr: 0.42, panto: panto ? [12.0] : [] });
+  const RG_M = rgMid("rlRgM", false), RG_P = rgMid("rlRgP", true);
+  T.CORL = { kind: "rail", label: "Intercités Coradia Liner (Régiolis B 85000)", short: "Coradia Liner", w: RG.w, h: RG.H + 0.5, ...ICL,
+    parts: unit([[RG_E, 19.6, { axle: 0.08, gap: 0.3 }], [RG_M, 17.1, { axle: 0, gap: 0.3 }], [RG_P, 17.1, { axle: 0, gap: 0.3 }], [RG_M, 17.1, { axle: 0, gap: 0.3, rev: true }], [RG_M, 17.1, { axle: 0, gap: 0.3 }], [RG_E, 19.6, { axle: 0.08 }]], true, true, 0) };
   // the name on a train's card, beside its number: the type's own name, the same in every language
   const SHORT = { CJ: "Cityjet", TAL: "Talent", DC: "Desiro Classic", RJ: "Railjet", NJ: "Nightjet", DD: "Wiesel", CS: "CityShuttle", IC: "Taurus", KS: "Cityjet KISS", ICD: "KISS", WB: "KISS", ICE: "ICE" };
   for (const [k, t] of Object.entries(T)) t.short ??= SHORT[Object.keys(SHORT).filter((s) => k.startsWith(s)).sort((a, b) => b.length - a.length)[0]];
@@ -567,11 +675,14 @@ function pickDb(p, n, j) {
       case 49: return [["ICE3N", 0.6], ["ICE3D", 0.4]];
       case 77: return /Münster/.test(stops[0] || "") ? [["ICE4", 1]] : [["ICE3N", 1]];
       case 47: case 78: case 79: return [["ICE3N", 1]];
-      // (Paris: a share of these is SNCF's TGV Euroduplex, not drawn yet: as the Velaro D)
-      case 82: case 83: return [["ICE3D", 1]];
+      // (Paris: line 83 to Stuttgart and München is SNCF's TGV Euroduplex, line 82 by Strasbourg half and half, by
+      // Saarbrücken DB's Velaro D; where SNCF's timetable is in the build its category decides, see pickFr)
+      case 83: return [["TGVD", 1]];
+      case 82: return has(/Strasbourg|Kehl/) ? [["TGVD", 0.5], ["ICE3D", 0.5]] : [["ICE3D", 1]];
       case 55: return [["ICEL", 1]];
     }
-    // (no line: a segment abroad or ÖBB's own listing, by where it runs)
+    // (no line: a segment abroad, ÖBB's own listing or SNCF's (Paris to Frankfurt: DB's Velaro D), by where it runs)
+    if (has(/Paris|Forbach|Sarrebruck/)) return [["ICE3D", 1]];
     if (has(/Amsterdam|Hengelo|Arnhem|Bruxelles|Antwerpen/)) return [["ICE3N", 1]];
     if (has(/Chur|Interlaken|Brig|Zürich|Basel/)) return [["ICE4x13", 1]];
     if (has(/Graz|Klagenfurt|Villach|Bregenz|Feldkirch|Lindau/)) return [["ICE4", 1]];
@@ -622,12 +733,43 @@ function pickCh(p) {
   if (c === "IR") return [["FVD", 0.4], ["FVD4x2", 0.2], ["IC2000", 0.2], ["IC2000p", 0.2]];
   if (c === "RE" || c === "PE") return [["FLIRT", 0.4], ["FLIRTx2", 0.3], ["FVD4", 0.3]];
   if (c === "S" || c === "R" || c === "SN") return [["FLIRT", 0.7], ["FLIRTx2", 0.3]];
-  if (c === "TGV") return [["ICE3D", 1]];
+  if (c === "TGV") return [["LYR", 1]];
+  return null;
+}
+// France's and Eurostar's trains (docs/vehicles.md, "France's trains: which type where"): by SNCF's service (rs: TGV
+// INOUI, OUIGO, Lyria, Intercités), the route and, for Eurostar, its agency (the Channel trains or the continental
+// ones). Estimates from the operators' fleets in December 2026, not counted
+function pickFr(p) {
+  const c = p.cat, rs = String(p.rs || ""), stops = (p.sr || []).map((s) => String(s[0])), all = stops.join("|") + "|" + String(p.dest || "");
+  const has = (re) => re.test(all), ends = (re) => re.test(stops[0] || "") || re.test(stops[stops.length - 1] || "") || re.test(String(p.dest || ""));
+  if (c === "EST") {
+    if (rs === "EUROSTAR_CHANNEL") return [["E320", 1]];
+    // (the red sets: the PBKA alone runs under Germany's 15 kV; the PBA, to Paris, Brussels and Amsterdam, with them)
+    if (has(/Köln|Koeln|Dortmund|Düsseldorf|Aachen|Essen/)) return [["PBKA", 0.8], ["PBKAx2", 0.2]];
+    return [["PBA", 0.45], ["PBKA", 0.4], ["PBKAx2", 0.15]];
+  }
+  if (c === "OUIGO") {
+    // (OUIGO Train Classique from Paris Austerlitz and Bercy: Corail coaches)
+    if (has(/Paris Austerlitz|Paris Bercy/)) return [["OUGC", 1]];
+    return [["OUGD", 0.5], ["OUGDx2", 0.5]];
+  }
+  if (c === "TGV") {
+    if (rs === "Lyria" || has(/Genève|Geneve|Lausanne|Zürich|Zurich|Bâle|Basel/)) return [["LYR", 0.7], ["LYRx2", 0.3]];
+    // (the TGV M: 13 sets by the end of 2026, Paris to Marseille first)
+    if (ends(/Paris/) && ends(/Marseille/)) return [["TGVM", 0.25], ["TGVD", 0.35], ["TGVDx2", 0.4]];
+    if (has(/Stuttgart|München|Muenchen|Frankfurt|Francfort/)) return [["TGVD", 1]];
+    return [["TGVD", 0.5], ["TGVDx2", 0.5]];
+  }
+  if (c === "ICN") return [["ICNC", 1]];
+  if (c === "IC" && rs === "Intercités") {
+    if (has(/Bordeaux|Nantes|Troyes|Mulhouse|Belfort|Marseille|Toulouse Matabiau/) && !has(/Limoges|Brive|Clermont/)) return [["CORL", 1]];
+    return [["CORAIL", 1]];
+  }
   return null;
 }
 function pick(p, num, j) {
   const c = p.cat, line = p.line, dest = String(p.dest || "");
-  const db = pickCh(p) || pickDb(p, Number(num) || 0, j);
+  const db = pickFr(p) || pickCh(p) || pickDb(p, Number(num) || 0, j);
   if (db) return db;
   if (c === "ICE" || c === "ECE") return [["ICE", 1]];
   if (c === "RJ" || c === "RJX") {

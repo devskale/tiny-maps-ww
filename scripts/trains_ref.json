@@ -2850,5 +2850,465 @@
     ]
    }
   ]
+ },
+ "rlTGVD": {
+  "title": "TGV Duplex / Euroduplex (2N2): 2 power cars, 8 trailers (doors, floors estimated)",
+  "H": 4.318,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     6.7
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     20.395
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     15.45
+    ]
+   }
+  ]
+ },
+ "rlTGVM": {
+  "title": "TGV M (Avelia Horizon): car lengths estimated to its 202 m",
+  "H": 4.32,
+  "floor": 0.45,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 18.15,
+    "doors": [
+     6.2
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 24.0,
+    "doors": [
+     19.85
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     19.38
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     4.15
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     19.38
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     4.15
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 23.53,
+    "doors": [
+     19.38
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 24.0,
+    "doors": [
+     4.15
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 18.15,
+    "doors": [
+     11.95
+    ]
+   }
+  ]
+ },
+ "rlPBKA": {
+  "title": "Eurostar red set (ex Thalys PBKA / PBA, TGV Réseau): heights estimated",
+  "H": 3.42,
+  "floor": 1.1,
+  "cars": [
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     6.7
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     20.395
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     17.25
+    ]
+   },
+   {
+    "label": "trailer",
+    "len": 18.7,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "end trailer",
+    "len": 21.845,
+    "doors": [
+     1.45
+    ]
+   },
+   {
+    "label": "power car",
+    "len": 22.15,
+    "doors": [
+     15.45
+    ]
+   }
+  ]
+ },
+ "rlE320": {
+  "title": "Eurostar e320 (class 374): 16 cars",
+  "H": 3.89,
+  "floor": 1.25,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 25.7,
+    "doors": [
+     8.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     22.8
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "car",
+    "len": 24.2,
+    "doors": [
+     1.4
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 25.7,
+    "doors": [
+     16.9
+    ]
+   }
+  ]
+ },
+ "rlCORAIL": {
+  "title": "Intercités: BB 26000 and 7 Corail coaches (estimates)",
+  "H": 4.05,
+  "floor": 1.2,
+  "cars": [
+   {
+    "label": "BB 26000",
+    "len": 17.71,
+    "doors": []
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   },
+   {
+    "label": "Corail",
+    "len": 26.4,
+    "doors": [
+     1.1,
+     25.3
+    ]
+   }
+  ]
+ },
+ "rlCORL": {
+  "title": "Coradia Liner B 85000, 6 cars (estimates)",
+  "H": 3.97,
+  "floor": 0.6,
+  "cars": [
+   {
+    "label": "end car",
+    "len": 19.9,
+    "doors": [
+     13.25
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "car",
+    "len": 17.4,
+    "doors": [
+     8.7
+    ]
+   },
+   {
+    "label": "end car",
+    "len": 19.9,
+    "doors": [
+     6.65
+    ]
+   }
+  ]
  }
 }
