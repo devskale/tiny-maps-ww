@@ -37,6 +37,8 @@ struct TinyMapsApp: App {
                 // updates of the web part: looked for when the app comes to the front (at most every 6 h), switched
                 // on in the background when nothing runs that a reload would break
                 .onChange(of: phase) { _, now in
+                    // (in the log for the development installer, which waits for the background after a stuck install)
+                    tmLog("tiny maps app: %@", now == .active ? "active" : now == .background ? "background" : "inactive")
                     if now == .active { UpdateManager.shared.check() }
                     if now == .background { UpdateManager.shared.switchIfSafe(busy: NavController.shared.active || RideController.shared.active) }
                 }
