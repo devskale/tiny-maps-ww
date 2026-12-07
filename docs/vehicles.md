@@ -504,8 +504,20 @@ same on the commit before). The cab in a tunnel, checked now (it was not for the
 ridden from 310 m before the tunnel on its way to Hütteldorf (picked by the tunnel's place along its course: the test
 hook `__vehPattern` now also gives `under`), 81 s in the cab, then 53 s underground with the cab off (3 cab frames, all
 in the second it went in; the switch hidden, the field of view back from 84 to 37 degrees, the train drawn, the view
-from above), then the cab on again at the portal (26 s, to the end of the test). A test with the fake clock (13:20) no
-longer starts the vehicles; the tests ran on the real clock by day.
+from above), then the cab on again at the portal (26 s, to the end of the test). A test with a fake clock (13:20) showed no
+city vehicles: not a fault of the page. Wien's own vehicles are drawn from the Wiener Linien's real times only (a
+timetable trip waits until a reading lists it, see `refreshLive`), and the readings are of the real time, so with
+the page's clock an hour ahead no trip is ever matched and none is drawn (until three minutes of failed readings,
+which never come while the readings answer). The trains have no readings here and run on any clock (checked: 16
+trains on the real clock, 19 at 13:20, with the Date replaced or with Playwright's `page.clock.setSystemTime`).
+A test that fakes the clock sets `window.__vehPlanOnly = true` too (the timetable's vehicles only, as
+scripts/test_hit.mjs and scripts/test_spacing.mjs do): then 69 city vehicles at 13:20
+(the city's middle at zoom 14; none without it). A ride started from a link while the train is underground (an S45
+to Handelskai drawn as a Cityjet, 740 m before the portal, the link with `mitfahren` and `fahrersicht` opened by a
+reload): from above for the 35 s underground, then the cab on at the portal (the switch shown, the field of view
+84 degrees) to the end of the test, 105 s; so the cab does come after surfacing. The one ride seen without it (a
+CJX 9 into Wien Hauptbahnhof, ended 27 s after the portal) was not seen again; the train's course counts as
+underground (`under`) where the rail data says so, which may not be where the map shows the portal.
 
 Talent (December 2026): riding a train drawn as a Talent (4024, 4124, 4023, alone or coupled) in the driver's view,
 the view is from its cab, the driver right of the cab's middle (`mid`, as the bus's on the other side). Live: the speed
