@@ -17,6 +17,9 @@
 //   AIR_FALLBACK_PER_DAY=100              how many requests a day the fallback may take (adsb.lol: 500 a day per address,
 //                                         shared with the traces below: these keep 100 of them)
 //   AIR_TRACE_PER_DAY=400                 how many aircraft traces a day the cards may ask adsb.lol for (earlier legs today)
+//   AIR_LOL_PER_DAY=450                   all requests to adsb.lol in a day together (fallback, traces, searches): the
+//                                         three budgets above add up to 650, adsb.lol allows 500 a day per address
+//                                         without a key; whichever comes first stops, as does adsb.lol's own count
 //   AIR_STATE_DIR=/var/lib/air            where the relay keeps what it learns (take-off and landing times, 45 days);
 //                                         none: kept in memory only
 //   ADSBLOL_KEY=...                       a key for adsb.lol, if one was given (more requests a day, see its terms)
@@ -539,6 +542,7 @@ export function createRelay(opts = {}) {
     fallbackPerDay: Math.max(0, Math.min(7000, Number(opts.fallbackPerDay ?? env("AIR_FALLBACK_PER_DAY", "100")) || 0)),
     lookupPerDay: Math.max(0, Math.min(400, Number(opts.lookupPerDay ?? env("AIR_LOOKUP_PER_DAY", "150")) || 0)),
     tracePerDay: Math.max(0, Math.min(7000, Number(opts.tracePerDay ?? env("AIR_TRACE_PER_DAY", "400")) || 0)),
+    lolPerDay: Math.max(0, Math.min(7000, Number(opts.lolPerDay ?? env("AIR_LOL_PER_DAY", "450")) || 0)),
     stateDir: opts.stateDir ?? env("AIR_STATE_DIR", ""),
     lolKey: opts.lolKey ?? env("ADSBLOL_KEY", ""),
     replay: opts.replay ?? env("AIR_REPLAY", ""),
@@ -567,6 +571,10 @@ export function createRelay(opts = {}) {
   const reads = [];
   const stats = { primary: 0, fallback: 0, fails: 0, replay: 0, synth: 0, grid: 0, fast: 0, global: 0, lastError: "", lolRemaining: null };
   let primaryDownUntil = 0, primaryFails = 0, lastPrimary = 0, lastFallback = 0, lolResetAt = 0, busy = false, stopped = false;
+  // every request to adsb.lol in a day, whatever it is for, within AIR_LOL_PER_DAY (UTC days)
+  let lolDay = "", lolN = 0;
+  const lolLeft = () => { const d = new Date(clock()).toISOString().slice(0, 10); if (d !== lolDay) { lolDay = d; lolN = 0; } return lolN < O.lolPerDay; };
+  const lolSpend = () => { if (!lolLeft()) return false; lolN++; stats.lolToday = lolN; return true; };
   const cellsOn = O.grid ? CELLS : [];
   // (made-up world traffic in place of the network, AIR_SYNTH=world: relay/synth.mjs, loaded only then)
   let synth = null;
@@ -770,7 +778,7 @@ export function createRelay(opts = {}) {
     const usePrimary = now >= primaryDownUntil;
     const fallbackGap = O.fallbackPerDay ? 86400000 / O.fallbackPerDay : Infinity;
     if (O.replay) { if (now - lastPrimary < O.gap) return; }
-    else if (usePrimary ? now - lastPrimary < O.gap : now - lastFallback < fallbackGap || now < lolResetAt) return;
+    else if (usePrimary ? now - lastPrimary < O.gap : now - lastFallback < fallbackGap || now < lolResetAt || (!source && !lolLeft())) return;
     const g = pick(!O.replay && !usePrimary);
     if (!g) return;
     busy = true;
@@ -787,6 +795,7 @@ export function createRelay(opts = {}) {
         }
       } else {
         lastFallback = now;
+        if (!source) lolSpend();
         try { await fetchRegion(g, "adsblol"); stats.fallback++; } catch (e) { stats.fails++; stats.lastError = "adsb.lol: " + e.message; }
       }
     } finally { busy = false; }
@@ -1265,6 +1274,7 @@ export function createRelay(opts = {}) {
       else {
         const headers = { "User-Agent": O.ua, "Accept-Encoding": "gzip" };
         if (O.lolKey) headers["api-auth"] = O.lolKey;
+        if (!lolSpend()) return off("budget");
         const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
         try {
           const r = await fetch(`https://api.adsb.lol/1/trace/full/${hex}`, { headers, signal: ctl.signal });
@@ -1890,9 +1900,10 @@ export function createRelay(opts = {}) {
     if (lookupN >= O.lookupPerDay || clock() - (lookupAt.get(key) ?? -1e15) < 60000) return false;
     if (clock() < lolResetAt || (stats.lolRemaining != null && stats.lolRemaining < 100)) return false;
     if (source || O.replay) return false;
+    if (!lolLeft()) return false;
     // (the address's share of the hour, counted here: only a search that does go upstream costs one)
     if (!spend(ip, "find", 30)) return false;
-    lookupAt.set(key, clock()); lookupN++; stats.lookups = (stats.lookups || 0) + 1;
+    lookupAt.set(key, clock()); lookupN++; lolSpend(); stats.lookups = (stats.lookups || 0) + 1;
     if (lookupAt.size > 500) lookupAt.delete(lookupAt.keys().next().value);
     const path = kind === "hex" ? `hex/${qc.toLowerCase()}` : kind === "reg" ? `reg/${r.q.replace(/\s/g, "")}` : `callsign/${qc}`;
     const headers = { "User-Agent": O.ua, "Accept-Encoding": "gzip" };
