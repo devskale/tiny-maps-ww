@@ -261,6 +261,11 @@ does not answer) to the services named below, never with your IP address. The vo
 listens only after a tap on its microphone; the recording is recognised in the browser and then discarded, never sent
 or stored, and what was heard goes into the search like typed text.
 
+## Not affiliated
+
+tiny maps (maps.nenaj.at) is a free, open-source project by Marsel Nenaj. It is not affiliated with tinymaps.eu,
+Tiny Prague or any other service with a similar name.
+
 ## Contributing
 
 Bug reports and ideas are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Places that are missing or wrong are best
