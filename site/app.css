@@ -1664,6 +1664,11 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
   .fly-row:has(.fly-deck:not([hidden])) .fly-route { padding: 0 12px; }
   .fly-row { flex-wrap: wrap; justify-content: center; }
 }
+/* (and at 360 px a little tighter still, so the cockpit's row keeps the sound switch on its line) */
+@media (max-width: 380px) {
+  .fly-views button { padding: 14px 6px; }
+  .fly-deck button { padding: 0 5px; }
+}
 
 /* riding along: the card's fold chevron (only then), and the folded card: its head and the ride buttons, no stops */
 .card-fold { display: none; }
