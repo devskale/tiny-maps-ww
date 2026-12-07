@@ -274,6 +274,7 @@ async function ask(p) {
   });
 }
 
+let foldOpen = null;   // (the cities' list open or closed, as the visitor left it)
 /* ---------- the group in the settings ---------- */
 let storeEl = null, rowsEl = null, painting = 0;
 async function storage() {
@@ -292,6 +293,11 @@ async function storage() {
   const box = sw.querySelector("input");
   box.checked = persisted;
   box.disabled = persisted;
+  // (once the browser keeps them for good there is nothing to switch: no browser lets a page give that back, only
+  // clearing the site's data in the browser does. So a check mark instead of a switch that cannot be turned off)
+  box.hidden = persisted;
+  sw.classList.toggle("off-kept", persisted);
+  if (persisted && !sw.querySelector(".off-kept-ico")) { const i = svg(ICON.check, 20, 20); i.classList.add("off-kept-ico"); sw.append(i); }
   note.textContent = persisted ? t("Der Browser löscht sie nicht von selbst, auch wenn das Gerät voll wird.")
     : box.dataset.denied ? t("Der Browser hat das abgelehnt. Er entscheidet selbst, meist dafür, wenn die Karte auf dem Home-Bildschirm liegt.") : "";
   note.hidden = !note.textContent;
@@ -395,6 +401,17 @@ async function paint(light) {
   for (const [g, title] of groups) {
     const ps = list.packs.filter((p) => p.group === g && (!p.langs || p.langs.includes(ctx.LANG)));
     if (!ps.length) continue;
+    // (the cities fold away: a long list; open when one of them is being downloaded or kept, and as it was left)
+    if (g === "stadt") {
+      const d = el("details", "off-fold"), sum = el("summary", "off-h off-fold-h");
+      sum.append(el("span", "", title), el("span", "off-fold-n", String(ps.length)));
+      d.append(sum);
+      for (const p of ps) d.append(row(p, st.get(p.id)));
+      d.open = foldOpen ?? ps.some((p) => st.get(p.id) && st.get(p.id).kind !== "none");
+      d.addEventListener("toggle", () => { foldOpen = d.open; });
+      kids.push(d);
+      continue;
+    }
     kids.push(el("h3", "off-h", title));
     for (const p of ps) kids.push(row(p, st.get(p.id)));
   }
