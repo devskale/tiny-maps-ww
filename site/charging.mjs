@@ -170,13 +170,13 @@ function pointsOf(st, s) {
   const out = new Map();
   for (const id of st.evse) for (const k in s) if (k === id || k.startsWith(id + "*")) out.set(k, s[k]);
   if (st.ex) for (const id of st.ex) if (s[id]) out.set(id, s[id]);
-  return [...out.values()];
+  return [...out];
 }
 function statusOf(st, reading) {
   if (!reading) return null;
   const got = pointsOf(st, reading.s);
   if (!got.length) return { at: reading.t, none: true, wait: reading.wait };
-  const pts = got.flatMap((e) => (e.p || []).map(([plug, kw, raw]) => ({ plug: plug || "", kw: +kw || 0, raw, st: STATE[raw] || "unknown", ct: e.ct, cm: e.cm, cs: e.cs, cb: e.cb, free: e.free })));
+  const pts = got.flatMap(([id, e]) => (e.p || []).map(([plug, kw, raw]) => ({ id, plug: plug || "", kw: +kw || 0, raw, st: STATE[raw] || "unknown", ct: e.ct, cm: e.cm, cs: e.cs, cb: e.cb, free: e.free })));
   return { at: reading.t, pts };
 }
 // the price of these points: the first that names one
@@ -235,21 +235,42 @@ export async function liveFor(list) {
   return new Map(list.map((st) => [st, statusOf(st, reading)]));
 }
 // E-Control's logo as a link to www.e-control.at, "Datenquelle: E-Control" with the reading's time, and their two
-// disclaimers: right beside the data wherever it is shown (their terms, section 3 c, d, e and h)
-function source(at) {
-  const box = el("div", "charge-source");
+// disclaimers: right beside the data wherever it is shown (their terms, section 3 c, d, e and h). In the card (quiet)
+// a small footer: the logo, "Stand 14:32 · Datenquelle: E-Control" and their liability text, which 3 e wants "gut
+// sichtbar" (so never folded away); our own outage disclaimer (3 h: somewhere on the website) is in the card's details
+const OUTAGE = "Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine Haftung und keine Gewährleistung übernommen.";
+function source(at, quiet) {
+  const box = el("div", "charge-source" + (quiet ? " is-quiet" : ""));
   const head = el("div", "charge-source-head");
   const a = el("a", "charge-logo");
   a.href = ECONTROL; a.target = "_blank"; a.rel = "noopener";
-  a.append(Object.assign(document.createElement("img"), { src: "/e-control.png", alt: "E-Control", width: 76, height: 20, decoding: "async" }));
-  head.append(a, el("span", "charge-meta", [at ? C.tr("Stand {t}.", { t: timeText(at) }) : "", "Datenquelle: E-Control"].filter(Boolean).join(" ")));
+  a.append(Object.assign(document.createElement("img"), { src: "/e-control.png", alt: "E-Control", width: quiet ? 60 : 76, height: quiet ? 16 : 20, decoding: "async" }));
+  head.append(a, el("span", "charge-meta", quiet ? [at ? C.tr("Stand {t}", { t: timeText(at) }) : "", "Datenquelle: E-Control"].filter(Boolean).join(" · ")
+    : [at ? C.tr("Stand {t}.", { t: timeText(at) }) : "", "Datenquelle: E-Control"].filter(Boolean).join(" ")));
   const own = el("p", "charge-disclaimer", LIABILITY);
   own.lang = "de";
-  box.append(head, own, el("p", "charge-disclaimer", C.tr("Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine Haftung und keine Gewährleistung übernommen.")));
+  box.append(head, own);
+  if (!quiet) box.append(el("p", "charge-disclaimer", C.tr(OUTAGE)));
   return box;
 }
 
 /* ---------- the charger's card ---------- */
+// a small pictogram per plug: Type 2 (seven pins), CCS (Type 2 over two DC pins), CHAdeMO (a round face, two pins),
+// Schuko and the rest (a plain socket)
+const PLUG_SVG = {
+  type2: '<circle cx="12" cy="12" r="9.5"/><circle cx="8.5" cy="10" r="1.5" class="f"/><circle cx="15.5" cy="10" r="1.5" class="f"/><circle cx="12" cy="8" r="1.5" class="f"/><circle cx="10" cy="14.5" r="1.5" class="f"/><circle cx="14" cy="14.5" r="1.5" class="f"/>',
+  ccs: '<circle cx="12" cy="8.5" r="6.5"/><rect x="6" y="16" width="12" height="6" rx="3"/><circle cx="9.5" cy="19" r="1.1" class="f"/><circle cx="14.5" cy="19" r="1.1" class="f"/>',
+  chademo: '<circle cx="12" cy="12" r="9.5"/><circle cx="8.5" cy="12" r="2.2" class="f"/><circle cx="15.5" cy="12" r="2.2" class="f"/>',
+  other: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="12" r="1.5" class="f"/><circle cx="15" cy="12" r="1.5" class="f"/>',
+};
+const plugIcon = (k) => `<svg class="charge-plug-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${PLUG_SVG[String(k).split("+")[0]] || PLUG_SVG.other}</svg>`;
+// the ad-hoc price in one short line, as E-Control gives it, every digit kept: "0,525 €/kWh · Blockiergebühr 0,10 €/min"
+function priceShort(p) {
+  if (!p) return "";
+  const parts = [p.ct != null ? C.tr("{p}/kWh", { p: eur(p.ct) }) : "", p.cm != null ? C.tr("{p}/min", { p: eur(p.cm) }) : "",
+    p.cs != null ? C.tr("Startgebühr {p}", { p: eur(p.cs) }) : "", p.cb != null ? C.tr("Blockiergebühr {p}/min", { p: eur(p.cb) }) : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : p.free === true ? C.tr("Laden kostenlos") : "";
+}
 const card = { st: null, timer: 0, box: null, place: null };
 // the card of a blip at pos (named name, when it has one): its station's plugs, then its live status
 export async function showCard(place, blipName) {
@@ -307,57 +328,75 @@ function groups(st, s) {
   } else for (const [plug, n, kw] of st.sockets) g.set(plug + "|" + kw, { plug, kw, n });
   return [...g.values()];
 }
+// The card: one loud line (how many points are free, or "Alle besetzt", "außer Betrieb", "Kein Live-Status"), a short
+// row per plug and power (pictogram, plug, kW, free of total), one price line, operator and address small, the rest
+// folded into "Details" (every point with its EVSE id and status, every price, the E-Control station it was matched
+// to, the key to the map's rings, our outage disclaimer), and E-Control's quiet footer. Design: Bogen "tiny vienna",
+// page "Ladestationen", section "Ladekarte neu (2026-12-07)".
 function renderCard(s, loading) {
   const st = card.st, box = card.box;
   if (!st || !box) return;
-  const parts = [];
-  const head = el("div", "charge-now");
-  if (known(s)) {
-    // (of the points with a status: one without is not counted as occupied, the plug rows name them)
-    const free = freeCount(s), n = knownN(s);
-    const left = el("div");
-    left.append(el("span", "charge-label", C.tr("Jetzt")), el("span", "charge-big is-" + stateOf(s), C.tr("{free} von {n} frei", { free, n })));
-    const dots = el("div", "charge-dots");
-    for (const p of s.pts.slice(0, 12)) dots.append(Object.assign(el("i", "is-" + p.st), { title: C.tr(p.raw === "RESERVED" ? "reserviert" : LABEL[p.st]) }));
-    head.append(left, dots);
-  } else {
-    const left = el("div");
-    left.append(el("span", "charge-big is-unknown", C.tr(loading ? "Stand wird geladen" : "Stand unbekannt")));
-    if (!loading) left.append(el("span", "charge-why", !C.live ? C.tr("Live-Daten der Betreiber gibt es hier noch nicht.") + " " + C.tr("Was hier steht, kommt aus OpenStreetMap.")
-      : s?.none ? C.tr("Der Betreiber meldet für diese Station gerade nichts.") + " " + C.tr("Was hier steht, kommt aus OpenStreetMap.")
-      : fresh(s) ? C.tr("Der Betreiber meldet für diese Station gerade nichts.")
-      : s ? C.tr("Stand von {t}, zu alt.", { t: timeText(s.at) }) : C.tr("Die Live-Daten sind gerade nicht erreichbar.")));
-    head.append(left);
-  }
-  parts.push(head);
-  const list = el("div", "charge-plugs");
+  const parts = [], live = known(s), state = stateOf(s);
+  // (of the points with a status: one without is not counted as occupied; the details name them)
+  const free = freeCount(s), n = knownN(s);
+  const big = live ? (free ? C.tr("{free} von {n} frei", { free, n }) : state === "busy" ? C.tr("Alle besetzt") : C.tr("außer Betrieb"))
+    : C.tr(loading ? "Stand wird geladen" : "Kein Live-Status");
+  const now = el("div", "charge-now");
+  now.append(el("p", "charge-big is-" + (live ? state : "unknown"), big));
+  if (!live && !loading) now.append(el("p", "charge-why", !C.live ? C.tr("Live-Daten der Betreiber gibt es hier noch nicht.")
+    : s?.none || fresh(s) ? C.tr("Der Betreiber meldet für diese Station gerade nichts.")
+    : s ? C.tr("Stand von {t}, zu alt.", { t: timeText(s.at) }) : C.tr("Die Live-Daten sind gerade nicht erreichbar.")));
+  parts.push(now);
+  const list = el("ul", "charge-plugs");
   for (const g of groups(st, s)) {
-    const row = el("div", "charge-plug");
-    row.append(el("span", "charge-plug-name", plugText(g.plug, g.kw)));
+    const row = el("li", "charge-plug");
+    row.innerHTML = plugIcon(g.plug);
+    row.append(el("span", "charge-plug-name", plugName(g.plug)), el("span", "charge-plug-kw", kwText(g.kw)));
     if (g.free != null) {
-      const kn = g.n - g.unk;
-      row.append(kn ? el("span", "charge-plug-free is-" + (g.free ? "free" : "busy"), C.tr("{free} von {n} frei", { free: g.free, n: kn })) : el("span", "charge-plug-free is-unknown", C.tr("Stand unbekannt")));
-      row.append(el("span", "charge-plug-sub", pointsText(g.n)));
-      const rest = [g.busy ? C.tr("{n} besetzt", { n: g.busy }) : "", g.res ? C.tr("{n} reserviert", { n: g.res }) : "", g.out ? C.tr("{n} außer Betrieb", { n: g.out }) : "",
-        g.unk && kn ? C.tr("{n} ohne Status", { n: g.unk }) : ""].filter(Boolean).join(", ");
-      row.append(el("span", "charge-plug-sub is-busy", rest));
-      // (the ad-hoc price of this plug and power, as E-Control gives it)
-      const price = priceText(priceOf(g.pts));
-      if (price) row.append(el("span", "charge-plug-price", price));
-    } else row.append(el("span", "charge-plug-free", pointsText(g.n)));
+      const kn = g.n - g.unk, cls = g.free ? "free" : g.busy || g.res ? "busy" : "out";
+      row.append(kn ? el("span", "charge-plug-free is-" + cls, cls === "out" ? C.tr("außer Betrieb") : C.tr("{free} von {n} frei", { free: g.free, n: kn }))
+        : el("span", "charge-plug-free is-unknown", C.tr("Stand unbekannt")));
+    } else row.append(el("span", "charge-plug-free is-quiet", pointsText(g.n)));
     list.append(row);
   }
-  if (!list.children.length && st.points) list.append(Object.assign(el("div", "charge-plug"), { textContent: pointsText(st.points) }));
+  if (!list.children.length && st.points) list.append(el("li", "charge-plug", pointsText(st.points)));
   if (list.children.length) parts.push(list);
-  // (what the rings round the charger blips mean)
-  if (C.live) parts.push(ringKey());
-  const where = (card.named ? [st.op, st.addr] : [st.addr]).filter(Boolean).join(". ");
-  if (where) parts.push(el("p", "card-row", where));
-  // (the status matched by position: the E-Control station(s) it comes from, named as E-Control names them)
-  if (s && !s.none && st.ec?.length && !st.only) for (const g of st.ec.slice(0, 3)) parts.push(el("p", "card-row charge-ec", "E-Control: " + [...new Set([g[2], g[3], g[4]].filter(Boolean))].join(", ")));
-  // (E-Control's data on the card, the current reading or one too old: their logo, the source and the disclaimers)
-  if ((s && !s.none) || st.only) parts.push(source(s && !s.none ? s.at : 0));
+  // (one price: a free point's first, else any; every price per plug is in the details)
+  const pts = fresh(s) ? s.pts : [];
+  const price = priceShort(priceOf([...pts.filter((p) => p.st === "free"), ...pts]));
+  if (price) parts.push(el("p", "charge-price", price));
+  // (operator and address, small; a charger without a name already has its address as the title and its operator below)
+  const where = (card.named || st.only ? [st.op, st.addr] : [st.addr === title(st) ? "" : st.addr]).filter(Boolean);
+  if (where.length) parts.push(el("p", "charge-addr", where.join(" · ")));
+  if (C.live && s && !s.none) parts.push(details(st, s));
+  // (E-Control's data on the card, the current reading or one too old: their logo, the source and their disclaimer)
+  if ((s && !s.none) || st.only) parts.push(source(s && !s.none ? s.at : 0, true));
   box.replaceChildren(...parts);
+}
+// the folded rest: every point (EVSE id, plug, kW, status), every price per plug, the E-Control station(s) matched by
+// position, the key to the rings on the map, our outage disclaimer. Stays open across the card's refreshes
+function details(st, s) {
+  const d = el("details", "charge-more");
+  d.open = !!card.more;
+  d.addEventListener("toggle", () => { card.more = d.open; });
+  d.append(el("summary", "", C.tr("Details")));
+  if (fresh(s) && s.pts.length) {
+    const ul = el("ul", "charge-points");
+    for (const p of s.pts) {
+      const li = el("li");
+      li.append(el("span", "charge-point-id", p.id), el("span", "", plugText(p.plug, p.kw)),
+        el("span", "charge-point-st is-" + p.st, C.tr(p.raw === "RESERVED" ? "reserviert" : LABEL[p.st])));
+      ul.append(li);
+    }
+    d.append(ul);
+    for (const g of groups(st, s)) {
+      const t = priceText(priceOf(g.pts));
+      if (t) d.append(el("p", "charge-detail", plugText(g.plug, g.kw) + ": " + t));
+    }
+  }
+  if (st.ec?.length && !st.only) for (const t of new Set(st.ec.slice(0, 3).map((g) => "E-Control: " + [...new Set([g[2], g[3], g[4]].filter(Boolean))].join(", ")))) d.append(el("p", "charge-detail is-quiet", t));
+  d.append(ringKey(), el("p", "charge-disclaimer", C.tr(OUTAGE)));
+  return d;
 }
 
 /* ---------- "Freie Ladestation in der Nähe": the list in the planner and during navigation ---------- */
@@ -522,7 +561,7 @@ function listRow(c, i) {
   const right = known(s) ? (free ? C.tr("{free} von {n} frei", { free, n: knownN(s) }) : state === "out" ? C.tr("außer Betrieb") : C.tr("besetzt")) : C.tr("Stand unbekannt");
   // (the price of a point that fits the filter, a free one first)
   const fit = fresh(s) ? s.pts.filter((p) => (!pick.plug || p.plug.split("+").includes(pick.plug)) && (!pick.kw || p.kw >= pick.kw)) : [];
-  const price = fresh(s) ? priceText(priceOf([...fit.filter((p) => p.st === "free"), ...fit, ...s.pts])) : "";
+  const price = fresh(s) ? priceShort(priceOf([...fit.filter((p) => p.st === "free"), ...fit, ...s.pts])) : "";
   const sub = [distText(c), bestPlug(st), price || (st.op !== title(st) ? st.op : "")].filter(Boolean).join(", ");
   btn.append(el("span", "charge-name", title(st)), el("span", "charge-state is-" + state, right), el("span", "charge-sub", sub),
     el("span", "charge-go", C.tr(C.navOn() ? "Wählen" : "Hinfahren")));

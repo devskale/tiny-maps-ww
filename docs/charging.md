@@ -327,18 +327,24 @@ real numbers need the new relay on the VPS for an hour (see "Update (2026-12-07)
 
 ## What the page does
 
-- **Charger card** (`site/charging.mjs`, loaded only when a charger's card opens or the list is used): per plug and
-  power the points ("Typ 2, 11 kW, 2 Ladepunkte"), operator and address from OSM. With live status: "1 von 2 frei"
-  large with a square per point (its status as the title), per plug and power "x von y frei", occupied, reserved and
-  out of order counted (a point whose status is UNKNOWN or missing is not counted as occupied: "x von y frei" counts the points with a status, the plug row says "n ohne Status", none with a status is "Stand unbekannt"), and the ad-hoc price of that plug as E-Control gives it ("Bei Direktzahlung: 0,4999 € pro kWh,
-  Blockiergebühr 0,10 € pro Minute": every digit, nothing rounded); below it E-Control's logo as an image link to
-  www.e-control.at, "Stand 14:32. Datenquelle: E-Control", their liability text word for word (German on every
-  language's page) and our outage disclaimer ("Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine
-  Haftung und keine Gewährleistung übernommen.", in all 53 languages). Asked again every 60 s while the card is open,
-  never while the page is hidden; a station the relay has not read yet ("wait") shows "Stand wird geladen" and is
-  asked again in 15 s, four times at most. A reading older than 15 minutes counts as unknown ("Stand von 13:58, zu
-  alt", still with the source). Without live status: "Stand unbekannt" and why; the relay down: "Die Live-Daten sind
-  gerade nicht erreichbar.", and nothing is asked for a minute.
+- **Charger card** (`site/charging.mjs`, loaded only when a charger's card opens or the list is used; redesigned
+  2026-12-07 because it was overloaded, design in Bogen "tiny vienna", page "Ladestationen", section "Ladekarte neu
+  (2026-12-07)": phone states and the desktop card). One loud line in the status colour: "3 von 5 frei", "Alle
+  besetzt" (yellow), "außer Betrieb" (red) or "Kein Live-Status" (grey, with why below: the operator reports nothing,
+  "Stand von 13:58, zu alt.", "Die Live-Daten sind gerade nicht erreichbar.", or no live data here). Below it one short
+  row per plug and power: a pictogram (Type 2, CCS, CHAdeMO, other), the plug, kW, and "x von y frei" (of the points
+  with a status; UNKNOWN or missing is not occupied), "außer Betrieb", or the number of points from OSM without live
+  status. One price line, shortened but every digit as E-Control gives it ("0,525 €/kWh · Blockiergebühr 0,10
+  €/min", a free point's price first). Operator and address small. The rest is folded into **Details** (stays open
+  across the minute's refresh): every point with its EVSE id, plug, kW and status (reserved named), every price per
+  plug in full ("Bei Direktzahlung: ..."), the E-Control station(s) matched by position, the key to the map's rings and
+  our outage disclaimer ("Ohne Gewähr: ...", section 3 h only asks for it on the website). Then E-Control's quiet
+  footer: the logo (small, still an image link to www.e-control.at), "Stand 14:32 · Datenquelle: E-Control" and their
+  liability text word for word, set small but **not** folded: 3 e asks for it "gut sichtbar beim Nutzer-Service bzw.
+  beim Quellen-Hinweis". The list and the warning on the way keep the full source with both disclaimers. Asked again
+  every 60 s while the card is open, never while the page is hidden; a station the relay has not read yet ("wait")
+  shows "Stand wird geladen" and is asked again in 15 s, four times at most. A reading older than 15 minutes counts as
+  unknown. The relay down: nothing is asked for a minute.
 - **Blips** (since 2026-12-07 a ring round the charger's own blip, instead of a small dot from zoom 14): green and
   closed, at least one point free; yellow and broken (dashed), all with a status occupied; red with a slash through
   the blip, out of order; no ring, no live status. Colour and shape both carry it (colour-blind safe); the card has a

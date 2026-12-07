@@ -124,6 +124,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   without telling the colours apart), from the zoom the chargers appear; the card has the key
 - Chargers in E-Control's register that OpenStreetMap does not have yet show on the map too, with their status, price
   and "Datenquelle: E-Control"
+- A charger's card is calmer: one large line says how it is ("3 von 5 frei", "Alle besetzt", "Kein Live-Status"), one
+  short row per plug, one price line, operator and address small; every point, every fee and the map's key are under
+  "Details"; the source and E-Control's notice sit small at the bottom. The free-charger list shows the shorter price
 
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
