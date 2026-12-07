@@ -45,6 +45,22 @@ if [ -n "$STAGE" ]; then
   fi
   ASSETS=$STAGE
 fi
+# the map must start before anything goes out: the stamped site served here, opened in a browser on its pages with a
+# few saved settings (scripts/smoke_start.mjs). A deploy whose map does not start stops here. SMOKE=off skips it
+# (only for a deploy that does not touch the site's code, and never by the timer)
+if [ "$SMOKE" != "off" ]; then
+  DENO="${DENO:-$HOME/.local/share/mise/installs/deno/2.9.8/bin/deno}"
+  PW="${PLAYWRIGHT_CORE:-$HOME/Work/vienna-sandbox/node_modules/playwright-core/index.mjs}"
+  SMOKE_PORT="${SMOKE_PORT:-9799}"
+  DENO_DIR="${DENO_DIR:-$HOME/.cache/deno}" NO_BROWSER=1 AIR=off PORT="$SMOKE_PORT" "$DENO" run -A local/serve.mjs >/dev/null 2>&1 &
+  SMOKE_PID=$!
+  trap 'kill "$SMOKE_PID" 2>/dev/null || true' EXIT
+  i=0; until curl -s -o /dev/null "http://127.0.0.1:$SMOKE_PORT/" || [ $i -ge 60 ]; do sleep 1; i=$((i + 1)); done
+  CHROMIUM="${CHROMIUM:-$HOME/.local/bin/secure-chromium}" CHROMIUM_ARGS="${CHROMIUM_ARGS:---secure-local-port={port}}" \
+    node scripts/smoke_start.mjs "$PW" "http://127.0.0.1:$SMOKE_PORT" || { echo "the map does not start: not deployed" >&2; exit 1; }
+  kill "$SMOKE_PID" 2>/dev/null || true
+  trap - EXIT
+fi
 # Cloudflare's limits for a Worker's files: 20,000 files, 25 MiB each
 n=$(find "$ASSETS" -type f | wc -l)
 [ "$n" -le 20000 ] || { echo "$n files to upload, more than Cloudflare's 20,000 per deploy" >&2; exit 1; }
