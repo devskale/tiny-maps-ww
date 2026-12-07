@@ -97,7 +97,11 @@ export function collapse(q) {
 }
 // what speech models write when nobody spoke (thanks and subtitle credits from their training data)
 const NOTHING = /^(vielen dank( fur (ihre|eure|die) aufmerksamkeit| furs zuschauen)?|danke( schon| fur (das|s) zuschauen)?|untertitel.*|copyright.*|thank you( (so much|for watching))?|thanks for watching|bye|tschuss|amen|you|musik|music|applaus|ah|oh|hm+|mhm|uh|um)$/;
-export const heardNothing = (text) => !fold(text) || NOTHING.test(fold(text));
+// (letters in any script count: Japanese, Chinese or Arabic words are something heard, even where the names below,
+// in Latin letters, cannot match them)
+export const heardNothing = (text) => !/[\p{L}\p{N}]/u.test(text) || NOTHING.test(fold(text));
+// words in a script the names are not written in: passed on as they are
+const latinless = (text) => !fold(text);
 
 // ---------------------------------------------------------------- the index
 const dist = (a, b) => { const dx = (a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), dy = a[1] - b[1]; return Math.hypot(dx, dy) * 111320; };
@@ -132,6 +136,7 @@ const KIND_WORD = /^(restaurant|gasthaus|wirtshaus|cafe|kaffee|kaffeehaus|hotel|
 //   { kind: "text" }                      nothing the map knows: the words as they are
 export function understand(text, ix, { here = [16.3725, 48.2085], catWords = {} } = {}) {
   if (heardNothing(text)) return { kind: "none", text: "" };
+  if (latinless(text)) return { kind: "text", text: text.replace(/[\s.!?,;:。！？、،؟]+$/u, "").trim() };
   let q = collapse(numbersToDigits(text).replace(/\b(bitte|please|zeig mir|show me|wo ist|where is|navigiere zu|navigate to)\b/g, " ").replace(/\s+/g, " ").trim());
   if (!q) return { kind: "none", text: "" };
   const fm = FLIGHT_WORDS.exec(q), bare = /^([a-z][a-z0-9]|[0-9][a-z]) ?(\d{1,4})$/.exec(q);

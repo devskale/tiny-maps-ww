@@ -2,12 +2,12 @@
 // tiny (MIT) for the page's language, five ONNX graphs under /asr/<lang>/ (scripts/asr_models.py), run by the same
 // ONNX Runtime Web (wasm, one thread) as the voices in /tts/. The audio never leaves this worker: 16 kHz samples in,
 // the n best readings out.
-//   { type: "load", lang, dv }           -> { type: "progress", loaded, total } ..., { type: "ready", ms }
+//   { type: "load", lang, dv, runtime } -> { type: "progress", loaded, total } ..., { type: "ready", ms }
 //   { type: "run", id, audio, beams }    -> { type: "result", id, nbest, ms: { enc, dec } }
 const FILES = ["frontend", "encoder", "adapter", "cross_kv", "decoder"];
 let model = null, loading = null;
 
-async function load(lang, dv) {
+async function load(lang, dv, runtime) {
   if (!/^[a-z]{2}$/.test(lang)) throw new Error("no model for " + lang);
   const q = "?v=" + encodeURIComponent(dv);
   const t0 = performance.now();
@@ -17,8 +17,7 @@ async function load(lang, dv) {
   const man = await fetch("/asr/manifest.json" + q).then((r) => { if (!r.ok) throw new Error("manifest " + r.status); return r.json(); });
   const m = man.models[lang];
   if (!m) throw new Error("no model for " + lang);
-  const total = m.bytes;
-  let loaded = 0;
+  let total = m.bytes, loaded = 0;
   const get = async (name) => {
     const r = await fetch(`/asr/${lang}/${name}${q}`);
     if (!r.ok || !r.body) throw new Error(name + " " + r.status);
@@ -33,6 +32,16 @@ async function load(lang, dv) {
     let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
     return out;
   };
+  // ONNX Runtime's WebAssembly, when the voice has not brought it yet: fetched here first, so the progress counts it
+  // (and kept by the service worker; ONNX Runtime then finds it there)
+  if (runtime) {
+    const r = await fetch("/tts/ort-wasm-simd-threaded.wasm" + q);
+    if (r.ok && r.body) {
+      total += Number(r.headers.get("content-length")) || 0;
+      const reader = r.body.getReader();
+      for (;;) { const { done, value } = await reader.read(); if (done) break; loaded += value.length; self.postMessage({ type: "progress", loaded, total }); }
+    }
+  }
   const cfg = JSON.parse(new TextDecoder().decode(await get("config.json")));
   const bytes = [];
   for (const f of FILES) bytes.push(await get(f + ".onnx"));
@@ -105,7 +114,7 @@ async function run(audio, beams) {
 let chain = Promise.resolve();
 self.onmessage = ({ data }) => {
   if (data?.type === "load") {
-    loading ??= load(String(data.lang), String(data.dv || ""));
+    loading ??= load(String(data.lang), String(data.dv || ""), !!data.runtime);
     loading.then((ms) => self.postMessage({ type: "ready", ms }), (err) => { loading = null; self.postMessage({ type: "error", message: String(err?.message || err) }); });
     return;
   }

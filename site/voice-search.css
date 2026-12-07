@@ -13,9 +13,9 @@
 @media (prefers-reduced-motion: reduce) { .vs-meter i { transition: none; } .vs-meter.is-still i { animation: none; } }
 .vs-title { margin: 0; text-align: center; color: var(--fg); font: 600 17px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .vs-note { margin: 0; text-align: center; color: #B7C3D3; font: 400 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.vs-panel.is-error .vs-title { text-align: left; color: #FF9A9A; }
-.vs-panel.is-error .vs-note, .vs-panel.is-info .vs-note { text-align: left; color: var(--fg); }
-.vs-panel.is-info .vs-title { text-align: left; }
+.vs-panel.is-error .vs-title { text-align: start; color: #FF9A9A; }
+.vs-panel.is-error .vs-note, .vs-panel.is-info .vs-note { text-align: start; color: var(--fg); }
+.vs-panel.is-info .vs-title { text-align: start; }
 .vs-heard { padding: 8px 12px 4px; color: #B7C3D3; font: 400 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; list-style: none; }
 
 .vs-sheet { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgb(5 8 13 / .62); }

@@ -7535,10 +7535,18 @@ async function nameItem(e, nr) {
     return { name: e.n, sub: [d, cat ? catLabel(cat.key, cat.label) : ""].filter(Boolean).join(", "), pos: f ? f.geometry.coordinates : [e.x, e.y], cat, f };
   }
   if (e.k === "street" && nr) {
-    let pos = [e.x, e.y];
-    const idx = await adrLoadIndex().catch(() => null), key = idx && adrCell(idx, pos), cell = key && (await adrLoad(key));
-    if (cell) { const si = cell.streets.indexOf(e.n); for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) { pos = [cell.x[i], cell.y[i]]; break; } }
-    return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], pos[0], pos[1])), pos };
+    // (the house itself, in the files around the street's first address; a number not found there is no row: the
+    // words then go to the normal address search)
+    const idx = await adrLoadIndex().catch(() => null);
+    if (!idx) return null;
+    const keys = new Set();
+    for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.03, 0, 0.03]) { const k = adrCell(idx, [e.x + dx, e.y + dy]); if (k) keys.add(k); }
+    for (const key of keys) {
+      const cell = await adrLoad(key);
+      const si = cell ? cell.streets.indexOf(e.n) : -1;
+      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]] };
+    }
+    return null;
   }
   return { name: e.n, sub: [d, e.k === "stop" ? words[21] : words[22]].filter(Boolean).join(", "), pos: [e.x, e.y] };
 }
@@ -7547,7 +7555,7 @@ async function fuzzyItems(q) {
   const n = await nameIndex();
   if (!n) return [];
   const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/i.exec(norm(q)), hits = n.m.bestNames(am ? am[1] : q, n.ix, searchRef(), am ? am[2] : null, 3);
-  return Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)));
+  return (await Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)))).filter(Boolean);
 }
 // heard: the speech model's readings, the best one the map understands, as a list to tap
 async function heardItems(nbest) {
@@ -7564,7 +7572,11 @@ async function heardItems(nbest) {
     if (near.length) return { text: text.trim(), items: near.map(([f, d]) => ({ name: f.properties.name || CATS[f.properties.c].label, sub: [fmtDist(d), catLabel(CATS[f.properties.c].key, CATS[f.properties.c].label)].join(", "), pos: f.geometry.coordinates, cat: CATS[f.properties.c], f })) };
     if (u.chain) return { text: u.chain, items: await Promise.all(n.ix.list.filter((e) => e.k === "place" && e.f === u.chain).sort((a, b) => dist(ref[0], ref[1], a.x, a.y) - dist(ref[0], ref[1], b.x, b.y)).slice(0, 5).map((e) => nameItem(e))) };
   }
-  if (u.kind === "names") return { text: text.trim(), items: await Promise.all(u.hits.map((h) => nameItem(h.e, u.nr))) };
+  if (u.kind === "names") {
+    const items = (await Promise.all(u.hits.map((h) => nameItem(h.e, u.nr)))).filter(Boolean);
+    // (a street whose house number the files do not hold: its corrected name and the number, to the address search)
+    return items.length || !u.nr ? { text: text.trim(), items } : { text: `${u.hits[0].e.n} ${u.nr}`, items: [] };
+  }
   return { text: (u.text || text).trim(), items: [] };
 }
 // the page's languages with a speech model (scripts/asr_models.json app_langs); ?asrtest&asrlang= tries another

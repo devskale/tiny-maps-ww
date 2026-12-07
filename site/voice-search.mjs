@@ -41,7 +41,7 @@ export function setup(o) {
 
   let worker = null, ready = null, idle = 0, rec = null, busy = false, lastAudio = null;
   // the model in its worker: loaded once a session, the worker ended after five idle minutes (memory on a phone)
-  function engine(onProgress) {
+  function engine(onProgress, runtime = false) {
     clearTimeout(idle);
     if (ready) return ready;
     worker = new Worker(new URL("./asr-worker.mjs" + Q, import.meta.url).href, { type: "module" });
@@ -53,7 +53,7 @@ export function setup(o) {
       };
       worker.onerror = (e) => rej(new Error(e.message || "worker"));
     }).catch((err) => { worker?.terminate(); worker = null; ready = null; throw err; });
-    worker.postMessage({ type: "load", lang: o.model, dv: o.dv });
+    worker.postMessage({ type: "load", lang: o.model, dv: o.dv, runtime: !!runtime });
     return ready;
   }
   const rest = () => { clearTimeout(idle); idle = setTimeout(() => { if (!rec && !busy) { worker?.terminate(); worker = null; ready = null; } }, 300000); };
@@ -76,18 +76,20 @@ export function setup(o) {
     let bytes = 0;
     const has = async (path) => ("caches" in self ? !!(await caches.match(new URL(path, location.href).href).catch(() => null)) : false);
     for (const [f, v] of Object.entries(m.files)) if (!(await has(`/asr/${o.model}/${f}`))) bytes += v.bytes;
+    let runtime = false;
     if (!(await has("/tts/ort-wasm-simd-threaded.wasm"))) {
+      runtime = true;
       const head = await fetch(`/tts/ort-wasm-simd-threaded.wasm?v=${o.dv}`, { method: "HEAD" }).catch(() => null);
       bytes += Number(head?.headers.get("content-length")) || 15000000;
     }
     // (without a service worker nothing is kept: asked once, then the browser's own cache serves them)
     if (bytes && !navigator.serviceWorker?.controller && localStorage.getItem("tv-asr") === o.model) bytes = 0;
-    return { bytes };
+    return { bytes, runtime };
   }
   const mb = (b) => Math.max(1, Math.round(b / 1048576)).toLocaleString(o.locale);
 
   // the question before the first download, with the size, then the download in the same sheet
-  function ask(bytes) {
+  function ask(bytes, runtime) {
     return new Promise((done) => {
       const sheet = Object.assign(document.createElement("div"), { className: "vs-sheet" });
       sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
@@ -109,7 +111,7 @@ export function setup(o) {
       sheet.addEventListener("click", (e) => { if (e.target === sheet && go.hidden === false) close(false); });
       go.addEventListener("click", () => {
         go.hidden = true; bar.hidden = false; h2.textContent = t(9); sub.textContent = t(10, { a: 0, b: mb(bytes) });
-        engine((loaded, total) => { fill.style.width = `${Math.min(100, (100 * loaded) / total)}%`; sub.textContent = t(10, { a: mb(loaded), b: mb(total) }); })
+        engine((loaded, total) => { fill.style.width = `${Math.min(100, (100 * loaded) / total)}%`; sub.textContent = t(10, { a: mb(loaded), b: mb(total) }); }, runtime)
           .then(() => close(true), () => { close(false); say("error", t(19)); });
       });
       document.body.append(sheet); go.focus();
@@ -123,7 +125,9 @@ export function setup(o) {
     const src = ctx.createMediaStreamSource(stream);
     const ratio = ctx.sampleRate / SR;
     const frames = [], levels = new Float32Array(20);
-    let carry = new Float32Array(0), pos = 0, floor = 0, n = 0, started = -1, last = -1, loud = 0, quietN = 0, stopped = false;
+    let carry = new Float32Array(0), pos = 0, n = 0, started = -1, last = -1, loud = 0, quietN = 0, stopped = false;
+    // (the room's floor: the quietest frame of the last 1.5 s, so it follows a street that gets louder or quieter)
+    const recent = new Float32Array(75).fill(1);
     let resolve;
     const done = new Promise((r) => { resolve = r; });
     let node;
@@ -151,10 +155,9 @@ export function setup(o) {
       frames.push(f);
       let e = 0; for (let i = 0; i < FRAME; i++) e += f[i] * f[i];
       const rms = Math.sqrt(e / FRAME);
-      if (n < 10) floor = n ? Math.min(floor, rms) || rms : rms;
-      const th = Math.max(floor * 3, 0.004);
-      const speaking = rms > th;
-      if (!speaking && rms < floor * 2) floor = 0.97 * floor + 0.03 * rms;
+      recent[n % 75] = rms;
+      let floor = Infinity; for (let i = 0; i < Math.min(n + 1, 75); i++) if (recent[i] < floor) floor = recent[i];
+      const speaking = n >= 5 && rms > Math.max(floor * 3, 0.004);
       if (speaking) { loud++; quietN = 0; if (loud >= 4 && started < 0) started = n - 3; if (started >= 0) last = n; } else { loud = 0; if (started >= 0) quietN++; }
       levels.copyWithin(0, 1); levels[19] = Math.max(0, Math.min(1, (20 * Math.log10(rms + 1e-9) + 60) / 45));
       n++;
@@ -181,6 +184,12 @@ export function setup(o) {
   }
 
   // ---------------------------------------------------------------- one turn: tap, speak, pick
+  // (the button and the field as before listening; crossed out while the browser blocks the microphone)
+  let blocked = false;
+  function resetMic() {
+    mic.classList.remove("is-live"); mic.classList.toggle("is-off", blocked); mic.innerHTML = blocked ? MIC_OFF : MIC;
+    mic.setAttribute("aria-label", t(0)); mic.title = t(0); o.input.placeholder = o.placeholder;
+  }
   async function turn() {
     if (busy) return;
     // (the audio context starts within the tap: Safari allows sound only from a gesture)
@@ -192,7 +201,7 @@ export function setup(o) {
       if (need.bytes < 0) { ctx.close(); say("error", t(19)); return; }
       if (need.bytes > 0) {
         ctx.close();
-        if (await ask(need.bytes)) say("info", t(20));
+        if (await ask(need.bytes, need.runtime)) say("info", t(20));
         return;
       }
       const loading = engine();
@@ -201,13 +210,14 @@ export function setup(o) {
       mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
       try { rec = await listen(ctx); } catch (err) {
         ctx.close().catch(() => {});
-        if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { mic.innerHTML = MIC_OFF; mic.classList.add("is-off"); say("error", t(17), t(24)); }
+        if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { blocked = true; say("error", t(17), t(24)); }
         else say("error", t(18));
         return;
       }
+      blocked = false; mic.classList.remove("is-off");
       say("", t(12), t(13), true);
       const r = await rec.done; rec = null;
-      mic.classList.remove("is-live"); mic.setAttribute("aria-label", t(0)); mic.title = t(0); o.input.placeholder = o.placeholder;
+      resetMic();
       if (r.why === "cancel") { quiet(); return; }
       lastAudio = r;
       if (!r.speech || r.speechFrames < 8) { say("info", "", t(16)); return; }
@@ -225,7 +235,7 @@ export function setup(o) {
       console.warn("voice search", err);
       say("error", t(19));
     } finally {
-      busy = false; mic.classList.remove("is-live"); rest();
+      busy = false; rec = null; resetMic(); rest();
     }
   }
   mic.addEventListener("click", () => { if (rec) rec.stop(); else turn(); });

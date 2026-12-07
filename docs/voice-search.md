@@ -17,7 +17,8 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
    model is kept by the service worker (`sw.js`, cache `asr-<version>`) and works without a network.
 3. A tap listens. An energy gate over 20 ms frames finds the speech: it starts after 80 ms above three times the room's
    floor and ends 0.8 s after the last loud frame (7 s without speech: "nothing heard"; 15 s at most). A second tap ends
-   it at once; closing the search cancels it. A level meter shows that the phone hears you.
+   it at once; closing the search cancels it. The room's floor is the quietest frame of the last 1.5 s, so the gate
+   follows a street that grows louder. A level meter shows that the phone hears you.
 4. The recording, cut to the speech and 0.3 s around it, goes to a worker (`site/asr-worker.mjs`): Moonshine Streaming
    tiny on the whole utterance, beam search with four readings. The samples are dropped after that.
 5. The four readings are matched against the names of the city on the device (`site/match.mjs`, below); the best
@@ -122,9 +123,10 @@ Text for the privacy pages (site/datenschutz.html, site/privacy.html):
 > **Spracheingabe.** Wenn du in der Suche aufs Mikrofon tippst, fragt dein Browser nach dem Mikrofon. Die Aufnahme
 > wird vollständig in deinem Browser erkannt (ein Sprachmodell, das beim ersten Mal von meinem Server geladen wird
 > und im Zwischenspeicher deines Browsers bleibt) und danach verworfen. Sie wird nie gesendet oder gespeichert. Das
-> erkannte Wort geht wie getippter Text in die Suche.
+> erkannte Wort geht wie getippter Text in die Suche. Im Speicher deines Browsers (localStorage) merkt sich die Karte
+> nur, für welche Sprache das Modell schon geladen wurde (tv-asr).
 
 > **Voice search.** When you tap the microphone in the search, your browser asks for the microphone. The recording is
 > recognised entirely in your browser (a speech model loaded from my server the first time, which stays in your
 > browser's cache) and then discarded. It is never sent or stored. The recognised words go into the search like typed
-> text.
+> text. Your browser's storage (localStorage) keeps only which language's model has been loaded (tv-asr).

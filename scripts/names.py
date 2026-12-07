@@ -38,7 +38,7 @@ def build(slug, c):
         p = json.load(open(pois)); pc = [x["key"] for x in p["cats"]]
         for ci, x, y, name, _ in p["pts"]:
             if name and inside(x, y): add(name, 0, pc[ci], x, y)
-    for f in glob.glob(os.path.join(D, "at", "c", "*.json")) + [os.path.join(D, "at", "top.json")]:
+    for f in sorted(glob.glob(os.path.join(D, "at", "c", "*.json"))) + [os.path.join(D, "at", "top.json")]:
         if not os.path.exists(f): continue
         for ci, x, y, name, _ in json.load(open(f))["p"]:
             if name and inside(x, y): add(name, 0, at_cats[ci], x, y)
@@ -53,7 +53,7 @@ def build(slug, c):
             ref = f["properties"].get("ref")
             if ref: add(ref, 3, None, 0, 0)
     streets = 0
-    for f in glob.glob(os.path.join(ADR, "*.json")):
+    for f in sorted(glob.glob(os.path.join(ADR, "*.json"))):
         if f.endswith("index.json"): continue
         a = json.load(open(f))
         for si, pi, nrs, cc in a["a"]:
