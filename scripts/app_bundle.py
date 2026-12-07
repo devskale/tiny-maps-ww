@@ -143,9 +143,17 @@ def main():
     if legal:
         for f in LEGAL:
             shutil.copy2(os.path.join(args.legal, f), os.path.join(www, f))
+    # (a bundle from a checkout is as new as its commit, not as the moment it was built: every deploy after that
+    # commit is then newer, and the app takes it over the air; see scripts/stamp.py)
+    env = dict(os.environ)
+    if not args.stamped:
+        made_at = subprocess.run(["git", "-C", REPO, "log", "-1", "--format=%cd", "--date=format-local:%Y%m%d%H%M%S"],
+                                 capture_output=True, text=True).stdout.strip()
+        if re.fullmatch(r"\d{14}", made_at):
+            env["STAMP"] = made_at
     for f in ("stamp.py", "pages.py"):
         if not args.stamped:
-            subprocess.run([sys.executable, "-I", os.path.join(stage, "scripts", f)], check=True)
+            subprocess.run([sys.executable, "-I", os.path.join(stage, "scripts", f)], check=True, env=env)
 
     # what only the website needs: the list pages, the service worker (the apps carry every file, and a service worker
     # would only stand in their way), Cloudflare's header rules, the file that answers old pages' /api/live, the link

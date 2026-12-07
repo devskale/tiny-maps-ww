@@ -2,7 +2,9 @@
 """Give every deploy its own file addresses: app.js?v=, app.css?v=, boot.js?v=, old.js?v=, icons.js?v= and the data files."""
 import hashlib, os, re, time
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
-stamp = time.strftime("%Y%m%d%H%M%S")
+# (an app bundle built from a checkout takes its commit's time instead, STAMP from scripts/app_bundle.py: a build made
+# later than a deploy must not count as newer than it, or the app would not take that deploy as an update)
+stamp = os.environ.get("STAMP", "") if re.fullmatch(r"\d{14}", os.environ.get("STAMP", "")) else time.strftime("%Y%m%d%H%M%S")
 # data, pictures, sounds and voices: a version from their content, so a code-only deploy keeps them in every cache
 h = hashlib.sha1()
 for top in ("data", "underlay", "sfx", "tts"):
