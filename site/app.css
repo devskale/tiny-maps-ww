@@ -1783,6 +1783,8 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .legal-ask-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .legal-ask-label { font: 600 14px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 .legal-ask h2 { margin: 0; font: 700 clamp(24px, 8.2vw, 32px)/1 var(--font-ui); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
+/* (the largest text zooms the sheet by 1.3: the title a step smaller, so a long word such as RADARSTANDORTE fits at 320 px) */
+body[data-text="xl"] .legal-ask h2 { font-size: clamp(20px, 7.4vw, 32px); }
 .legal-ask-body { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .legal-ask-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font: 400 16px/1.4 var(--font-read, system-ui, sans-serif); }
 .legal-ask-list li { position: relative; padding-inline-start: 28px; }
