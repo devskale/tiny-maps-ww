@@ -4,8 +4,14 @@
 // tap. Each case says what it must give: a list with a row, text in the field, "nothing heard" (silence and street
 // noise), or never a place ("noplace": other voices talking nearby may be heard as words). Also: a misspelt street typed, a blocked microphone, the device's own sample rate (the
 // resampler), a language without a model (no button), Chinese (text passed on).
+// The spoken follow-up (site/voice-dialog.mjs) too: the map's voice is put on the device first (it is never downloaded
+// for the dialog), each case's later recordings ("turns") answer the map's questions in order, and a case without them
+// answers with silence (the dialog then ends by itself, with the list as before). A case may expect what the dialog
+// asked, how it ended, the card it opened or the route it planned.
 //   node scripts/test_voice_search.mjs <playwright-core index.mjs> <base url> <cases.json>
-// cases.json: [{ "wav": "/path.wav", "want": "list" | "text" | "nothing" | "noplace" | "any", "row": "regex", "lang": "de", "rate": "device" }]
+// cases.json: [{ "wav": "/path.wav", "want": "list" | "text" | "nothing" | "noplace" | "any", "row": "regex", "lang": "de", "rate": "device",
+//   "turns": ["/answer.wav", ...], "tap": row index to tap while the map asks, "expect": { "asked": "regex", "outcome": "pick" | "route" | "list" | "typed" | "cancel", "card": "regex",
+//   "cardKind": "adresse" | "!adresse", "goal": "regex", "mode": "fuss" | "oeffi" | "auto" | "rad", "row": "regex" } }]
 import fs from "node:fs";
 import { launch } from "./browser.mjs";
 const [pw, base, casesFile] = process.argv.slice(2);
@@ -15,11 +21,13 @@ const { chromium } = await import(pw);
 const b = await launch(chromium, [Number(new URL(base).port)]);
 const errs = [], step = (s) => console.log(new Date().toISOString().slice(11, 19), s);
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT", serviceWorkers: "allow" });
-let clip = null, deny = false;
-await ctx.route("**/__clip.wav", (r) => r.fulfill({ body: clip, contentType: "audio/wav" }));
+// one second of silence, the answer to a question the case has no recording for
+const SILENCE = (() => { const n = 16000, h = Buffer.alloc(44 + n * 2); h.write("RIFF", 0); h.writeUInt32LE(36 + n * 2, 4); h.write("WAVE", 8); h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(16000, 24); h.writeUInt32LE(32000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(n * 2, 40); return h; })();
+let clips = [], deny = false;
+await ctx.route("**/__clip.wav*", (r) => r.fulfill({ body: clips[Number(new URL(r.request().url()).searchParams.get("n")) || 0] || SILENCE, contentType: "audio/wav" }));
 await ctx.exposeBinding("__micDenied", () => deny);
 // the microphone: the recording, played once into a stream, then silence; or a refusal. &rate=device: the 16 kHz
-// context refused, as some browsers do, so the page resamples
+// context refused, as some browsers do, so the page resamples. Each opening of the microphone takes the next recording
 await ctx.addInitScript(() => {
   if (new URLSearchParams(location.search).get("rate") === "device") {
     const A = window.AudioContext;
@@ -28,7 +36,8 @@ await ctx.addInitScript(() => {
   }
   navigator.mediaDevices.getUserMedia = async () => {
     if (await window.__micDenied()) throw new DOMException("denied", "NotAllowedError");
-    const ac = new window.AudioContext(), buf = await ac.decodeAudioData(await (await fetch("/__clip.wav")).arrayBuffer());
+    window.__micN = (window.__micN ?? -1) + 1;
+    const ac = new window.AudioContext(), buf = await ac.decodeAudioData(await (await fetch("/__clip.wav?n=" + window.__micN)).arrayBuffer());
     const src = ac.createBufferSource(), dst = ac.createMediaStreamDestination();
     src.buffer = buf; src.connect(dst); src.start();
     return dst.stream;
@@ -37,7 +46,7 @@ await ctx.addInitScript(() => {
 const watch = (page, tag) => {
   page.on("pageerror", (e) => errs.push(`${tag} pageerror ` + String(e).slice(0, 300)));
   page.on("console", (m) => { if (m.type() === "error" && !/status of 404/.test(m.text())) errs.push(`${tag} console ` + m.text().slice(0, 300)); });
-  page.on("response", (r) => { if (r.status() === 404 && !/\/data\/(at\/a|rail-eu)\//.test(r.url())) errs.push(`${tag} 404 ` + r.url()); });
+  page.on("response", (r) => { if (r.status() === 404 && !/\/data\/(at\/a|rail-eu)\//.test(r.url())) errs.push(`${tag} 404 ` + r.url()); if (r.status() >= 500) console.log(`(${tag} ${r.status()} ${r.url().slice(0, 160)})`); });
 };
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.map === "ready" || document.documentElement.dataset.map === "failed", null, { timeout: 90000 });
 
@@ -71,12 +80,29 @@ const kept = await page.evaluate(async () => { const out = {}; for (const k of a
 const asrCache = Object.entries(kept).find(([k]) => k.startsWith("asr-"));
 if (!asrCache || !asrCache[1].some((p) => /decoder\.onnx$/.test(p))) errs.push("no decoder.onnx in an asr- cache: " + JSON.stringify(kept));
 else step(`cached: ${asrCache[0]} ${asrCache[1].length} files; ` + Object.entries(kept).filter(([k]) => k.startsWith("voice-")).map(([k, v]) => `${k} ${v.join(" ")}`).join(""));
+// the map's voices on the device, as after a navigation with spoken directions (German, and English with it): fetched
+// through the service worker at the page's data version, which keeps them
+const voiceFiles = await page.evaluate(async () => {
+  const app = performance.getEntriesByType("resource").map((e) => e.name).find((u) => /\/app\.js\?v=/.test(u));
+  const dv = /const DV = "(\w+)"/.exec(await (await fetch(app)).text())?.[1];
+  const files = ["/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx", "/tts/en/tiny-voca-en.gguf"];
+  const got = await Promise.all(files.map((f) => fetch(`${f}?v=${dv}`).then((r) => r.arrayBuffer()).then((b) => b.byteLength).catch(() => 0)));
+  await new Promise((r) => setTimeout(r, 1500));
+  const kept = await Promise.all(files.map(async (f) => !!(await caches.match(f)) || !!(await caches.match(`${f}?v=${dv}`))));
+  return files.map((f, i) => `${f} ${got[i]} bytes${kept[i] ? ", kept" : ", NOT kept"}`);
+});
+step("voices: " + voiceFiles.join("; "));
+if (voiceFiles.some((s) => /NOT kept/.test(s))) errs.push("voices not kept: " + voiceFiles.join("; "));
+// (the search open again: whether the dialog can speak is checked as it opens)
+await page.click("#findClose"); await page.click("#findBtn");
 
 // 2. the cases
 async function speak(pg, c) {
-  clip = fs.readFileSync(c.wav);
+  clips = [c.wav, ...(c.turns || [])].map((f) => fs.readFileSync(f));
   if (!(await pg.isVisible("#find"))) await pg.click("#findBtn");
-  await pg.evaluate(() => { const i = document.querySelector("#findInput"); i.value = ""; delete i.dataset.voice; document.querySelector("#findList").hidden = true; const p = document.querySelector(".vs-panel"); if (p) p.hidden = true; });
+  // (a case that expects the dialog: the search knows it can speak)
+  if (c.expect) await pg.waitForFunction(() => "vsCanTalk" in document.querySelector("#find").dataset, null, { timeout: 15000 }).catch(() => errs.push("the dialog never became ready"));
+  await pg.evaluate(() => { window.__micN = -1; const i = document.querySelector("#findInput"); i.value = ""; delete i.dataset.voice; document.querySelector("#findList").hidden = true; const p = document.querySelector(".vs-panel"); if (p) p.hidden = true; for (const k of ["vsAsked", "vsOutcome", "vsMode"]) delete document.querySelector("#find").dataset[k]; });
   const t = Date.now();
   await pg.click("#findMic");
   // a first tap on a page that never loaded the model asks again: say yes (it comes from the cache)
@@ -87,7 +113,7 @@ async function speak(pg, c) {
     return (!l.hidden && l.querySelector(".vs-heard")) || (p && !p.hidden && /is-(info|error)/.test(p.className) && !/Bereit|Ready|准备|準備|جاهز/.test(p.textContent)) || (i.dataset.voice && i.value);
   }, null, { timeout: 40000 }).catch(() => {});
   await pg.waitForTimeout(300);
-  return pg.evaluate((ms) => {
+  const first = await pg.evaluate((ms) => {
     const p = document.querySelector(".vs-panel"), l = document.querySelector("#findList"), i = document.querySelector("#findInput");
     if (!l.hidden && l.querySelector(".vs-heard")) return { got: "list", rows: [...l.querySelectorAll(".s-name")].map((e) => e.textContent), field: i.value, ms };
     if (p && !p.hidden && p.classList.contains("is-info") && !i.value) return { got: "nothing", msg: p.textContent, ms };
@@ -95,6 +121,38 @@ async function speak(pg, c) {
     if (i.value) return { got: "text", field: i.value, ms };
     return { got: "?", panel: p?.textContent, ms };
   }, Date.now() - t);
+  // the spoken follow-up, when there is one: until it has ended, then what it asked and did
+  if (await pg.evaluate(() => "vsAsked" in document.querySelector("#find").dataset || "vsTalk" in document.querySelector("#find").dataset)) {
+    // ("tap": a row tapped while the map asks, which ends the dialog as the row's own tap)
+    if (c.tap != null) {
+      await pg.waitForFunction(() => document.querySelector("#find").dataset.vsTalk === "speaking", null, { timeout: 30000 }).catch(() => {});
+      await pg.click(`#findList li:nth-child(${c.tap + 2}) [role="option"]`).catch((err) => errs.push("tap: " + err.message.slice(0, 200)));
+    }
+    await pg.waitForFunction(() => !("vsTalk" in document.querySelector("#find").dataset), null, { timeout: 90000 }).catch(() => {});
+    await pg.waitForTimeout(400);
+    first.talk = await pg.evaluate(() => {
+      const f = document.querySelector("#find"), card = document.querySelector("#card"), trip = document.querySelector("#trip");
+      return { asked: f.dataset.vsAsked || "", outcome: f.dataset.vsOutcome || (f.dataset.vsTalk ? "still " + f.dataset.vsTalk : ""), card: card.hidden ? null : document.querySelector("#cardName").textContent, cardKind: card.dataset.kind || "",
+        goal: trip.hidden ? null : document.querySelector("#goalInput").value, mode: document.querySelector('#tripModes [aria-pressed="true"]')?.dataset.mode || "",
+        rows: document.querySelector("#findList").hidden ? [] : [...document.querySelectorAll("#findList .s-name")].map((e) => e.textContent) };
+    });
+    first.ms = Date.now() - t;
+  }
+  return first;
+}
+// what a case expects of the dialog
+function talkOk(c, r) {
+  const e = c.expect, k = r.talk;
+  if (!e) return true;
+  if (!k) return false;
+  if (e.asked && !new RegExp(e.asked, "i").test(k.asked)) return false;
+  if (e.outcome && k.outcome !== e.outcome) return false;
+  if (e.card && !new RegExp(e.card, "i").test(k.card || "")) return false;
+  if (e.cardKind && (e.cardKind.startsWith("!") ? k.cardKind === e.cardKind.slice(1) : k.cardKind !== e.cardKind)) return false;
+  if (e.goal && !new RegExp(e.goal, "i").test(k.goal || "")) return false;
+  if (e.mode && k.mode !== e.mode) return false;
+  if (e.row && !k.rows.some((x) => new RegExp(e.row, "i").test(x))) return false;
+  return true;
 }
 const pages = { de: page };
 for (const c of cases) {
@@ -107,14 +165,16 @@ for (const c of cases) {
     pages[key] = pg;
   }
   const r = await speak(pg, c);
-  const ok = (c.want === "any" ? !["?", "error"].includes(r.got) : c.want === "noplace" ? ["nothing", "text"].includes(r.got) : r.got === c.want) && (!c.row || (r.rows || []).some((x) => new RegExp(c.row, "i").test(x)));
-  if (!ok) errs.push(`case ${c.wav.split("/").pop()}: want ${c.want}${c.row ? " " + c.row : ""}, got ${JSON.stringify(r)}`);
-  step(`${ok ? "ok  " : "BAD "} ${c.wav.split("/").pop()} (${key}): ${r.got} ${JSON.stringify(r.rows || r.field || r.msg || "").slice(0, 140)} ${r.ms} ms`);
+  const ok = (c.want === "any" ? !["?", "error"].includes(r.got) : c.want === "noplace" ? ["nothing", "text"].includes(r.got) : r.got === c.want) && (!c.row || (r.rows || []).some((x) => new RegExp(c.row, "i").test(x))) && talkOk(c, r);
+  const name = [c.wav, ...(c.turns || [])].map((f) => f.split("/").pop()).join(" + ");
+  if (!ok) errs.push(`case ${name}: want ${c.want}${c.row ? " " + c.row : ""}${c.expect ? " " + JSON.stringify(c.expect) : ""}, got ${JSON.stringify(r)}`);
+  step(`${ok ? "ok  " : "BAD "} ${name} (${key}): ${r.got} ${JSON.stringify(r.rows || r.field || r.msg || "").slice(0, 140)}${r.talk ? " | asked " + JSON.stringify(r.talk.asked) + ", " + r.talk.outcome + (r.talk.card ? ", card " + r.talk.card + " (" + r.talk.cardKind + ")" : "") + (r.talk.goal ? ", route to " + r.talk.goal + " " + r.talk.mode : "") : ""} ${r.ms} ms`);
 }
 
 // 3. a blocked microphone: a message, the button crossed out, the field as before
 deny = true;
-await page.click("#findClose"); await page.click("#findBtn"); await page.click("#findMic");
+if (await page.isVisible("#find")) await page.click("#findClose");
+await page.click("#findBtn"); await page.click("#findMic");
 await page.waitForSelector(".vs-panel.is-error", { timeout: 15000 }).catch(() => {});
 const blocked = await page.evaluate(() => ({ msg: document.querySelector(".vs-panel")?.textContent, off: document.querySelector("#findMic").classList.contains("is-off"), live: document.querySelector("#findMic").classList.contains("is-live"), placeholder: document.querySelector("#findInput").placeholder }));
 if (!blocked.off || blocked.live || /Sprich/.test(blocked.placeholder)) errs.push("blocked microphone: " + JSON.stringify(blocked));
