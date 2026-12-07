@@ -19,7 +19,7 @@
     48.339090000000006
    ]
   ],
-  "count": 22587,
+  "count": 22427,
   "kinds": {
    "sehenswert": 73,
    "aussicht": 100,
@@ -28,7 +28,6 @@
    "bahnhof": 51,
    "tram": 427,
    "bus": 1752,
-   "taxi": 160,
    "restaurant": 2047,
    "wirtshaus": 527,
    "kaffeehaus": 1238,
@@ -100,7 +99,7 @@
     48.400490000000005
    ]
   ],
-  "count": 3416,
+  "count": 3398,
   "kinds": {
    "sehenswert": 23,
    "aussicht": 26,
@@ -108,7 +107,6 @@
    "bahnhof": 5,
    "tram": 63,
    "bus": 355,
-   "taxi": 18,
    "restaurant": 215,
    "wirtshaus": 87,
    "kaffeehaus": 117,
@@ -178,7 +176,7 @@
     47.15536
    ]
   ],
-  "count": 4495,
+  "count": 4448,
   "kinds": {
    "sehenswert": 41,
    "aussicht": 50,
@@ -186,7 +184,6 @@
    "bahnhof": 12,
    "tram": 109,
    "bus": 549,
-   "taxi": 47,
    "restaurant": 282,
    "wirtshaus": 112,
    "kaffeehaus": 267,
@@ -280,14 +277,13 @@
     47.8673
    ]
   ],
-  "count": 2731,
+  "count": 2706,
   "kinds": {
    "sehenswert": 77,
    "aussicht": 76,
    "fernbahnhof": 1,
    "bahnhof": 20,
    "bus": 293,
-   "taxi": 25,
    "restaurant": 239,
    "wirtshaus": 68,
    "kaffeehaus": 141,
@@ -358,7 +354,7 @@
     47.3155
    ]
   ],
-  "count": 2549,
+  "count": 2528,
   "kinds": {
    "sehenswert": 36,
    "aussicht": 52,
@@ -366,7 +362,6 @@
    "bahnhof": 12,
    "tram": 59,
    "bus": 237,
-   "taxi": 21,
    "restaurant": 178,
    "wirtshaus": 50,
    "kaffeehaus": 155,
@@ -437,7 +432,7 @@
     46.7314
    ]
   ],
-  "count": 2002,
+  "count": 1995,
   "kinds": {
    "sehenswert": 138,
    "aussicht": 14,
@@ -445,7 +440,6 @@
    "bahnhof": 6,
    "tram": 4,
    "bus": 308,
-   "taxi": 7,
    "restaurant": 143,
    "wirtshaus": 37,
    "kaffeehaus": 142,
@@ -514,14 +508,13 @@
     48.287620000000004
    ]
   ],
-  "count": 1073,
+  "count": 1070,
   "kinds": {
    "sehenswert": 2,
    "aussicht": 9,
    "fernbahnhof": 1,
    "bahnhof": 10,
    "bus": 240,
-   "taxi": 3,
    "restaurant": 61,
    "wirtshaus": 20,
    "kaffeehaus": 21,
@@ -589,14 +582,13 @@
     47.559380000000004
    ]
   ],
-  "count": 525,
+  "count": 523,
   "kinds": {
    "sehenswert": 6,
    "aussicht": 13,
    "fernbahnhof": 1,
    "bahnhof": 2,
    "bus": 77,
-   "taxi": 2,
    "restaurant": 35,
    "wirtshaus": 14,
    "kaffeehaus": 23,
@@ -663,13 +655,12 @@
     47.897240000000004
    ]
   ],
-  "count": 387,
+  "count": 386,
   "kinds": {
    "sehenswert": 8,
    "aussicht": 1,
    "bahnhof": 2,
    "bus": 87,
-   "taxi": 1,
    "restaurant": 22,
    "wirtshaus": 15,
    "kaffeehaus": 6,
