@@ -1677,7 +1677,8 @@ const CITY_LAND_Z = 14.1;
 // camera arrives), and through the middle of the flight the map asks for no tiles of the levels it only passes
 // (held as the navigation's flight in holds them, see navTiles)
 // (tilted 45 degrees rather than 55: the far part of a tilted view is what costs, about a sixth of the tiles)
-const LAND = { z: CITY_LAND_Z, pitch: 45, ms: 3200 };
+// (a wide screen lands half a step closer: it still shows several kilometres, and half the tiles to work through)
+const LAND = { z: CITY_LAND_Z + (innerWidth > 900 ? 0.4 : 0), pitch: 45, ms: 3200 };
 function warmCity(at) {
   try {
     if (!bg.tpl || saveData()) return;
