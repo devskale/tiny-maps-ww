@@ -1595,7 +1595,9 @@ function setRoute(r) {
   ] } : empty;
   map.getSource("route")?.setData(fc);
   radar?.getSource("route")?.setData(fc);
-  worksReady = showRoadworks(r && mode === "auto" ? r.line : null).catch(() => {});
+  // (the roadworks: some tens of milliseconds on a phone for a long route, after the flight in)
+  const line = r && mode === "auto" ? r.line : null;
+  worksReady = new Promise((done) => whenLanded(() => showRoadworks(line).catch(() => {}).then(done)));
 }
 let worksReady = Promise.resolve();   // (the roadworks on the route on screen are looked up)
 // Car routes: the city's own street graph when both ends lie on it; otherwise (all of maps.nenaj.at, a point
@@ -9452,6 +9454,15 @@ function navUpdate() {
    A new fix corrects it by speeding up or slowing down, never by a step and never backwards; only a big difference
    (the first precise fix after a rough one, a new route) is a jump. Away from the route it eases towards the fix,
    a little ahead in the direction of travel. The camera follows it in the same frame (see navFrame) */
+// work that would cost frames in the middle of the flight in as a navigation starts (the roadworks along a new route,
+// ...): kept until it has landed, then done one piece per frame. Outside that flight at once
+const flightWork = [];
+const inFlight = () => !!(nav.on && glide.intro);
+function whenLanded(fn) { if (inFlight()) flightWork.push(fn); else fn(); }
+function afterFlight() {
+  const next = () => { const fn = flightWork.shift(); if (!fn) return; try { fn(); } catch (err) { console.warn(err); } if (flightWork.length) requestAnimationFrame(next); };
+  requestAnimationFrame(next);
+}
 const glide = { pos: null, s: 0, i: 0, mode: null, off: [0, 0], h: 0, t: 0, raf: 0, prevTs: 0, text: 0, trimAt: 0, trimS: -1,
   zoom: null, pitch: null, camH: null, blend: 1, from: null, cam: null, px: 0, hidden: true };
 const A1 = 1.1, A2 = 2.6;
@@ -9601,7 +9612,7 @@ function navFrame(ts) {
       // zooming out, as to the whole route, the way shrinks on the screen by itself)
       const left = zoomTo < I.z ? 1 - e : Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
       c = [to[0] + (I.c[0] - to[0]) * left, to[1] + (I.c[1] - to[1]) * left];
-      if (u >= 1) glide.intro = null;
+      if (u >= 1) { glide.intro = null; afterFlight(); }
     } else {
       glide.blend = 1; glide.intro = null;
       glide.zoom += (zoomTo - glide.zoom) * k(1.2);
@@ -11363,7 +11374,16 @@ function showAbroad(on) {
 }
 function leavesAustria(lines) {
   if (!AT_RING) return false;
-  for (const line of lines) for (let i = 0; i < line.length; i += 4) if (!inRing(line[i], AT_RING)) return true;
+  // (only for the land beyond the border on the map: Austria's outline at every sixth corner, its box first, and some
+  // 300 points of the route. All of both took 90 ms on a phone for a route of 200 km)
+  const ring = (leavesAustria.ring ??= AT_RING.filter((_, i) => i % 6 === 0)), box = (leavesAustria.box ??= ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]));
+  for (const line of lines) {
+    const step = Math.max(4, Math.ceil(line.length / 300));
+    for (let i = 0; i < line.length; i += step) {
+      const [x, y] = line[i];
+      if (x < box[0] || x > box[2] || y < box[1] || y > box[3] || !inRing(line[i], ring)) return true;
+    }
+  }
   return false;
 }
 
