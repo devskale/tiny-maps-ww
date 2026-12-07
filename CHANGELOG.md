@@ -108,7 +108,7 @@ v1.0.46 on.
   and / with several saved settings and stops when the map does not come up
 - Charging stations brought up to date
 - In the cockpits with wide screens (787, 737 MAX, A350, A220, E-Jets) the flight display no longer has a squeezed
-  copy of the navigation display beside it, its figures written over each other; the strip there shows the flight,
+  copy of the navigation display beside it, its figures written over each other; the strip there shows the route,
   the transponder code and the time, as on the 787, in the 3D and the drawn cockpit
 - In the drawn (2D) cockpits the navigation display's top line (ground speed, track, destination) no longer runs
   together on the narrower screens (Q400, ATR, CRJ and others)

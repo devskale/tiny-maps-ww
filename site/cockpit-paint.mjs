@@ -904,7 +904,7 @@ export function pfdAux(g, w, h, s, style) {
   g.strokeStyle = "#2A3036"; g.lineWidth = Math.max(1, h * 0.004); g.beginPath(); g.moveTo(h * 0.01, h * 0.06); g.lineTo(h * 0.01, h * 0.94); g.stroke();
   const fs = Math.min(h * 0.04, w * 0.12), lab = fs * 0.78, x = h * 0.04 + w * 0.04, val = style === "airbus" ? C.green : C.white;
   const now = new Date(), utc = `${String(now.getUTCHours()).padStart(2, "0")}${String(now.getUTCMinutes()).padStart(2, "0")}z`;
-  const rows = [["FLT", [s.from?.id, s.to?.id].filter(Boolean).join(" - ") || "----"], ["XPDR", s.squawk || "----"], ["UTC", utc]];
+  const rows = [["RTE", [s.from?.id, s.to?.id].filter(Boolean).join(" - ") || "----"], ["XPDR", s.squawk || "----"], ["UTC", utc]];
   // (each line no wider than the strip: a long route in a smaller size)
   const fit = (t, f) => { g.font = `600 ${f}px ${FONT}`; const m = g.measureText(t).width, room = w - x - h * 0.03; return m > room ? (f * room) / m : f; };
   rows.forEach(([k, v], i) => { const y = h * 0.1 + i * fs * 3.2; txt(g, k, x, y, lab, C.cyan, "left"); txt(g, v, x, y + fs * 1.3, fit(v, fs), val, "left"); });
