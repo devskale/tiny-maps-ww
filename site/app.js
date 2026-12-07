@@ -107,6 +107,7 @@ if (!HAS_VOICE) document.getElementById("navVoice").hidden = true;
 // (the ground and facades module, see "ground and facades close up" below: declared here, before any code that the
 // starting page runs can reach it)
 let boden = null, bodenLoading = false, bimRails = false;
+let nearRails = null;   // (the rails from the cab, see railsNear)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
@@ -4056,7 +4057,9 @@ async function ubahnFromTracks(T) {
     }
     // (all of them one feature: they carry nothing of their own, and the map tiles one feature for less than hundreds)
     map.getSource("bim")?.setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: rails } });
-    bimRails = rails.length > 0; boden?.trams();
+    bimRails = rails.length > 0; boden?.trams(); nearRails?.then((r) => r?.refresh());
+    // (a ride that went into the cab before the tracks were there, from a shared link: its rails now)
+    if (riding?.ego || riding?.side) railsNear(true);
   }
 
   if ((AC || CITY)?.slug === "wien") map.getSource("ubahn")?.setData(ubahnTracks);
@@ -4842,6 +4845,13 @@ function egoSharp(on) {
   if (!egoRatio) egoRatio = base;
   if (Math.abs(map.getPixelRatio() - r) > 0.01) try { map.setPixelRatio(r); } catch {}
 }
+// the trams' rails from the cab and beside the vehicle (site/cab-rails.mjs): at their real size and smoothed per pixel,
+// in place of the map's rail lines, which crawled and flickered toward the horizon. Loaded the first time, in Wien
+async function railsNear(on) {
+  if (on && !nearRails && bimRails) nearRails = import(`./cab-rails.mjs?v=${V}`).then((m) => m.startRails(map, maplibregl)).catch((e) => { console.warn("rails", e); return null; });
+  (await nearRails)?.show(on);
+}
+if (new URLSearchParams(location.search).has("test")) window.__railsNear = railsNear;
 function setEgo(on) { setView(on ? "ego" : "top"); }
 // the driver's cab in 3D (site/cabs.mjs): loaded when the driver's view is taken of a vehicle whose type has a cab; it
 // draws itself as the map's top layer, puts the camera at the driver's eye inside the vehicle (riding.cab.pose) and
@@ -4874,6 +4884,7 @@ function setView(view) {
   if (!riding.side) vehOf(riding.key)?.side?.(riding.key, -1);
   const low = view !== "top";
   egoSharp(low);
+  railsNear(low);
   rideCab(view === "ego");
   rideLabels();
   // in the cab and beside the vehicle the camera stays with it: dragging turns the head (see "looking around from
