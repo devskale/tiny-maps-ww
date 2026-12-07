@@ -1743,13 +1743,14 @@ map.on("click", (e) => {
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
-  if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) return;
+  // (each: the map eases it into the part the card leaves free, see cardTapCam)
+  if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) { cardTapCam(); return; }
   // (an aircraft too, over the blips: it may fly right over an airport)
-  if (air?.hit(e.point)) return;
+  if (air?.hit(e.point)) { cardTapCam(); return; }
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
-  if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); }
+  if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
   // a tap with the finger on a free spot sets the destination there (a new tap moves it): on a phone there is no
@@ -2726,7 +2727,9 @@ function closeCard() {
   }
   $("cardRide").hidden = true;
   $("card").hidden = true; $("card").dataset.kind = ""; $("cardSave").hidden = true; $("cardFav").hidden = true; plainCardHead();
-  if (followPad) { restorePadding(followPad); followPad = null; }   // (kept since following ended, see stopFollow)
+  // (kept since following ended, see stopFollow, or since a tap eased the map to the card's free part, see cardTapCam)
+  cardTapCam.on = false;
+  if (followPad) { restorePadding(followPad); followPad = null; }
   vehicles?.follow(null); trains?.veh.follow(null); $("card").classList.remove("expanded"); map.doubleClickZoom.enable(); cardPlace = null; clearInterval(depTimer); clearInterval(airTimer); $("cardAir").hidden = true; document.body.classList.remove("card-open");
   $("cardRoute").hidden = false;
   map.getSource("veh-route")?.setData({ type: "FeatureCollection", features: [] });
@@ -4793,6 +4796,87 @@ function deskPad() {
   if (r.left > box.left + box.width / 2 + 40 || r.right < box.left + box.width / 2) return 0;
   return Math.max(0, Math.round(Math.min(box.width * 0.6, box.right - r.left + 16)));
 }
+// the part of the map an open card leaves free, as the camera's padding on all four sides: on a phone above the card
+// (cardPad; rest: where the sheet comes to rest, not where its glide in is now), on a computer beside it (left or right,
+// wherever it was put), and off the bar at the top and the buttons down the side (a column taller than 40 % of the free
+// height is a side, anything else near the top a band). Never so much that less than 140 px stay free either way
+function cardRoom(rest = false) {
+  const room = { top: 0, bottom: 0, left: 0, right: 0 }, card = $("card");
+  if (card.hidden || document.body.classList.contains("view-only")) return room;
+  const box = map.getContainer().getBoundingClientRect(), W = box.width, H = box.height;
+  const seen = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width > 0 && r.height > 0 ? r : null; };
+  const r = seen(card);
+  if (innerWidth <= 640) {
+    if (rest && r && card._sheetTop == null) {
+      const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(card).translate || ""), k = r.height / (card.offsetHeight || 1) || 1;
+      room.bottom = Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - (r.top - (m ? +m[1] : 0) * k))));
+    } else room.bottom = cardPad();
+  } else if (r) {
+    if (r.left + r.width / 2 > box.left + W / 2) room.right = box.right - r.left + 16; else room.left = r.right - box.left + 16;
+  }
+  const top = box.top, bottom = box.bottom - room.bottom;
+  for (const el of [$("legend"), document.querySelector(".controls")]) {
+    const q = seen(el);
+    if (!q) continue;
+    if (Math.min(q.bottom, bottom) - Math.max(q.top, top) > 0.4 * (bottom - top)) {
+      if (q.left + q.width / 2 < box.left + W / 2) room.left = Math.max(room.left, q.right - box.left + 8); else room.right = Math.max(room.right, box.right - q.left + 8);
+    } else if (q.top - top < 80) room.top = Math.max(room.top, q.bottom - top + 8);
+  }
+  for (const [a, b, size] of [["left", "right", W], ["top", "bottom", H]]) {
+    const over = room[a] + room[b] - Math.max(0, size - 140);
+    if (over > 0) { const s = Math.max(0, 1 - over / (room[a] + room[b])); room[a] *= s; room[b] *= s; }
+    room[a] = Math.round(room[a]); room[b] = Math.round(room[b]);
+  }
+  return room;
+}
+// a tap on the map that opened a card (see the map's click): the thing tapped eases to the middle of what the card
+// leaves free, in one move, zoom, tilt and turn as they are. An aircraft (where it is drawn, the line of sight to its
+// height as following has it, and where it will be when the move ends) or a vehicle always; a place only when the card
+// or the buttons hide it. The padding stays while the card is open (Folgen goes on from it, see followStep) and follows
+// the card once when it comes to rest at another height (cardCamCheck); closing the card puts back the one from before
+// (followPad). Nothing while following, riding along, flying along or navigating. Its state on the function itself
+// (on: the padding is the card's), closeCard may run before this line
+function cardTapCam() {
+  const card = $("card");
+  if (card.hidden || following || riding || flying || nav.on) return;
+  const kind = card.dataset.kind, ms = reduceMotion ? 0 : 500;
+  let at = null, h = 0;
+  if (kind === "flugzeug") {
+    const P = air?.poseNow?.($("cardFollow").dataset.hex, performance.now());
+    if (P && Number.isFinite(P.lat)) {
+      const R = Math.PI / 180, d = (P.v || 0) * (ms / 1000);
+      at = [P.lon + (Math.sin(P.hdg * R) * d) / (111320 * Math.cos(P.lat * R)), P.lat + (Math.cos(P.hdg * R) * d) / 111320]; h = Math.max(0, P.drawnH || 0);
+    }
+  } else if (kind === "fahrzeug") at = (shownVehicle && vehOf(shownVehicle.key)?.where(shownVehicle.key)) || shownVehicle?.pos;
+  else at = cardPlace?.pos;
+  if (!at) return;
+  const room = cardRoom(true);
+  if (kind !== "flugzeug" && kind !== "fahrzeug") {
+    const p = map.project(at), c = map.getContainer();
+    if (p.x > room.left + 24 && p.x < c.clientWidth - room.right - 24 && p.y > room.top + 24 && p.y < c.clientHeight - room.bottom - 24) return;
+  }
+  followPad ??= map.getPadding();
+  cardTapCam.on = true;
+  map.easeTo({ center: followSight(at[0], at[1], h, map.getPitch(), map.getBearing()), padding: room, duration: ms });
+}
+// the card come to rest at another height (another snap, content that changed its size, a card put elsewhere on a
+// computer, the window resized): the padding eases to the new room once, keeping the middle where it is, when a side
+// changed by more than 24 px. Not after the map was moved by hand (cardTapCam.on is cleared then)
+let cardCamT = 0;
+function cardCamCheck() {
+  clearTimeout(cardCamT);
+  if (!cardTapCam.on) return;
+  cardCamT = setTimeout(() => {
+    const card = $("card"), s = card._sheet;
+    if (!cardTapCam.on || card.hidden || following || riding || flying || nav.on) return;
+    if (map.isMoving() || (s && (s.busy || s.dragging || s.frozen || s.anims.length))) { cardCamCheck(); return; }
+    const room = cardRoom(true), cur = map.getPadding();
+    if (Object.keys(room).some((k) => Math.abs(room[k] - (cur[k] || 0)) > 24)) map.easeTo({ padding: room, duration: reduceMotion ? 0 : 450 });
+  }, 150);
+}
+new MutationObserver(cardCamCheck).observe($("card"), { attributes: true, attributeFilter: ["class", "style"] });
+new ResizeObserver(cardCamCheck).observe($("card"));
+addEventListener("resize", cardCamCheck);
 /* ---------- following ("Folgen"): a vehicle or an aircraft stays in the middle of the map, drawn where the layers draw
    it, while the zoom, the tilt and the turn stay the person's own. Started from its card's button (or the key, or a
    departure's vehicle, see goToVehicle); ended by the button, a drag or the moving keys ("Folgen beendet"), the card
@@ -4804,7 +4888,7 @@ function startFollow(what) {
   if (riding || flying) return false;
   const now = performance.now(), cur = map.getPadding();
   following = { key: what.key ?? null, hex: what.hex || null, name: what.name || "", raf: 0, lostAt: 0, stepAt: 0, t0: now, from: null,
-    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
+    pad: followPad ?? cur, padB: cur.bottom || 0, padR: cur.right || 0, padT: cur.top || 0, padL: cur.left || 0, want: null, sent: null, drawnAt: 0, lag: [null, null], stepT: 0 };
   followPad = null;
   // (when the map draws: the vehicles are moved on then, see followAhead; and how long after a step its camera is drawn,
   // at every frame and at 30 a second, where the gate draws it a frame later)
@@ -5076,10 +5160,11 @@ function followStep(ts) {
   if (!f.from) { const c = map.getCenter(); f.from = [c.lng - G[0], c.lat - G[1]]; }
   const u = reduceMotion ? 1 : Math.min(1, (now - f.t0) / 600), k = 1 - u * u * (3 - 2 * u), off = [f.from[0] * k, f.from[1] * k];
   const center = [G[0] + off[0], G[1] + off[1]];
-  // (on a phone in the middle of the map above the card, wherever it is pulled; on a computer left of a card that
-  // covers the middle. Eased over a quarter second, as riding does: the card grows as its lines change)
-  const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8));
-  f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
+  // (in the middle of the part of the map the card leaves free, see cardRoom: on a phone above the card, wherever it is
+  // pulled; on a computer beside it; off the bar and the buttons. Eased over a quarter second, as riding does: the card
+  // grows as its lines change)
+  const ease = (x, y) => (x == null || Math.abs(y - x) < 0.5 ? y : x + (y - x) * Math.min(1, dt * 8)), room = cardRoom();
+  f.padB = ease(f.padB, room.bottom); f.padR = ease(f.padR, room.right); f.padT = ease(f.padT, room.top); f.padL = ease(f.padL, room.left);
   f.want = { lng: T.lng, lat: T.lat, h: T.h, L: T.L, off };
   f.stepT = performance.now(); f.stepGated = f.gated;
   // (the closest zoom as the map's own limit too, never under the zoom it has: a wheel or a pinch past it kept turning
@@ -5100,9 +5185,9 @@ function followStep(ts) {
   const sight = sightStep(f, T, now, dt, false);
   // (nothing changed, a tram at a stop or a parked aircraft: no new frame of the whole map, only what the gate held)
   const last = f.sent, same = (x, y) => Math.abs(x - y) < 1e-9;
-  if (zoom != null || sight || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05)) {
-    f.sent = [center[0], center[1], f.padB, f.padR];
-    try { map.jumpTo({ center, padding: { top: 0, left: 0, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}), ...(sight ? { pitch: sight[0], bearing: sight[1] } : {}) }); } catch {}
+  if (zoom != null || sight || !(last && same(last[0], center[0]) && same(last[1], center[1]) && Math.abs(last[2] - f.padB) < 0.05 && Math.abs(last[3] - f.padR) < 0.05 && Math.abs(last[4] - f.padT) < 0.05 && Math.abs(last[5] - f.padL) < 0.05)) {
+    f.sent = [center[0], center[1], f.padB, f.padR, f.padT, f.padL];
+    try { map.jumpTo({ center, padding: { top: f.padT, left: f.padL, bottom: f.padB, right: f.padR }, ...(zoom != null ? { zoom } : {}), ...(sight ? { pitch: sight[0], bearing: sight[1] } : {}) }); } catch {}
     if (f.sight) f.sight.sent = [map.getPitch(), map.getBearing()];
   }
   if (followGate.held) followPaint();
@@ -5172,7 +5257,7 @@ function restorePadding(pad) {
 let touchN = 0, twoAt = -1e9;
 for (const ev of ["touchstart", "touchend", "touchcancel"]) map.getCanvasContainer().addEventListener(ev, (e) => { touchN = e.touches.length; if (touchN >= 2) twoAt = performance.now(); }, { capture: true, passive: true });
 map.on("dragstart", (e) => {
-  if (e.originalEvent) goSeq++;
+  if (e.originalEvent) { goSeq++; cardTapCam.on = false; }
   if (!following || !e.originalEvent) return;
   const f = following;
   if (!(typeof TouchEvent !== "undefined" && e.originalEvent instanceof TouchEvent)) { stopFollow(tr("Folgen beendet")); return; }

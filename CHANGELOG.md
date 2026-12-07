@@ -74,6 +74,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
+  phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
+  another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
+  Following keeps it in that same free part
 - Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
