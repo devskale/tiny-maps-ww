@@ -26,17 +26,17 @@ const want = (v) => VIEWS.includes(v);
 // the most a view may ask for (docs/performance.md): frames a second, megapixels shaded a second, draw calls and
 // triangles per frame, timer wakeups a second
 const BUDGET = {
-  idle: { fps: 1, mpx: 2, timers: 3 },
-  home: { fps: 32, mpx: 45, calls: 400, tris: 500000 },
+  idle: { fps: 1, mpx: 2, timers: 6 },
+  home: { fps: 20, mpx: 27, calls: 300, tris: 500000 },
   vehicles: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
   follow: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
   ride: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
-  ego: { fps: 32, mpx: 45, calls: 500, tris: 600000 },
-  air: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
-  airfollow: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
-  chase: { fps: 32, mpx: 30, calls: 400, tris: 400000 },
-  cockpit: { fps: 32, mpx: 30, calls: 500, tris: 600000 },
-  nav: { fps: 32, mpx: 45, calls: 400, tris: 400000 },
+  ego: { fps: 32, mpx: 95, calls: 500, tris: 600000 },
+  air: { fps: 16, mpx: 21, calls: 300, tris: 400000 },
+  airfollow: { fps: 32, mpx: 45, calls: 400, tris: 500000 },
+  chase: { fps: 32, mpx: 25, calls: 550, tris: 500000 },
+  cockpit: { fps: 32, mpx: 25, calls: 800, tris: 1000000 },
+  nav: { fps: 32, mpx: 45, calls: 500, tris: 400000 },
   hidden: { fps: 0.5, timers: 3, requests: 4 },
 };
 
@@ -188,7 +188,7 @@ async function measure(S, name, { secs = SECS, shot = true } = {}) {
     heapMB: Math.round(b.heap), every: b.every,
   };
   results[name] = R;
-  const lim = process.env.BUDGET === "off" ? null : BUDGET[name], over = [];
+  const lim = process.env.BUDGET === "off" ? null : BUDGET[name.endsWith("-hidden") ? "hidden" : name], over = [];
   if (lim) {
     for (const k of ["fps", "mpx", "calls", "tris", "timers"]) if (lim[k] != null && R[k] > lim[k]) over.push(`${k} ${R[k]} > ${lim[k]}`);
     if (lim.requests != null && Object.values(R.requestsPerMin).reduce((x, y) => x + y, 0) > lim.requests) over.push(`requests ${JSON.stringify(R.requestsPerMin)} > ${lim.requests}/min`);

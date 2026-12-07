@@ -1,0 +1,160 @@
+# Performance on a phone
+
+How much work the map does per view, what it may cost at most, and how to check it before a deploy. Written after
+the phone got warm while following a vehicle and while riding and flying along (December 2026).
+
+A map like this heats a phone with three things: how many frames it draws, how many pixels each frame has, and how
+much script runs per frame. The radio (requests) and timers come after that. So the budget below is in frames a
+second and megapixels shaded a second first; draw calls and triangles per frame say how much room the scene has.
+
+## Check it
+
+```
+python3 -I scripts/stamp.py && python3 -I scripts/pages.py
+DENO_DIR=/tmp/deno NO_BROWSER=1 AIR=off PORT=9871 deno run -A local/serve.mjs &
+CHROMIUM=$HOME/.local/bin/secure-chromium CHROMIUM_ARGS="--secure-local-port={port}" \
+  node scripts/perf_check.mjs <playwright-core index.mjs> http://127.0.0.1:9871 [out dir]
+```
+
+`scripts/perf_check.mjs` opens the map on a phone's screen (390x844, 3 device pixels per CSS pixel, touch only) and
+measures each view for six seconds: frames drawn a second and how many of them differ from the frame before,
+megapixels shaded a second, draw calls and triangles per frame, the map's drawing time, script time, timers,
+requests a minute, memory, and what still runs with the page hidden. It prints one line per view and fails (exit 1)
+when a view is over its budget. It takes about three minutes; `VIEWS=follow,ride` runs only some.
+
+- The aircraft views (`VIEWS=air,airfollow,chase,cockpit`) need the local server with its relay on (start it
+  without `AIR=off`); they use the live readings around Vienna, so their triangles differ from run to run.
+- `SHOTS=1` takes one picture per view with the timetable's clock stopped. The pictures are the same to the byte
+  from run to run, so a change that must not alter the picture can be compared pixel by pixel before and after.
+- `COOL=1` measures the cool mode (below).
+- The counts (frames, pixels, draw calls, triangles, timers, requests) are what the page asks of any device. The
+  milliseconds are the test computer's, a desktop graphics card: read them as relative, and only on a quiet machine.
+- The page is "hidden" by telling it so; a real browser also stops a hidden page's frames and slows its timers.
+  The check shows what the page itself still does.
+- The test browser draws 60 frames a second. An iPhone's web view also gives a page 60 (not 120), and 30 in the
+  system's Low Power Mode.
+
+## The budget
+
+Per view on the phone's screen, at the default "30 fps" setting. The map is drawn with two device pixels per CSS
+pixel (780x1688), flying along with one and a half (585x1266), the driver's view with three (1170x2532).
+
+| View | Frames/s | Megapixels/s | Draw calls | Triangles | Budget (fps, Mpx/s) |
+| --- | --- | --- | --- | --- | --- |
+| The map alone | 0.2 | 0.2 | 173 | 345,546 | 1, 2 |
+| The opening view with vehicles (zoom 14.4) | 12.8 | 16.9 | 174 | 346,817 | 20, 27 |
+| Vehicles close up (zoom 16.2, tilted) | 30.1 | 39.7 | 292 | 109,137 | 32, 45 |
+| Following a bus (it stood; 30 while it moves) | 20.2 | 26.5 | 207 | 78,864 | 32, 45 |
+| Riding along, from above | 30 | 39.4 | 222 | 36,558 | 32, 45 |
+| The driver's view | 29.9 | 88.7 | 261 | 134,933 | 32, 95 |
+| Navigating | 30 | 39.5 | 381 | 270,560 | 32, 45 |
+| Aircraft around Vienna (zoom 9.2) | 10.7 | 14 | 129 | 173,636 | 16, 21 |
+| Following an aircraft | 30 | 39.5 | 213 | 321,918 | 32, 45 |
+| Flying along, behind | 29.9 | 22.2 | 424 | 188,481 | 32, 25 |
+| Flying along, 3D cockpit | 30 | 22.2 | 515 | 293,233 | 32, 25 |
+
+Hidden, every view: no frames, under one timer a second, no requests.
+
+Before this work (same check, same screen):
+
+| View | Frames/s | Megapixels/s | What was wrong |
+| --- | --- | --- | --- |
+| The opening view with vehicles | 60 | 79 | the vehicles' layer asked for every screen frame after one late frame, and while a badge faded |
+| Vehicles close up | 60 | 79 | the same |
+| Riding along, from above | 60 | 79 | the camera stepped on every screen frame |
+| The driver's view | 60 | 178 | the same, at 1170x2532 |
+| Navigating | 57.6 | 75.8 | the map's own frames were drawn between the camera's thirty steps; half the frames were the same picture |
+| Following | 30 | 39.5 | nothing (already held to the camera's steps) |
+| Flying along, cockpit | 30 | 22 | nothing |
+
+## What keeps it there
+
+- **One pace per view.** A camera that the map leads (following, riding along, flying along, navigating) steps
+  thirty times a second on a phone and holds every other request for a frame until its next step (`followGate`,
+  `flyGate` in `site/app.js`). A frame drawn between two steps costs a whole map and shows the same view. Every
+  frame the screen has is drawn only under a finger, during the two seconds of the flight in as a navigation
+  starts, or with "60 fps" chosen.
+- **Never more frames than pixels moved.** The vehicles ask for a frame only as often as the fastest one in view
+  crosses a pixel of the drawn picture (`site/vehicles.mjs`, the badges' `render`), the aircraft the same
+  (`site/aircraft.mjs`, `pace`). Seen from far out that is ten to fifteen frames a second.
+- **A camera that stands draws nothing.** Following and riding along place the camera only where it changed; at a
+  stop the map is drawn ten times a second for the other vehicles, not thirty.
+- **A fade or a hiccup is not a reason for sixty.** A badge fading in is drawn at the vehicles' pace. The screen's
+  frame time is measured over several frames, so one late frame is not taken for a slow screen.
+- **Pixels.** Two device pixels per CSS pixel at most; flying along one and a half on a phone; edges are not
+  smoothed on phones. The driver's view is the one view drawn at the phone's full three: 2.25 times the pixels.
+- **Hidden means stopped.** Every loop checks `document.hidden`; polling stops; the sound's contexts are suspended.
+
+## Cool mode
+
+`cool()` in `site/app.js`. The led cameras step twenty times a second instead of thirty (as on "Sparsam") and the
+driver's view is drawn at 780x1688, while
+
+- the battery is under 20 % and not charging (where the browser tells: Chrome on Android; Safari does not), or
+- the app says so: the page's `tinymaps` message `{ kind: "device.heat", cool: true }`. The apps do not send it
+  yet. On iOS it belongs to `ProcessInfo.thermalState` at `.serious` or above and to `isLowPowerModeEnabled`, both
+  with a notification when they change; a page cannot read either, or
+- one of these views has run for ten minutes without a break on a phone.
+
+"60 fps" in the settings is the visitor's word and stays. Measured (`COOL=1`): following 30 to 20 frames a second
+(39.6 to 26.3 Mpx/s), the driver's view 89.3 to 26.5 Mpx/s.
+
+## The flight in as a navigation starts
+
+Zoom, turn and tilt in one move on one curve that starts and ends at rest (`navFrame`, `glide.intro`), 1.2 to
+2.4 s by how far it goes, on every screen frame. What made it stutter before, and must stay out of it:
+
+- several easings with their own pace, each fastest in its first frame;
+- camera steps at thirty a second with the map's own frames in between;
+- a layer shown or filtered during the move: MapLibre works every tile of that source through again
+  (`setLayoutProperty`, `setFilter`). The houses now stand up with the tap (`navTilt`), together with the other
+  changes of the style, while the curve is still at rest;
+- tiles of the zoom levels on the way: none are asked for between the flight's second frame and two thirds of the
+  way (`navTiles`), and the tiles around the start are fetched into the browser's cache while the route is looked
+  at (`navWarmTiles`). Released at the fastest part of the move, their arrival cost frames of 100 to 120 ms.
+
+Before: 5.9 s, the largest step in one frame 6.6 degrees of turn; 339 tiles worked through while moving. After:
+2.25 s, 1.6 degrees, 79 tiles (at the tap and at the landing), no frame longer than 26 ms on a quiet machine.
+
+## Room for richer models
+
+What a frame costs now, and what the views that matter have left. The numbers are per frame at thirty frames a
+second on the phone's screen.
+
+| View | Drawn now | Of that the vehicle or aircraft | Room |
+| --- | --- | --- | --- |
+| Following, riding along from above | 150 to 270 calls, 30,000 to 90,000 triangles | vehicles: 2 calls, about 3,500 triangles | a model ten times as fine adds about a third to the frame's triangles and no calls |
+| The driver's view | 260 to 350 calls, 100,000 to 135,000 triangles | cab and rails: 1 call, about 9,000 triangles; vehicles 2 calls, 3,200 | the pixels are the cost here (1170x2532), not the triangles |
+| Flying along, behind | 370 to 420 calls, about 180,000 triangles | not measured apart | room for a finer airliner; keep the calls |
+| Flying along, 3D cockpit | 515 to 670 calls, 290,000 to 790,000 triangles | not measured apart (the deck and the far view through its windows) | the fullest view: a finer deck should not add calls |
+
+Rules of thumb for a new model:
+
+- Triangles are cheap next to pixels and frames: the opening view draws 350,000 triangles of streets and houses per
+  frame; a current iPhone's graphics chip handles a few hundred thousand triangles at thirty frames a second (by
+  general experience, not measured here). A tram of 3,000 to 5,000 triangles today could carry
+  15,000 to 20,000 close up, an airliner 30,000 to 50,000, as long as models far away stay coarse (the vehicles'
+  `MODELS_FROM` zoom, the aircraft's size on screen).
+- Draw calls matter more than triangles: keep one call per material of a vehicle type, all vehicles of a type in
+  one buffer, as now (the vehicles draw in 2 calls, the cab in 1). Stay under 500 calls per frame.
+- No transparency over large areas, and no second pass over the whole picture (shadows, bloom): pixels are the
+  phone's limit. A model's own windows and lights are fine.
+- Textures: one atlas per family, not larger than 2048 px; a phone's web view has a few hundred megabytes for
+  everything.
+- Build a model's buffers once and move it with a matrix. Per frame, nothing is to be allocated: following
+  allocates about 46 MB a second today, 21 MB of it in MapLibre's choice of tiles for every source and frame; that
+  is garbage the phone has to collect, and the next thing to take out.
+- Then run the check. A view that stays within its line of the table above keeps the phone cool.
+
+## Not done, and why
+
+- **Fewer pixels while moving.** Following and riding along at one and a half device pixels instead of two would
+  save 44 % of the pixels, but the camera moves all the time in those views, so the map would be softer throughout,
+  street names first. Flying along does it (the ground is far away and moves fast). It is what the cool mode would
+  take next.
+- **MapLibre's tile choice per source and frame** (see above): needs a change inside the library or fewer sources
+  in use while a camera is led.
+- **The app's side of the cool mode** (thermal state, Low Power Mode): the page listens, the apps do not send yet.
+- **A real phone.** Everything here is measured in a desktop browser with a phone's screen. Frames, pixels and
+  draw calls carry over; the graphics chip's time per frame does not and should be read once on the iPhone
+  (`?perf` shows frame times on the page).
