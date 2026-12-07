@@ -1,0 +1,466 @@
+// Do all sheets behave the same? Every sheet-like surface (docs/sheets.md) is driven as a person would, on a phone
+// (390 x 844, real touch input through the browser's own gesture pipeline) and on a computer (1280 x 800, a mouse):
+// open, drag to each stop, fling down to close, scroll the content and then drag, the keyboard coming and going (as
+// the iOS app reports it: --kb), new content loading in place, Esc, the back step, a tap outside. Positions are
+// checked after every step; pictures of each step go to the folder given (a heavy folder: not /tmp).
+//   node scripts/test_sheets.mjs <playwright-core index.mjs> <base url> [pictures folder] [only: card,report,...]
+// Chromium as scripts/browser.mjs starts it (CHROMIUM, CHROMIUM_ARGS). Needs the local server (README), AIR=off.
+import fs from "node:fs";
+import { launch } from "./browser.mjs";
+
+const [pwPath, base, out = "", only = ""] = process.argv.slice(2);
+if (!pwPath || !base) { console.error("usage: node scripts/test_sheets.mjs <playwright-core index.mjs> <base url> [pictures folder] [only]"); process.exit(2); }
+const pw = await import(pwPath), chromium = pw.chromium || pw.default?.chromium;
+const port = Number(new URL(base).port);
+const browser = await launch(chromium, [port, port + 1]);
+const want = only ? only.split(",") : null;
+if (out) fs.mkdirSync(out, { recursive: true });
+const W = 390, H = 844;
+let failed = 0, passed = 0, shots = 0;
+const ok = (cond, what, detail = "") => { if (cond) passed++; else failed++; console.log(`${cond ? "ok  " : "FAIL"} ${what}${detail && !cond ? "  [" + detail + "]" : ""}`); return cond; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const near = (a, b, d = 3) => Math.abs(a - b) <= d;
+
+async function open(ctx, path) {
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { failed++; console.log("FAIL page error", String(e).slice(0, 300)); });
+  await page.addInitScript(() => { window.__vehPlanOnly = true; });
+  await page.goto(base + path, { waitUntil: "load" });
+  await page.waitForFunction(() => document.documentElement.dataset.map === "ready" && window.__tv?.map, null, { timeout: 90000 });
+  await page.waitForTimeout(2500);
+  return page;
+}
+const shot = async (page, name) => { if (out) { await page.screenshot({ path: `${out}/${String(++shots).padStart(3, "0")}-${name}.jpg`, type: "jpeg", quality: 70 }).catch(() => {}); } };
+// a short run of pictures while something moves
+const burst = async (page, name, n = 6) => { for (let i = 0; i < n; i++) { await shot(page, `${name}-f${i}`); await sleep(40); } };
+const at = (page, sel) => page.evaluate((sel) => {
+  const el = document.querySelector(sel);
+  if (!el) return null;
+  const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+  const body = el.querySelector(".sheet-body") || el;
+  return { hidden: el.hidden, shown: !el.hidden && cs.display !== "none" && cs.visibility !== "hidden" && r.height > 0, top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), h: Math.round(r.height),
+    cls: el.className, scroll: Math.round(body.scrollTop), scrolls: body.scrollHeight > body.clientHeight + 4 };
+}, sel);
+// where it comes to rest (the same place three looks in a row)
+async function rest(page, sel, max = 2500) {
+  let last = "", same = 0, s = null;
+  for (const t0 = Date.now(); Date.now() - t0 < max;) {
+    s = await at(page, sel);
+    const k = JSON.stringify([s?.hidden, s?.top, s?.bottom, s?.shown]);
+    same = k === last ? same + 1 : 0; last = k;
+    if (same >= 3) break;
+    await sleep(70);
+  }
+  return s;
+}
+// a finger: down at (x, y0), to y1 in ms, a hold before lifting (0: a flick), up
+async function finger(cdp, x, y0, y1, { ms = 320, hold = 180, steps = 14 } = {}) {
+  const p = (y) => [{ x, y: Math.round(y), id: 1, radiusX: 5, radiusY: 5, force: 1 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: p(y0) });
+  for (let i = 1; i <= steps; i++) { await sleep(ms / steps); await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p(y0 + ((y1 - y0) * i) / steps) }); }
+  if (hold) { await sleep(hold); await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p(y1) }); }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+const tap = async (cdp, x, y) => {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1, radiusX: 5, radiusY: 5, force: 1 }] });
+  await sleep(60);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+};
+// the keyboard as the iOS app reports it (apps/ios bridge.js): its height in --kb, body.kb-up
+const keyboard = (page, px) => page.evaluate((px) => {
+  const root = document.documentElement;
+  root.dataset.kbNative = "1"; root.style.setProperty("--kb", px + "px"); document.body.classList.toggle("kb-up", px > 80);
+}, px);
+// the sheet's top while something happens: every frame for ms (never hidden, never lower than before and after)
+const watch = (page, sel, ms, act) => page.evaluate(async ({ sel, ms, act }) => {
+  const el = document.querySelector(sel), tops = [], t0 = performance.now();
+  let gone = false;
+  const look = () => { const r = el.getBoundingClientRect(); tops.push(Math.round(r.top)); if (el.hidden || !r.height) gone = true; };
+  look();
+  document.querySelector(act)?.click();
+  await new Promise((done) => { const f = () => { look(); if (performance.now() - t0 < ms) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+  // (turns: how often the top changed direction, a sheet going down and up again turns)
+  let turns = 0, dir = 0;
+  for (let i = 1; i < tops.length; i++) { const d = Math.sign(tops[i] - tops[i - 1]); if (d && dir && d !== dir) turns++; if (d) dir = d; }
+  return { first: tops[0], last: tops.at(-1), min: Math.min(...tops), max: Math.max(...tops), turns, gone, n: tops.length };
+}, { sel, ms, act });
+const inPlace = (w, what) => ok(!w.gone && w.turns === 0 && w.max <= Math.max(w.first, w.last) + 3 && w.min >= Math.min(w.first, w.last) - 3, what, JSON.stringify(w));
+
+// a place on the map to tap: one that opens a place's card (not a station's), away from the edges and the buttons
+async function tapPlace(page, cdp, mouse = false) {
+  const pts = await page.evaluate(() => {
+    const m = window.__tv.map, ids = m.getStyle().layers.map((l) => l.id).filter((id) => /^pois-\d/.test(id));
+    const w = innerWidth, h = innerHeight, seen = new Set(), out = [];
+    for (const f of m.queryRenderedFeatures({ layers: ids })) {
+      const p = m.project(f.geometry.coordinates), k = Math.round(p.x / 30) + ":" + Math.round(p.y / 30);
+      if (!f.properties.name || seen.has(k) || p.x < 60 || p.x > w - 70 || p.y < 150 || p.y > Math.min(h * 0.42, 380)) continue;
+      seen.add(k); out.push([Math.round(p.x), Math.round(p.y), f.properties.name]);
+    }
+    return out;
+  });
+  for (const [x, y, name] of pts.slice(0, 12)) {
+    if (mouse) await page.mouse.click(x, y); else await tap(cdp, x, y);
+    const good = await page.waitForFunction(() => !document.getElementById("card").hidden && !document.getElementById("cardReport").hidden, null, { timeout: 1800 }).then(() => true, () => false);
+    if (good) return { x, y, name };
+    await page.evaluate(() => { if (!document.getElementById("card").hidden) document.getElementById("cardClose").click(); if (!document.getElementById("trip").hidden) document.getElementById("tripClose").click(); });
+    await sleep(700);
+  }
+  return null;
+}
+// the browser's back step; false when it left the page (no step was made for the sheet)
+const goBack = async (page) => {
+  const before = await page.evaluate(() => location.pathname);
+  await page.evaluate(() => history.back()).catch(() => {});
+  await sleep(700);
+  return page.evaluate((before) => location.pathname === before && document.documentElement.dataset.map === "ready", before).catch(() => false);
+};
+const run = async (name, fn) => {
+  if (want && !want.includes(name)) return;
+  console.log(`--- ${name}`);
+  try { await fn(); } catch (e) { failed++; console.log(`FAIL ${name}: ${String(e?.stack || e).slice(0, 500)}`); }
+};
+const phone = () => browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, locale: "de-AT" });
+const desk = () => browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: "de-AT" });
+const VIEW = "#map=16.2/48.2000/16.3660";   // (Naschmarkt: many places)
+
+// every sheet the page knows (after the sheet system: window.__sheets)
+const known = (page) => page.evaluate(() => (window.__sheets?.all || []).map((s) => ({ id: s.el.id || s.el.className, kind: s.kind, states: s.states, open: !s.el.hidden })));
+
+/* ---------- phone: the place's card over its three stops ---------- */
+await run("card", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test" + VIEW), cdp = await ctx.newCDPSession(page);
+  const place = await tapPlace(page, cdp);
+  if (!ok(!!place, "a tap on a place opens its card")) { await ctx.close(); return; }
+  let s = await rest(page, "#card");
+  await shot(page, "card-half");
+  ok(s.shown && near(s.bottom, H) && !/expanded|peek/.test(s.cls), "card opens at half, on the bottom edge", JSON.stringify(s));
+  const half = s.top;
+  // up to full by the grip
+  await finger(cdp, W / 2, s.top + 8, s.top - 320);
+  s = await rest(page, "#card");
+  await shot(page, "card-full");
+  // (a card with little in it is as tall at full as at half: it stays where it is)
+  ok(near(s.bottom, H) && s.top >= 68 && (/expanded/.test(s.cls) || (!s.scrolls && near(s.top, half))), "dragged up: full, under the top bar (a short card stays)", JSON.stringify(s));
+  // back down to half by the head (a slow drag, to the nearest stop)
+  await finger(cdp, W / 2, s.top + 30, s.top + 30 + (half - s.top) - 10);
+  s = await rest(page, "#card");
+  ok(!/expanded|peek/.test(s.cls) && near(s.top, half, 4), "dragged down: half again", JSON.stringify(s));
+  // down to its title
+  await finger(cdp, W / 2, s.top + 30, H - 60);
+  s = await rest(page, "#card");
+  await shot(page, "card-peek");
+  ok(/peek/.test(s.cls) && near(s.bottom, H) && s.h < 160, "dragged down: folded to its title", JSON.stringify(s));
+  // a tap on the title unfolds it
+  await tap(cdp, 120, s.top + 40);
+  s = await rest(page, "#card");
+  ok(!/peek/.test(s.cls) && near(s.top, half, 4), "a tap on the title: half again", JSON.stringify(s));
+  // a flick down goes one stop, a second closes
+  await finger(cdp, W / 2, s.top + 30, s.top + 130, { ms: 70, hold: 0, steps: 5 });
+  s = await rest(page, "#card");
+  ok(/peek/.test(s.cls), "a flick down from half: the title", JSON.stringify(s));
+  await finger(cdp, W / 2, s.top + 30, s.top + 110, { ms: 70, hold: 0, steps: 5 });
+  await burst(page, "card-fling-close");
+  s = await rest(page, "#card");
+  ok(s.hidden, "a flick down from the title: closed", JSON.stringify(s));
+  // rubber band: pulled far past full, it never leaves the bottom edge by more than 28 px
+  await tap(cdp, place.x, place.y);
+  s = await rest(page, "#card");
+  await finger(cdp, W / 2, s.top + 8, s.top - 320);
+  s = await rest(page, "#card");
+  const p = [{ x: W / 2, y: s.top + 10, id: 1, radiusX: 5, radiusY: 5, force: 1 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: p });
+  for (let i = 1; i <= 8; i++) { p[0].y -= 8; await sleep(20); await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: p }); }
+  await sleep(120);
+  const pulled = await at(page, "#card");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const back = await rest(page, "#card");
+  ok(pulled.bottom >= H - 29 && pulled.bottom <= H && near(back.bottom, H) && near(back.top, s.top), "pulled past full: gives at most 28 px and springs back", JSON.stringify([pulled, back]));
+  // Esc and the back step
+  await page.keyboard.press("Escape");
+  ok((await rest(page, "#card")).hidden, "Esc closes the card");
+  await tap(cdp, place.x, place.y);
+  await rest(page, "#card");
+  ok((await goBack(page)) && (await rest(page, "#card")).hidden, "the back step closes the card and stays on the page");
+  await ctx.close();
+});
+
+/* ---------- phone: "Stimmt etwas nicht?" over the card ---------- */
+await run("report", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test" + VIEW), cdp = await ctx.newCDPSession(page);
+  const place = await tapPlace(page, cdp);
+  if (!ok(!!place, "a place's card is open")) { await ctx.close(); return; }
+  const card0 = await rest(page, "#card");
+  const openIt = async () => { await page.evaluate(() => document.getElementById("cardReport").click()); await page.waitForSelector("#report:not([hidden])", { timeout: 8000 }); return rest(page, "#report"); };
+  let s = await openIt();
+  await shot(page, "report-open");
+  ok(s.shown && near(s.bottom, H), "the report opens from below, on the bottom edge", JSON.stringify(s));
+  // THE complaint: it can be swiped down
+  await finger(cdp, W / 2, s.top + 30, s.top + 30 + Math.round(s.h * 0.7));
+  await burst(page, "report-swipe");
+  s = await rest(page, "#report");
+  ok(s.hidden || !s.shown, "swiped down: the report closes", JSON.stringify(s));
+  let c = await at(page, "#card");
+  ok(c.shown && near(c.top, card0.top, 4), "the card under it is where it was", JSON.stringify(c));
+  // a flick
+  s = await openIt();
+  await finger(cdp, W / 2, s.top + 30, s.top + 140, { ms: 70, hold: 0, steps: 5 });
+  ok(!(await rest(page, "#report")).shown, "a flick down closes the report");
+  // a short drag springs back
+  s = await openIt();
+  await finger(cdp, W / 2, s.top + 30, s.top + 70);
+  const b = await rest(page, "#report");
+  ok(b.shown && near(b.top, s.top), "a short drag down springs back", JSON.stringify(b));
+  // Esc closes the report only
+  await page.keyboard.press("Escape");
+  ok(!(await rest(page, "#report")).shown && (await at(page, "#card")).shown, "Esc closes the report, not the card");
+  // the back step too
+  await openIt();
+  if (!ok((await goBack(page)) && !(await rest(page, "#report")).shown && (await at(page, "#card")).shown, "the back step closes the report, not the card")) { await ctx.close(); return; }
+  // a tap outside (on the dimmed map): closes it, and sets no destination on the map
+  await openIt();
+  await tap(cdp, W / 2, 110);
+  await sleep(400);
+  ok(!(await rest(page, "#report")).shown && (await at(page, "#card")).shown, "a tap outside closes the report, not the card");
+  ok(await page.evaluate(() => !window.__tv.waypoint && document.getElementById("trip").hidden), "and the tap sets no destination");
+  // the keyboard: the sheet stands on it, the field stays in view
+  s = await openIt();
+  await page.evaluate(() => document.getElementById("reportText").focus());
+  await keyboard(page, 300);
+  await sleep(700);
+  const k = await rest(page, "#report");
+  const field = await page.evaluate(() => { const r = document.getElementById("reportText").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; });
+  await shot(page, "report-keyboard");
+  ok(near(k.bottom, H - 300) && k.top >= 0, "keyboard up: the report stands on it", JSON.stringify(k));
+  ok(field.top >= k.top && field.bottom <= H - 300, "and its text field is in view", JSON.stringify(field));
+  await keyboard(page, 0);
+  ok(near((await rest(page, "#report")).bottom, H), "keyboard down: on the bottom edge again");
+  // its parts
+  ok(await page.evaluate(() => { const r = document.getElementById("report"); return r.getAttribute("role") === "dialog" && r.getAttribute("aria-modal") === "true" && r.contains(document.activeElement); }), "a dialog, modal on a phone, with the focus in it");
+  await ctx.close();
+});
+
+/* ---------- phone: the route planner, new data in place ---------- */
+await run("trip", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test&planner#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi"), cdp = await ctx.newCDPSession(page);
+  await page.waitForSelector("#tripOptions .opt", { timeout: 30000 });
+  await sleep(800);
+  let s = await rest(page, "#trip");
+  await shot(page, "trip-oeffi");
+  ok(s.shown && near(s.bottom, H), "the planner is a sheet on the bottom edge", JSON.stringify(s));
+  // every way the route is asked again: the sheet neither goes away nor down and up again
+  for (const [what, sel] of [["Ab", '#tripWhen [data-when="dep"]'], ["An", '#tripWhen [data-when="arr"]'], ["Jetzt", '#tripWhen [data-when="now"]'],
+    ["Barrierefrei", "#access"], ["Barrierefrei aus", "#access"], ["Auto", '#tripModes [data-mode="auto"]'], ["Zu Fuß", '#tripModes [data-mode="fuss"]'], ["Öffis", '#tripModes [data-mode="oeffi"]']]) {
+    if (!(await page.evaluate((sel) => { const b = document.querySelector(sel); return b && !b.hidden && b.offsetParent; }, sel))) { console.log(`skip ${what} (not shown)`); continue; }
+    const w = await watch(page, "#trip", 2600, sel);
+    inPlace(w, `${what}: the planner stays, one move at most`);
+    await shot(page, `trip-${what.replace(/\W/g, "")}`);
+  }
+  await page.waitForSelector("#tripOptions .opt", { timeout: 30000 }).catch(() => {});
+  // loading in place: the height kept, the content dimmed, then free again
+  const lock = await page.evaluate(async () => {
+    const el = document.getElementById("trip"), s = el._sheet;
+    if (!s?.loading) return null;
+    const h0 = el.offsetHeight;
+    s.loading(true);
+    document.getElementById("tripOptions").hidden = true;
+    await new Promise((r) => setTimeout(r, 320));
+    const mid = { h: el.offsetHeight, dim: el.classList.contains("is-loading"), busy: el.getAttribute("aria-busy") };
+    document.getElementById("tripOptions").hidden = false;
+    s.loading(false);
+    await new Promise((r) => setTimeout(r, 600));
+    return { h0, mid, h1: el.offsetHeight, dim: el.classList.contains("is-loading") };
+  });
+  if (lock) ok(lock.mid.h === lock.h0 && lock.mid.dim && lock.mid.busy === "true" && !lock.dim && near(lock.h1, lock.h0), "loading: the height is kept and the content dimmed, then as before", JSON.stringify(lock));
+  else ok(false, "loading in place is part of the sheet");
+  // stops: half, full; a flick down closes from half
+  s = await rest(page, "#trip");
+  const half = s.top;
+  await finger(cdp, W / 2, s.top + 6, 90);
+  s = await rest(page, "#trip");
+  await shot(page, "trip-full");
+  ok(/expanded/.test(s.cls) && near(s.bottom, H) && s.top <= half, "dragged up: the planner at full", JSON.stringify(s));
+  await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 70, hold: 0, steps: 5 });
+  s = await rest(page, "#trip");
+  ok(s.shown && !/expanded/.test(s.cls), "a flick down from full: half", JSON.stringify(s));
+  // the keyboard
+  await page.evaluate(() => document.getElementById("goalInput").focus());
+  await keyboard(page, 300);
+  await sleep(600);
+  const k = await rest(page, "#trip");
+  await shot(page, "trip-keyboard");
+  ok(near(k.bottom, H - 300) && k.top >= 0, "keyboard up: the planner stands on it", JSON.stringify(k));
+  await page.evaluate(() => document.activeElement.blur());
+  await keyboard(page, 0);
+  s = await rest(page, "#trip");
+  ok(near(s.bottom, H), "keyboard down: on the bottom edge again", JSON.stringify(s));
+  await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 70, hold: 0, steps: 5 });
+  ok((await rest(page, "#trip")).hidden, "a flick down from half: closed");
+  await ctx.close();
+});
+
+/* ---------- phone: a vehicle's card, its stop list scrolls, then the sheet moves ---------- */
+await run("vehicle", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test#map=16.6/48.2105/16.3640"), cdp = await ctx.newCDPSession(page);
+  await page.waitForFunction(() => window.__vehStep && window.__vehicles, null, { timeout: 60000 }).catch(() => {});
+  await page.evaluate(() => { window.__vehClock = { day: 1, sec: 7.5 * 3600 + 120 }; window.__vehFreezeAt = Math.round(performance.now()) + 1000; });
+  await sleep(2500);
+  let opened = false;
+  for (let n = 0; n < 6 && !opened; n++) {
+    // (the n-th nearest vehicle on the street: the map goes there, the vehicle in the upper part of the screen)
+    const key = await page.evaluate((n) => {
+      const m = window.__tv.map, c = m.getCenter();
+      const v = window.__vehicles().filter((x) => !x.under).sort((a, b) => Math.hypot(a.x - c.lng, a.y - c.lat) - Math.hypot(b.x - c.lng, b.y - c.lat))[n];
+      if (!v) return null;
+      m.jumpTo({ center: [v.x, v.y - 0.0005], zoom: 17, pitch: 0, bearing: 0 });
+      return v.key;
+    }, n);
+    if (key == null) break;
+    await sleep(1200);
+    const pt = await page.evaluate((key) => { const parts = window.__vehPartPx(key); return parts ? parts[Math.floor(parts.length / 2)].c : null; }, key);
+    if (!pt || pt[0] < 40 || pt[0] > W - 60 || pt[1] < 130 || pt[1] > 420) { console.log("(vehicle", key, "not in reach at", JSON.stringify(pt), ")"); continue; }
+    await tap(cdp, Math.round(pt[0]), Math.round(pt[1]));
+    opened = await page.waitForFunction(() => !document.getElementById("card").hidden && document.getElementById("card").dataset.kind === "fahrzeug", null, { timeout: 2500 }).then(() => true, () => false);
+    if (!opened) { console.log("(a tap on vehicle", key, "at", JSON.stringify(pt.map(Math.round)), "opened", await page.evaluate(() => document.getElementById("card").hidden ? "nothing" : document.getElementById("card").dataset.kind), ")"); await page.evaluate(() => { if (!document.getElementById("card").hidden) document.getElementById("cardClose").click(); if (!document.getElementById("trip").hidden) document.getElementById("tripClose").click(); }); await sleep(600); }
+  }
+  if (!ok(opened, "a tap on a vehicle opens its card")) { await ctx.close(); return; }
+  let s = await rest(page, "#card");
+  await shot(page, "vehicle-half");
+  await finger(cdp, W / 2, s.top + 8, 80);
+  s = await rest(page, "#card");
+  await shot(page, "vehicle-full");
+  ok(/expanded/.test(s.cls), "the vehicle's card at full", JSON.stringify(s));
+  if (!s.scrolls) { console.log("skip: this vehicle's stop list is too short to scroll"); await ctx.close(); return; }
+  const full = s.top;
+  // a finger going up in the list scrolls the list, the sheet stays
+  await finger(cdp, W / 2, 600, 380);
+  await sleep(500);
+  s = await at(page, "#card");
+  ok(s.scroll > 40 && near(s.top, full), "at full a finger going up scrolls the list, the sheet stays", JSON.stringify(s));
+  await shot(page, "vehicle-scrolled");
+  // the foot stays on the bottom edge, nothing shows below it
+  const foot = await page.evaluate(() => { const f = document.querySelector("#card .sheet-foot, #card .card-ride-row"); const r = f?.getBoundingClientRect(); return r ? { bottom: Math.round(r.bottom), top: Math.round(r.top) } : null; });
+  ok(foot && foot.bottom <= H + 1 && foot.bottom >= H - 40, "the foot (Mitfahren) stays on the bottom edge while the list scrolls", JSON.stringify(foot));
+  // going down with the list scrolled: the list first, the sheet stays
+  await finger(cdp, W / 2, 400, 480);
+  await sleep(400);
+  s = await at(page, "#card");
+  ok(near(s.top, full) && /expanded/.test(s.cls), "a finger going down scrolls the list back first, the sheet stays", JSON.stringify(s));
+  await page.evaluate(() => { const c = document.getElementById("card"); (c.querySelector(".sheet-body") || c).scrollTop = 0; });
+  await sleep(200);
+  // at its top: the same move takes the sheet
+  await finger(cdp, W / 2, 400, 640);
+  s = await rest(page, "#card");
+  ok(!/expanded/.test(s.cls) && s.top > full + 40, "with the list at its top the same move takes the sheet down", JSON.stringify(s));
+  // new content while open (the stop list redraws every 2 s): the sheet stays put
+  const w = await watch(page, "#card", 4500, "#nothing");
+  inPlace(w, "the list redrawing every 2 s does not move the sheet");
+  await ctx.close();
+});
+
+/* ---------- phone: the settings ---------- */
+await run("settings", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test" + VIEW), cdp = await ctx.newCDPSession(page);
+  const openIt = async () => { await page.evaluate(() => document.getElementById("settingsBtn").click()); return rest(page, "#settings"); };
+  let s = await openIt();
+  await shot(page, "settings-open");
+  ok(s.shown && near(s.bottom, H), "the settings open from below, on the bottom edge", JSON.stringify(s));
+  await finger(cdp, W / 2, s.top + 24, s.top + 24 + Math.round(s.h * 0.7));
+  ok((await rest(page, "#settings")).hidden, "swiped down: the settings close");
+  await openIt();
+  await page.keyboard.press("Escape");
+  ok((await rest(page, "#settings")).hidden, "Esc closes the settings");
+  await openIt();
+  if (!ok((await goBack(page)) && (await rest(page, "#settings")).hidden, "the back step closes the settings")) { await ctx.close(); return; }
+  s = await openIt();
+  if (s.top > 60) { await tap(cdp, W / 2, Math.max(20, s.top - 40)); ok((await rest(page, "#settings")).hidden, "a tap outside closes the settings"); }
+  // a group unfolding (its own motion): the sheet stays on the bottom edge
+  s = await openIt();
+  await page.evaluate(() => document.querySelector("#settings details:not([open]) summary")?.click());
+  await sleep(900);
+  s = await rest(page, "#settings");
+  await shot(page, "settings-group");
+  ok(s.shown && near(s.bottom, H), "a group unfolded: still on the bottom edge", JSON.stringify(s));
+  await ctx.close();
+});
+
+/* ---------- phone: every other sheet the page knows, by its own opener where there is one ---------- */
+await run("others", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test" + VIEW), cdp = await ctx.newCDPSession(page);
+  const list = await known(page);
+  console.log("sheets known to the page:", list.map((s) => `${s.id}(${s.kind}: ${s.states.join("/")})`).join(", ") || "none (before the sheet system)");
+  const OPENERS = {
+    shareMenu: () => page.evaluate(() => { document.getElementById("share").dispatchEvent(new MouseEvent("click", { bubbles: true })); }),
+  };
+  for (const id of ["shareMenu", "favTake", "navTake", "rideExplain", "chargeSheet"]) {
+    const has = await page.evaluate((id) => !!document.getElementById(id), id);
+    if (!has) { console.log(`skip ${id} (not built on this page yet)`); continue; }
+    const reg = list.find((s) => s.id === id);
+    // (opened as the page opens it: the hidden attribute)
+    const show = () => page.evaluate((id) => { document.getElementById(id).hidden = false; }, id);
+    await show();
+    let s = await rest(page, "#" + id);
+    await shot(page, `${id}-open`);
+    ok(s.shown && near(s.bottom, H), `${id}: opens on the bottom edge`, JSON.stringify(s));
+    await finger(cdp, W / 2, s.top + 10, s.top + 10 + Math.round(s.h * 0.75));
+    s = await rest(page, "#" + id);
+    ok(!s.shown, `${id}: swiped down, it closes`, JSON.stringify(s));
+    if (s.shown) { await page.evaluate((id) => { document.getElementById(id).hidden = true; }, id); await sleep(600); continue; }
+    await show(); await rest(page, "#" + id);
+    await page.keyboard.press("Escape");
+    s = await rest(page, "#" + id);
+    ok(!s.shown, `${id}: Esc closes it`, JSON.stringify(s));
+    if (s.shown) { await page.evaluate((id) => { document.getElementById(id).hidden = true; }, id); await sleep(600); }
+    if (reg) ok(reg.kind === "top", `${id}: lies on top of the others`);
+  }
+  await ctx.close();
+});
+
+/* ---------- a computer: floating panels, Esc, a click outside, nothing jumps ---------- */
+await run("desktop", async () => {
+  const ctx = await desk(), page = await open(ctx, "/wien?test" + VIEW);
+  const place = await tapPlace(page, null, true);
+  if (!ok(!!place, "a click on a place opens its card")) { await ctx.close(); return; }
+  let c = await rest(page, "#card");
+  await shot(page, "desk-card");
+  ok(c.shown && c.bottom < 800 && c.h < 700, "the card floats over the map", JSON.stringify(c));
+  await page.evaluate(() => document.getElementById("cardReport").click());
+  await page.waitForSelector("#report:not([hidden])", { timeout: 8000 });
+  let r = await rest(page, "#report");
+  await shot(page, "desk-report");
+  ok(r.shown && (r.left >= c.left + 300 || r.left + 340 <= c.left + 10), "the report opens beside its card", JSON.stringify([r, c]));
+  await page.keyboard.press("Escape");
+  ok(!(await rest(page, "#report")).shown && (await at(page, "#card")).shown, "Esc closes the report, not the card");
+  await page.evaluate(() => document.getElementById("cardReport").click());
+  await rest(page, "#report");
+  await page.mouse.click(Math.max(200, c.left - 120), 760);
+  await sleep(300);
+  ok(!(await rest(page, "#report")).shown, "a click outside closes the report");
+  await page.keyboard.press("Escape");
+  await sleep(300);
+  await page.keyboard.press("Escape");
+  ok((await rest(page, "#card")).hidden, "Esc closes the card");
+  // the planner: asking again never moves or hides the panel
+  const p2 = await open(ctx, "/wien?test&planner#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi");
+  await p2.waitForSelector("#tripOptions .opt", { timeout: 30000 });
+  await sleep(800);
+  const t0 = await rest(p2, "#trip");
+  await shot(p2, "desk-trip");
+  for (const [what, sel] of [["Ab", '#tripWhen [data-when="dep"]'], ["Jetzt", '#tripWhen [data-when="now"]'], ["Auto", '#tripModes [data-mode="auto"]'], ["Öffis", '#tripModes [data-mode="oeffi"]']]) {
+    const w = await watch(p2, "#trip", 1800, sel);
+    ok(!w.gone && w.min === w.max && w.min === t0.top, `${what}: the planner panel stays where it is`, JSON.stringify(w));
+  }
+  await shot(p2, "desk-trip-after");
+  // moved by its head, it stays inside the window
+  const moved = await p2.evaluate(() => !!document.getElementById("trip")._sheet?.opts?.drag);
+  if (moved) {
+    const b = await at(p2, "#trip");
+    await p2.mouse.move(b.left + 20, b.top + 6); await p2.mouse.down(); await p2.mouse.move(b.left + 120, b.top + 86, { steps: 6 }); await p2.mouse.move(2000, 2000, { steps: 4 }); await p2.mouse.up();
+    const a = await rest(p2, "#trip");
+    ok(a.top > b.top && a.top < 800 - 40 && a.left < 1280 - 40, "moved by its head: it follows and stays inside the window", JSON.stringify([b, a]));
+  }
+  await ctx.close();
+});
+
+await browser.close();
+console.log(`${passed} ok, ${failed} failed${out ? `, ${shots} pictures in ${out}` : ""}`);
+process.exit(failed ? 1 : 0);
