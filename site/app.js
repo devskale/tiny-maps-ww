@@ -9827,15 +9827,16 @@ function onFix(pos) {
 }
 // the route from the first position there is (the phone's last known one is good enough to start): the precise
 // fixes follow
-// the town of a far destination when it is not the town you start in, or null (two cached address lookups)
+// the town of a far destination when it is not the town you start in, or null (two cached address lookups). The start
+// is your own position: it is asked only rounded to two decimals (about a kilometre), which names the town as well
 async function destTown(from, to) {
   if (!from || !to || dist(from[0], from[1], to[0], to[1]) < 8000) return null;
-  const town = async (at) => {
-    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(5)}&lat=${at[1].toFixed(5)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
+  const town = async (at, d) => {
+    const r = await Promise.race([api(`/api/reverse?lon=${at[0].toFixed(d)}&lat=${at[1].toFixed(d)}${SCOPE}`, 3600000), new Promise((res) => setTimeout(() => res(null), 1500))]).catch(() => null);
     const a = r?.ok ? await r.json().catch(() => ({})) : {};
     return (a.place || "").trim() || null;
   };
-  const [here, there] = await Promise.all([town(from), town(to)]);
+  const [here, there] = await Promise.all([town(from, 2), town(to, 5)]);
   return there && there !== here ? there : null;
 }
 async function navOrigin(p, acc) {
