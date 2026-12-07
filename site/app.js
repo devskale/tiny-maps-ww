@@ -7030,6 +7030,7 @@ makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true,
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 }
 makeSheet($("shareMenu"), { kind: "top", outside: true, opener: () => shareFor?.btn, close: () => closeShare() });
+makeSheet($("favTake"), { kind: "top", outside: true, head: ".take-head", scrollers: ".gi-list", opener: () => ftk.btn, close: () => closeFavTake() });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
@@ -7680,7 +7681,7 @@ function takeWay(icon, title, hint, fn, primary) {
   return b;
 }
 function takeHead(title, back) {
-  const head = el("header", "take-head");
+  const head = el("header", "take-head sheet-head");
   if (back) {
     const b = el("button", "take-icon-btn"); b.type = "button"; b.setAttribute("aria-label", tr("Zurück")); b.title = tr("Zurück");
     // (back to the main view, or to the one named: from the Google list back to how to get the files)
@@ -7689,6 +7690,7 @@ function takeHead(title, back) {
   }
   const h = el("h2", "", title); h.id = "favTakeTitle"; h.dir = "auto";
   const x = el("button", "take-icon-btn take-close"); x.type = "button"; x.setAttribute("aria-label", tr("Schließen")); x.title = tr("Schließen");
+  x.dataset.sheetX = "";
   x.append(svgIcon("close")); x.addEventListener("click", () => { const btn = ftk.btn; closeFavTake(); btn?.focus(); });
   head.append(h, x);
   return head;
@@ -7976,14 +7978,7 @@ async function giSearch() {
   gi.run = null;
   renderGoogleList();
 }
-document.addEventListener("pointerdown", (e) => {
-  if ($("favTake").hidden || e.target.closest("#favTake") || ftk.btn?.contains(e.target)) return;
-  closeFavTake();
-}, true);
-addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("favTake").hidden) return;
-  e.stopImmediatePropagation(); const btn = ftk.btn; closeFavTake(); btn?.focus();
-}, true);
+// (a tap outside, Esc, the back step and a swipe down close it: one of the sheets, on top of the others, site/sheet.mjs)
 
 /* ---------- favourites coming in (a QR code, a link, a file): first a question with what is new, then added.
    Nothing is replaced: a place already saved stays as it is, home and work only where this device has none ---------- */
