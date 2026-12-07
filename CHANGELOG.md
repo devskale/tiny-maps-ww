@@ -118,6 +118,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigation has six camera views, chosen with the new button over the bottom bar: automatic (further out on a long
+  straight, closer before the next turn), 3D behind you as before, close-up (lower and steeper, more road ahead), 2D
+  turned the way you go, 2D with north up, and the whole way still to go; the choice is kept, by car, bike and on foot
+- Tapping a city anywhere in the world lands where its blips are: sights, viewpoints, museums, stations, cafés and
+  restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet.
+  The landing view's map is fetched as you tap, so the first blips show within a fraction of a second of arriving,
+  also when you tap a world city from a city page such as Vienna's
 - Voice commands while navigating, in German and English: tap the microphone in the navigation's bar and say what you
   need. "Stopp Tankstelle" (or supermarket, pharmacy, toilet, cash machine, charger) offers up to three places on the
   way with their detour in minutes, read out once and chosen with "eins", "zwei", "drei" or a tap; the destination
@@ -215,6 +222,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A small GitHub mark in the footer links to the source code.
 - A "Hitzeschutz" setting: automatic (as before), only after 30 minutes, or off; "60 fps" still always wins.
 - On the place card "Stimmt etwas nicht?" sits under the route button instead of above it.
+- A tram in the colours of one of my projects no longer adds a line about it to its card.
+- Getting off a flight or a ride stops a sentence that was still being said.
 - A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
   OpenStreetMap records it.
 - For screen readers and the keyboard: the search announces how many results it found and which one the arrow keys

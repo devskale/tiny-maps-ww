@@ -255,7 +255,9 @@ try {
   const pct = (p) => lat[Math.min(lat.length - 1, Math.floor(lat.length * p))].toFixed(1);
   const h2 = await (await fetch(RELAY + "/health")).json();
   console.log(`load: ${n} requests in ${secs} s, ${Math.round(n / secs)} a second, ${conc} at once; latency p50 ${pct(0.5)} ms, p99 ${pct(0.99)} ms; status ${JSON.stringify(statuses)}; relay memory ${Math.min(...memAt)}-${Math.max(...memAt, h2.memory.rssMB)} MB rss, heap ${h2.memory.heapMB} MB`);
-  check(asked.length === before, "the load test asked no service", `(${asked.length - before})`);
+  // (the relay's own look at whether the geocoder is up, now and then, is no question to a service)
+  const askedDuring = asked.slice(before).filter((q) => !(q.host === "geocoder" && q.path === "/health")).length;
+  check(askedDuring === 0, "the load test asked no service", `(${askedDuring})`);
   check(Object.keys(statuses).every((s) => s === "200" || s === "429") && statuses[200] > 0, "the load test's answers: cached 200s and 429s past the limits", `(${Math.round((statuses[200] || 0) / secs)} cached answers a second)`);
 } finally {
   child.kill("SIGTERM");
