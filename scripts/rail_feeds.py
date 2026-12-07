@@ -85,7 +85,6 @@ FEEDS = {
         "kinds": {"TGV INOUI": ["TGV", "TGV INOUI"], "OUIGO": ["OUIGO", "OUIGO"], "INTERCITES": ["IC", "Intercités"],
                   "INTERCITES de nuit": ["ICN", "Intercités de nuit"], "ICE": ["ICE", "ICE"], "Lyria": ["TGV", "Lyria"]},
         "keep": "all", "side": "left", "filter": "rail", "share": "by-sa",
-        "draft": True,
     },
     # Finland: Fintraffic's GTFS of VR's passenger trains (CC BY 4.0, Digitraffic: the header Digitraffic-User asked
     # for; built daily at about 5:00). Its own courses (without distances: measured, rail_europe.py measure) and stop
@@ -102,7 +101,6 @@ FEEDS = {
         "tz": "Europe/Helsinki", "country": "FIN", "owner": ["FIN"], "numbers": "trip", "shapes": "measure",
         "rename": {"S": ["PEN", "S"], "PYO": ["PYO", "P"]},
         "keep": "all", "side": "right",
-        "draft": True,
     },
     # Norway: Entur's GTFS per operator (NLOD 2.0; the header ET-Client-Name asked for): Vy (with Vy Tåg's Swedish
     # trains), Flytoget, Go-Ahead Norge, SJ Nord, put together (rail_europe.py fetch, parts). Trains only; own courses
@@ -120,8 +118,9 @@ FEEDS = {
         "credit": "Entur", "licence": "NLOD 2.0", "licence_url": "https://data.norge.no/nlod/en/2.0",
         "source": "https://developer.entur.org/stops-and-timetable-data",
         "tz": "Europe/Oslo", "country": "NOR", "owner": ["NOR"], "numbers": "line", "num_re": r"ServiceJourney:(?:\d+-\d+-)?(\d+)[_-]",
-        "shapes": "feed", "keep": "all", "side": "left",
-        "draft": True,
+        # (its own courses are drawn straight between far stations on the long-distance lines (7 Dec: 2,337 km more
+        # than 100 m off OpenStreetMap's tracks, the Bergen line across the mountains): matched again, as Eurostar's)
+        "shapes": "match", "redraw": True, "keep": "all", "side": "left",
     },
     # Spain: Renfe's long-distance timetable (CC BY 4.0, data.renfe.com; its legal page asks for "Origen de los
     # datos: Renfe Operadora" and no implied endorsement), taken from Renfe directly (the national access point's copy
@@ -136,6 +135,9 @@ FEEDS = {
         "tz": "Europe/Madrid", "country": "ESP", "owner": ["ESP"], "numbers": "short", "cat": "",
         "cats": {"AVE": "AVE", "AVLO": "AVLO", "AVANT": "AVANT", "AVANT EXP": "AVANT", "AVE Euromed": "EUROMED", "Intercity": "IC"},
         "shapes": "match", "keep": "all", "side": "right", "filter": "rail",
+        # (draft still: pfaedle finds no way between some stations and draws them straight, 663 km in 15 pieces more
+        # than 100 m off OpenStreetMap's tracks on 7 Dec: Antequera-Santa Ana to Córdoba (97 km, the Madrid to
+        # Málaga and Granada AVE), to Granada (86 km), to Málaga, Murcia to Lorca)
         "draft": True,
     },
     # Ireland: the National Transport Authority's GTFS of Irish Rail (CC BY 4.0, "attributed to the National Transport
@@ -151,7 +153,6 @@ FEEDS = {
         "tz": "Europe/Dublin", "country": "IRL", "owner": ["IRL"], "numbers": "short", "cat": "",
         "cats": {"DART": "DART", "InterCity": "IC", "rail": "Commuter"},
         "shapes": "measure", "keep": "all", "side": "left",
-        "draft": True,
     },
     # Luxembourg: the national GTFS of all public transport (CC BY 4.0, Administration des transports publics, on
     # data.public.lu; weekly, a new address each time: api); CFL's trains kept (cats by route_short_name, the rest left
@@ -165,7 +166,6 @@ FEEDS = {
         "tz": "Europe/Luxembourg", "country": "LUX", "owner": ["LUX"], "numbers": "short", "cat": "",
         "cats": {"TGV": "TGV", "TER": "TER", "RE": "RE", "RB": "RB", "IC": "IC"},
         "shapes": "measure", "keep": "all", "side": "left",
-        "draft": True,
     },
     # Eurostar: London, Paris, Bruxelles, Amsterdam, Köln and Dortmund, and the Alps in winter (Licence Ouverte 2.0,
     # transport.data.gouv.fr). Its courses lack distances along them: matched again. Times on Brussels' clock
@@ -179,6 +179,5 @@ FEEDS = {
         # its last stop where a Eurostar stood at Lille Europe in the same minute)
         "tz": "Europe/Brussels", "country": "FRA", "owner": [], "numbers": "short", "cat": "EST",
         "shapes": "match", "redraw": True, "keep": "all", "side": "left", "alone": True,
-        "draft": True,
     },
 }

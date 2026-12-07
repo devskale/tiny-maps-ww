@@ -19,12 +19,20 @@ How to keep this file current:
 
 ## 2026-12-07
 
-Trains across Europe begin with Germany, and more of Vienna's vehicles get a driver's cab in 3D. Releases from
-v1.0.46 on.
+Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
+vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 
 **Trains**
 - Trains stay on their rails: two trains meeting are no longer pushed aside onto the ballast between the tracks, and
   a train that finds its platform taken moves to a real track of the station, not beside it
+- France's TGV INOUI, OUIGO, Lyria, Intercités and night trains, and Eurostar from London, Paris and Brussels to
+  Amsterdam and Köln, run on the map: TGV Duplex in their colours, the TGV M, the red Eurostar sets and the e320
+- Finland's trains (Pendolino, the double-deck InterCity, Helsinki's commuter FLIRTs), Norway's (Vy, Flytoget,
+  Go-Ahead, SJ Nord), Ireland's (DART, InterCity railcars, Enterprise) and Luxembourg's CFL trains join them, each as
+  the type that runs it, at its real size
+- A train crossing a border is drawn once from both countries' timetables, and two portions of one train run
+  coupled end to end; Eurostar's trains listed under two numbers are drawn once
+- The sources page names every timetable and its licence
 - Germany's long-distance trains (ICE, IC, EC and the neighbours' trains on German timetables) run beside Austria's;
   a train crossing the border is drawn once, from both timetables
 - Each as the type that really runs it, at its real size and in its colours: ICE 1, 2, 3, 3neo, 4, ICE T and ICE L,

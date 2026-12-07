@@ -123,12 +123,13 @@ export const FEEDS = {
     parse: (lists) => lists.flat().map((e) => ({ n: enturNum(e), d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || null })).filter((t) => t.n && t.x != null),
   },
   // Spain: Renfe's GTFS-Realtime positions, Cercanías every 20 s and the long-distance trains (AVE, Alvia, Larga and
-  // Media Distancia) every 15 s (CC BY 4.0); the number from the vehicle's label or the trip
+  // Media Distancia) every 15 s (CC BY 4.0, "Renfe Operadora"); the number from the vehicle's label or the trip
   es: {
-    credit: "Renfe", licence: "CC BY 4.0", url: "https://data.renfe.com/",
+    credit: "Renfe Operadora", licence: "CC BY 4.0", url: "https://data.renfe.com/",
     every: 30000, box: [-9.4, 35.9, 3.4, 43.9],
     fetch: ["vehicle_positions_LD.pb", "vehicle_positions.pb"].map((f) => ({ url: "https://gtfsrt.renfe.com/" + f, headers: {}, kind: "pb" })),
-    parse: (lists) => lists.flat().map((e) => ({ n: numIn(e.label) || numIn(e.trip.id), d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || null })).filter((t) => t.n && t.x != null),
+    // (its positions carry no time of their own (checked 7 Dec): the reading's, the map draws a position only with one)
+    parse: (lists, now) => lists.flat().map((e) => ({ n: numIn(e.label) || numIn(e.trip.id), d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || now })).filter((t) => t.n && t.x != null),
   },
   // France: SNCF Voyageurs' GTFS-Realtime trip updates through transport.data.gouv.fr's proxy (ODbL 1.0: shown on a
   // map, not passed on as a database); the train number in the trip id ("OCESN3970F..."); TGV and Intercités for sure,
