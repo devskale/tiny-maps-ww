@@ -13,8 +13,8 @@
    samples, "eco" (or data saving) no lens and a smaller brush. Nothing runs on its own: the passes run only when
    MapLibre draws a frame, so a hidden page costs nothing. */
 
-const BASEMAP = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg";
-const WIEN = "https://mapsneu.wien.gv.at/wmts/lb/farbe/google3857/{z}/{y}/{x}.jpeg";
+export const BASEMAP = "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg";
+export const WIEN = "https://mapsneu.wien.gv.at/wmts/lb/farbe/google3857/{z}/{y}/{x}.jpeg";
 const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
 /* the whole world (the world map, maps.nenaj.at/): far out NASA's Blue Marble (a cloudless picture of the earth from
    MODIS, 2004, public domain, to zoom 8: about 600 m a pixel), from zoom 5.5 to 7 blended into EOX's Sentinel-2
@@ -22,8 +22,8 @@ const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
    reasonable", so nothing is fetched ahead, see app.js planBackground), and over Austria basemap.at and Vienna as on
    Austria's pages. Fetched from the browser as the map asks for them (both send CORS), kept by site/sw.js (ORTHO).
    The later years of the mosaic are CC BY-NC-SA: not for this site */
-const BLUE_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
-const S2 = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg";
+export const BLUE_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
+export const S2 = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg";
 const S2_MAX = 13;   // (its 10 m are sharp to 13; closer, outside the countries with aerial photos, the map's own look returns: app.js)
 /* the countries and regions that share their own aerial photos openly (a licence that lets a public website show them,
    a tile service without a key that sends CORS, Web Mercator tiles or a WMS that draws them): on the world map from
@@ -494,7 +494,7 @@ async function cut(bmp, R, t, inside = false) {
   return (await c.convertToBlob({ type: "image/webp", quality: 0.9 })).arrayBuffer();
 }
 let protocol = false;
-function clipProtocol(addProtocol) {
+export function clipProtocol(addProtocol) {
   if (protocol || !addProtocol) return protocol;
   protocol = true;
   addProtocol("mini-clip", async (params, abort) => {

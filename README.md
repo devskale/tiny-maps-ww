@@ -47,6 +47,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   (see [docs/voice-commands.md](docs/voice-commands.md) and [docs/wake-word.md](docs/wake-word.md)).
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
+- **Realistisch, the look out of a window (settings):** the aerial photo as it is, the sky, haze and light by the
+  sun's place at this hour, roofs wearing the photo, trees in the woods and parks, and the land's height while you fly
+  along with an aircraft: for the driver's cab, the chase camera and the 3D cockpit
+  ([docs/realistisch.md](docs/realistisch.md)).
 - **Miniatur, the photo look (settings):** the map painted as a model world, in the browser's own shaders. Austria from
   basemap.at's aerial photos (Vienna from the City's own), the rest of the world from satellite pictures: NASA's Blue
   Marble on the globe, EOX's Sentinel-2 cloudless mosaic of 2016 closer in, and the aerial photos of the countries and
@@ -341,6 +345,11 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   under E-Control's terms of use for its API, not an open licence: shown on these maps only, never passed on. The
   E-Control logo (`site/e-control.png`) is theirs, shown as their terms ask.
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
+- The Realistisch look: the same aerial and satellite photos as Miniatur (below), and while flying along the land's
+  height from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen's, on AWS Open Data;
+  [its sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)): in Austria © offene Daten
+  Österreichs, Digitales Geländemodell (DGM) Österreich, elsewhere SRTM data courtesy of the U.S. Geological Survey
+  and others.
 - The Miniatur look: aerial photos from [basemap.at](https://basemap.at) and, in Vienna, Stadt Wien (both CC BY 4.0);
   on the world map [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus
   Sentinel data 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Blue Marble: NASA Earth

@@ -116,7 +116,9 @@ if (!PHONE_APP) {
 // starting page runs can reach it)
 let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
-function bodenOn() { return localStorage.getItem("tv-boden") === "on"; }
+// (the look Realistisch has them always: its streets close up are these, over the photo, see site/realistisch.mjs)
+function bodenOn() { return localStorage.getItem("tv-boden") === "on" || (!UNDERLAY_MODE && localStorage.getItem("tv-look") === "real"); }
+// (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
@@ -2015,7 +2017,7 @@ function setBuildings() {
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
   if (map.getLayer("kirchen")) map.setLayoutProperty("kirchen", "visibility", tilted ? "visible" : "none");
   // (Miniatur: the photo shows the flat roofs itself)
-  map.setLayoutProperty("haus", "visibility", tilted || document.body.classList.contains("look-mini") ? "none" : "visible");
+  map.setLayoutProperty("haus", "visibility", tilted || document.body.classList.contains("look-photo") ? "none" : "visible");
 }
 map.on("pitch", setBuildings);
 mode.addEventListener("click", () => {
@@ -3803,7 +3805,7 @@ map.on("moveend", maybeTrains);
   const sel = $("setFps");
   if (sel) {
     sel.value = ["eco", "30", "60"].includes(localStorage.getItem("tv-fps")) ? localStorage.getItem("tv-fps") : "30";
-    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); bodenApply(); egoSharp(!!(riding?.ego || riding?.side)); });
+    sel.addEventListener("change", () => { localStorage.setItem("tv-fps", sel.value); vehicles?.fps(sel.value); air?.fps(sel.value); nav.fps = sel.value; mini?.refresh(); real?.refresh(); bodenApply(); egoSharp(!!(riding?.ego || riding?.side)); });
   }
 }
 
@@ -5902,8 +5904,10 @@ function setView(view) {
     // (back from the cab or the side: the zoom round the middle again, see startRide)
     if (low) map[h]?.disable(); else map[h]?.enable(h === "scrollZoom" || h === "touchZoomRotate" ? { around: "center" } : undefined);
   }
+  real?.view(low ? view : null);
   if (low) {
-    if (was === "top") {
+    // (Realistisch has the sky in hand: the sun's, in every view)
+    if (was === "top" && !real?.on) {
       riding.sky = map.getSky?.();
       map.setSky?.({ "sky-color": "#9DB8D8", "horizon-color": "#DCE6F0", "fog-color": "#DCE6F0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.85, "atmosphere-blend": 0 });
     }
@@ -5911,7 +5915,7 @@ function setView(view) {
   } else {
     map.jumpTo({ pitch: 55, zoom: riding.zoom });
     camLimits();
-    if (riding.sky !== undefined) try { map.setSky(riding.sky); } catch {}
+    if (riding.sky !== undefined && !real?.on) try { map.setSky(riding.sky); } catch {}
   }
 }
 /* how close the map may come: zoom 21 and a tilt of 62 degrees as a rule. With a vehicle's card open (followed or
@@ -6053,7 +6057,17 @@ function setViewOnly(on, quiet = false) {
   if (quiet) return;
   try { sessionStorage.setItem(VIEW_ONLY_KEY, on ? "on" : "off"); } catch {}
   // (once a session, the way back said; the note itself goes after its few seconds)
-  if (on && !was && !viewOnlyTold) { viewOnlyTold = true; flash(tr("Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.")); }
+  // (small at the bottom edge and gone after two seconds: in the middle of the picture it hid the view it spoke of)
+  if (on && !was && !viewOnlyTold) {
+    viewOnlyTold = true;
+    let told = false;
+    try { told = sessionStorage.getItem("tv-view-only-told") === "1"; sessionStorage.setItem("tv-view-only-told", "1"); } catch {}
+    if (!told) {
+      flash(tr("Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen."));
+      const n = $("notice"); n.classList.add("notice-low");
+      clearTimeout(flash.t); flash.t = setTimeout(() => { n.hidden = true; n.classList.remove("notice-low"); }, 2400);
+    }
+  }
   if (!on && was) followButton();
 }
 // a ride or a flight begins (as the session left it) or ends (all shown again, the session's choice kept)
@@ -6190,11 +6204,11 @@ function flyQuiet(on) {
   } catch { /* as before */ }
   if (on) {
     wrap(true); map.on("sourcedata", flyQuiet.more = () => { if (flying) wrap(false); });
-    flyGate(true); flyPixels(true); flyBlips(true); mini?.fly(true);
+    flyGate(true); flyPixels(true); flyBlips(true); mini?.fly(true); real?.fly(flying?.view || "chase");
     hashQuiet(true);
   } else {
     unwrap(); if (flyQuiet.more) map.off("sourcedata", flyQuiet.more);
-    flyGate(false); flyPixels(false); flyBlips(false); mini?.fly(false);
+    flyGate(false); flyPixels(false); flyBlips(false); mini?.fly(false); real?.fly(false);
     hashQuiet(false);
   }
 }
@@ -6206,6 +6220,9 @@ function flyQuiet(on) {
 // took one task of 14 seconds on a 4x slowed phone: the hang "looking down". Read once per frame of the camera
 // (MapLibre 6 has neither map.transform nor getFreeCameraOptions: there it caps nothing, and what keeps that hang away
 // is the cockpit's middle going down to the ground looking down, see flyStep)
+// Realistisch, while the land has its height (site/realistisch.mjs): how many metres the camera stands higher, with
+// the aircraft, than over a flat map
+const flyLift = (P, dt) => (real?.on ? real.flyLift(P.lon, P.lat, P.h ?? 0, dt) : 0);
 function flyTileCap() {
   const t = map.transform, key = t ? `${t.zoom}|${t.pitch}|${t.bearing}|${t.elevation}|${t.center?.lng}|${t.center?.lat}` : "";
   if (key === flyTileCap.key) return flyTileCap.v;
@@ -6213,7 +6230,7 @@ function flyTileCap() {
   try {
     // (the camera's height over the ground and its distance to the middle, metres; the cap half a level finer than the
     // ground right under the camera needs)
-    const h = map.getFreeCameraOptions().position.toAltitude(), d = t.cameraToCenterDistance / t.pixelsPerMeter;
+    const h = map.getFreeCameraOptions().position.toAltitude() - (real?.lift || 0), d = t.cameraToCenterDistance / t.pixelsPerMeter;
     if (Number.isFinite(h) && Number.isFinite(d) && d > 0 && h > d) flyTileCap.v = 0.5 - Math.log2(h / d);
   } catch { /* an older MapLibre: no cap */ }
   return flyTileCap.v;
@@ -6236,7 +6253,7 @@ function flyFar(h) {
     // globe's camera, in units of its own)
     if (h != null && (cam.projection === "mercator" || cam.projectionTransition === 0)) {
       const R = Math.PI / 180, p = v.pitchInRadians ?? map.getPitch() * R, ppm = (v.tileSize * 2 ** v.zoom) / (40075016.686 * Math.cos(v.center.lat * R));
-      const X = 178 * Math.max(h, 200) + 700, nearZ = v.height / 50, farZ = (X * Math.sin(p) + h * Math.cos(p)) * ppm;
+      const X = Math.min(178 * Math.max(h, 200) + 700, real?.far ?? Infinity), nearZ = v.height / 50, farZ = (X * Math.sin(p) + h * Math.cos(p)) * ppm;
       if (Number.isFinite(farZ) && Number.isFinite(nearZ)) o = { nearZ, farZ: Math.max(nearZ * 4, farZ) };
     }
     const w = v.nearFarZOverride;
@@ -6639,6 +6656,8 @@ const ck3Rest = (k) => (k < 0.8 ? -17 : -12);
 // pink horizon, blended in by the zoom; from the cockpit the zoom changes as one looks up and down, and the purple
 // came and went over the map. Put back when the cockpit is left
 function cockpitSky(f, on) {
+  // (Realistisch has the sky in hand: the sun's, in every view)
+  if (real?.on) { real.fly(f.view || "chase"); return; }
   try {
     if (on && f.sky0 === undefined) {
       f.sky0 = map.getSky?.() ?? null;
@@ -7101,6 +7120,7 @@ function flyStep(ts) {
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
     f.ck3.ck?.values(deckReadings(f, a, P, dt, f.att), now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
+    c.elevation = (c.elevation ?? 0) + flyLift(P, dt);
     if (!blind) { try { map.jumpTo(c); } catch {} flyFar(eyeH); }
     flyPaint();
     return;
@@ -7175,6 +7195,7 @@ function flyStep(ts) {
   }
   // (looking round by a drag outside the cockpit: at once, not eased, or the view drags behind the finger)
   if (f.view !== "cockpit") { cam.bearing += f.lookB; cam.pitch = Math.max(0, Math.min(89, cam.pitch + f.lookP)); }
+  cam.elevation = (cam.elevation ?? 0) + flyLift(P, dt);
   // (nothing changed, a parked aircraft: no new frame of the whole map)
   const last = f.sent, same = (x, y) => Math.abs((x ?? 0) - (y ?? 0)) < 1e-7;
   if (last && same(last.center[0], cam.center[0]) && same(last.center[1], cam.center[1]) && Math.abs((last.elevation ?? 0) - (cam.elevation ?? 0)) < 0.01
@@ -7665,7 +7686,7 @@ if (!("geolocation" in navigator)) locBtn.hidden = true;
 function inside(p) { if (!BOUNDS) return true; const [[w, s], [e, n]] = BOUNDS; return p[0] > w && p[0] < e && p[1] > s && p[1] < n; }
 function flash(text, href, linkText) {
   const n = $("notice"); n.replaceChildren(document.createTextNode(text));
-  n.classList.remove("under-sign"); n.style.top = "";
+  n.classList.remove("under-sign", "notice-low"); n.style.top = "";
   if (href) { const a = document.createElement("a"); a.href = href; a.textContent = linkText || tr("Öffnen"); a.className = "notice-link"; n.append(" ", a); }
   n.hidden = false;
   // as long as it takes to read: a short confirmation ("Gespeichert, nur auf diesem Gerät") about 2.5 s, a long note
@@ -7991,7 +8012,7 @@ function dimForTrip(on) {
   // (with Miniatur on, the U-Bahn's line and tracks are its own: it fades and hides them close up. Then they are not
   // set here; coming back from a trip only tells Miniatur what they are once the look is switched off, see owns())
   const set = (id, kind, prop, v) => {
-    if (!map.getLayer(id) || (mini?.on && mini.owns(id, kind, prop, on ? undefined : v))) return;
+    if (!map.getLayer(id) || lookNow()?.owns(id, kind, prop, on ? undefined : v)) return;
     if (kind === "paint") map.setPaintProperty(id, prop, v); else map.setLayoutProperty(id, prop, v);
   };
   set("ubahn", "paint", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
@@ -11206,10 +11227,10 @@ async function previewVoice(id, btn) {
   $("setBlitzer").checked = blitzerWarn();
   // the date of the list under the switch, once the settings are opened
   btn.addEventListener("click", () => loadBlitzer().then(() => { if (blitzerStand) $("blitzerStand").textContent = tr("Stand: {d}", { d: new Date(blitzerStand).toLocaleDateString(LOCALE) }); }));
-  $("setBoden").checked = bodenOn();
+  $("setBoden").checked = localStorage.getItem("tv-boden") === "on";
   $("setBoden").addEventListener("change", (e) => {
     localStorage.setItem("tv-boden", e.target.checked ? "on" : "off");
-    if (!e.target.checked) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
+    if (!bodenOn()) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
   });
   $("setRadar").checked = radarShown();
   $("setRadar").addEventListener("change", (e) => {
@@ -11593,7 +11614,8 @@ const metered = () => saveData() || navigator.connection?.type === "cellular" ||
    else the world keeps its game look (the settings say so).
    The power setting (the Öffis' motion) sets how much it does: 60 fps the full lens, "Flüssig" a lens with half the
    samples, "Sparsam" (or data saving) no tilt-shift blur and a cheaper brush ---------- */
-const lookMini = () => !UNDERLAY_MODE && localStorage.getItem("tv-look") === "mini";
+// (the looks themselves: LOOKS below. Realistisch, site/realistisch.mjs: the photo as it is, the land's height while
+// flying along, the sun's sky and light, trees)
 // (on the world map the look covers the whole world from satellite pictures, see site/miniatur.mjs; closer than they are
 // sharp, outside Austria and the countries with open aerial photos of their own (miniatur.mjs NATIONAL), the map's own
 // look comes back: past zoom 14.5 it goes, under 13.5 it returns, so a zoom about the edge never flickers between the
@@ -11609,18 +11631,19 @@ const miniHere = () => {
 };
 // the pictures' credits, for those on the screen (miniatur.mjs onSources): in the footer as links, while navigating
 // in a line above the bar, on a phone under a sheet (app.css look-mini, mini-compact)
-let miniSrc = { at: false, wien: false, s2: false, bm: false, nat: [] };
+let miniSrc = { at: false, wien: false, s2: false, bm: false, nat: [], dem: false };
 // (the countries' own photos on the screen, as miniatur.mjs NATIONAL describes them; their footer links made as needed)
 const miniNat = (s) => (s.nat || []).map((id) => mini?.national.find((r) => r.id === id)).filter(Boolean);
 const natLinks = new Map();
 function miniCredits(s = miniSrc) {
   miniSrc = s;
-  const on = !!mini?.on, key = JSON.stringify(s) + on;
+  const on = !!lookNow(), key = JSON.stringify(s) + on;
   // (the page touched only when something changed)
   if (key === miniCredits.last) return;
   miniCredits.last = key;
   $("miniCredit").hidden = !(on && s.at); $("miniCreditWien").hidden = !(on && s.wien);
   $("miniCreditS2").hidden = !(on && s.s2); $("miniCreditBM").hidden = !(on && s.bm);
+  $("miniCreditDem").hidden = !(on && s.dem);
   const nat = on ? miniNat(s) : [];
   for (const r of nat) if (!natLinks.has(r.id)) {
     const a = document.createElement("a");
@@ -11629,36 +11652,79 @@ function miniCredits(s = miniSrc) {
     natLinks.set(r.id, a);
   }
   for (const [id, a] of natLinks) a.hidden = !nat.some((r) => r.id === id);
-  const line = ["\u00A9\uFE0E OpenStreetMap", s.at ? `Datenquelle: basemap.at${s.wien ? ", Stadt Wien" : ""}` : "", ...nat.map((r) => r.credit), s.s2 ? "EOxCloudless 2016" : "", s.bm ? "NASA Blue Marble" : ""].filter(Boolean).join(" \u00B7 ");
+  const line = ["\u00A9\uFE0E OpenStreetMap", s.at ? `Datenquelle: basemap.at${s.wien ? ", Stadt Wien" : ""}` : "", ...nat.map((r) => r.credit), s.s2 ? "EOxCloudless 2016" : "", s.bm ? "NASA Blue Marble" : "", s.dem ? "Terrain Tiles" : ""].filter(Boolean).join(" \u00B7 ");
   document.body.style.setProperty("--mini-credit", JSON.stringify(line));
   const c = document.querySelector(".mini-compact");
   if (c) c.textContent = line;
 }
-const miniWanted = () => lookMini() && miniHere();
-let mini = null;
+let mini = null, real = null;
+/* the looks, one entry each (the settings' "Kartenstil": a radio button with the entry's name as its value, and its
+   note under the pictures). spiel is the map as the style draws it. A look that changes the map has: on (its running
+   instance, null until first chosen), start (loads and makes it), enter (told how the camera stands before it is
+   switched on), photo (it shows aerial photos: their credits, the streets close up in its own tones). A new look is
+   an entry here, a radio button and a note in index.html, and its module */
+const lookTier = () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30");
+const lookOutside = () => (!ISLE && !WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null);
+const LOOKS = {
+  spiel: { notes: () => ["noteLookSpiel"] },
+  mini: { photo: true, notes: () => ["noteLook", ...(WORLD ? ["noteLookWorld"] : [])], get on() { return mini; },
+    async start(photos) {
+      mini ??= photos.startMiniatur(map, { tier: lookTier, pixelRatio: () => map.getPixelRatio(), onSources: (s) => miniCredits(s), world: WORLD, addProtocol: maplibregl.addProtocol,
+        border: `/data/at/outline.json?v=${DV}`, data: (p) => `/data/${p}?v=${DV}`, outside: lookOutside() });
+    },
+    enter(l) { l.fly(!!flying); } },
+  real: { photo: true, notes: () => ["noteLookReal"], get on() { return real; },
+    async start(photos) {
+      // (Miniatur's module only for its photos' addresses and the cut along Austria's border; its passes do not run)
+      const m = await import(`./realistisch.mjs?v=${V}`).catch(() => null);
+      if (!m) return;
+      real ??= m.startRealistisch(map, { src: photos, tier: lookTier, cool, onSources: (s) => miniCredits(s), onLight: () => bodenApply(), onTerrain: (on) => air?.groundLine?.(!on), world: WORLD, addProtocol: maplibregl.addProtocol,
+        border: `/data/at/outline.json?v=${DV}`, outside: lookOutside() });
+      if (new URLSearchParams(location.search).has("test")) window.__real = real;
+    },
+    enter(l) { l.fly(flying ? flying.view || "chase" : false); l.view(riding?.ego ? "ego" : riding?.side ? "side" : null); },
+    boden: () => real.boden() },
+};
+// the look chosen in the settings, and the one the map shows here and now (a photo look steps back for the game map
+// close up where no sharp photos are, see miniHere)
+const lookChosen = () => { const v = UNDERLAY_MODE ? "" : localStorage.getItem("tv-look"); return LOOKS[v] ? v : "spiel"; };
+const lookWanted = () => { const id = lookChosen(); return LOOKS[id].photo && !miniHere() ? "spiel" : id; };
+const lookOn = () => Object.keys(LOOKS).find((id) => LOOKS[id].on?.on) || "spiel";
+// (the look that has the map's layers in hand, or null: the game map)
+const lookNow = () => LOOKS[lookOn()].on || null;
 async function applyLook() {
-  const want = miniWanted();
-  $("orthoCredit").hidden = !want;
-  $("satCredit").hidden = !(want && WORLD);
+  const want = lookWanted(), L = LOOKS[want], photo = !!L.photo;
+  $("orthoCredit").hidden = !photo;
+  $("satCredit").hidden = !(photo && WORLD);
+  $("demCredit").hidden = want !== "real";
   // (and on the map itself while the look is on: "Datenquelle: basemap.at" in the footer, as basemap.at asks, the
   // City of Vienna's with its photo, the satellite pictures' with theirs, see miniCredits)
-  if (!want) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM"]) $(id).hidden = true; for (const a of natLinks.values()) a.hidden = true; miniCredits.last = ""; }
-  document.body.classList.toggle("look-mini", want);
-  if (!want && !mini) return;
-  if (!mini) {
-    const mod = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
-    if (!mod) return;
-    mini ??= mod.startMiniatur(map, { tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), pixelRatio: () => map.getPixelRatio(),
-      onSources: (s) => miniCredits(s), world: WORLD, addProtocol: maplibregl.addProtocol, border: `/data/at/outline.json?v=${DV}`, data: (p) => `/data/${p}?v=${DV}`,
-      outside: !ISLE && !WORLD ? { data: `/data/at/mask.json?v=${DV}`, color: C.land } : null });
+  if (!photo) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM", "miniCreditDem"]) $(id).hidden = true; for (const a of natLinks.values()) a.hidden = true; miniCredits.last = ""; }
+  for (const id of Object.keys(LOOKS)) if (id !== "spiel") document.body.classList.toggle("look-" + id, id === want);
+  // (read by setBuildings, which runs before this list is made, and by app.css)
+  document.body.classList.toggle("look-photo", photo);
+  if (L.start && !L.on) {
+    const photos = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
+    if (!photos) return;
+    await L.start(photos);
+    if (!L.on) return;
   }
   // (the sources list names every country's photos in full, as each asks)
-  if (WORLD && !$("natCredit").childElementCount) for (const r of mini.national) {
+  if (WORLD && mini && !$("natCredit").childElementCount) for (const r of mini.national) {
     const a = document.createElement("a");
     a.href = r.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = r.full;
     $("natCredit").append(" ", a, ".");
   }
-  const go = () => { mini.fly(!!flying); mini.set(miniWanted()); miniCredits(); setBuildings(); bodenApply(); };
+  // (one look goes before the other comes: each gives the map's own layers back as it found them)
+  const go = () => {
+    const now = lookWanted();
+    for (const [id, K] of Object.entries(LOOKS)) if (id !== now && K.on?.on) K.on.set(false);
+    const K = LOOKS[now];
+    if (K.on) { K.enter?.(K.on); K.on.set(true); }
+    miniCredits(); setBuildings();
+    // (Realistisch brings the streets and facades close up with it, and takes them along when it goes)
+    if (!bodenOn()) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
+  };
   // (the style's own layers are there from its first load on; isStyleLoaded is false again while any source loads)
   if (map.getLayer("block")) go(); else map.once("load", go);
 }
@@ -11670,7 +11736,7 @@ function maybeBoden() {
   if (!bodenOn() || boden || bodenLoading || UNDERLAY_MODE || map.getZoom() < 15.5 || !map.getLayer("haus-3d")) return;
   bodenLoading = true;
   import(`./boden.mjs?v=${V}`).then((mod) => {
-    boden = mod.startBoden(map, { look: () => (mini?.on ? "mini" : "spiel"), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), bimRails: () => bimRails });
+    boden = mod.startBoden(map, { look: () => LOOKS[lookOn()].boden?.() ?? lookOn(), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), bimRails: () => bimRails });
     boden.apply();
   }).catch((err) => { console.warn(err); bodenLoading = false; });
 }
@@ -11698,16 +11764,21 @@ $("photoBtn")?.addEventListener("click", async () => {
       + (miniSrc.s2 ? " EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), CC BY 4.0." : "")
       + miniNat(miniSrc).map((r) => ` ${r.full}.`).join("")
       + (miniSrc.bm ? " Blue Marble: NASA Earth Observatory, via NASA GIBS." : "")
+      : real?.on ? (miniSrc.at ? ` Datenquelle: basemap.at, ${tr("in Wien")} Stadt Wien, CC BY 4.0.` : "")
+      + (miniSrc.s2 ? " EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), CC BY 4.0." : "")
+      + (miniSrc.bm ? " Blue Marble: NASA Earth Observatory, via NASA GIBS." : "")
+      + (miniSrc.dem ? " Terrain Tiles (Mapzen, AWS Open Data); \u00A9\uFE0E offene Daten Österreichs, Digitales Geländemodell (DGM) Österreich." : "")
       : bkmActive ? " Stadt Wien, CC BY 4.0." : "") + transitCredit(),
     onClose: () => { photo = null; $("photoBtn").focus({ preventScroll: true }); } });
 });
 // (under the two pictures only the chosen style's words: the other's would describe what is not on screen)
 function lookNotes() {
-  const m = lookMini();
-  $("noteLookSpiel").hidden = m; $("noteLook").hidden = !m; $("noteLookWorld").hidden = !(m && WORLD);
+  const now = lookChosen();
+  for (const [id, L] of Object.entries(LOOKS)) if (id !== now) for (const n of L.notes()) $(n).hidden = true;
+  for (const n of LOOKS[now].notes()) $(n).hidden = false;
 }
 for (const r of document.querySelectorAll('input[name="look"]')) {
-  r.checked = r.value === (lookMini() ? "mini" : "spiel");
+  r.checked = r.value === lookChosen();
   r.addEventListener("change", () => { if (!r.checked) return; localStorage.setItem("tv-look", r.value); applyLook(); lookNotes(); });
 }
 applyLook();
@@ -11715,7 +11786,7 @@ lookNotes();
 // the world map: Miniatur comes and goes as the view nears the ground outside the countries with aerial photos (and
 // the settings say where it works)
 if (WORLD) {
-  map.on("moveend", () => { if (lookMini() && miniWanted() !== !!mini?.on) applyLook(); });
+  map.on("moveend", () => { if (lookWanted() !== lookOn()) applyLook(); });
 }
 // the budget belongs to one version of the tile set: when OpenFreeMap publishes a new one, the kept tiles are
 // stale and the count starts again (stored as "version bytes")

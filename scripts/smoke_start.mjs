@@ -16,6 +16,7 @@ const b = await launch(chromium, [port]);
 const SETTINGS = [
   {},
   { "tv-bkm": "on", "tv-boden": "on", "tv-look": "mini" },
+  { "tv-look": "real" },
   { "tv-radar": "off", "tv-veh": "on", "tv-air": "on", "tv-fps": "60" },
 ];
 const PAGES = ["/wien", "/oesterreich", "/"];

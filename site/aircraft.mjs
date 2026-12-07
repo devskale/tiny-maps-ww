@@ -954,6 +954,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   // (selHex: the aircraft whose card is open: kept at every zoom, also further out than the others are shown, never
   // thinned out, and asked of the relay by name like the one flown along with)
   let pollTimer = 0, busy = false, lastInput = performance.now(), want = null, rideHex = null, selHex = null;
+  // (the lines down to the ground left out: the look Realistisch while the land has its height, see groundLine)
+  let noLine = false;
   // (the aircraft followed, see xray(); its model and its place in this frame's instances)
   let xrayHex = null, xrayMi = -1, xrayI = 0;
   const km = (la1, lo1, la2, lo2) => {
@@ -1410,6 +1412,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         gl.uniform1f(prog.u.u_globe, gt);
         if (gt) { gl.uniformMatrix4fv(prog.u.u_flat, false, m); gl.uniform2f(prog.u.u_morg, origin[0], origin[1]); }
         gl.uniform1f(prog.u.u_dash, (7 * mpp) / unit);
+        gl.uniform1f(prog.u.u_noline, noLine ? 1 : 0);
         gl.uniform1f(prog.u.u_pxm, mpp / unit);
         // (far out a turning propeller only strobes at that size: it stands still there)
         if (prog.u.u_time) gl.uniform1f(prog.u.u_time, shadows ? tm % 600 : 0);
@@ -1907,6 +1910,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     },
     // (the aircraft flown along with in the cockpit view: not drawn, the camera is inside it)
     hide(hex) { hidden = hex || null; map.triggerRepaint(); },
+    // the line from each aircraft down to its shadow, drawn or not: over land with its height (site/realistisch.mjs)
+    // a straight line down ends in a slope or under a ridge
+    groundLine(on) { if (noLine === !on) return; noLine = !on; map.triggerRepaint(); },
     sources: () => sources,
     colour: airlineColour, ink: inkOn,
     ok: () => Date.now() - lastOk < 30000,
@@ -2021,7 +2027,7 @@ void main() {
 // the sun from the north-east and high as on the vehicles; the shadow a soft dark patch, the line solid and faint; a propeller
 // or rotor: its blades turning over a faint disc
 const PLANE_FS = `#version 300 es
-precision highp float; uniform float u_dash; uniform float u_time;
+precision highp float; uniform float u_dash; uniform float u_time; uniform float u_noline;
 in vec3 v_n; in vec3 v_c; in float v_a; in float v_m; in float v_z; in vec2 v_uv; in float v_bl; in vec4 v_q; flat in int v_lv; out vec4 o;
 ${PAINT_GLSL}
 void main() {
@@ -2030,7 +2036,7 @@ void main() {
   if (m == 5) { o = vec4(0.04, 0.07, 0.12, 1.0) * v_a * v_n.z; return; }
   // (the line down to the ground: solid and faint; dashed, its dashes slid along it with every change of zoom and
   // looked like falling rain)
-  if (m == 7) { o = vec4(v_c, 1.0) * v_a * 0.55; return; }
+  if (m == 7) { if (u_noline > 0.5) discard; o = vec4(v_c, 1.0) * v_a * 0.55; return; }
   if (m == 10) { if (v_bl > 0.5 && fract(v_z / max(u_dash * 1.8, 1e-12)) > 0.55) discard; o = vec4(v_c, 1.0) * v_a; return; }
   if (m == 9) {
     float r = length(v_uv);

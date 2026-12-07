@@ -186,6 +186,15 @@ Rules of thumb for a new model:
   is garbage the phone has to collect, and the next thing to take out.
 - Then run the check. A view that stays within its line of the table above keeps the phone cool.
 
+## The look Realistisch
+
+A look of its own with its own quality steps (`docs/realistisch.md`, with its numbers per view against the game
+look). What holds it in the budget: no pass over the whole picture except the roofs' two from above (not in the
+cab, not while flying); the land's height only while flying along, its mesh at a quarter of MapLibre's triangles
+and drawn to 70 km from a cockpit; the photo at half its resolution while flying and to save power; trees in one
+call, none to save power. Check it with `SETTINGS='{"tv-look":"real"}' SUN=38,150 DEM_CACHE=<dir>`, and the flight
+views with `AIR_FAKE` (one aircraft on a fixed course, the same on every run).
+
 ## Not done, and why
 
 - **Fewer pixels while moving.** Following and riding along at one and a half device pixels instead of two would

@@ -218,6 +218,8 @@ self.addEventListener("fetch", (e) => {
   // (the countries' own aerial photos, see site/miniatur.mjs NATIONAL: every tile of theirs, WMS answers as well)
   if (NATIONAL_HOSTS.has(url.hostname) && req.method === "GET") return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
   if ((url.hostname === "gibs.earthdata.nasa.gov" && /^\/wmts\/epsg3857\/best\/BlueMarble_NextGeneration\/.*\/\d+\/\d+\/\d+\.jpeg$/.test(url.pathname))
-    || (url.hostname === "tiles.maps.eox.at" && /^\/wmts\/1\.0\.0\/s2cloudless_3857\/.*\/\d+\/\d+\/\d+\.jpg$/.test(url.pathname)))
+    || (url.hostname === "tiles.maps.eox.at" && /^\/wmts\/1\.0\.0\/s2cloudless_3857\/.*\/\d+\/\d+\/\d+\.jpg$/.test(url.pathname))
+    // (Realistisch's heights, site/realistisch.mjs: the open Terrain Tiles on AWS, with the photos)
+    || (url.hostname === "s3.amazonaws.com" && /^\/elevation-tiles-prod\/terrarium\/\d+\/\d+\/\d+\.png$/.test(url.pathname)))
     return e.respondWith(kept(req, ORTHO, MAX_ORTHO, e, true));
 });

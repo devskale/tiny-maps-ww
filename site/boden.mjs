@@ -78,6 +78,25 @@ const PAL = {
   },
 };
 
+// Realistisch (site/realistisch.mjs): over the photo as Miniatur's, in the tones of a real street: darker asphalt,
+// concrete kerbs, the plaster a little greyer than the model's paint box. Like Miniatur it has the photo's own grass
+// and roof lids of its own (every "mini" below means: a look over the photo)
+PAL.real = { ...PAL.mini,
+  asphalt: { motorway: "#55575A", trunk: "#57595C", primary: "#595B5E", secondary: "#5D5F62", tertiary: "#606265", minor: "#646668", service: "#696B6D" },
+  mark: "#E9E7DF", kerb: "#B9B6AE", walk: "#A3A09A", bike: "#8E5A52", platform: "#A5A29B", cobble: "#8B8780", cobbleJoint: "#6E6A64", cobbleHi: "#9E9A92",
+  sockel: "#C9C0AE", zebra: "#E9E7DF", ballast: "#7C7872", sleeper: "#9C968B", rail: "#3E4046", tramGroove: "#2E3034" };
+
+// a look in the day's light: "real@0.55" is PAL.real with every colour at 55 % and a little toward blue (the look
+// Realistisch toward dusk and by night, in a few steps: each step's pictures are drawn once)
+function palOf(name) {
+  if (PAL[name] || !name.includes("@")) return;
+  const [base, k] = name.split("@"), f = Number(k) || 1;
+  const dim = (v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)
+    ? "#" + [1, 3, 5].map((i, j) => Math.round(Math.min(255, parseInt(v.slice(i, i + 2), 16) * f * (j === 0 ? 0.96 : j === 2 ? 1.06 : 1))).toString(16).padStart(2, "0")).join("")
+    : Array.isArray(v) ? v.map(dim) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, dim(b)])) : v);
+  PAL[name] = dim(PAL[base] || PAL.spiel);
+}
+
 /* ---------- where which kind of house stands. The tiles carry a house's height and nothing of its age or use, so
    the style comes from its height and where it stands: inside the Gürtel (and the Leopoldstadt and Brigittenau)
    the Altbau, the rest of Vienna a mix with the Gemeindebauten, old town centres Altbau, the country plain houses
@@ -499,7 +518,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
 
   const put = (layer, before) => { if (!map.getLayer(layer.id)) { map.addLayer(layer, before); added.add(layer.id); } };
   function groundLayers() {
-    const P = PAL[curLook], mini = curLook === "mini", eco = lowPower();
+    const P = PAL[curLook], mini = curLook !== "spiel", eco = lowPower();
     // (just above the old streets, under the tracks: the tracks are moved above, see below)
     const order = map.getLayersOrder(), at = order[order.indexOf("haupt") + 1];
     const L = [];
@@ -620,7 +639,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   const lidBase = (x) => ["max", x.b, ["-", x.h, LID]];
   function facades(want) {
     houseList();
-    const mini = curLook === "mini";
+    const mini = curLook !== "spiel";
     for (const x of houses) {
       const eg = x.id + "-eg", lid = x.id + "-deckel";
       if (!want) {
@@ -672,7 +691,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       if (!map.getLayer(x.id)) continue;
       const f = map.getFilter(x.id), vis = map.getLayoutProperty(x.id, "visibility") || "visible";
       const own = [[x.id + "-eg", ["<", x.b, EG - 0.1]]];
-      if (curLook !== "mini") own.push([x.id + "-deckel", null]);
+      if (curLook === "spiel") own.push([x.id + "-deckel", null]);
       for (const [id, extra] of own) {
         if (!map.getLayer(id)) continue;
         const want = extra ? (f ? ["all", f, extra] : extra) : f;
@@ -772,6 +791,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     // (again whenever the look or the power setting changes)
     apply() {
       const L = look(), T = tier();
+      palOf(L);
       if (on && L === curLook && T === curTier) { updateFacades(); return; }
       // (the houses given back under the new look's rules: Miniatur, switched on just before, owns their height)
       curLook = L; curTier = T; z0 = -1; zone = here();

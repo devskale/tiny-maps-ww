@@ -3,6 +3,12 @@
 // still runs with the page hidden. Run before deploying anything that draws or polls; the budgets per view are in
 // docs/performance.md, and a view over its budget fails (exit 1).
 //   node scripts/perf_check.mjs <playwright-core index.mjs> <base url, e.g. http://127.0.0.1:9871> [out dir]
+//   SETTINGS='{"tv-look":"real"}'  saved settings for every view, here the map look Realistisch (docs/realistisch.md)
+//   DEM_CACHE=<folder>  the heights' tiles (Realistisch) answered from this folder, fetched once by this script: the
+//                       sandboxed test browser reaches only the hosts on its own list
+//   AIR_FAKE="lat,lon,metres over the sea,knots,course[,metres a second up]"  one aircraft on a straight course answered
+//                       by this script in place of the relay's live readings (the server still runs with its relay on):
+//                       the aircraft views the same on every run, e.g. over the Alps "47.13,13.25,5200,300,262"
 //   VIEWS=idle,home,vehicles,follow,ride,ego,air,airfollow,chase,cockpit,nav (default: all but those needing live aircraft;
 //         the aircraft views need the local server with its relay on, i.e. without AIR=off)
 //   SECS=6          seconds measured per view
@@ -13,7 +19,7 @@
 // A phone's screen (390x844, 3 device pixels per CSS pixel, touch only). The counts (frames, pixels, draw calls,
 // triangles, timers, requests) are what the page asks of any device; the milliseconds are this computer's.
 // The browser comes from scripts/browser.mjs (CHROMIUM, CHROMIUM_ARGS), with its own sandbox on.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { launch } from "./browser.mjs";
 
@@ -129,11 +135,34 @@ if (out) await mkdir(out, { recursive: true });
 async function open(settings, init = null) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "de-AT",
     geolocation: { latitude: 48.2082, longitude: 16.3738, accuracy: 5 }, permissions: ["geolocation"] });
-  await ctx.addInitScript((o) => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, v); }, settings);
+  await ctx.addInitScript((o) => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, v); }, { ...settings, ...JSON.parse(process.env.SETTINGS || "{}") });
+  // (SUN="35,160": the sun's height and bearing for the look Realistisch, else the hour the check runs at)
+  if (process.env.SUN) await ctx.addInitScript((v) => { const [el, az] = v.split(",").map(Number); window.__realSun = { el, az }; }, process.env.SUN);
   await ctx.addInitScript(instrument);
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
-  const req = { tiles: 0, air: 0, api: 0, other: 0 };
+  const req = { tiles: 0, air: 0, api: 0, other: 0, photoKB: 0, demKB: 0 };
+  // (the photos' and the heights' tiles by their size, as the servers state it)
+  page.on("response", (r) => {
+    const u = r.url(), kb = Number(r.headers()["content-length"] || 0) / 1024;
+    if (/elevation-tiles-prod/.test(u)) req.demKB += kb;
+    else if (/mapsneu\.wien\.gv\.at|tiles\.maps\.eox\.at|gibs\.earthdata/.test(u)) req.photoKB += kb;
+  });
+  if (process.env.AIR_FAKE) {
+    const [lat, lon, alt, gs, trk, vr = 0] = process.env.AIR_FAKE.split(",").map(Number), t0 = Date.now();
+    await page.route(/\/air(\?|\/|$)/, (r) => {
+      if (new URL(r.request().url()).pathname.replace(/\/$/, "") !== "/air") return r.fulfill({ status: 404, contentType: "application/json", body: "null" });
+      const t = (Date.now() - t0) / 1000, d = gs * 0.5144 * t, k = (trk * Math.PI) / 180;
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ now: Date.now() / 1000, src: [], ac: [["440001", "AUA572", "A320", "OE-LBX",
+        lat + (Math.cos(k) * d) / 111320, lon + (Math.sin(k) * d) / (111320 * Math.cos((lat * Math.PI) / 180)), Math.round((alt + vr * t) / 0.3048), gs, trk, Math.round((vr / 0.3048) * 60), 0, "", "", 0, 0]] }) });
+    });
+  }
+  if (process.env.DEM_CACHE) await page.route("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/**", async (r) => {
+    const m = r.request().url().match(/terrarium\/(\d+)\/(\d+)\/(\d+)\.png/), f = join(process.env.DEM_CACHE, `${m[1]}-${m[2]}-${m[3]}.png`);
+    let body = await readFile(f).catch(() => null);
+    if (!body) { const res = await fetch(r.request().url()); if (!res.ok) return r.fulfill({ status: res.status, body: "" }); body = Buffer.from(await res.arrayBuffer()); await writeFile(f, body); }
+    r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*", "content-length": String(body.length) }, body });
+  });
   page.on("request", (r) => {
     const u = new URL(r.url());
     if (u.protocol === "data:" || u.protocol === "blob:") return;
@@ -184,7 +213,9 @@ async function measure(S, name, { secs = SECS, shot = true } = {}) {
     layouts: +((m1.LayoutCount - m0.LayoutCount) / s).toFixed(1), styles: +((m1.RecalcStyleCount - m0.RecalcStyleCount) / s).toFixed(1),
     gapP50: gaps.length ? Math.round(gaps[Math.floor(gaps.length / 2)]) : null, gapP95: gaps.length ? Math.round(gaps[Math.floor(gaps.length * 0.95)]) : null,
     raf: +per("raf").toFixed(1), timers: +per("timers").toFixed(1), long: b.long - a.long, longMs: Math.round(b.longMs - a.longMs),
-    otherFps: +per("otherFrames").toFixed(1), requestsPerMin: Object.fromEntries(Object.keys(r0).map((k) => [k, Math.round(((r1[k] - r0[k]) * 60) / s)])),
+    otherFps: +per("otherFrames").toFixed(1), requestsPerMin: Object.fromEntries(Object.keys(r0).filter((k) => !k.endsWith("KB")).map((k) => [k, Math.round(((r1[k] - r0[k]) * 60) / s)])),
+    // (the photos and heights loaded for this view since the page opened, MB)
+    photoMB: +(r1.photoKB / 1024).toFixed(1), demMB: +(r1.demKB / 1024).toFixed(1),
     heapMB: Math.round(b.heap), every: b.every,
   };
   results[name] = R;
@@ -196,7 +227,7 @@ async function measure(S, name, { secs = SECS, shot = true } = {}) {
   if (over.length) bad++;
   console.log(`${over.length ? "OVER" : "ok  "} ${name.padEnd(13)} ${String(R.fps).padStart(5)} fps (${R.changed == null ? "?" : Math.round(R.changed * 100) + "%"} changed, screen ${R.display})  ${R.canvas} = ${String(R.mpx).padStart(5)} Mpx/s  ` +
     `${String(R.calls).padStart(4)} calls ${String(R.tris).padStart(7)} tris  draw ${R.renderMs} ms${R.gpuMs != null ? " gpu " + R.gpuMs + " ms" : ""}  script ${R.scriptMsPerS} ms/s  timers ${R.timers}/s  ` +
-    `req/min ${JSON.stringify(R.requestsPerMin)}  heap ${R.heapMB} MB${R.otherFps ? "  other canvases " + R.otherFps + " fps" : ""}${R.every != null ? "  follow every " + R.every : ""}${over.length ? "  [" + over.join(", ") + "]" : ""}`);
+    `req/min ${JSON.stringify(R.requestsPerMin)}${R.photoMB || R.demMB ? `  photos ${R.photoMB} MB heights ${R.demMB} MB so far` : ""}  heap ${R.heapMB} MB${R.otherFps ? "  other canvases " + R.otherFps + " fps" : ""}${R.every != null ? "  follow every " + R.every : ""}${over.length ? "  [" + over.join(", ") + "]" : ""}`);
   if (out && shot) await page.screenshot({ path: join(out, `${name}.png`) }).catch(() => {});
   return R;
 }
@@ -294,7 +325,7 @@ if (["home", "vehicles", "follow", "ride", "ego"].some(want)) {
 if (["air", "airfollow", "chase", "cockpit"].some(want)) {
   const S = await open({ "tv-veh": "off" });
   const { page } = S;
-  await page.evaluate(() => window.__tv.map.jumpTo({ center: [16.5, 48.12], zoom: 9.2, pitch: 0, bearing: 0 }));
+  await page.evaluate((c) => window.__tv.map.jumpTo({ center: c, zoom: 9.2, pitch: 0, bearing: 0 }), process.env.AIR_FAKE ? process.env.AIR_FAKE.split(",").slice(0, 2).map(Number).reverse() : [16.5, 48.12]);
   const some = await page.waitForFunction(() => window.__aircraft && window.__aircraft().some((a) => a.air && a.screen && a.gs > 120), null, { timeout: 40000 }).then(() => true).catch(() => false);
   if (!some) { console.log("FAIL no aircraft in the air around Vienna (is the relay on?)"); bad++; }
   else {

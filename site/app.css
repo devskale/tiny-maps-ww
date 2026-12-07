@@ -674,7 +674,7 @@ body.look-mini .nav-bottom { --above: 30px; }
 body.look-mini .nav-bottom:has(.nav-voice[data-state="loading"], .nav-voice[aria-pressed="true"][data-state="error"]) { --above: 54px; }
 /* the same on a phone while a sheet (a place, a trip, the settings) hides the footer: under the title, at the top */
 .mini-compact { display: none; position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + 58px); width: max-content; max-width: calc(100% - var(--edge-l) - var(--edge-r) - 58px); top: calc(var(--top) + 44px); z-index: 3; padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
-@media (max-width: 640px) { body.look-mini:is(.card-open, .trip-open, .settings-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; } }
+@media (max-width: 640px) { body.look-photo:is(.card-open, .trip-open, .settings-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; } }
 .credits-open .credit { display: block; }
 .credits-open #creditToggle { background: var(--route); }
 
@@ -982,7 +982,7 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 .set-look { margin: 0; padding: 0 0 2px; border: 0; min-width: 0; }
 .set-look[hidden] { display: none; }
 .set-look legend { float: left; width: 100%; padding: 0 0 8px; font: 500 15px/1.3 var(--font-read); }
-.look-pick { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.look-pick { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .look-pick label { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 9px; background: var(--set-surface); cursor: pointer; font: 500 14px/1.2 var(--font-read); }
 .look-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .look-pick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: rgb(255 255 255 / .08); }
@@ -1337,6 +1337,9 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 .share-more:hover { background: rgb(255 255 255 / .08); }
 /* a note while riding along sits under the next stop's sign (its top set in app.js) */
 .notice.under-sign { transform: translateX(-50%); max-width: min(calc(100% - 24px), 620px); }
+/* a hint that must not hide the view (the view-only switch's): small, at the bottom edge over the credits, fading out */
+.notice.notice-low { top: auto; bottom: calc(52px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: min(calc(100% - 32px), 380px); padding: 6px 10px; font-size: 13px; line-height: 1.3; pointer-events: none; animation: notice-low 2.4s ease-in forwards; }
+@keyframes notice-low { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 640px) {
   .share-menu { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
   .share-menu::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
