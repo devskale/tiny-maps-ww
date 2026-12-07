@@ -471,15 +471,26 @@ eased acceleration and the running resistance; braking under zero; held at zero 
 next stop, to 4,000 m), the large display (the four traction motors' force as bars, the line and destination, the time,
 the speed and force), and the ETCS DMI as the Cityjet's, its dial now a linear one to 250 km/h for a train faster than
 180 (`dialMax`, numbered every 50; ERA's own 250 km/h dial not checked). The Railjet's room (`rjRoom`): per car by its place from the cab car (the cab car with
-First two and one and its cab's bulkhead 2.6 m behind the nose, its doors 1.9 m from the inner end and 5.65 m from the
-nose; First; the restaurant car with its counter and tables in bays; Economy two and two in rows facing ahead; the end
+its cab's bulkhead 2.6 m behind the nose, its doors 1.9 m from the inner end and 5.65 m from the nose, Business and a
+little First; First; the restaurant car with its counter and tables in bays; Economy two and two in rows facing ahead; the end
 car beside the locomotive with one door, away from it), light grey walls, the white ceiling's light bands, dark green-grey
 seats with light grey head covers, the luggage racks over the windows, the blue displays over the cars' end doors, no
 poles or straps; the gangways' openings 1.10 by 1.96 m (de.wikipedia). A locomotive has no room: its section is left
 empty (`none`), the car beside it ends at its wall. The eye standing in the aisle 1.55 m over the floor (seated, the
 high backs hide the car). New in the room builder: `none`, per module `first`, `facing`, `tables`, `bar`; per family
 `poles: false`, `straps: false`, `racks`, `backTop`, `c.head`, `gangway.fit` (the end frames' opening the gangway's
-own); the families of before unchanged. Measured (headless Chromium, software GL, 390 x 844 at two device pixels, the
+own); the families of before unchanged. Business (December 2026): the cab car's six compartments as de.wikipedia gives
+them ("zwei Vierer-, zwei Dreier- und zwei Einer-Abteile", the 16 Business seats all in the cab car, which has 27
+seats), from the door behind the cab toward the inner end: four, four, three, three, one, one (the order and the
+lengths, 2.05 m for four or three and 1.3 m for one, estimated: no plan or photo of the compartments was found with a
+free licence); the corridor along the right as seen from the nose, 0.75 m wide; glass walls to the corridor with a
+0.65 m door opening in each and glass partitions over a low panel, dark frames; four seats two facing two over a
+table, three two facing one at the window, one at the window facing its table; then First two and one, four rows
+(11 seats, one place free), the space by the inner door left empty. Room builder: per module `compartments`
+([from, to, seats], from the module's back) and `corridor` (1 left, -1 right), per family `corridor` (its width);
+`scripts/cabs.html?room&reye=part,fromBack,right` puts the eye elsewhere in the room
+(`?room&f=railjet&reye=0,9,0.9` looks along the corridor). The Taurus and seven cars as a room now 17,942 triangles
+(the earlier families' rooms unchanged: Flexity 4,450, ULF 6,474, V 14,080, Citaro G 3,996, Cityjet 9,082). Measured (headless Chromium, software GL, 390 x 844 at two device pixels, the
 real clock on Monday 7 December about 11:20, every long-distance and REX train around Wien drawn as the type): from the
 cab car (a REX 63 to Fertőszentmiklós), the cab 2,296 triangles, built in about 0.6 s; a quiet ride of 5 s drew it from
 its cache (27 copies, no straight draw), 0.57 ms of JavaScript a frame with the live pages painted about 19 times a

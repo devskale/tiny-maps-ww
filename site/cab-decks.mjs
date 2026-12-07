@@ -574,9 +574,16 @@ const rjRoom = (k, n, L, parts) => {
   const cabFront = cab === 0, wall = isLoco(k - 1) ? { front: L } : isLoco(k + 1) ? { back: 0 } : {};
   const eco = { seatsL: [[2.9, L - 2.9]], seatsR: [[2.9, L - 2.9]] };
   if (isCab(k)) {
-    // (the cab: 2.6 m behind the nose; doors 1.9 m from the inner end and 5.65 m from the nose; First 2 + 1)
-    return cabFront ? { doors: [1.9, L - 5.65], seatsL: [[2.9, L - 6.6]], seatsR: [[2.9, L - 6.6]], front: L - 2.6, screen: L - 2.75, first: true }
-      : { doors: [L - 1.9, 5.65], seatsL: [[6.6, L - 2.9]], seatsR: [[6.6, L - 2.9]], back: 2.6, screen: 2.75, first: true, ...wall };
+    // (the cab: 2.6 m behind the nose; doors 1.9 m from the inner end and 5.65 m from the nose. Business behind the
+    // nose's door: its six compartments (two of four seats, two of three, two single ones: de.wikipedia, 16 seats),
+    // their order and lengths estimated (2.05 m for four or three, 1.3 m for one), the corridor on the right as seen
+    // from the nose; then First 2 + 1 (11 seats of the car's 27: four rows), the space by the inner door left free)
+    const order = [4, 4, 3, 3, 1, 1], comps = [];
+    let a = 6.6;
+    for (const n of order) { const l = n === 1 ? 1.3 : 2.05; comps.push(cabFront ? [L - a - l, L - a, n] : [a, a + l, n]); a += l; }
+    const firstRun = cabFront ? [[L - a - 4.0, L - a - 0.2]] : [[a + 0.2, a + 4.0]];
+    return cabFront ? { doors: [1.9, L - 5.65], seatsL: firstRun, seatsR: firstRun, compartments: comps, corridor: -1, front: L - 2.6, screen: L - 2.75, first: true }
+      : { doors: [L - 1.9, 5.65], seatsL: firstRun, seatsR: firstRun, compartments: comps, corridor: 1, back: 2.6, screen: 2.75, first: true, ...wall };
   }
   if (fromCab === 1) return { doors: [1.9, L - 1.9], ...eco, first: true, screen: cabFront ? L - 2.75 : 2.75, ...wall };
   if (fromCab === 2) return { doors: [1.9, L - 1.9], seatsL: [[12.6, L - 2.9]], seatsR: [[12.6, L - 2.9]], facing: "bays", tables: true, bar: [3.2, 11.6], screen: cabFront ? L - 2.75 : 2.75, ...wall };
@@ -1073,6 +1080,40 @@ export function buildRoom(F, parts, { uvOf }) {
     }
     // (a bar's counter along the left (the restaurant car), M.bar [from, to])
     if (M.bar) box(ax(M.bar[0]), ax(M.bar[1]), W, W - 0.6, 0, 1.05, C("shell"), { occ: 0.6 });
+    // (compartments along one wall, the corridor along the other (M.compartments [[from, to, seats], ...], M.corridor
+    // 1 left or -1 right, I.corridor its width): a glass wall to the corridor with its sliding door's opening, glass
+    // partitions over a low panel between them, the seats over a table: four (two facing two), three (two facing one
+    // at the window), one (at the window, facing the table). The partitions' glass is material 3, their frames dark)
+    if (M.compartments) {
+      const s = M.corridor || -1, cw = I.corridor ?? 0.75, yW = -s * W, yc = s * (W - cw), Y = (t) => yW + (yc - yW) * t, fr = col("#3A3D41");
+      const ends = new Set();
+      for (const [a0, a1, n] of M.compartments) {
+        const x0 = ax(a0), x1 = ax(a1);
+        // (the seats: a row at each end facing the middle; the single one's at the back only)
+        const row = (x, f, two) => { if (two) { seatRow(x, Y(0.03), Y(0.48), f); seatRow(x, Y(0.52), Y(0.97), f); } else seatRow(x, Y(0.03), Y(0.5), f); };
+        row(x0 + 0.3, 1, n >= 3);
+        if (n >= 3) row(x1 - 0.3, -1, n === 4);
+        box(n === 1 ? x0 + 0.6 : x0 + 0.62, n === 1 ? x1 - 0.12 : x1 - 0.62, Y(0.01), Y(n === 4 ? 0.9 : 0.55), 0.7, 0.74, C("table"), { occ: 0.8 });
+        // (the wall to the corridor: frames at its ends and either side of the door (0.65 m, at the compartment's middle),
+        // glass between them, a panel over 2.05 m)
+        const dm = (x0 + x1) / 2, d0 = dm - 0.33, d1 = dm + 0.33;
+        for (const x of [x0, d0, d1, x1]) box(x - 0.025, x + 0.025, yc - 0.025, yc + 0.025, 0, 2.05, fr, { occ: 0.7 });
+        box(x0, x1, yc - 0.02, yc + 0.02, 2.05, Hc, C("portal"), { occ: 0.6 });
+        for (const [g0, g1] of [[x0, d0], [d1, x1]]) {
+          box(g0, g1, yc - 0.015, yc + 0.015, 0, 0.12, fr, { occ: 0.6 });
+          m.face([[g0, yc, 0.12], [g1, yc, 0.12], [g1, yc, 2.05], [g0, yc, 2.05]], [0, 0, 0], { n: [0, s, 0], m: 3 });
+        }
+        // (the partitions: at both ends, once each where two compartments meet)
+        for (const x of [x0, x1]) {
+          const kx = Math.round(x * 100);
+          if (ends.has(kx)) continue; ends.add(kx);
+          box(x - 0.03, x + 0.03, yW, yc, 0, 0.9, C("shell1"), { occ: 0.55 });
+          box(x - 0.02, x + 0.02, yW, yc, 2.05, Hc, C("portal"), { occ: 0.6 });
+          box(x - 0.025, x + 0.025, yW, yc, 0.9, 0.95, fr, { occ: 0.7 });
+          m.face([[x, yW, 0.95], [x, yc, 0.95], [x, yc, 2.05], [x, yW, 2.05]], [0, 0, 0], { n: [1, 0, 0], m: 3 });
+        }
+      }
+    }
     // (the ends: the cab's bulkhead with its door's window at the front of the first, the back wall of the last;
     // between two modules the joint's portal, a frame round the gangway)
     if (M.front != null && M.cab) {
