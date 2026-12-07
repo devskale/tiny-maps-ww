@@ -62,6 +62,7 @@ const EN = {
   "aktualisiert vor {n} s": "updated {n} s ago", "vor {d}, letzte Messung": "last reading {d} ago", "keine aktuellen Daten": "no current data",
   "laut früheren Flügen dieses Flugzeugs": "from this aircraft's earlier flights", "laut letztem Flug ({cs}, {time})": "from its last flight ({cs}, {time})",
   "Zuletzt gelandet": "Last landed", "Heute schon geflogen": "Already flown today", "Heute schon geflogen: gerade nicht abrufbar": "Already flown today: not available right now",
+  "Tagesverlauf": "Today's flights", "Tagesverlauf: gerade nicht abrufbar": "Today's flights: not available right now", "1 Flug, {time} in der Luft": "1 flight, {time} in the air", "{n} Flüge, {time} in der Luft": "{n} flights, {time} in the air", "Landung {time}": "Landing {time}", "In der Luft": "In the air", "Heute noch kein Flug gesehen.": "No flight seen today yet.", "zuletzt {time}": "last seen {time}", "Live verfolgen": "Follow live",
   "Gelandet und gestartet aus den Positionen der Flugzeuge.": "Landed and departed worked out from the aircraft's positions.", "Flugdaten von Avinor.": "Flight data from Avinor.",
   "planmäßig": "on schedule", "voraussichtlich {time}": "expected {time}", "neue Zeit": "new time", "gestrichen": "cancelled",
   "pünktlich wie üblich": "on time, as usual", "ca. {n} min früher als üblich": "about {n} min earlier than usual", "ca. {n} min später als üblich": "about {n} min later than usual",

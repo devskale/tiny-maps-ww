@@ -15,15 +15,18 @@
 const VERSION = "20261206015553";
 const DATA_VERSION = "5f2e385c5e6c";
 const VOICE_VERSION = "0";
+const ASR_VERSION = "0";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 // the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them
-const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, VOICE = `voice-${VOICE_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1", GLYPHS = "glyphs-1";
+// the speech recognition models of the voice search (/asr/, scripts/asr_models.py) the same, in a cache of their own
+// (ASR_VERSION): downloaded only after the visitor said yes, kept for the voice search without a network
+const SHELL = `shell-${VERSION}`, FILES = `files-${VERSION}`, DATA = `data-${DATA_VERSION}`, VOICE = `voice-${VOICE_VERSION}`, ASR = `asr-${ASR_VERSION}`, TILES = "tiles-1", ORTHO = "ortho-1", GLYPHS = "glyphs-1";
 const MAX_TILES = 2000, MAX_ORTHO = 4000;
 const NATIONAL_HOSTS = new Set(["wmtsod1.bayernwolke.de", "wmts.geo.admin.ch", "ags.cuzk.gov.cz", "geoservices.buergernetz.bz.it", "service.pdok.nl", "data.geopf.fr", "www.ign.es", "wmts1.geoportail.lu", "geo.api.vlaanderen.be", "geoservices-grid.irisnet.be", "tiles.maaamet.ee", "gdi.berlin.de", "isk.geobasis-bb.de", "geodienste.sachsen.de", "www.geoproxy.geoportal-th.de", "opendata.lgln.niedersachsen.de", "geo4.service24.rlp.de", "geodienste.bremen.de", "geodienste.hamburg.de", "www.wms.nrw.de", "basemap.nationalmap.gov", "cyberjapandata.gsi.go.jp", "mapas.ide.uy"]);
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== VOICE && k !== TILES && k !== ORTHO && k !== GLYPHS && !k.startsWith("pack-")) await caches.delete(k);
+  for (const k of await caches.keys()) if (k !== SHELL && k !== FILES && k !== DATA && k !== VOICE && k !== ASR && k !== TILES && k !== ORTHO && k !== GLYPHS && !k.startsWith("pack-")) await caches.delete(k);
   await self.clients.claim();
   // (the kept tiles and photos back under their caps: see kept, the count of new ones lives only as long as this worker)
   for (const [name, limit] of [[TILES, MAX_TILES], [ORTHO, MAX_ORTHO]]) await trim(await caches.open(name), name, limit).catch(() => {});
@@ -67,8 +70,8 @@ async function kept(req, name, limit, e, readable = false) {
   return res;
 }
 // a voice model: kept under its address without the version (that follows the data), in the voice's own cache
-async function voice(req, e) {
-  const cache = await caches.open(VOICE);
+async function voice(req, e, name = VOICE) {
+  const cache = await caches.open(name);
   const key = new URL(req.url); key.search = "";
   const hit = await cache.match(key.href);
   if (hit) return hit;
@@ -186,6 +189,7 @@ self.addEventListener("fetch", (e) => {
     if (url.pathname === "/maplibre-gl-worker.mjs" && v) return e.respondWith(kept(req, FILES, 0, e));
     if (v && v !== VERSION && v !== DATA_VERSION) return;
     if (url.searchParams.has("v") && /^\/tts\/.*\.(onnx|wasm|f32)$/.test(url.pathname)) return e.respondWith(withPacks(req, () => voice(req, e)));
+    if (url.searchParams.has("v") && /^\/asr\/[a-z0-9_/-]+\.(onnx|json)$/.test(url.pathname)) return e.respondWith(voice(req, e, ASR));
     if (url.searchParams.has("v") && /^\/(data|underlay|tts)\//.test(url.pathname)) return e.respondWith(withPacks(req, () => kept(req, DATA, 0, e)));
     if (url.searchParams.has("v") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/") || url.pathname === "/blips.svg")
       return e.respondWith(kept(req, FILES, 0, e));
