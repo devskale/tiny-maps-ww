@@ -706,7 +706,9 @@
   "Ausrollen": "Laskukiito",
   "Rollt auf die Startbahn": "Rullaa kiitotielle",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Likimääräinen sijainti internetyhteytesi perusteella: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Sijaintia ei ole sallittu. Likimääräinen sijainti internetyhteytesi perusteella: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Sijaintia ei ole sallittu. Likimääräinen sijainti internetyhteytesi perusteella: {place}.",
+  "Rechtliches": "Oikeudelliset tiedot",
+  "Als eigene Seite öffnen": "Avaa omana sivunaan"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

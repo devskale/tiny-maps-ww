@@ -706,7 +706,9 @@
   "Ausrollen": "Dobieg po lądowaniu",
   "Rollt auf die Startbahn": "Ustawia się na pasie",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Przybliżona lokalizacja na podstawie twojego połączenia internetowego: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Brak dostępu do lokalizacji. Przybliżona lokalizacja na podstawie twojego połączenia internetowego: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Brak dostępu do lokalizacji. Przybliżona lokalizacja na podstawie twojego połączenia internetowego: {place}.",
+  "Rechtliches": "Informacje prawne",
+  "Als eigene Seite öffnen": "Otwórz jako osobną stronę"
  },
  "cats": {
   "sehenswert": "Atrakcje",

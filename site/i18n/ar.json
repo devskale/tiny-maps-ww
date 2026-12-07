@@ -706,7 +706,9 @@
   "Ausrollen": "التدحرج بعد الهبوط",
   "Rollt auf die Startbahn": "يصطف على المدرج",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "موقع تقريبي من اتصالك بالإنترنت: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "لم يُسمح بالوصول إلى الموقع. موقع تقريبي من اتصالك بالإنترنت: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "لم يُسمح بالوصول إلى الموقع. موقع تقريبي من اتصالك بالإنترنت: {place}.",
+  "Rechtliches": "المعلومات القانونية",
+  "Als eigene Seite öffnen": "فتح كصفحة مستقلة"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

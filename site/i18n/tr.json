@@ -706,7 +706,9 @@
   "Ausrollen": "İniş koşusu",
   "Rollt auf die Startbahn": "Piste giriyor",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "İnternet bağlantına göre yaklaşık konum: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Konum izni verilmedi. İnternet bağlantına göre yaklaşık konum: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Konum izni verilmedi. İnternet bağlantına göre yaklaşık konum: {place}.",
+  "Rechtliches": "Yasal bilgiler",
+  "Als eigene Seite öffnen": "Ayrı sayfa olarak aç"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

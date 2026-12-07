@@ -706,7 +706,9 @@
   "Ausrollen": "落地滑跑",
   "Rollt auf die Startbahn": "進入跑道",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "根據你的網路連線估算的大致位置：{place}。",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "未允許存取位置。根據你的網路連線估算的大致位置：{place}。"
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "未允許存取位置。根據你的網路連線估算的大致位置：{place}。",
+  "Rechtliches": "法律資訊",
+  "Als eigene Seite öffnen": "以獨立頁面開啟"
  },
  "cats": {
   "sehenswert": "景點",

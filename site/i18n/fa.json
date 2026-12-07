@@ -706,7 +706,9 @@
   "Ausrollen": "دویدن پس از فرود",
   "Rollt auf die Startbahn": "قرار گرفتن روی باند",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "اجازه دسترسی به موقعیت داده نشده است. موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "اجازه دسترسی به موقعیت داده نشده است. موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}.",
+  "Rechtliches": "اطلاعات حقوقی",
+  "Als eigene Seite öffnen": "باز کردن به‌صورت صفحهٔ جداگانه"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

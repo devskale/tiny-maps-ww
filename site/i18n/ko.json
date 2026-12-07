@@ -706,7 +706,9 @@
   "Ausrollen": "착륙 활주",
   "Rollt auf die Startbahn": "활주로 진입 중",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "인터넷 연결로 추정한 대략적인 위치: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "위치 접근이 허용되지 않았습니다. 인터넷 연결로 추정한 대략적인 위치: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "위치 접근이 허용되지 않았습니다. 인터넷 연결로 추정한 대략적인 위치: {place}.",
+  "Rechtliches": "법적 고지",
+  "Als eigene Seite öffnen": "별도 페이지로 열기"
  },
  "cats": {
   "sehenswert": "명소",

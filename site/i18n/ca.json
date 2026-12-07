@@ -706,7 +706,9 @@
   "Ausrollen": "Carrera d'aterratge",
   "Rollt auf die Startbahn": "Entrant a la pista",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Ubicació aproximada segons la teva connexió a internet: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Ubicació no permesa. Ubicació aproximada segons la teva connexió a internet: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Ubicació no permesa. Ubicació aproximada segons la teva connexió a internet: {place}.",
+  "Rechtliches": "Informació legal",
+  "Als eigene Seite öffnen": "Obre com a pàgina pròpia"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

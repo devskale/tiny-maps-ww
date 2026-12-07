@@ -706,7 +706,9 @@
   "Ausrollen": "Chạy đà sau hạ cánh",
   "Rollt auf die Startbahn": "Đang vào đường băng",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Vị trí ước tính theo kết nối internet của bạn: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Chưa cho phép truy cập vị trí. Vị trí ước tính theo kết nối internet của bạn: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Chưa cho phép truy cập vị trí. Vị trí ước tính theo kết nối internet của bạn: {place}.",
+  "Rechtliches": "Thông tin pháp lý",
+  "Als eigene Seite öffnen": "Mở thành trang riêng"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

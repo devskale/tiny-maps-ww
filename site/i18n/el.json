@@ -706,7 +706,9 @@
   "Ausrollen": "Διαδρομή προσγείωσης",
   "Rollt auf die Startbahn": "Ευθυγραμμίζεται στον διάδρομο",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Κατά προσέγγιση τοποθεσία από τη σύνδεσή σου στο διαδίκτυο: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Η τοποθεσία δεν επιτρέπεται. Κατά προσέγγιση τοποθεσία από τη σύνδεσή σου στο διαδίκτυο: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Η τοποθεσία δεν επιτρέπεται. Κατά προσέγγιση τοποθεσία από τη σύνδεσή σου στο διαδίκτυο: {place}.",
+  "Rechtliches": "Νομικά",
+  "Als eigene Seite öffnen": "Άνοιγμα ως ξεχωριστή σελίδα"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

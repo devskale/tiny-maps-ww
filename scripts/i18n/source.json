@@ -741,7 +741,9 @@
   "Ausrollen": "Landing roll",
   "Rollt auf die Startbahn": "Lining up",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Approximate location from your internet connection: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Location not allowed. Approximate location from your internet connection: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Location not allowed. Approximate location from your internet connection: {place}.",
+  "Rechtliches": "Legal",
+  "Als eigene Seite öffnen": "Open as a page of its own"
  },
  "cats": {
   "sehenswert": "Sights",

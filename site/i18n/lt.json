@@ -706,7 +706,9 @@
   "Ausrollen": "Riedėjimas po nusileidimo",
   "Rollt auf die Startbahn": "Išrieda į taką",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Apytikslė vieta pagal tavo interneto ryšį: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Vietos nustatymas neleidžiamas. Apytikslė vieta pagal tavo interneto ryšį: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Vietos nustatymas neleidžiamas. Apytikslė vieta pagal tavo interneto ryšį: {place}.",
+  "Rechtliches": "Teisinė informacija",
+  "Als eigene Seite öffnen": "Atidaryti atskirame puslapyje"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

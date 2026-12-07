@@ -706,7 +706,9 @@
   "Ausrollen": "Dojazd po pristátí",
   "Rollt auf die Startbahn": "Vchádza na dráhu",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Približná poloha podľa tvojho internetového pripojenia: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Poloha nie je povolená. Približná poloha podľa tvojho internetového pripojenia: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Poloha nie je povolená. Približná poloha podľa tvojho internetového pripojenia: {place}.",
+  "Rechtliches": "Právne informácie",
+  "Als eigene Seite öffnen": "Otvoriť ako samostatnú stránku"
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

@@ -706,7 +706,9 @@
   "Ausrollen": "Corsa di atterraggio",
   "Rollt auf die Startbahn": "Si allinea in pista",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione approssimativa in base alla tua connessione internet: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione non consentita. Posizione approssimativa in base alla tua connessione internet: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione non consentita. Posizione approssimativa in base alla tua connessione internet: {place}.",
+  "Rechtliches": "Note legali",
+  "Als eigene Seite öffnen": "Apri come pagina a sé"
  },
  "cats": {
   "sehenswert": "Da vedere",

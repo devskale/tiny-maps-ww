@@ -706,7 +706,9 @@
   "Ausrollen": "ගොඩබෑමෙන් පසු ධාවනය",
   "Rollt auf die Startbahn": "ධාවන පථයට පිවිසෙමින්",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "ඔබේ අන්තර්ජාල සම්බන්ධතාවයෙන් ආසන්න ස්ථානය: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ස්ථානයට අවසර දී නැත. ඔබේ අන්තර්ජාල සම්බන්ධතාවයෙන් ආසන්න ස්ථානය: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ස්ථානයට අවසර දී නැත. ඔබේ අන්තර්ජාල සම්බන්ධතාවයෙන් ආසන්න ස්ථානය: {place}.",
+  "Rechtliches": "නීතිමය තොරතුරු",
+  "Als eigene Seite öffnen": "වෙනම පිටුවක් ලෙස විවෘත කරන්න"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

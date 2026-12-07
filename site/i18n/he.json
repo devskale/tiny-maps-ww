@@ -706,7 +706,9 @@
   "Ausrollen": "ריצת נחיתה",
   "Rollt auf die Startbahn": "מתיישר על המסלול",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "מיקום משוער לפי חיבור האינטרנט שלך: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "הגישה למיקום לא אושרה. מיקום משוער לפי חיבור האינטרנט שלך: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "הגישה למיקום לא אושרה. מיקום משוער לפי חיבור האינטרנט שלך: {place}.",
+  "Rechtliches": "מידע משפטי",
+  "Als eigene Seite öffnen": "פתיחה כעמוד נפרד"
  },
  "cats": {
   "sehenswert": "אתרים",

@@ -359,6 +359,8 @@ function register(s) {
     else if (!e.shiftKey && (at === last || !s.el.contains(at))) { e.preventDefault(); first.focus(); }
   });
   // a sheet built for one question and thrown away after it: no longer one of the page's sheets
+  // (a sheet with an address that shows another page now: the address follows, in the same step)
+  s.readdress = () => { if (OPEN.includes(s)) syncBack(); };
   s.forget = () => { const i = ALL.indexOf(s); if (i >= 0) ALL.splice(i, 1); if (OPEN.includes(s)) track(s, false); };
   if (!s.el.hidden) track(s, true);
 }
@@ -408,7 +410,30 @@ const MARK = "tvSheet", backs = (x) => x.opts.back !== false;
 let stepping = false, href = location.href, hushHash = false;
 const marked = () => { try { return !!history.state?.[MARK]; } catch { return false; } };
 const replace = history.replaceState.bind(history);
-history.replaceState = (...a) => { replace(...a); href = location.href; };
+// A sheet with an address of its own (opts.address(): a path such as "/impressum", or null): while it is open, the
+// address shows that path in place of the map's, so it can be copied and shared, and its step in the history carries
+// it. The ?query and the #part stay the map's: the page keeps reading and writing them (the map's place, the route).
+// href is always the map's own address; what the page writes while such a sheet is open goes there, and the bar shows
+// it with the sheet's path. sheets.mapPath() is the map's path for whatever builds a link from it
+let shown = null;
+const withPath = (url, path) => { const u = new URL(url); u.pathname = path; return u.href; };
+const wantPath = () => OPEN.filter((x) => x.opts.address).sort(above).at(-1)?.opts.address() || null;
+history.replaceState = (st, t, url) => {
+  if (!shown) { replace(st, t, url); href = location.href; return; }
+  const u = new URL(url ?? location.href, location.href), m = new URL(href);
+  // (a path of the page's own goes to the map's address; a write relative to the bar keeps the map's path)
+  if (u.pathname !== shown) m.pathname = u.pathname;
+  m.search = u.search; m.hash = u.hash;
+  href = m.href;
+  replace(st, t, withPath(href, shown));
+};
+sheets.mapPath = () => new URL(href).pathname;
+function showAddress(want) {
+  if (want === shown) return;
+  shown = want;
+  const st = history.state && typeof history.state === "object" ? history.state : {};
+  try { replace(want && st[MARK] ? { ...st, tvPath: 1 } : history.state, "", want ? withPath(href, want) : href); } catch {}
+}
 function keepAddress() {
   if (location.href === href) return;
   // (the step back also went back to the address of when the sheet opened: the newer one again, without the page
@@ -418,13 +443,28 @@ function keepAddress() {
 }
 function syncBack() {
   if (stepping) return;
-  const any = OPEN.some(backs);
-  if (any && !marked()) { try { history.pushState({ ...(history.state && typeof history.state === "object" ? history.state : {}), [MARK]: 1 }, ""); } catch {} }
-  else if (!any && marked()) setTimeout(() => { if (!stepping && !OPEN.some(backs) && marked()) { stepping = true; history.back(); } }, 0);
+  const any = OPEN.some(backs), want = any ? wantPath() : null;
+  if (any && !marked()) {
+    const st = { ...(history.state && typeof history.state === "object" ? history.state : {}), [MARK]: 1 };
+    // (marked as a step that showed a sheet's path: forward to it again later, with no sheet open, shows the map's)
+    if (want) { st.tvPath = 1; shown = want; }
+    try { if (want) history.pushState(st, "", withPath(href, want)); else history.pushState(st, ""); } catch {}
+    return;
+  }
+  if (!any && marked()) setTimeout(() => { if (!stepping && !OPEN.some(backs) && marked()) { stepping = true; history.back(); } }, 0);
+  showAddress(want);
 }
 addEventListener("popstate", () => {
+  // (every step lands on an entry that shows the map's address: a sheet with an address that stays open gets a
+  // step of its own again from syncBack)
+  shown = null;
   if (stepping) { stepping = false; keepAddress(); syncBack(); return; }
-  if (marked()) { href = location.href; return; }   // (forward again: nothing opens by itself)
+  if (marked()) {   // (forward again: nothing opens by itself, and the address is the map's, its path as it is now)
+    const m = new URL(href).pathname;
+    if (history.state?.tvPath && location.pathname !== m) try { replace(history.state, "", withPath(location.href, m)); } catch {}
+    href = location.href;
+    return;
+  }
   const s = topOf(backs);
   // (none to close, though one is open that the page hides another way: the step is put back, nothing else happens)
   if (!s) { if (OPEN.some(backs)) { keepAddress(); setTimeout(syncBack, 0); } else href = location.href; return; }
@@ -432,4 +472,4 @@ addEventListener("popstate", () => {
   s.dismiss("back");
   setTimeout(syncBack, 0);
 });
-addEventListener("hashchange", (e) => { if (hushHash) { hushHash = false; e.stopImmediatePropagation(); } else href = location.href; });
+addEventListener("hashchange", (e) => { if (hushHash) { hushHash = false; e.stopImmediatePropagation(); } else href = shown ? withPath(location.href, new URL(href).pathname) : location.href; });

@@ -706,7 +706,9 @@
   "Ausrollen": "Rith tar éis tuirlingthe",
   "Rollt auf die Startbahn": "Ag dul ar an rúidbhealach",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Suíomh garbh ó do nasc idirlín: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Níor ceadaíodh an suíomh. Suíomh garbh ó do nasc idirlín: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Níor ceadaíodh an suíomh. Suíomh garbh ó do nasc idirlín: {place}.",
+  "Rechtliches": "Faisnéis dhlíthiúil",
+  "Als eigene Seite öffnen": "Oscail mar leathanach ar leith"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

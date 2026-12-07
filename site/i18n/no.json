@@ -706,7 +706,9 @@
   "Ausrollen": "Utrulling etter landing",
   "Rollt auf die Startbahn": "Kjører inn på rullebanen",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Omtrentlig posisjon ut fra internettforbindelsen din: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posisjon er ikke tillatt. Omtrentlig posisjon ut fra internettforbindelsen din: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posisjon er ikke tillatt. Omtrentlig posisjon ut fra internettforbindelsen din: {place}.",
+  "Rechtliches": "Juridisk",
+  "Als eigene Seite öffnen": "Åpne som egen side"
  },
  "cats": {
   "sehenswert": "Severdigheter",

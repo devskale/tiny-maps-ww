@@ -705,7 +705,9 @@
   "Ausrollen": "Usporavanje posle sletanja",
   "Rollt auf die Startbahn": "Izlazi na pistu",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Približna lokacija prema tvojoj internet vezi: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Lokacija nije dozvoljena. Približna lokacija prema tvojoj internet vezi: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Lokacija nije dozvoljena. Približna lokacija prema tvojoj internet vezi: {place}.",
+  "Rechtliches": "Pravne informacije",
+  "Als eigene Seite öffnen": "Otvori kao zasebnu stranicu"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

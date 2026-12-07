@@ -706,7 +706,9 @@
   "Ausrollen": "Пробіг після посадки",
   "Rollt auf die Startbahn": "Вирулює на смугу",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Приблизне місцезнаходження за твоїм інтернет-з'єднанням: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Доступ до геолокації не дозволено. Приблизне місцезнаходження за твоїм інтернет-з'єднанням: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Доступ до геолокації не дозволено. Приблизне місцезнаходження за твоїм інтернет-з'єднанням: {place}.",
+  "Rechtliches": "Правова інформація",
+  "Als eigene Seite öffnen": "Відкрити окремою сторінкою"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

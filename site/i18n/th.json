@@ -706,7 +706,9 @@
   "Ausrollen": "วิ่งหลังลงจอด",
   "Rollt auf die Startbahn": "กำลังเข้าทางวิ่ง",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ยังไม่ได้อนุญาตตำแหน่ง ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}"
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ยังไม่ได้อนุญาตตำแหน่ง ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}",
+  "Rechtliches": "ข้อมูลทางกฎหมาย",
+  "Als eigene Seite öffnen": "เปิดเป็นหน้าแยก"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

@@ -3,7 +3,7 @@
 import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
 import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
 import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261206190311";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet } from "./sheet.mjs?v=20261206190311";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261206190311";
 const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
@@ -2277,7 +2277,7 @@ function viewAwayFromMe() {
 }
 function shareLink(kind) {
   // (inside the apps the page's own address means nothing to anyone else: the link names the same view on the website)
-  const own = location.pathname.replace(/\/index\.html$/, "/");
+  const own = sheets.mapPath().replace(/\/index\.html$/, "/");
   const u = new URL(own, PHONE_APP ? "https://maps.nenaj.at" : location.origin);
   // (only what chooses the page: ?city= picks the map where no host does, as on localhost; not ?lang, ?test, ?fresh,
   // ?source: the person who opens it gets their own language)
@@ -2939,6 +2939,26 @@ $("cardReport").addEventListener("click", () => {
   if (!p) return;
   if (reportMod?.isOpen()) { reportMod.close(); return; }
   report().then((m) => m.open({ pos: cardPlace.pos, name: p.named ? cardPlace.name : "", kind: p.kind, kindLabel: p.kindLabel, kindEn: catEn(p.kind), ref: p.ref() })).catch(() => {});
+});
+
+/* ---------- Impressum, Datenschutz (Legal notice, Privacy) in a sheet over the map: the map stays as it is, back
+   closes it (site/legal-sheet.mjs; Bogen "tiny vienna", page "Rechtliches im Kärtchen"). Every link to one of the four
+   pages on the map's page (the footer, the sources); a page that cannot be had opens as a page, as before ---------- */
+const LEGAL_PATH = /^\/(impressum|datenschutz|legal|privacy)(?:\.html|\/)?$/;
+const legalSheet = () => import(`./legal-sheet.mjs?v=${V}`).then((m) => {
+  m.setup({ makeSheet, tr, css: `/legal-sheet.css?v=${V}`, app: PHONE_APP });
+  return m;
+});
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[href]");
+  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self") || a.closest("#legal")) return;
+  let u;
+  try { u = new URL(a.href); } catch { return; }
+  const m = u.protocol === location.protocol && u.host === location.host ? LEGAL_PATH.exec(u.pathname) : null;
+  if (!m) return;
+  e.preventDefault();
+  const away = () => { location.href = a.href; };
+  legalSheet().then((mod) => mod.open(m[1], { anchor: u.hash.slice(1) || null, opener: a })).then((ok) => { if (!ok) away(); }, away);
 });
 
 /* ---------- the radar shows the blips too, as a game radar does ---------- */
@@ -7910,8 +7930,8 @@ function worldPlace() {
   }
   // (a country's page before the island is drawn: still that country, so the address stays; a capital's the same
   // before the list of capitals is there)
-  if (LAND_PAGE && !LAND_INFO) return { slug: "land-" + LAND_PAGE, name: CITY.name, path: location.pathname };
-  if (FOCUS?.cap && !CAPS) return { slug: FOCUS.slug, name: placeName(FOCUS.name), path: location.pathname };
+  if (LAND_PAGE && !LAND_INFO) return { slug: "land-" + LAND_PAGE, name: CITY.name, path: sheets.mapPath() };
+  if (FOCUS?.cap && !CAPS) return { slug: FOCUS.slug, name: placeName(FOCUS.name), path: sheets.mapPath() };
   if (z >= 9) {
     for (const [slug, F] of Object.entries(FEEDS)) if (F.page === "world" && inB(F.bounds)) return { slug, name: placeName(F.name), path: `/${slug}` };
     for (const x of Object.values(CITIES)) if (!x.mode && inB(x.bounds)) return { slug: x.slug, name: x.name, path: `/${x.slug}` };
@@ -7934,7 +7954,7 @@ if (WORLD) {
     document.title = `${pl.name}, ${tr("Karte")}`;
     document.querySelector(".legend-title").textContent = pl.name;
     for (const a of document.querySelectorAll(".city-link.is-live")) a.dataset.here = a.getAttribute("href") === pl.path ? "1" : "";
-    if (location.pathname !== pl.path) history.replaceState(history.state, "", pl.path + location.search + location.hash);
+    if (sheets.mapPath() !== pl.path) history.replaceState(history.state, "", pl.path + location.search + location.hash);
   };
   const follow = () => {
     const pl = worldPlace();
@@ -8591,7 +8611,7 @@ const ftk = { mods: null, roles: false, view: "main", btn: null, link: null, gen
 const takeList = () => savedList().filter((x) => ftk.roles || x.kind === "star");
 // this map's own address (with its city), the base of a link or a QR code
 function favBase() {
-  const u = new URL(location.pathname.replace(/\/index\.html$/, "/"), location.origin), q = new URLSearchParams(location.search);
+  const u = new URL(sheets.mapPath().replace(/\/index\.html$/, "/"), location.origin), q = new URLSearchParams(location.search);
   if (q.has("city")) u.searchParams.set("city", q.get("city"));
   return u.href;
 }
@@ -10593,13 +10613,17 @@ for (const ev of ["pointerdown", "touchend", "keydown"]) addEventListener(ev, ()
   if (document.hidden) return;
   for (const c of allAudio()) if (c.state !== "running") c.resume()?.catch?.(() => {});
 }, { capture: true, passive: true });
-addEventListener("pagehide", () => {
-  try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
+// (e.persisted: the page goes into the browser's back/forward cache and may come back as it is, with back: the cabin's
+// sound is only put to sleep then, as by visibilitychange, and wakes with the first touch)
+addEventListener("pagehide", (e) => {
+  try { flying?.dep?.stop(); if (!e.persisted) flying?.cabin?.close(); } catch {}
   for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
   try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
 });
-// (a closed window: no other one asks about it; a reload brings it back from the address)
+// (a closed window: no other one asks about it; a reload brings it back from the address. Back from the back/forward
+// cache with its navigation still on, it says so again)
 addEventListener("pagehide", () => { if (nav.on) try { if (JSON.parse(localStorage.getItem("tv-nav") || "{}").tab === TAB) localStorage.removeItem("tv-nav"); } catch {} });
+addEventListener("pageshow", (e) => { if (e.persisted && nav.on && waypoint) try { navSave(); } catch {} });
 
 /* ---------- start and goal from the map: a button, and right click or a long press ---------- */
 $("startPick").addEventListener("click", () => { pickingStart = true; map.getCanvas().style.cursor = "crosshair"; flash(tr("Tipp auf die Karte, wo du losgehst.")); });

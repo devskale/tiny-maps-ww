@@ -706,7 +706,9 @@
   "Ausrollen": "Lari setelah mendarat",
   "Rollt auf die Startbahn": "Masuk ke landasan",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Perkiraan lokasi dari koneksi internetmu: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Akses lokasi belum diizinkan. Perkiraan lokasi dari koneksi internetmu: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Akses lokasi belum diizinkan. Perkiraan lokasi dari koneksi internetmu: {place}.",
+  "Rechtliches": "Informasi hukum",
+  "Als eigene Seite öffnen": "Buka sebagai halaman tersendiri"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

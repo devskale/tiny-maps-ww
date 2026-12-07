@@ -706,7 +706,9 @@
   "Ausrollen": "Maandumisjärgne jooks",
   "Rollt auf die Startbahn": "Sõidab rajale",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Ligikaudne asukoht sinu internetiühenduse järgi: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Asukoht pole lubatud. Ligikaudne asukoht sinu internetiühenduse järgi: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Asukoht pole lubatud. Ligikaudne asukoht sinu internetiühenduse järgi: {place}.",
+  "Rechtliches": "Õiguslik teave",
+  "Als eigene Seite öffnen": "Ava eraldi lehena"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

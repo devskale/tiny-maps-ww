@@ -706,7 +706,9 @@
   "Ausrollen": "着陸滑走",
   "Rollt auf die Startbahn": "滑走路に進入中",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "インターネット接続から推定したおおよその位置: {place}。",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "位置情報が許可されていません。インターネット接続から推定したおおよその位置: {place}。"
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "位置情報が許可されていません。インターネット接続から推定したおおよその位置: {place}。",
+  "Rechtliches": "法的情報",
+  "Als eigene Seite öffnen": "単独のページとして開く"
  },
  "cats": {
   "sehenswert": "観光スポット",

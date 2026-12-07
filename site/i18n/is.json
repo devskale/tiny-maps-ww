@@ -706,7 +706,9 @@
   "Ausrollen": "Lendingarbrun",
   "Rollt auf die Startbahn": "Ekur inn á brautina",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Áætluð staðsetning út frá nettengingunni þinni: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Staðsetning er ekki leyfð. Áætluð staðsetning út frá nettengingunni þinni: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Staðsetning er ekki leyfð. Áætluð staðsetning út frá nettengingunni þinni: {place}.",
+  "Rechtliches": "Lagalegar upplýsingar",
+  "Als eigene Seite öffnen": "Opna sem sérstaka síðu"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

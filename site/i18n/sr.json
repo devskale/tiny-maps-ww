@@ -706,7 +706,9 @@
   "Ausrollen": "Успоравање после слетања",
   "Rollt auf die Startbahn": "Излази на писту",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Приближна локација према твојој интернет вези: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Локација није дозвољена. Приближна локација према твојој интернет вези: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Локација није дозвољена. Приближна локација према твојој интернет вези: {place}.",
+  "Rechtliches": "Правне информације",
+  "Als eigene Seite öffnen": "Отвори као засебну страницу"
  },
  "cats": {
   "sehenswert": "Знаменитости",

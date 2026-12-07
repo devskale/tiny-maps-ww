@@ -706,7 +706,9 @@
   "Ausrollen": "Course à l'atterrissage",
   "Rollt auf die Startbahn": "S'aligne sur la piste",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Position approximative d'après ta connexion internet : {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Localisation non autorisée. Position approximative d'après ta connexion internet : {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Localisation non autorisée. Position approximative d'après ta connexion internet : {place}.",
+  "Rechtliches": "Informations légales",
+  "Als eigene Seite öffnen": "Ouvrir comme page à part"
  },
  "cats": {
   "sehenswert": "À voir",

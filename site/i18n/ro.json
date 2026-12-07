@@ -706,7 +706,9 @@
   "Ausrollen": "Rulaj după aterizare",
   "Rollt auf die Startbahn": "Se aliniază pe pistă",
   "Ungefährer Standort über deine Internetverbindung: {place}.": "Locație aproximativă după conexiunea ta la internet: {place}.",
-  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Locația nu este permisă. Locație aproximativă după conexiunea ta la internet: {place}."
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Locația nu este permisă. Locație aproximativă după conexiunea ta la internet: {place}.",
+  "Rechtliches": "Informații legale",
+  "Als eigene Seite öffnen": "Deschide ca pagină separată"
  },
  "cats": {
   "sehenswert": "Obiective turistice",
