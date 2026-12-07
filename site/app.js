@@ -863,7 +863,8 @@ function bkmUpdate() {
   Promise.all(want.map((k) => loadCell(bkmCells, k, `/data/wien/bkm/${k}.json?v=${DV}`, withIds(k)))).then(show);
   show();
 }
-map.on("moveend", bkmUpdate);
+// (a camera of its own ends a move with every frame: then once a second)
+map.on("moveend", () => { if (camLed()) { const t = performance.now(); if (t - (bkmUpdate.at || 0) < 1000) return; bkmUpdate.at = t; } bkmUpdate(); });
 map.once("idle", bkmUpdate);
 
 /* ---------- the U-Bahn's viaducts (the Gürtel's Stadtbahnbögen and the others): deck, piers and arches as blocks,
@@ -924,6 +925,8 @@ let roofT = 0;
 function roofBlips() {
   clearTimeout(roofT);
   roofT = setTimeout(() => {
+    // (while a camera of its own leads, the navigation's too, at most every 3 s: it reads every house in view)
+    if (camLed()) { const t = performance.now(); if (t - (roofBlips.at || 0) < 3000) return; roofBlips.at = t; }
     const src = map.getSource("pois");
     if (!src?.updateData || map.getZoom() < 15 || map.getPitch() < 8) return;
     const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), no = b.getNorth();
@@ -1018,7 +1021,16 @@ if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc
   AT_AREA = { type: "Polygon", coordinates: [ring] };
   applyFilters();
 }).catch(() => {});
+// navigating by car or by bike: only what helps on the road. By car the fuel and charging stations, by bike none (the
+// saved places, the traffic lights and the speed cameras have their own layers and stay); on foot all as before.
+// Set by startNav and stopNav; the legend's choice (shown) and the link stay as they are
+let navKinds = null;
 function poiFilter(i) {
+  if (navKinds) {
+    if (POI_LAYERS[i] === "pois-w") return navKinds.length && AT_AREA ? ["all", ["in", WORLD_KIND, ["literal", navKinds]], ["!", ["within", AT_AREA]]] : NONE;
+    if (POI_LAYERS[i] === "flughafen-w") return NONE;
+    return i === 0 && navKinds.length ? ["in", ["get", "k"], ["literal", navKinds]] : NONE;
+  }
   // airports of the world from the tiles (those in Austria come with our own data): the ones with an IATA code
   if (POI_LAYERS[i] === "flughafen-w") {
     if (!AT_AREA || (shown && !shown.has("flughafen"))) return NONE;
@@ -1779,8 +1791,10 @@ function onViewIdle(fn) {
     last = k; at = t; fn();
   });
 }
-// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up)
-function camLed() { try { return !!(flying || riding || following); } catch { return false; } }
+// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up). The
+// navigation's camera too while it follows you: its jumpTo ends a move about 30 times a second, and the street under
+// the cross, the place tags and the work on "idle" ran with each (a phone's zoom while driving stuttered)
+function camLed() { try { return !!(flying || riding || following || (nav.on && nav.follow)); } catch { return false; } }
 onViewIdle(updateWhere);
 
 /* ---------- the camera above the roofs: zoomed in all the way and tilted, the camera came down among the houses
@@ -2710,8 +2724,9 @@ map.on("moveend", chargeBlips);
   const n = document.createElement("button");
   n.type = "button"; n.id = "navCharge"; n.className = "nav-charge"; n.hidden = true; n.innerHTML = bolt;
   n.setAttribute("aria-label", tr("Freie Ladestation in der Nähe")); n.title = tr("Freie Ladestation in der Nähe");
+  n.append(Object.assign(document.createElement("span"), { className: "nav-label", textContent: tr("Freie Ladestation in der Nähe") }));
   n.addEventListener("click", () => charging().then((m) => (m.listOpen() ? m.closeList() : m.openList(waypoint ? "route" : "me"))));
-  $("navEnd").before(n);
+  $("navExtra").append(n);
 }
 
 /* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
@@ -8383,12 +8398,19 @@ async function nameItem(e, nr) {
     if (!idx) return null;
     const keys = new Set();
     for (const dx of [-0.04, 0, 0.04]) for (const dy of [-0.03, 0, 0.03]) { const k = adrCell(idx, [e.x + dx, e.y + dy]); if (k) keys.add(k); }
+    // (a name the index made unique with its place, "Kirchengasse Neubau", is plain "Kirchengasse" in the register)
+    const plain = [e.n, e.n.replace(/\s+\S+$/, ""), e.n.replace(/(\s+\S+){2}$/, "")];
+    // (the house nearest the street's point: two streets of one name in neighbouring places each find their own)
+    let best = null, bd = Infinity;
     for (const key of keys) {
       const cell = await adrLoad(key);
-      const si = cell ? cell.streets.indexOf(e.n) : -1;
-      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) return { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]] };
+      const si = cell ? plain.map((s) => cell.streets.indexOf(s)).find((x) => x >= 0) ?? -1 : -1;
+      for (let i = 0; si >= 0 && i < cell.n; i++) if (cell.s[i] === si && String(cell.nr[i]).split("-")[0].toLowerCase() === nr) {
+        const dd = dist(e.x, e.y, cell.x[i], cell.y[i]);
+        if (dd < bd) { bd = dd; best = { name: `${e.n} ${nr}`, sub: fmtDist(dist(ref[0], ref[1], cell.x[i], cell.y[i])), pos: [cell.x[i], cell.y[i]], place: cell.places[cell.p[i]] }; }
+      }
     }
-    return null;
+    return best;
   }
   return { name: e.n, sub: [d, e.k === "stop" ? words[21] : words[22]].filter(Boolean).join(", "), pos: [e.x, e.y] };
 }
@@ -8399,13 +8421,18 @@ async function fuzzyItems(q) {
   const am = /^(.*\D)\s+(\d{1,4}[a-z]?)$/i.exec(norm(q)), hits = n.m.bestNames(am ? am[1] : q, n.ix, searchRef(), am ? am[2] : null, 3);
   return (await Promise.all(hits.map((h) => nameItem(h.e, am && h.e.k === "street" ? am[2] : null)))).filter(Boolean);
 }
-// heard: the speech model's readings, the best one the map understands, as a list to tap
-async function heardItems(nbest) {
+// heard: the speech model's readings, the best one the map understands, as a list to tap. (again: a second try's
+// prior, see bestReading in site/match.mjs; b: what was understood, for the spoken follow-up in site/voice-dialog.mjs)
+async function heardItems(nbest, again = {}) {
   const n = await nameIndex();
   if (!n) return { text: nbest[0] || "", items: [] };
   const catWords = {};
   for (const c of CATS) if (c.key) (catWords[c.key] ??= []).push(norm(c.label), norm(catLabel(c.key, c.label)));
-  const ref = searchRef(), { u, text } = n.m.bestReading(nbest, n.ix, { here: ref, catWords });
+  const ref = searchRef(), b = n.m.bestReading(nbest, n.ix, { here: ref, catWords, ...again }), { u, text } = b;
+  const out = await heardList(n, u, text, ref);
+  return out.nothing ? out : { ...out, b };
+}
+async function heardList(n, u, text, ref) {
   if (u.kind === "none") return { nothing: true };
   if (u.kind === "flight") return { text: u.text, items: (await airFind(u.text).catch(() => ({ items: [] }))).items };
   if (u.kind === "near") {
@@ -8415,7 +8442,7 @@ async function heardItems(nbest) {
     if (u.chain) return { text: u.chain, items: await Promise.all(n.ix.list.filter((e) => e.k === "place" && e.f === u.chain).sort((a, b) => dist(ref[0], ref[1], a.x, a.y) - dist(ref[0], ref[1], b.x, b.y)).slice(0, 5).map((e) => nameItem(e))) };
   }
   if (u.kind === "names") {
-    const items = (await Promise.all(u.hits.map((h) => nameItem(h.e, u.nr)))).filter(Boolean);
+    const items = (await Promise.all(u.hits.map(async (h) => { const it = await nameItem(h.e, u.nr); return it && { ...it, e: h.e, n: h.e.n, k: h.e.k, c: h.e.c, score: h.score, label: (it.sub || "").split(", ").slice(1).join(", ") }; }))).filter(Boolean);
     // (a street whose house number the files do not hold: its corrected name and the number, to the address search)
     return items.length || !u.nr ? { text: text.trim(), items } : { text: `${u.hits[0].e.n} ${u.nr}`, items: [] };
   }
@@ -8433,7 +8460,21 @@ function voiceSearch() {
     const input = $("findInput"), o = { lang: LANG, locale: LOCALE, model: asrModel(), dv: DV, input, mic: $("findMic"), find: $("find"), placeholder: input.placeholder,
       show: (items, note) => { showSuggest("find", items, ""); const ul = $("findList"); ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: note })); ul.hidden = false; },
       typed: (text) => { input.dataset.voice = "1"; input.value = text; suggestWhileTyping(input, "find"); },
-      heard: heardItems };
+      heard: heardItems, list: $("findList"), city: CITY.slug,
+      // the spoken follow-up (site/voice-dialog.mjs): the navigation's own voice, German and English, only when it is
+      // switched on and already on this device (never downloaded for this); a row as if tapped; a route as if planned
+      talk: HAS_VOICE && (LANG === "de" || LANG === "en") ? { on: () => voice.on, loaded: () => !!voice.engine,
+        files: [...(LANG === "en" ? [`/tts/en/tiny-voca-en.gguf?v=${DV}`] : []), "/tts/tiny-voca-de.onnx", "/tts/vocos-de.onnx"],
+        engine: () => (voice.engine ? Promise.resolve(voice.engine) : loadVoice().then(() => voice.engine)),
+        audio: () => { try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume().catch(() => {}); } catch {} return voice.ctx; } } : null,
+      pick: (it) => { hideSuggest(); found(it); },
+      route: (it, mode) => {
+        hideSuggest(); closeFind();
+        if (mode) modeBox.querySelector(`[data-mode="${CSS.escape(mode)}"]:not([hidden])`)?.click();
+        $("goalInput").value = it.name; setWaypoint(it.pos, it.name);
+        map.flyTo({ center: it.pos, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 900 });
+      },
+      modes: () => [...modeBox.querySelectorAll("[data-mode]")].filter((b) => !b.hidden).map((b) => b.dataset.mode) };
     const api = m.setup(o);
     vsLoaded = true;
     return { m, o, api };
@@ -8695,15 +8736,50 @@ function snapFix(f) {
 function navGlyph(d, filled) {
   $("navGlyph").innerHTML = `<path d="${d}" fill="${filled ? "#fff" : "none"}" stroke="${filled ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
-const setText = (id, text) => { const el = $(id); if (el.textContent === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el); return true; };
+// (the bar is laid out anew only when the time or the arrival line changes its length: not for every 10 m)
+const setText = (id, text) => { const el = $(id), was = el.textContent; if (was === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el, 16, true); else if ((id === "navTime" || id === "navRest") && was.length !== text.length) navFit(); return true; };
 // a long name (a street, a goal): smaller until its longest word fits the line, a word is never split
-function fitWords(el) {
+function fitWords(el, min = 15, rows = false) {
   el.style.fontSize = "";
   if (!el.clientWidth) return;
   let size = parseFloat(getComputedStyle(el).fontSize);
-  while (size > 15 && el.scrollWidth > el.clientWidth) { size -= 1; el.style.fontSize = size + "px"; }
+  // (rows: the street, kept to two lines in app.css, also until it fits them)
+  while (size > min && (el.scrollWidth > el.clientWidth || (rows && el.scrollHeight > el.clientHeight + 1))) { size -= 1; el.style.fontSize = size + "px"; }
 }
-addEventListener("resize", () => { if (nav.on) fitWords($("navStreet")); if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
+// the bar at the bottom laid out for its width and the text size (app.css .nav-bottom, data-fit): every button in the
+// row while the time left fits there at full size; else share and the charger behind "Mehr" while it fits at 24 px;
+// else the time on a row of its own. Measured, so it holds for every language and text size. fresh (the start, the
+// first route, a new window size): from the widest; else only ever narrower, so the buttons do not move while you drive
+function navFit(fresh) {
+  const bar = $("navBottom"), time = $("navTime"), rest = $("navRest"), order = ["wide", "compact", "narrow"];
+  if (bar.hidden) return;
+  const fits = (px) => {
+    time.style.fontSize = px ? px + "px" : "";
+    return time.scrollWidth <= time.clientWidth + 1 && (!rest.classList.contains("eta") || rest.scrollWidth <= rest.clientWidth + 1);
+  };
+  let k = fresh ? 0 : Math.max(0, order.indexOf(bar.dataset.fit));
+  while (k < 2) { bar.dataset.fit = order[k]; if (fits(k ? 24 : 0)) break; k++; }
+  bar.dataset.fit = order[k];
+  if (k === 0) navMenu(false);
+  fitWords(time, 20);
+}
+// "Mehr": share and the charger in a small menu over the bar; it closes with a choice, a tap elsewhere or Escape
+function navMenu(open) {
+  $("navBottom").classList.toggle("more-open", open);
+  $("navMore").setAttribute("aria-expanded", String(open));
+}
+$("navMore").addEventListener("click", () => navMenu(!$("navBottom").classList.contains("more-open")));
+$("navExtra").addEventListener("click", () => { if ($("navBottom").dataset.fit !== "wide") navMenu(false); });
+// (a tap beside the open menu lands on the bar's catcher, app.css .nav-bottom.more-open::after: it only closes the menu
+// and never reaches the map, where a finger's tap would set a new destination)
+$("navBottom").addEventListener("click", (e) => { if (e.target === e.currentTarget && e.currentTarget.classList.contains("more-open")) navMenu(false); });
+addEventListener("pointerdown", (e) => { if ($("navBottom").classList.contains("more-open") && !$("navBottom").contains(e.target)) navMenu(false); }, true);
+// (Escape closes only the menu: without it Escape clears the goal, which ends the navigation)
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !$("navBottom").classList.contains("more-open")) return;
+  e.stopImmediatePropagation(); navMenu(false); $("navMore").focus();
+}, true);
+addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(true); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
 function navTopState(kind) {
   $("navTop").dataset.state = kind;
@@ -8711,6 +8787,7 @@ function navTopState(kind) {
     navGlyph(TURN.search);
     setText("navIn", `${Math.round((performance.now() - nav.gpsStart) / 1000)} s`);
     setText("navWhat", tr("GPS sucht deinen Standort")); setText("navStreet", goalName()); setText("navThen", tr("Die Route startet, sobald er da ist"));
+    $("navRest").classList.remove("eta"); $("navRest").removeAttribute("title");
     setText("navTime", modeName()); setText("navRest", tr("nach {goal}", { goal: goalName() }));
   } else {
     navGlyph(TURN.reroute);
@@ -8785,7 +8862,12 @@ function navUpdate() {
   setText("navTime", fmtTime(secs));
   const eta = new Date(nowMs() + secs * 1000);
   wpEl.querySelector(".wp-label").textContent = fmtDist(left);
-  setText("navRest", `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` }));
+  const at = `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}`, rest = $("navRest");
+  if (!rest.classList.contains("eta")) { rest.classList.add("eta"); rest.textContent = ""; rest.dataset.fresh = "1"; }
+  rest.title = tr("Ankunft {t}", { t: at });
+  setText("navRest", `${at} · ${fmtDist(left)}`);
+  // (the first route of this navigation, or a new one: the bar laid out from the widest again)
+  if (rest.dataset.fresh) { delete rest.dataset.fresh; navFit(true); }
   navTexts(true);
 }
 
@@ -8806,7 +8888,9 @@ puckEl.innerHTML = PLAYER_SVG.replace('id="c"', 'id="puckc"').replace("url(#c)",
 // (a marker, not the map's own layer: a layer's data reaches the screen a frame or two after it is set, the marker
 // in the same frame as the camera, so the dot sits still on the screen while the city moves under it)
 const puck = new maplibregl.Marker({ element: puckEl, rotationAlignment: "map", pitchAlignment: "map", subpixelPositioning: true });
-const navPad = () => (innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+// (kept until the window changes: read in every frame, the window's width made the browser lay the page out first)
+const navPad = () => (navPad.v ??= innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+addEventListener("resize", () => { navPad.v = null; });
 const angleTo = (from, to) => ((to - from + 540) % 360) - 180;
 function stepGlide(dt, now) {
   const f = nav.fix;
@@ -8982,13 +9066,15 @@ async function navOrigin(p, acc) {
   if (nav.planning || nav.route || !nav.on) return;
   nav.planning = true;
   player.pos = p; nav.coarse = !(acc <= 35);
+  // (the destination's town is looked up while the route is planned, so the start sentence comes first and at once)
+  const townAsk = destTown(p, waypoint?.pos).catch(() => null);
   const ok = await navRoute();
   nav.planning = false;
   if (!nav.on) return;
   if (!ok) { flash(tr("Keine Route für die Navigation gefunden.")); stopNav(); return; }
   // (a destination in another town than the one you start in is named: "bis zu deinem Ziel in Linz"; the towns from the
   // address lookup, asked only for routes longer than 8 km and given 1.5 s, else said as before)
-  const town = await destTown(player.pos, waypoint?.pos);
+  const town = await Promise.race([townAsk, new Promise((r) => setTimeout(() => r(null), 250))]);
   if (!nav.on) return;
   const how = nav.profile === "foot" ? "zu Fuß " : nav.profile === "bike" ? "mit dem Rad " : "";
   speak(LANG === "en" && town
@@ -9075,8 +9161,12 @@ async function startNav() {
   voice.said.clear();
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
+  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
+  hashQuiet(true);
+  navMenu(false); navFit(true); document.fonts?.ready.then(() => { if (nav.on) { navFit(true); fitWords($("navStreet"), 16, true); } });
   clearTransit();
-  // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
+  // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
   $("navCharge").hidden = nav.profile !== "car" || WORLD;
@@ -9098,6 +9188,7 @@ function stopNav(arrived = false, fromApp = false) {
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  navKinds = null; applyFilters(); navMenu(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
@@ -9263,6 +9354,13 @@ document.addEventListener("visibilitychange", () => {
   for (const c of allAudio()) (document.hidden ? c.suspend() : c.resume())?.catch?.(() => {});
   if (document.hidden) try { speechSynthesis?.cancel(); radioState.el?.pause(); clearTimeout(radioState.timer); } catch {}
 });
+// (back on the page after the phone was locked: iOS keeps the audio "interrupted" or suspended and lets it start again only
+// inside a touch, so the resume above may be refused. The first touch back on the page resumes every context that is not
+// running; without it the voice, the sirens and the cabin stayed silent until a reload)
+for (const ev of ["pointerdown", "touchend", "keydown"]) addEventListener(ev, () => {
+  if (document.hidden) return;
+  for (const c of allAudio()) if (c.state !== "running") c.resume()?.catch?.(() => {});
+}, { capture: true, passive: true });
 addEventListener("pagehide", () => {
   try { flying?.dep?.stop(); flying?.cabin?.close(); } catch {}
   for (const c of allAudio()) c.suspend?.()?.catch?.(() => {});
@@ -9631,7 +9729,9 @@ async function playQueue() {
         // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
         if (!voice.on || (voice.gen || 0) !== gen) break;
         if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); continue; }
-        if (voice.ctx.state === "suspended") await voice.ctx.resume();
+        // (a context iOS still holds "interrupted" after the lock screen can leave resume() unsettled for good, and the
+        // queue stayed busy with it: no sentence was ever said again. Given a second, then on; the next touch resumes it)
+        if (voice.ctx.state !== "running") await Promise.race([voice.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
         const buf = voice.ctx.createBuffer(1, audio.length, rate);
         buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
         // a navigation cue rings first: two short bell notes, the voice comes in as the second one fades
@@ -10857,8 +10957,10 @@ if (WORLD) {
         paint: { "line-color": ["get", col], "line-width": ["interpolate", ["linear"], ["zoom"], 1, 14 * w, 4, 28 * w, 8, 46 * w] } });
     map.addLayer({ id: "w-sand", type: "line", source: "w-coast", layout: { "line-join": "round" },
       paint: { "line-color": "#D4C69A", "line-width": ["interpolate", ["linear"], ["zoom"], 2, .8, 8, 1.8, 14, 3] } });
-    // routes and the player stay above the sea
+    // routes and the player stay above the sea, and so does everything drawn in 3D of its own: the aircraft, the trains and
+    // the city's vehicles (custom layers made before the island's sea; the sea covered an aircraft flying along over it)
     for (const id of ["route-casing", "route", "route-fuss", "transit-line", "player-shadow", "player"]) if (map.getLayer(id)) map.moveLayer(id);
+    for (const l of map.getStyle().layers || []) if (l.type === "custom") map.moveLayer(l.id);
   }
   // ?test: an outside script (the video) can set the island directly, without the camera moving
   if (new URLSearchParams(location.search).has("test")) window.__island = async (ids) => {

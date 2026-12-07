@@ -21,6 +21,19 @@ const ST = 24;   // floats per drawn instance (see INST)
 // less, down to 60 % at 2: the whole globe is then only a few hundred pixels wide)
 const MIN_PX = { S: 20, H: 22, R: 28, N: 32, W: 40 };
 const farScale = (z) => Math.min(1, Math.max(0.6, 0.6 + (z - 2) * 0.1));
+// the one aircraft in focus (its card open, followed or flown along with) far out larger: 38 px at zoom 9, growing to
+// 44 px by zoom 3, so it stays readable among the cities' pins; from zoom 12 in its class's own least size again
+// (blended in between, from `top`), so close up and from the cockpit nothing changes
+const focusPx = (z, base, top = 12) => {
+  const t = Math.min(1, Math.max(0, (top - z) / 3)), far = 38 + 6 * Math.min(1, Math.max(0, (9 - z) / 6));
+  return Math.max(base, base + (far - base) * t);
+};
+// further out than zoom 11 (to where the world's city tags reach) that aircraft is drawn as a page element over the
+// map instead of in it: its outline from above with a soft ring in its airline's colour and its callsign, above the
+// cities' pins and the place names, which otherwise covered it. Blended over half a zoom step. Flying along, where
+// zoom 8 to 11 is still an ordinary view, only further out than 8, the view of the whole route (and its size grows
+// from 8 out instead of from 12)
+const MARK_Z = 11, MARK_RIDE_Z = 8, MARK_FADE = 0.5;
 // the airlines' colours (by the callsign's first three letters), their livery's own: the tail, the badge over the map
 // and the head of the aircraft's card. The text on them is white or ink, whichever reads (inkOn)
 const AIRLINE = {
@@ -1176,11 +1189,11 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     id: "aircraft", type: "custom", renderingMode: "3d",
     // (added again after the WebGL context was lost, see app.js: what was made in the old one is void, made anew)
     onAdd(_, g) { if (gl) dropGl(false); gl = g; },
-    onRemove() { dropGl(true); },
+    onRemove() { dropGl(true); mk?.el.remove(); mk = null; },
     render(g, o) {
       drawn = [];
       const z = map.getZoom();
-      if (!on || (z < minZoom && !selHex) || paused() || (!planes.size && !routeSel)) { pace(0, 0); return; }
+      if (!on || (z < minZoom && !selHex) || paused() || (!planes.size && !routeSel)) { placeMark(null); pace(0, 0); return; }
       // (further out than the aircraft are shown: only the one whose card is open)
       const only = z < minZoom ? selHex : null;
       const t0 = TEST ? performance.now() : 0;
@@ -1210,13 +1223,20 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       // (and up to zoom 13, before the houses stand up, the planes, drawn many times their size, lie in layers of their
       // own instead of the map's depth: neighbours cut through each other there too)
       const sep = z < 13;
+      // (the aircraft in focus, and how far it is drawn as the page element over the map, see placeMark: not in the
+      // cockpit, and not while a photo is taken, which copies only the map's canvas)
+      const focus = hidden ? null : xrayHex || rideHex || selHex;
+      const riding = !!focus && focus === rideHex, mkZ = riding ? MARK_RIDE_Z : MARK_Z;
+      const mkT = focus && !document.body.classList.contains("photo-mode") ? Math.min(1, Math.max(0, (mkZ - z) / MARK_FADE)) : 0;
+      let focusD = null;
       for (const p of planes.values()) {
         if (!p.pose || (only && p.hex !== only)) continue;
         const { lat, lon, h } = p.pose, sp = p.spec;
         const [mx, my] = merc(lon, lat), mpu = EARTH * Math.cos(lat * R);   // metres per Mercator unit here
         // (true size from the cockpit: the view's middle lies far ahead there, and the least size meant for an overview made
         // the aircraft on the ground beside the window giants)
-        const k = hidden ? 1 : Math.max(1, ((MIN_PX[sp.cls] || 28) * far * mpp) / sp.L);
+        const least = (MIN_PX[sp.cls] || 28) * far, px = p.hex === focus ? focusPx(z, least, riding ? MARK_RIDE_Z : 12) : least;
+        const k = hidden ? 1 : Math.max(1, (px * mpp) / sp.L);
         // flat: in Mercator units from the middle of the view; on the globe on the unit sphere from the view's middle
         let x = mx - origin[0], y = my - origin[1], hz = drawnHeight(h) / mpu, s = k / mpu, u = 0;
         let [cx, cy, cw] = clip(m, x, y, hz);
@@ -1248,12 +1268,17 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // (where the top of its tail is on screen, flat map only: close up the badge goes above that, not onto the aircraft)
         let tsy = sy;
         if (!gt) { const [, ty, tw] = clip(m, x, y, hz + (sp.H || 10) * s); if (tw > 0) tsy = Math.max(sy, ty / tw); }
-        drawn.push({ p, sx, sy, tsy, x, y, hz, s, mi, mpu, u });
+        const d = { p, sx, sy, tsy, x, y, hz, s, mi, mpu, u, k, px };
+        drawn.push(d);
+        fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
+        // (the one in focus far out: the page element instead, the model not drawn; still among the drawn, for a tap,
+        // the frame rate and where it is on screen)
+        if (p.hex === focus && mkT > 0) { d.mk = mkT; focusD = d; if (mkT >= 1) continue; }
         counts[mi]++; if (shadows) counts[SH[p.model]] += 2;
         if (stalks && h > 30) counts[STALK]++;
-        fastest = Math.max(fastest, (p.base.gs || 0) / mpp);
       }
       stats.drawn = drawn.length;
+      placeMark(focusD, V, W0, H0, mpp);
       // the route of the aircraft whose card is open or that one flies along with (see showRoute): its pieces, and the
       // lines down to the ground from the flown part
       const rt = routePieces(gt, V);
@@ -1267,7 +1292,10 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       const unit = gt ? RU : EARTH * Math.cos(c.lat * R);
       xrayMi = -1;
       for (const d of drawn) {
+        if (d.mk >= 1) continue;
         const { p, x, y, hz, s, mi, mpu, u } = d, sp = p.spec, h = p.pose.h, lon = p.pose.lon * R, lat = p.pose.lat * R;
+        // (faded out as its page element comes in, see placeMark)
+        const al = p.alpha * (1 - (d.mk || 0));
         const ux = Math.sin(p.hdg * R), uy = Math.cos(p.hdg * R), [cr, cg, cb] = hex3(p.colour);
         // (on the globe: the place on the sphere at that height from the view's middle, and per instance its longitude,
         // latitude and that height, for the frame of east, north and up there and the flat map it is blended with)
@@ -1279,7 +1307,7 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         let i = at[mi]++ * ST;
         inst[i] = x; inst[i + 1] = y; inst[i + 2] = hz; put(i, u);
         inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
-        inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = p.alpha;
+        inst[i + 6] = p.pitch * R; inst[i + 7] = p.roll * R; inst[i + 8] = cr; inst[i + 9] = cg; inst[i + 10] = cb; inst[i + 11] = al;
         // (the gear: its share down, plus 2 while it comes up, see GEAR_GLSL; how far off the ground, for the bogies' tilt)
         inst[i + 12] = sp.fixed ? 1 : p.gear + (p.gearDown === false ? 2 : 0); inst[i + 13] = ((parseInt(p.hex, 16) || 0) % 9973) / 9973 * 7;
         // (and a steered rear axle's angle packed with it: the 777's main gear, the A380's body gear)
@@ -1298,14 +1326,14 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
             inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0.15 / mpu; put(i, 0.15 / RU);
             inst[i + 3] = ux; inst[i + 4] = uy; inst[i + 5] = s;
             inst[i + 6] = spread; inst[i + 7] = 0; inst[i + 8] = 0; inst[i + 9] = 0; inst[i + 10] = 0;
-            inst[i + 11] = p.alpha * a; inst[i + 12] = 0; inst[i + 13] = 0;
+            inst[i + 11] = al * a; inst[i + 12] = 0; inst[i + 13] = 0;
           }
         }
         if (stalks && h > 30) {
           i = at[STALK]++ * ST;
           inst[i] = x; inst[i + 1] = y; inst[i + 2] = 0; put(i, 0);
           inst[i + 3] = 1; inst[i + 4] = 0; inst[i + 5] = (1.2 * mpp) / (gt ? RU : mpu);
-          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = p.alpha * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
+          inst[i + 6] = 0; inst[i + 7] = 0; inst[i + 8] = 0.04; inst[i + 9] = 0.07; inst[i + 10] = 0.12; inst[i + 11] = al * 0.55; inst[i + 12] = gt ? u : hz; inst[i + 13] = 0;
         }
       }
       // (the route's pieces: from a place along its way east and north for a length, rising, so wide; dashed beyond
@@ -1390,6 +1418,84 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       pace(drawn.length, shadows && drawn.some((d) => d.mi < SHADOW && geo.spins[d.mi]) ? Infinity : fastest);
     },
   };
+  /* ---------- the aircraft in focus far out: a page element over the map (see MARK_Z) ----------
+     Its outline from above (the model's own plan, as its shadow has it) in white with a dark rim, laid onto the map as
+     the model would lie there: turned to its heading and foreshortened by the tilt, by the screen's way along its nose
+     and its left wing, projected as the layer projects it. On a soft ring in its airline's colour, its callsign above
+     as the badge has it. Placed in the layer's own frame from the same pose as the model, so the two never part; only
+     transform and opacity change from frame to frame, the rest when the aircraft, its label or the zoom does. Taps
+     pass through it, as they did to the model */
+  let mk = null;
+  function placeMark(d, V, W, H, mpp) {
+    const t0 = TEST ? performance.now() : 0;
+    if (!d) { if (mk?.on) { mk.el.style.display = "none"; mk.on = false; } return; }
+    const p = d.p;
+    if (!mk) {
+      const el = document.createElement("div"), ring = document.createElement("div"), chip = document.createElement("span");
+      const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), g = document.createElementNS(NS, "g");
+      el.className = "air-focus";
+      el.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;z-index:1;pointer-events:none;will-change:transform;display:none";
+      ring.style.cssText = "position:absolute;border-radius:50%";
+      svg.setAttribute("width", "1"); svg.setAttribute("height", "1");
+      svg.style.cssText = "position:absolute;left:0;top:0;overflow:visible";
+      chip.style.cssText = "position:absolute;left:0;top:0;padding:2px 7px 1px;border-radius:4px;white-space:nowrap;"
+        + "font:700 14px/1.1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.03em";
+      svg.append(g); el.append(ring, svg, chip);
+      mk = { el, ring, svg, g, chip, key: "", px: 0, tf: "", m: "", op: "", cop: "", on: false };
+    }
+    if (!mk.el.isConnected) map.getCanvasContainer().append(mk.el);
+    // (made anew when the aircraft, its model, label or colour changes: the outline as two paths, the rim under the white)
+    const sos = p.sq === "7700", key = `${p.hex}|${p.model}|${p.label}|${p.colour}|${sos}`;
+    if (mk.key !== key) {
+      mk.key = key;
+      const plan = geo.plans?.[p.model] || geo.plans?.a320 || [];
+      const path = (list) => list.map((q) => "M" + q.pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L") + "Z").join("");
+      const solid = plan.filter((q) => q.k >= 0.9), faint = plan.filter((q) => q.k < 0.9);
+      mk.g.innerHTML = `<path d="${path(solid)}" fill="#0A121E" stroke="#0A121E" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        + (faint.length ? `<path d="${path(faint)}" fill="#F4F6F8" fill-opacity=".35"/>` : "")
+        + `<path d="${path(solid)}" fill="#F4F6F8"/>`;
+      const c = p.colour;
+      mk.ring.style.background = `radial-gradient(closest-side, ${c}66, ${c}40 65%, ${c}00)`;
+      mk.ring.style.boxShadow = `inset 0 0 0 2px ${c}, 0 0 0 1px rgb(10 18 30 / .45)`;
+      mk.chip.textContent = p.label || p.cs || p.hex;
+      mk.chip.style.background = c; mk.chip.style.color = inkOn(c);
+      mk.chip.style.boxShadow = `0 0 0 2px ${sos ? "#E0242B" : "#0A121E"}`;
+      mk.px = 0;
+    }
+    // (its size on screen: the ring round the model's length, the callsign above the ring)
+    const len = d.px;
+    if (Math.abs(len - mk.px) > 0.5) {
+      mk.px = len;
+      const r = Math.round(len * 0.78);
+      Object.assign(mk.ring.style, { left: -r + "px", top: -r + "px", width: 2 * r + "px", height: 2 * r + "px" });
+      mk.chip.style.transform = `translate(-50%, calc(-100% - ${r + 5}px))`;
+    }
+    // where the layer draws it, and the screen's way along its nose and its left wing at its height (a few pixels out,
+    // through the same projection as the layer: on the globe, tilted and turned alike)
+    const ax = ((d.sx + 1) / 2) * W, ay = ((1 - d.sy) / 2) * H;
+    const { m, t: gt, g: gm, O } = V, hm = drawnHeight(p.pose.h), lat0 = p.pose.lat, lon0 = p.pose.lon, cl = Math.cos(lat0 * R), DEG = EARTH / 360;
+    const scr = (e, n) => {
+      const lat = lat0 + n / DEG, lon = lon0 + e / (DEG * cl), [mx, my] = merc(lon, lat);
+      let [cx, cy, cw] = clip(m, mx - origin[0], my - origin[1], hm / (EARTH * Math.cos(lat * R)));
+      if (gt) { const P = sphere(lon, lat, hm / RU), [gx, gy, gw] = clip(gm, P[0] - O[0], P[1] - O[1], P[2] - O[2]); cx += (gx - cx) * gt; cy += (gy - cy) * gt; cw += (gw - cw) * gt; }
+      return [((cx / cw + 1) / 2) * W, ((1 - cy / cw) / 2) * H];
+    };
+    const D = 6 * mpp, f = [Math.sin(p.hdg * R), Math.cos(p.hdg * R)], c0 = scr(0, 0), cf = scr(f[0] * D, f[1] * D), cs = scr(-f[1] * D, f[0] * D);
+    // (seen along a steep tilt, nose to the camera, it is foreshortened: its longer side on screen kept at 90 % of its
+    // least size at least)
+    let q = d.k / D;
+    const long = Math.max(Math.hypot(cf[0] - c0[0], cf[1] - c0[1]) * q * p.spec.L, Math.hypot(cs[0] - c0[0], cs[1] - c0[1]) * q * (p.spec.S || p.spec.L));
+    if (long > 0 && long < 0.9 * d.px) q *= (0.9 * d.px) / long;
+    const M = [(cf[0] - c0[0]) * q, (cf[1] - c0[1]) * q, (cs[0] - c0[0]) * q, (cs[1] - c0[1]) * q].map((v) => v.toFixed(4)).join(" ");
+    if (M !== mk.m) { mk.m = M; mk.g.setAttribute("transform", `matrix(${M} 0 0)`); }
+    // (the outline and ring blended with the model; the callsign whole at once, the badge gives way to it)
+    const tf = `translate3d(${ax.toFixed(2)}px, ${ay.toFixed(2)}px, 0)`, op = (d.mk * p.alpha).toFixed(2), cop = p.alpha.toFixed(2);
+    if (tf !== mk.tf) { mk.tf = tf; mk.el.style.transform = tf; }
+    if (op !== mk.op) { mk.op = op; mk.ring.style.opacity = mk.svg.style.opacity = op; }
+    if (cop !== mk.cop) { mk.cop = cop; mk.chip.style.opacity = cop; }
+    if (!mk.on) { mk.el.style.display = ""; mk.on = true; }
+    if (TEST) { stats.mkFrames = (stats.mkFrames || 0) + 1; stats.mkMs = (stats.mkMs || 0) + performance.now() - t0; stats.mk = [ax, ay]; stats.mkLong = [long, d.px]; }
+  }
   function drawMesh(mi, start, count) {
     if (!count) return;
     const g = geo.meshes[mi];
@@ -1509,6 +1615,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         d.px = px; d.py = py;
         // (none on the aircraft flown along with: the camera is right behind it)
         if (d.p.hex === rideHex) continue;
+        // (nor on the one drawn as the page element far out, also while it comes in: that carries its callsign itself)
+        if (d.mk > 0) continue;
         const slot = slotFor(d.p), w = d.p.tagW || 80, hw = (w * sc) / 2;
         const r = [px - hw, py - lift - hh, px + hw, py - lift + hh];
         if (!free(r)) { d.p.tagOn = false; if (!d.p.base.air) ground.push(d); continue; }

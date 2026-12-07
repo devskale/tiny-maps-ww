@@ -300,14 +300,16 @@
     <p class="nav-take-text" id="navTakeText"></p>
     <div class="nav-take-acts"><button class="nav-take-go" id="navTakeGo" type="button"></button><button class="nav-take-close" id="navTakeClose" type="button"></button></div>
   </section>
-  <button class="nav-recenter" id="navRecenter" type="button" hidden>Zurück zu mir</button>
   <button class="nav-recenter ride-recenter" id="rideRecenter" type="button" hidden>Zurück zum Fahrzeug</button>
-  <p class="nav-gps" id="navGps" hidden>GPS schwach</p>
-  <div class="nav-speed" id="navSpeed" hidden aria-hidden="true"><span class="nav-limit" id="navLimit" hidden></span><span class="nav-kmh"><b id="navKmh">0</b><small>km/h</small></span></div>
   <section class="nav-bottom" id="navBottom" hidden>
+    <!-- (what stands over the bar hangs on its top edge: never under it, however tall it grows) -->
+    <div class="nav-speed" id="navSpeed" hidden aria-hidden="true"><span class="nav-limit" id="navLimit" hidden></span><span class="nav-kmh"><b id="navKmh">0</b><small>km/h</small></span></div>
+    <button class="nav-recenter" id="navRecenter" type="button" hidden>Zurück zu mir</button>
+    <p class="nav-gps" id="navGps" hidden>GPS schwach</p>
     <div class="nav-left"><span class="nav-time" id="navTime"></span><span class="nav-rest" id="navRest"></span></div>
-    <button class="nav-share" id="navShare" type="button" aria-label="Navigation teilen" title="Navigation teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M5.5 9.5h-1v8h11v-8h-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="nav-extra" id="navExtra"><button class="nav-share" id="navShare" type="button" aria-label="Navigation teilen" title="Navigation teilen" aria-haspopup="dialog" aria-expanded="false" aria-controls="shareMenu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M5.5 9.5h-1v8h11v-8h-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Navigation teilen</span></button></div>
     <button class="nav-voice" id="navVoice" data-loading="Stimme lädt" type="button" aria-pressed="true" aria-label="Ansagen ein oder aus" title="Ansagen ein oder aus"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor"/><path class="wave" d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="nav-more" id="navMore" type="button" aria-label="Mehr" title="Mehr" aria-expanded="false" aria-controls="navExtra"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.8" fill="currentColor"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/><circle cx="15.5" cy="10" r="1.8" fill="currentColor"/></svg></button>
     <button class="nav-end" id="navEnd" type="button">Beenden</button>
   </section>
 

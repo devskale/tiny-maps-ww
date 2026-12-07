@@ -5,6 +5,9 @@
 // word); the audio goes to the worker (site/asr-worker.mjs) and is thrown away after it; what was heard is matched with
 // the map's names (app.js, site/match.mjs) and shown as a short list to tap. Silence or noise alone give no text.
 // No audio leaves the device. ?asrtest opens a measuring panel (timings, readings, the recording as a WAV).
+// In German and English, with the map's voice switched on and already on the device, a short spoken dialog follows
+// where it helps (site/voice-dialog.mjs decides what to ask): "Meinst du ...?" when unsure, which of two to four places
+// of one name, and "Zu Fuß, mit den Öffis oder mit dem Auto?" after "navigiere zu ..."; one answer each, no new tap.
 const Q = new URL(import.meta.url).search;
 const { TEXT } = await import(new URL("./voice-search-text.mjs" + Q, import.meta.url).href);
 const SR = 16000, FRAME = 320;            // 20 ms frames at 16 kHz
@@ -23,10 +26,25 @@ const STREETISH = /(strasse|str|gasse|platz|weg|allee|ring|kai|markt|brucke|zeil
 const NEARISH = /^(nahe|nachste[nrsm]?|naheste[nrsm]?|umgebung|near|nearby|nearest|closest|cerca|cercana|cercano|malapit|pinakamalapit)$/;
 // (a name that begins with its kind is a place's name however long: "Restaurant zum goldenen Hirschen")
 const PLACEISH = /^(restaurant|gasthaus|gasthof|wirtshaus|heuriger|hotel|pension|cafe|kaffee|kaffeehaus|konditorei|bar|pizzeria|museum|kirche|schule|park|bahnhof|flughafen|apotheke|spital|krankenhaus|theater|kino|hospital|church|school|station|airport|museo|iglesia|hostal)$/;
+// shown text never breaks at a hyphen between letters ("U-Bahn-Station" stays on one line, as in the settings)
+const unbroken = (s) => String(s).replace(/(\p{L})-(?=\p{L})/gu, "$1‑");
+// a phrase the model wrote twice ("Stephans Platz Stephans Platz", running on into the silence) shown once, without
+// its closing full stop
+export function once(text) {
+  const t = (text || "").trim().replace(/[.!?]+$/, ""), w = t.split(/\s+/), h = w.length / 2;
+  const key = (a) => a.join(" ").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "");
+  return w.length > 1 && Number.isInteger(h) && key(w.slice(0, h)) === key(w.slice(h)) ? w.slice(0, h).join(" ").replace(/[,;:]+$/, "") : t;
+}
+// (a wish to go there is not part of the place: "Navigiere zum Brandenburger Tor" counts as "Brandenburger Tor")
+// (lenient with the verb, which the model often splits or mishears: "Navi Gere zum ...", "Dring mich zur ...")
+const WISH = /^(?:(?:na|ja|also|hey|ok|okay|so|bitte) )*(?:navi\S*|nawi\S*|\S*gier\S*|\S*gir\S*|\S*ring\S*|fuhr\S*|fuehr\S*|leit\S*|wie|route|der weg|ich|take|get|guide|how|navigate|directions)(?: \S+){0,3}? (?:zu[mr]?|nach|in die|ins|an den|auf den|to)(?: the)? /;
 export function sentence(text, lang) {
-  const w = (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(Boolean);
+  const plain = (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+  const w = (plain + " ").replace(WISH, "").split(" ").filter(Boolean);
   if (!w.length || w.some((x) => !/^[a-z0-9]+$/.test(x))) return false;
-  if (w.some((x) => /\d/.test(x) || STREETISH.test(x) || NEARISH.test(x)) || PLACEISH.test(w[0])) return false;
+  // (a street's word at the end of a longer word: "Weyringergasse", "Ring" alone or "bring" are not)
+  const street = (x) => x.length >= 6 && STREETISH.test(x) || /^(strasse|gasse|platz|allee|street|road|avenue|square|calle|plaza)$/.test(x);
+  if (w.some((x) => /\d/.test(x) || street(x) || NEARISH.test(x)) || PLACEISH.test(w[0])) return false;
   return w.length >= (lang === "vi" ? 7 : 4);
 }
 
@@ -145,7 +163,10 @@ export function setup(o) {
   }
 
   // ---------------------------------------------------------------- listening
-  async function listen(ctx) {
+  // (opt: noSpeech and max in frames for a follow-up answer; keep: the audio context stays open for the next turn of a
+  // dialog, made within the first tap; bars: the level meter to draw)
+  async function listen(ctx, opt = {}) {
+    const NS = opt.noSpeech ?? NO_SPEECH, MX = opt.max ?? MAX_FRAMES;
     // (in the iOS app the page has no getUserMedia, its address being no secure context: the app records and hands
     // over the samples at 16 kHz itself, docs/apps.md "Voice search in the app")
     const app = window.__tinymaps?.mic || null;
@@ -165,7 +186,7 @@ export function setup(o) {
       try { node?.disconnect(); src?.disconnect(); } catch {}
       if (stream) for (const tr of stream.getTracks()) tr.stop();
       app?.stop();
-      ctx.close().catch(() => {});
+      if (!opt.keep) ctx.close().catch(() => {});
       cancelAnimationFrame(raf);
       const all = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => all.set(f, i * FRAME));
       const speech = started >= 0 ? all.subarray(Math.max(0, (started - PAD) * FRAME), Math.min(all.length, (last + PAD) * FRAME)) : null;
@@ -192,8 +213,8 @@ export function setup(o) {
       levels.copyWithin(0, 1); levels[19] = Math.max(0, Math.min(1, (20 * Math.log10(rms + 1e-9) + 60) / 45));
       n++;
       if (started >= 0 && quietN >= QUIET_END) finish("quiet");
-      else if (started < 0 && n >= NO_SPEECH) finish("nothing");
-      else if (n >= MAX_FRAMES) finish("long");
+      else if (started < 0 && n >= NS) finish("nothing");
+      else if (n >= MX) finish("long");
     };
     if (app) {
       await app.start((block) => take(block));
@@ -208,9 +229,9 @@ export function setup(o) {
       node.onaudioprocess = (e) => take(e.inputBuffer.getChannelData(0).slice(0));
       src.connect(node); node.connect(ctx.destination);
     }
-    const bars = [...meter.children];
+    const bars = opt.bars || [...meter.children], tall = opt.bars ? 20 : 56, off = 20 - bars.length;
     let raf = 0;
-    const draw = () => { bars.forEach((b, i) => { const v = levels[i]; b.style.height = `${8 + Math.round(v * 56)}px`; b.classList.toggle("on", v > 0.05); }); raf = requestAnimationFrame(draw); };
+    const draw = () => { bars.forEach((b, i) => { const v = levels[off + i]; b.style.height = `${(opt.bars ? 6 : 8) + Math.round(v * tall)}px`; b.classList.toggle("on", v > 0.05); }); raf = requestAnimationFrame(draw); };
     raf = requestAnimationFrame(draw);
     return { done, stop: () => finish("tap"), cancel: () => { finish("cancel"); } };
   }
@@ -227,8 +248,13 @@ export function setup(o) {
     // (the audio context starts within the tap: Safari allows sound only from a gesture. At the device's own rate,
     // 44.1 or 48 kHz, and made 16 kHz here (take, below): a context asked for 16 kHz leaves converting the microphone
     // to the browser, which browsers do not do alike (the likely cause of sentences nobody said on iPhones), and Firefox
-    // refuses it. Measured: 25 clips at 44.1 and 48 kHz through take() give the same places as the 16 kHz clips)
+    // refuses it. Measured: 50 clips at 44.1 and 48 kHz through take() match the same place as at 16 kHz in 48.
+    // With the spoken follow-up the map's voice output is unlocked in the same tap, and this context stays open for
+    // the answers)
     const ctx = new (self.AudioContext || self.webkitAudioContext)();
+    // (only with the voice output unlocked here, in the tap, may the dialog speak: an iPhone keeps it silent otherwise)
+    const unlocked = talkOk;
+    if (unlocked) o.talk.audio();
     busy = true;
     try {
       // (loaded in this session already: no question, even if the files came before the service worker could keep them)
@@ -246,7 +272,7 @@ export function setup(o) {
       quiet();
       say("", t(11), t(13), true); meter.classList.remove("is-still");
       mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); o.input.value = ""; o.input.placeholder = t(11);
-      try { rec = await listen(ctx); } catch (err) {
+      try { rec = await listen(ctx, { keep: true }); } catch (err) {
         ctx.close().catch(() => {});
         if (own) native.cancel();
         if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { blocked = true; say("error", t(17), t(24)); }
@@ -264,26 +290,243 @@ export function setup(o) {
       const res = own ? await native.finish() : (await loading, await recognize(r.speech, 4));
       // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
       // 1 % of speech and most of the noise that got through the gate)
-      const found = (res.conf?.[0] ?? 0) < -1.25 ? { nothing: true } : await o.heard(res.nbest);
+      const conf = res.conf?.[0] ?? 0;
+      const found = conf < -1.25 ? { nothing: true } : await o.heard(res.nbest);
       o.log?.({ rec: r, res, found });
       if (!found || found.nothing) { say("info", "", t(16)); return; }
       // (words that name no place and read like a sentence: said so, not put into the field)
+      found.text = once(found.text);
       if (!found.items.length && sentence(found.text, o.lang)) { say("info", "", t(25)); return; }
       quiet();
       o.input.value = found.text;
+      // the spoken follow-up where the map has a voice for this language, switched on and already on the device
+      if (unlocked && await talkReady()) {
+        // (the voice failing, or anything else in the dialog: the list as without it)
+        await converse(found, conf, res.nbest, ctx).catch((err) => {
+          if (err === ENDED) return;
+          console.warn("voice search dialog", err);
+          endTalk("list");
+          if (found.items.length) o.show(found.items, t(15, { text: found.text }), true); else o.typed(found.text);
+        });
+        return;
+      }
       if (found.items.length) o.show(found.items, t(15, { text: found.text }), true);
       else o.typed(found.text);
     } catch (err) {
-      console.warn("voice search", err);
-      say("error", t(19));
+      if (err !== ENDED) { console.warn("voice search", err); say("error", t(19)); }
     } finally {
-      busy = false; rec = null; resetMic(); rest();
+      busy = false; rec = null; resetMic(); rest(); endTalk();
+      if (ctx.state !== "closed") ctx.close().catch(() => {});
     }
   }
-  mic.addEventListener("click", () => { if (rec) rec.stop(); else turn(); });
-  // closing the search ends listening, and nothing is left on screen
-  new MutationObserver(() => { if (o.find.hidden) { rec?.cancel(); quiet(); } }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
-  o.input.addEventListener("input", () => { if (!rec) quiet(); });
+
+  // ---------------------------------------------------------------- the spoken follow-up (site/voice-dialog.mjs)
+  // At most two spoken questions in a row; while the map speaks the microphone is closed, then it listens for one
+  // answer (4 s without speech or 6 s in all at most). A tap on a row, the microphone, the close button or typing ends
+  // it at once. #find carries data-vs-talk (speaking, listening, thinking) while it runs, data-vs-asked (what was
+  // said) and data-vs-outcome when it ends (pick, route, list, typed, cancel), for the test page and the tests.
+  const ENDED = new Error("ended");
+  // (talkOk: whether the dialog can speak, known before the tap, so the map's voice output is unlocked within the tap
+  // only then: checked when the search opens)
+  let D = null, talking = null, talkOk = false;
+  async function talkReady() {
+    if (!o.talk?.on()) return false;
+    if (!o.talk.loaded()) {
+      // (only a voice that is already on the device: never 37 MB without asking)
+      if (!("caches" in self)) return false;
+      for (const f of o.talk.files) if (!(await caches.match(new URL(f, location.href).href).catch(() => null))) return false;
+    }
+    D ??= await import(new URL("./voice-dialog.mjs" + Q, import.meta.url).href).catch(() => null);
+    return !!D?.TALK[o.lang];
+  }
+  // the districts of Wien (site/data/wien/districts.json), to tell two places of one name apart
+  let districts = null;
+  const districtsOf = () => (districts ??= o.city === "wien" ? fetch(`/data/wien/districts.json?v=${o.dv}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
+  const inRing = (p, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) c = !c; } return c; };
+  function districtAt(fc, p) {
+    for (const f of fc?.features || []) {
+      const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      if (polys.some((poly) => inRing(p, poly[0]))) return { nr: f.properties.nr, name: f.properties.name };
+    }
+    return null;
+  }
+  // the strip under the search bar: the question, then "Ich höre zu" with a small meter and the time left
+  const box = Object.assign(document.createElement("div"), { className: "vs-talk", hidden: true });
+  box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
+  panel.after(box);
+  const SPEAKER = '<span class="vs-speaker" aria-hidden="true"><i></i><i></i><i></i></span>';
+  function endTalk(outcome) {
+    if (outcome && talking) o.find.dataset.vsOutcome = outcome;
+    if (!talking && !outcome) return;
+    talking?.stop();
+    talking = null;
+    delete o.find.dataset.vsTalk;
+    box.hidden = true; box.replaceChildren();
+    mic.classList.remove("is-shut");
+  }
+  async function converse(found, conf, nbest, ctx) {
+    const T = D.TALK[o.lang];
+    const asked = [];
+    let budget = 2, src = null, pending = null;
+    const state = { over: false };
+    talking = { stop: () => { state.over = true; try { src?.stop(); } catch {} rec?.cancel(); pending?.({ tap: "end" }); } };
+    o.find.dataset.vsAsked = ""; delete o.find.dataset.vsOutcome;
+    const check = () => { if (state.over) throw ENDED; };
+    // the rows of the list, numbered where a question names them
+    const rows = () => [...(o.list?.querySelectorAll('[role="option"]') || [])];
+    const number = (n) => rows().forEach((b, i) => { b.querySelector(".vs-num")?.remove(); if (i < n) b.append(Object.assign(document.createElement("span"), { className: "vs-num", textContent: String(i + 1) })); });
+    const showList = (items, text = found.text) => { o.show(items, t(15, { text }), true); };
+    // one question: said with the voice (the microphone closed), then one answer heard; a tap on a button answers too
+    async function ask(question, { buttons = [], hint = "" } = {}) {
+      check(); budget--; asked.push(question); o.find.dataset.vsAsked = asked.join(" | ");
+      const tapped = new Promise((res) => { pending = res; });
+      const draw = (mode) => {
+        o.find.dataset.vsTalk = mode;
+        box.hidden = false; box.className = "vs-talk is-" + mode;
+        const q = Object.assign(document.createElement("p"), { className: "vs-q", textContent: unbroken(question) });
+        const parts = [];
+        if (mode === "speaking") {
+          const row = Object.assign(document.createElement("div"), { className: "vs-ask" });
+          row.innerHTML = SPEAKER; row.append(q); parts.push(row, Object.assign(document.createElement("p"), { className: "vs-hint", textContent: unbroken(T.speaking) }));
+        } else {
+          const row = Object.assign(document.createElement("div"), { className: "vs-ear" });
+          const m = Object.assign(document.createElement("span"), { className: "vs-mini" });
+          for (let i = 0; i < 6; i++) m.append(document.createElement("i"));
+          row.append(m, Object.assign(document.createElement("strong"), { textContent: T.listening }));
+          const bar = Object.assign(document.createElement("span"), { className: "vs-left" });
+          bar.append(document.createElement("i"));
+          parts.push(q, row, bar, Object.assign(document.createElement("p"), { className: "vs-hint", textContent: unbroken(hint) }));
+        }
+        if (buttons.length) {
+          const bs = Object.assign(document.createElement("div"), { className: "vs-answers" });
+          for (const [v, label] of buttons) {
+            const b = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+            b.dataset.answer = v; b.addEventListener("click", () => pending?.({ tap: v }));
+            bs.append(b);
+          }
+          parts.push(bs);
+        }
+        box.replaceChildren(...parts);
+        mic.classList.toggle("is-shut", mode === "speaking"); mic.classList.toggle("is-live", mode === "listening");
+        mic.innerHTML = mode === "speaking" ? MIC_OFF : MIC;
+        return box.querySelector(".vs-mini") ? [...box.querySelectorAll(".vs-mini i")] : null;
+      };
+      const flow = (async () => {
+        draw("speaking");
+        const eng = await o.talk.engine();
+        check();
+        if (!eng) throw new Error("no voice");
+        const { audio, rate } = await eng.synthesize(question, 0);
+        check();
+        const ac = o.talk.audio();
+        if (ac.state === "suspended") await ac.resume().catch(() => {});
+        const buf = ac.createBuffer(1, audio.length, rate); buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
+        src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
+        await new Promise((done) => { src.onended = done; src.start(); setTimeout(done, buf.duration * 1000 + 600); });
+        src = null;
+        // (a moment for the room's echo of the voice to fade before the microphone opens)
+        await new Promise((r) => setTimeout(r, 250));
+        check();
+        const bars = draw("listening");
+        rec = await listen(ctx, { keep: true, noSpeech: 200, max: 300, bars });
+        const r = await rec.done; rec = null;
+        check();
+        if (r.why === "cancel") throw ENDED;
+        if (!r.speech || r.speechFrames < 8) return { readings: [] };
+        o.find.dataset.vsTalk = "thinking"; box.className = "vs-talk is-thinking"; mic.classList.remove("is-live");
+        const res = await recognize(r.speech, 4);
+        o.log?.({ rec: r, res, found: null });
+        return { readings: (res.conf?.[0] ?? 0) < -1.25 ? [] : res.nbest };
+      })();
+      const got = await Promise.race([flow, tapped]);
+      pending = null;
+      if (got.tap) { try { src?.stop(); } catch {} rec?.cancel(); flow.catch(() => {}); }
+      if (got.tap === "end") throw ENDED;
+      check();
+      return got;
+    }
+    const finish = (outcome, act) => { endTalk(outcome); act?.(); };
+
+    // ----- 1. was it heard right?
+    // (nothing to show: the words to the search, as before, without a question)
+    if (!found.items.length) return finish("typed", () => o.typed(found.text));
+    let tr = D.tier({ conf, b: found.b });
+    // (the name judged is the row acted on: a top name that lost its row, a street without the house number said,
+    // is asked about)
+    if (tr === "sure" && found.b?.u?.kind === "names" && found.items[0].e !== found.b.u.hits[0].e) tr = "confirm";
+    let f = found, confirmed = false;
+    const prior = { prior: found.b?.u?.hits || [], priorHyps: nbest };
+    if (tr === "confirm") {
+      const top = f.items[0];
+      showList(f.items.slice(0, 1));
+      const a = await ask(T.confirm.replace("{name}", top.name), { buttons: [["yes", T.yes], ["no", T.no]], hint: T.hintYes });
+      const v = a.tap || D.yesNo(a.readings);
+      if (v === "no") f = await again(T.retry, { ...prior, not: top.e });
+      else if (v === "yes") confirmed = true;
+      else return finish(v === "cancel" ? "cancel" : "list", () => showList(found.items));
+    } else if (tr === "again") {
+      f = await again(T.again, prior);
+    }
+    if (!f) return;
+    // ----- 2. which of several places of this name, and how to get there
+    const nav = !!f.b?.u?.nav;
+    if (!f.items.length) return finish("typed", () => o.typed(f.text));
+    const fc = await districtsOf();
+    const ch = D.choices(f.items, { lang: o.lang, nr: f.b?.u?.nr, district: (p) => districtAt(fc, p) });
+    let item = null;
+    if (ch.choices && budget > 0) {
+      const opts = ch.choices.map((c) => c.item);
+      showList(opts, f.text); number(opts.length);
+      const words = ch.choices.filter((c) => c.dim === "kind" || (c.dim === "place" && !c.district)).map((c) => T.quote.replace("{w}", c.say.replace(/^(der|die|das|the|in|im) /i, "")));
+      const hint = T.hintWhich.replace("{words}", (words.length ? words : ch.choices.map((c, i) => T.quote.replace("{w}", T.numbers[i]))).join(", "));
+      let a = await ask(ch.say, { hint }), w = D.whichOf(a.readings, ch.choices);
+      if (!w && budget > 0) { a = await ask(D.repeatQuestion(opts.length, o.lang), { hint }); w = D.whichOf(a.readings, ch.choices); }
+      if (!w || w.cancel) return finish(w ? "cancel" : "list", () => showList(f.items, f.text));
+      const i = w.any ? 0 : w.pick;
+      item = opts[i];
+      rows().forEach((b, j) => b.classList.toggle("vs-chosen", j === i));
+      box.hidden = false; box.className = "vs-talk is-done"; box.replaceChildren(Object.assign(document.createElement("p"), { className: "vs-q", textContent: unbroken(T.heard.replace("{text}", once(a.readings[0] || ch.choices[i].say))) }));
+      o.find.dataset.vsTalk = "done";
+      await new Promise((r) => setTimeout(r, 700));
+      check();
+      if (!nav) return finish("pick", () => o.pick(item));
+    } else if (confirmed && ch.n <= 1 && !nav && !f.items[0].plane && !f.items[0].day) {
+      // ("ja" to the one place asked about: there, as a tap on its row would)
+      return finish("pick", () => o.pick(f.items[0]));
+    } else if (ch.n > 1 || !nav || f.items[0].plane || f.items[0].day || f.items[0].city) {
+      // (several places and no question left, nothing to go to, an aircraft or a city: the list as before)
+      return finish("list", () => showList(f.items, f.text));
+    }
+    item ??= f.items[0];
+    // ----- 3. a way there: on foot, by transit or by car (only what the planner offers here)
+    const modes = o.modes(), q = D.modeQuestion(modes, o.lang);
+    if (!q || budget <= 0) return finish("route", () => o.route(item, q ? null : modes[0]));
+    showList([item], f.text);
+    const said = ["fuss", "oeffi", "auto"].filter((m) => modes.includes(m));
+    let a = await ask(q, { buttons: said.map((m) => [m, T.modeLabels[m]]), hint: T.hintMode });
+    let m = a.tap || D.modeOf(a.readings, modes);
+    if (!m && budget > 0) { a = await ask(q, { buttons: said.map((x) => [x, T.modeLabels[x]]), hint: T.hintMode }); m = a.tap || D.modeOf(a.readings, modes); }
+    if (!m || m === "cancel") return finish(m ? "cancel" : "list", () => showList(f.items, f.text));
+    o.find.dataset.vsMode = m === "any" ? "" : m;
+    return finish("route", () => o.route(item, m === "any" ? null : m));
+
+    // "Sag es bitte nochmal": one more try, the first try's names counting too; nothing understood: the first try's
+    // words go to the search as typed text
+    async function again(question, opts) {
+      const a = await ask(question, { hint: T.hintAgain });
+      const g = a.readings.length ? await o.heard(a.readings, opts) : null;
+      if (!g || g.nothing || (!g.items.length && !g.text)) { finish("typed", () => o.typed(found.text)); return null; }
+      o.input.value = g.text;
+      return g;
+    }
+  }
+  mic.addEventListener("click", () => { if (talking) { endTalk("cancel"); return; } if (rec) rec.stop(); else turn(); });
+  // closing the search ends listening, and nothing is left on screen; a tap on a row of the list ends the dialog
+  const talkCheck = () => talkReady().then((v) => { talkOk = v; }, () => { talkOk = false; }).then(() => { if (talkOk) o.find.dataset.vsCanTalk = "1"; else delete o.find.dataset.vsCanTalk; });
+  new MutationObserver(() => { if (o.find.hidden) { endTalk("cancel"); rec?.cancel(); quiet(); } else talkCheck(); }).observe(o.find, { attributes: true, attributeFilter: ["hidden"] });
+  if (!o.find.hidden) talkCheck();
+  o.list?.addEventListener("click", (e) => { if (talking && e.target.closest('[role="option"]')) endTalk("pick"); }, true);
+  o.input.addEventListener("input", () => { if (talking) endTalk("cancel"); if (!rec) quiet(); });
 
   return { turn, engine, recognize, missing, listen, get last() { return lastAudio; }, t };
 }

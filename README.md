@@ -88,7 +88,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 - **Every aircraft in view, at its real height.** 3D models of about 70 aircraft types at their real size, from
   the Cessna to the A380, in their airline's livery, with the callsign above them. Far out they stay visible at a
-  readable size; close up they are as big as they really are, with their shadow on the ground.
+  readable size, and the one you follow or select stays above the city pins on a ring in its airline's colour;
+  close up they are as big as they really are, with their shadow on the ground.
 - **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
   and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands,
   in smooth turns with the nose wheel steering. Close up, the taxiways are paved with their yellow centrelines, the
@@ -124,7 +125,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 - **Search by voice.** Tap the microphone in the search field and say a place, an address, a stop or a flight
   ("Billa in der Nähe", "Flug OS 123"); a short list comes up to tap. The speech is recognised on the phone by a small
   model (about 30 MB, downloaded only after you say yes, then offline too); no recording leaves the device. In German,
-  English, Spanish, Japanese, Chinese, Vietnamese, Arabic and Filipino ([how](docs/voice-search.md)).
+  English, Spanish, Japanese, Chinese, Vietnamese, Arabic and Filipino ([how](docs/voice-search.md)). In German and
+  English the map asks back with its own voice when it helps, and listens for the answer without another tap: which of
+  several places of one name, whether it heard you right, and on foot, by transit or by car after "navigiere zu ...".
 - **An app on your home screen** for every city, starting full screen like a native app.
 - **Your places at hand.** Mark a place as home, work or a favourite; it stays on your device. Bike stations show
   how many bikes and e-bikes are there.

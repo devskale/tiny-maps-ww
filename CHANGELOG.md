@@ -69,6 +69,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
+- The aircraft you follow or whose card is open stays clearly visible far out: drawn larger, on a soft ring in its
+  airline's colour with its callsign, above the city pins and place names that used to cover it
 - Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
   all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
   live one to follow it; the card's "flown today" rows open it too
@@ -102,12 +104,26 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
+  bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
+  charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar
+  takes two rows instead of squeezing. Long street names shrink to fit two lines, and by car the map shows only fuel
+  and charging stations among the blips (by bike none), so cafés and shops no longer crowd the drive
+- Navigation runs smoother on phones: while the camera follows you, the map no longer redoes the street readout, the
+  place names, the roofs and the background loading with every frame, and the address bar is no longer rewritten
+  several times a second (about a fifth less work per second on a phone-speed test)
 - Navigation names a far destination's town when it isn't the one you start in: "Route gestartet. 2 Stunden bis zu
   deinem Ziel in Linz"
 - Getting off an aircraft keeps it in sight: the view goes as far out as its height needs
 - Voice search: tap the microphone in the search and say a place or an address, in German, English, Spanish,
   Japanese, Chinese, Vietnamese, Arabic and Filipino. It is recognised on the device; the speech model (about 30 MB)
   loads only after you agree, and the recording is never sent
+- Voice search asks back, in German and English, without another tap: "Stephansplatz: die U-Bahn-Station oder der
+  Platz?" when a name means several places, "Meinst du Plachutta?" when it was not heard clearly, and "Zu Fuß, mit
+  den Öffis oder mit dem Auto?" after "navigiere zum ...", "bring mich zur ..." or "wie komm ich zum ..." (then the
+  route starts). Answer with the word that tells them apart, a number, yes, no, "egal" or "abbrechen"; tapping a row
+  works at any time. Only with the map's voice switched on and already on the device; the microphone is closed while
+  the map speaks and open for one answer
 - The typed search forgives misspellings ("Weiringergasse" finds the Weyringergasse)
 - Cards and sheets on phones can no longer be pulled up and away from the bottom of the screen
 - A country page opened with a saved view that does not show its island now fits the island instead of leaving it
@@ -132,6 +148,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A charger's card is calmer: one large line says how it is ("3 von 5 frei", "Alle besetzt", "Kein Live-Status"), one
   short row per plug, one price line, operator and address small; every point, every fee and the map's key are under
   "Details"; the source and E-Control's notice sit small at the bottom. The free-charger list shows the shorter price
+- A charger's live status on the map is a coloured dot again instead of a ring, now larger and clearer: a solid dot
+  at the blip's top right corner with a dark outline, green with a tick when a point is free, yellow with a bar when
+  all are occupied, red with a cross when out of order; the card's key shows the dots
+- A charger card's "Details" are easier to read: every charge point is a small tile with its number, a status dot,
+  plug, power and status in words, grouped per station when several stand at one place (with operator and distance);
+  a large site shows 12 and "Alle 24 anzeigen", and tapping a tile shows its full ID to copy. Prices come as a tidy
+  table per kWh, per minute, start and blocking fee
 
 **Everywhere**
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
@@ -145,10 +168,14 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Sound comes back after the phone was locked: the first touch on the page wakes the audio again, and the voice no longer
+  stays silent for good when the phone held its audio back
 - The language you pick in the settings is kept: the map no longer falls back to the phone's language on the next visit or in the app
 - Voice search no longer fills the search with sentences nobody said: the microphone is now converted for the speech
   model on the page itself, the same in every browser (iPhones were the likely cause), and words that name no place
   and read like a sentence bring "Nicht verstanden" instead of going into the field
+- Voice search takes "Navigiere zum Brandenburger Tor" and other ways of asking for a place to the search again,
+  instead of "Nicht verstanden", and shows a phrase the speech model wrote twice only once
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
   away and back as it passed over the roofs below, in the side, chase and cockpit views)
 - Twice today an update left the map unable to start: once in the night and once in the morning (the start-up code
