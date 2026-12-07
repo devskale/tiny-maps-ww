@@ -460,7 +460,7 @@ export function setup(o) {
       const i = w.any ? 0 : w.pick;
       item = opts[i];
       rows().forEach((b, j) => b.classList.toggle("vs-chosen", j === i));
-      box.hidden = false; box.className = "vs-talk is-done"; box.replaceChildren(Object.assign(document.createElement("p"), { className: "vs-q", textContent: T.heard.replace("{text}", (a.readings[0] || ch.choices[i].say).replace(/[.!?]+$/, "")) }));
+      box.hidden = false; box.className = "vs-talk is-done"; box.replaceChildren(Object.assign(document.createElement("p"), { className: "vs-q", textContent: T.heard.replace("{text}", once(a.readings[0] || ch.choices[i].say)) }));
       o.find.dataset.vsTalk = "done";
       await new Promise((r) => setTimeout(r, 700));
       check();
