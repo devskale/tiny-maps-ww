@@ -259,11 +259,13 @@ fn run(l: &Loaded, p: &Params, text: &[&str], nums: &[String], last_text: bool, 
                 if num == NONE && ent.nnum > 0 {
                     let list = &ix.nums[ent.num as usize..(ent.num + ent.nnum) as usize];
                     let lead: u32 = n.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(u32::MAX);
+                    // the number itself, else one that begins with it ("12-16", "12a"), else a range on the house
+                    // that holds it ("5" of "3 - 5", "7" of "3 - 9" on the same side), else, while it is still being
+                    // typed, the first that begins so ("12" of "121")
                     let found = list.iter().position(|x| norm_num(ix.str(x.s).unwrap_or("")) == *n).map(|i| (i, 1.2))
-                        .or_else(|| if is_last { list.iter().position(|x| norm_num(ix.str(x.s).unwrap_or("")).starts_with(n.as_str())).map(|i| (i, 0.6)) } else { None })
                         .or_else(|| list.iter().position(|x| x.n == lead).map(|i| (i, 0.8)))
-                        // a number within a range on the house ("5" of "3 - 5", "7" of "3 - 9" on the same side)
-                        .or_else(|| list.iter().position(|x| in_range(ix.str(x.s).unwrap_or(""), lead)).map(|i| (i, 0.8)));
+                        .or_else(|| list.iter().position(|x| in_range(ix.str(x.s).unwrap_or(""), lead)).map(|i| (i, 0.8)))
+                        .or_else(|| if is_last { list.iter().position(|x| norm_num(ix.str(x.s).unwrap_or("")).starts_with(n.as_str())).map(|i| (i, 0.6)) } else { None });
                     if let Some((i, b)) = found { num = ent.num + i as u32; score += b; continue; }
                 }
                 if ent.hnr != NONE && norm_num(ix.str(ent.hnr).unwrap_or("")) == *n { score += 0.8; continue; }

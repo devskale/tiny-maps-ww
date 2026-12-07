@@ -291,6 +291,8 @@ struct Draft {
     osm_type: u8,
     osm_id: u64,
     nums: Vec<(String, f64, f64)>,
+    /// OpenStreetMap's numbers on this street, kept where the register lacks that spelling
+    osm_nums: Vec<(String, f64, f64)>,
     /// the street's length on the map, for the point of the longest piece
     span: f64,
 }
@@ -324,12 +326,12 @@ fn addr(a: &HashMap<String, serde_json::Value>, k: &str) -> String {
 const PLACE_VALUES: [&str; 14] = ["city", "town", "village", "hamlet", "suburb", "quarter", "neighbourhood", "locality",
     "isolated_dwelling", "farm", "island", "islet", "municipality", "borough"];
 
-pub struct BuildStats { pub bev_streets: usize, pub bev_numbers: usize, pub osm_named: usize, pub osm_streets_merged: usize, pub entries: usize, pub words: usize }
+pub struct BuildStats { pub bev_streets: usize, pub bev_numbers: usize, pub osm_numbers: usize, pub osm_named: usize, pub osm_streets_merged: usize, pub entries: usize, pub words: usize }
 
 pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log: &mut dyn FnMut(String)) -> std::io::Result<(Index, BuildStats)> {
     let mut drafts: Vec<Draft> = Vec::new();
     let mut meta = Meta { format: FORMAT, ..Default::default() };
-    let mut stats = BuildStats { bev_streets: 0, bev_numbers: 0, osm_named: 0, osm_streets_merged: 0, entries: 0, words: 0 };
+    let mut stats = BuildStats { bev_streets: 0, bev_numbers: 0, osm_numbers: 0, osm_named: 0, osm_streets_merged: 0, entries: 0, words: 0 };
 
     // ---- the register: a street of a municipality and a postcode is one entry, with its house numbers
     let mut street_at: HashMap<(String, String), usize> = HashMap::new(); // (canonical name, postcode) -> draft
@@ -422,7 +424,17 @@ pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log
                 let es = |k: &str| match p.extra.get(k) { Some(serde_json::Value::String(s)) => s.clone(), _ => String::new() };
                 let mut names: Vec<String> = Vec::new();
                 let display = p.name.get("name:de").or(p.name.get("name")).cloned().unwrap_or_default();
-                if display.is_empty() { continue; }
+                if display.is_empty() {
+                    // an address without a name: its number on the register's street, where the register lacks that
+                    // spelling ("12-16" where the register has "16"); added at the end, after the register's own
+                    let (Some(h), Some(pc)) = (p.housenumber.as_deref(), p.postcode.as_deref()) else { continue };
+                    let st = addr(&p.address, "street");
+                    if st.is_empty() || h.len() > 12 { continue; }
+                    if let Some(&i) = street_at.get(&(words(&st).join(" "), pc.to_string())) {
+                        if drafts[i].nums.len() + drafts[i].osm_nums.len() < 20_000 { drafts[i].osm_nums.push((h.trim().to_string(), lon, lat)); }
+                    }
+                    continue;
+                }
                 names.push(display.clone());
                 for k in ["name", "alt_name", "old_name", "loc_name", "short_name", "official_name", "name:en", "int_name"] {
                     let v = p.name.get(k).cloned().unwrap_or_else(|| es(k));
@@ -559,6 +571,11 @@ pub fn build(bev_dir: Option<&std::path::Path>, dump: Option<Box<dyn Read>>, log
         cc.retain(|t| !nn.contains(t) && !xx.contains(t));
         for list in [&nn, &xx, &kk, &cc] { toks.extend_from_slice(list); }
         let num = nums.len() as u32;
+        if !d.osm_nums.is_empty() {
+            let key = |h: &str| h.to_lowercase().replace(' ', "");
+            let mut have: std::collections::HashSet<String> = d.nums.iter().map(|n| key(&n.0)).collect();
+            for n in std::mem::take(&mut d.osm_nums) { if have.insert(key(&n.0)) { d.nums.push(n); stats.osm_numbers += 1; } }
+        }
         d.nums.sort_by(|a, b| (leading(&a.0), a.0.len(), &a.0).cmp(&(leading(&b.0), b.0.len(), &b.0)));
         d.nums.dedup_by(|a, b| a.0 == b.0);
         for (h, lon, lat) in &d.nums { nums.push(Num { n: leading(h), s: s(h), lon: e6(*lon), lat: e6(*lat) }); }

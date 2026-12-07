@@ -49,8 +49,8 @@ fn main() {
             let t = std::time::Instant::now();
             let (mut ix, st) = index::build(bev.as_deref().map(Path::new), dump, &mut |m| eprintln!("{m}")).expect("build");
             ix.meta.built = arg(&args, "--stamp").unwrap_or_default();
-            eprintln!("register streets {}, house numbers {}, OSM named {}, OSM street pieces joined {}, entries {}, words {}, postings {} ({:.1} s)",
-                st.bev_streets, st.bev_numbers, st.osm_named, st.osm_streets_merged, st.entries, st.words, ix.post.len(), t.elapsed().as_secs_f64());
+            eprintln!("register streets {}, house numbers {} (+{} from OSM), OSM named {}, OSM street pieces joined {}, entries {}, words {}, postings {} ({:.1} s)",
+                st.bev_streets, st.bev_numbers, st.osm_numbers, st.osm_named, st.osm_streets_merged, st.entries, st.words, ix.post.len(), t.elapsed().as_secs_f64());
             let tmp = format!("{out}.part");
             {
                 let f = std::fs::File::create(&tmp).expect("create");
