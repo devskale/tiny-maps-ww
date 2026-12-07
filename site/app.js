@@ -1876,8 +1876,12 @@ onViewIdle(() => { roofHeights(); const z = roofZoom(map.getCenter(), map.getZoo
 
 /* ---------- camera: tilting brings the buildings up ---------- */
 const mode = $("mode"), orbit = $("orbit");
+// (navTilt: a navigation is starting and will tilt the map. The houses stand up with the tap, not as the tilt passes
+// eight degrees a fifth of a second into the flight: showing a layer makes the map work every tile through again,
+// and that came in the middle of the move)
+let navTilt = false;
 function setBuildings() {
-  const tilted = map.getPitch() > 8;
+  const tilted = navTilt || map.getPitch() > 8;
   mode.setAttribute("aria-pressed", String(tilted));
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
@@ -4464,8 +4468,8 @@ function followGate(on) {
   if (g.own) return;
   const own = (g.own = map.triggerRepaint);
   map.triggerRepaint = function () {
-    // (riding along too, see startRide's step)
-    const every = following ? following.every : riding?.every;
+    // (riding along too, see startRide's step; and a navigation's camera, see navFrame)
+    const every = following ? following.every : riding ? riding.every : nav.on ? nav.every : 0;
     if (!(every > 0)) return own.call(map);
     g.held = true;
     g.timer ||= setTimeout(() => { g.timer = 0; g.held = false; own.call(map); }, every + 100);
@@ -9042,11 +9046,12 @@ function navFrame(ts) {
   // the screen's own frames with half a frame to spare
   const per = glide.prevTs ? Math.min(50, Math.max(4, ts - glide.prevTs)) : 16.7;
   glide.prevTs = ts;
-  const every = nav.fps === "60" ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
+  // (the flight in as the navigation starts: every frame the screen has, for its two seconds)
+  const every = nav.fps === "60" || glide.intro ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
   if (every && glide.t && ts - glide.t < every - per / 2) return;
   const dt = glide.t ? Math.min(0.25, (ts - glide.t) / 1000) : 0;
   glide.t = ts;
-  if (!stepGlide(dt, performance.now())) return;
+  if (!stepGlide(dt, performance.now())) { nav.every = 0; return; }
   const p = glide.pos;
   // the dot: its size grows with the zoom as the map's own one did, a thing on the street
   const z = map.getZoom(), px = Math.round(32 * Math.max(1, 1.4 + (z - 14) * 0.3) * 2) / 2;
@@ -9056,7 +9061,8 @@ function navFrame(ts) {
   // the camera: on the dot, turned the way it goes, zoomed out a little with speed; a pinch keeps its zoom, a drag or
   // a turn by hand lets it go until "Zurück zu mir"
   const hand = handsOn();
-  if (hand) glide.hand = true;
+  // (a hand on the map during the flight in ends it: the camera goes on from where the hand leaves it)
+  if (hand) { glide.hand = true; if (glide.intro) { glide.intro = null; glide.blend = 1; } }
   else if (glide.hand && nav.follow) {
     // the hand is off again: the zoom it left is the zoom the camera keeps (relative to the one for this speed)
     glide.hand = false;
@@ -9068,14 +9074,31 @@ function navFrame(ts) {
     const k = (tau) => (reduceMotion || !dt ? (dt ? 1 : 0) : 1 - Math.exp(-dt / tau));
     const auto = navZoom();
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
-    glide.zoom += (Math.max(13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
-    glide.pitch += (58 - glide.pitch) * k(0.5);
-    glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
+    const zoomTo = Math.max(13, Math.min(20, auto + nav.zoomOff));
     let c = p;
-    if (glide.blend < 1) {
-      glide.blend = reduceMotion ? 1 : Math.min(1, glide.blend + dt / 0.9);
-      const e = 1 - (1 - glide.blend) ** 3;
-      c = [glide.from[0] + (p[0] - glide.from[0]) * e, glide.from[1] + (p[1] - glide.from[1]) * e];
+    if (glide.blend < 1 && !reduceMotion) {
+      // the flight in as the navigation starts: one move from the camera as it was to the dot, its zoom, turn and tilt
+      // together on one curve that starts and ends at rest. (Before, each eased on its own from the first frame at
+      // its fastest: the map turned ten degrees and tilted five in the first frame, at thirty frames a second, with
+      // the map's own frames drawn in between.) Longer the further it zooms and turns, 1.2 to 2.4 s. The direction
+      // may still change on the way (the route arrives, the first fix has none): followed, not jumped to
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: glide.h, t: 0,
+        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, glide.h)) / 300)) });
+      I.t += dt;
+      I.h = (I.h + angleTo(I.h, glide.h) * k(0.2) + 360) % 360;
+      const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
+      glide.zoom = I.z + (zoomTo - I.z) * e;
+      glide.pitch = I.p + (58 - I.p) * e;
+      glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
+      // (the dot comes to the middle in a straight line on the screen: what is left of the way shrinks as the zoom grows)
+      const left = Math.min(1, (1 - e) * 2 ** (I.z - glide.zoom));
+      c = [p[0] + (I.c[0] - p[0]) * left, p[1] + (I.c[1] - p[1]) * left];
+      if (u >= 1) glide.intro = null;
+    } else {
+      glide.blend = 1; glide.intro = null;
+      glide.zoom += (zoomTo - glide.zoom) * k(1.2);
+      glide.pitch += (58 - glide.pitch) * k(0.5);
+      glide.camH = (glide.camH + angleTo(glide.camH, glide.h) * k(0.6) + 360) % 360;
     }
     const o = glide.cam;
     if (!o || Math.abs(o[0] - c[0]) > 1e-8 || Math.abs(o[1] - c[1]) > 1e-8 || Math.abs(o[2] - glide.zoom) > 2e-4 || Math.abs(angleTo(o[3], glide.camH)) > 0.01 || Math.abs(o[4] - glide.pitch) > 0.01) {
@@ -9084,12 +9107,29 @@ function navFrame(ts) {
       drew = true;
     }
   }
+  // (through the middle of the flight in the map asks for no new tiles: see navTiles)
+  navTiles(!!glide.intro && glide.intro.t > 0.05 && glide.blend < 0.68);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   if (Math.abs(angleTo(puck.getRotation(), glide.h)) > 0.05) puck.setRotation(glide.h);
-  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later)
-  if (drew) map.redraw();
+  // (drawn now, in this frame, with the marker: asked for, the map would draw it one frame later. What the map itself
+  // asked for meanwhile (a tile came in, a label fades) is held by the gate and drawn with this frame: drawn on
+  // its own it came between two of the camera's frames, up to sixty frames a second with every other one the same view)
+  nav.every = nav.follow && !hand ? Math.max(17, every) : 0;
+  if (nav.every) followGate(true);
+  const held = followGate.held;
+  if (held) { clearTimeout(followGate.timer); followGate.timer = 0; followGate.held = false; }
+  if (drew || held) map.redraw();
   navTexts(false);
+}
+// the flight in as a navigation starts passes four zoom levels in two seconds: the map asked for the tiles of each
+// level on the way (about 150 tiles of all its sources worked through and handed to the graphics chip while it moved,
+// most of them for a view already left). Held from the flight's second frame to two thirds of the way, it flies over
+// the tiles it has and then loads only those of the view it lands in (warmed before, see navWarmTiles)
+function navTiles(hold) {
+  if (!!glide.tilesHeld === hold) return;
+  glide.tilesHeld = hold;
+  try { for (const m of Object.values(map.style?.tileManagers || {})) hold ? m.pause?.() : m.resume?.(); } catch { /* another MapLibre: as before */ }
 }
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
@@ -9212,8 +9252,26 @@ function unlockAudio() {
 // the GPS gets ready while the route is on screen with "Los": the first precise fix is there before the drive starts
 // (a few minutes at most, and only once the position was allowed)
 let warm = 0, warmUntil = 0, warmLast = null;
+// the map's tiles around where a navigation will start, fetched while the route is looked at (with "Los" on the
+// screen): the flight in then finds them in the browser's cache instead of waiting for the network half way down
+function navWarmTiles() {
+  try {
+    if (!bg.tpl || !player.pos || saveData()) return;
+    for (const [z, r] of [[14, 1], [13, 0]]) {
+      const [cx, cy] = lonLatToTile(z, player.pos[0], player.pos[1]);
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+        const id = `t${z}/${cx + dx}/${cy + dy}`;
+        if (bg.done.has(id)) continue;
+        bg.done.add(id);
+        fetch(bg.tpl.replace("{z}", z).replace("{x}", cx + dx).replace("{y}", cy + dy), { mode: "cors", credentials: "same-origin" })
+          .then((res) => res.arrayBuffer()).then((b) => { bg.bytes += b.byteLength; }).catch(() => bg.done.delete(id));
+      }
+    }
+  } catch { /* the map is still starting */ }
+}
 function gpsWarm(on) {
   if (on && !warm && player.pos && !nav.on) {
+    navWarmTiles();
     warmUntil = Date.now() + 3 * 60000;
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
@@ -9233,9 +9291,10 @@ async function startNav() {
   nav.fps = localStorage.getItem("tv-fps") || "30";
   Object.assign(nav, { on: true, route: null, fix: null, anchor: null, trail: [], lastFix: 0, gpsStart: performance.now(), coarse: false, planning: false,
     reroute: null, next: null, done: undefined, off: 0, zoomOff: 0, pinchAt: 0, follow: true, lastReroute: 0 });
-  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, from: map.getCenter().toArray(), cam: null, trimS: -1 });
+  Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
+  navTilt = true; setBuildings();
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
   // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
@@ -9268,6 +9327,8 @@ function stopNav(arrived = false, fromApp = false) {
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;
+  nav.every = 0; glide.intro = null; navTilt = false; navTiles(false);
+  if (!following && !riding) followGate(false);
   clearInterval(nav.clock);
   puck.remove(); glide.hidden = true;
   showPlayer();

@@ -173,6 +173,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Seen from further out, where a tram takes a tenth of a second to cross one pixel, the map is no longer drawn two
   or three times for the same picture: over the inner city it is drawn about thirteen times a second instead of
   sixty, close up as before. While the vehicle you ride along with stands at a stop, the camera stands too
+- Starting a navigation flies in smoothly: the map zooms, turns and tilts in one move of about two seconds that
+  starts and ends gently, drawn on every frame the screen has, where each eased on its own at thirty frames a second
+  and jerked at the start. The houses stand up with the tap, and the tiles of the streets it lands in are fetched
+  while you look at the route, so nothing loads in the middle of the move
+- Navigating keeps a phone cooler: the map is drawn thirty times a second as the settings say, where it was drawn
+  close to sixty times with every other picture the same
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
