@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ως κείμενο: η λίστα «Κοντά», πλήκτρο {key}.",
   "Zur Liste „In der Nähe“": "Στη λίστα «Κοντά»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Προς το παρόν η λίστα γνωρίζει μόνο μέρη στην Αυστρία.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Καθαρά σχήματα όπως σε βιντεοπαιχνίδι. Φορτώνει λίγα δεδομένα."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Καθαρά σχήματα όπως σε βιντεοπαιχνίδι. Φορτώνει λίγα δεδομένα.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Κατά προσέγγιση τοποθεσία από τη σύνδεσή σου στο διαδίκτυο: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Η τοποθεσία δεν επιτρέπεται. Κατά προσέγγιση τοποθεσία από τη σύνδεσή σου στο διαδίκτυο: {place}."
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

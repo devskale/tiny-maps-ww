@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Come testo: l'elenco «Nei dintorni», tasto {key}.",
   "Zur Liste „In der Nähe“": "All'elenco «Nei dintorni»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Per ora l'elenco conosce solo luoghi in Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme nitide come in un videogioco. Carica pochi dati."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme nitide come in un videogioco. Carica pochi dati.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione approssimativa in base alla tua connessione internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posizione non consentita. Posizione approssimativa in base alla tua connessione internet: {place}."
  },
  "cats": {
   "sehenswert": "Da vedere",

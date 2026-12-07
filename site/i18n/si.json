@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "පෙළ ලෙස: „ළඟපාත“ ලැයිස්තුව, යතුර {key}.",
   "Zur Liste „In der Nähe“": "„ළඟපාත“ ලැයිස්තුවට",
   "Die Liste kennt bisher nur Orte in Österreich.": "දැනට ලැයිස්තුව දන්නේ ඔස්ට්‍රියාවේ ස්ථාන පමණි.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "වීඩියෝ ක්‍රීඩාවක මෙන් පැහැදිලි හැඩ. දත්ත ස්වල්පයක් පමණි."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "වීඩියෝ ක්‍රීඩාවක මෙන් පැහැදිලි හැඩ. දත්ත ස්වල්පයක් පමණි.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "ඔබේ අන්තර්ජාල සම්බන්ධතාවයෙන් ආසන්න ස්ථානය: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ස්ථානයට අවසර දී නැත. ඔබේ අන්තර්ජාල සම්බන්ධතාවයෙන් ආසන්න ස්ථානය: {place}."
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

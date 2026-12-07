@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "כטקסט: הרשימה „בקרבת מקום“, מקש {key}.",
   "Zur Liste „In der Nähe“": "לרשימה „בקרבת מקום“",
   "Die Liste kennt bisher nur Orte in Österreich.": "בינתיים הרשימה מכירה רק מקומות באוסטריה.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "צורות נקיות כמו במשחק וידאו. טוען מעט נתונים."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "צורות נקיות כמו במשחק וידאו. טוען מעט נתונים.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "מיקום משוער לפי חיבור האינטרנט שלך: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "הגישה למיקום לא אושרה. מיקום משוער לפי חיבור האינטרנט שלך: {place}."
  },
  "cats": {
   "sehenswert": "אתרים",

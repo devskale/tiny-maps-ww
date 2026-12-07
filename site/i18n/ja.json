@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "テキストで：「近く」リスト、キー {key}。",
   "Zur Liste „In der Nähe“": "「近く」リストへ",
   "Die Liste kennt bisher nur Orte in Österreich.": "このリストは今のところオーストリアの場所だけを扱っています。",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ビデオゲームのようなすっきりした形。データ量は少なめです。"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ビデオゲームのようなすっきりした形。データ量は少なめです。",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "インターネット接続から推定したおおよその位置: {place}。",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "位置情報が許可されていません。インターネット接続から推定したおおよその位置: {place}。"
  },
  "cats": {
   "sehenswert": "観光スポット",

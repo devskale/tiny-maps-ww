@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Bilang text: ang listahang “Malapit”, key {key}.",
   "Zur Liste „In der Nähe“": "Pumunta sa listahang “Malapit”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Sa ngayon, mga lugar lang sa Austria ang alam ng listahan.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Malinis na hugis gaya sa video game. Kaunting data lang."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Malinis na hugis gaya sa video game. Kaunting data lang.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Tinatayang lokasyon mula sa iyong koneksyon sa internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Hindi pinapayagan ang lokasyon. Tinatayang lokasyon mula sa iyong koneksyon sa internet: {place}."
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

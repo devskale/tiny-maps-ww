@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Jako text: seznam „V okolí“, klávesa {key}.",
   "Zur Liste „In der Nähe“": "Na seznam „V okolí“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Seznam zatím zná jen místa v Rakousku.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čisté tvary jako ve videohře. Načítá málo dat."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čisté tvary jako ve videohře. Načítá málo dat.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Přibližná poloha podle tvého internetového připojení: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Poloha není povolena. Přibližná poloha podle tvého internetového připojení: {place}."
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

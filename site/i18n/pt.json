@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Como texto: a lista «Por perto», tecla {key}.",
   "Zur Liste „In der Nähe“": "Ir para a lista «Por perto»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Por agora a lista só conhece lugares na Áustria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpas como num videojogo. Carrega poucos dados."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpas como num videojogo. Carrega poucos dados.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Localização aproximada pela tua ligação à internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Localização não permitida. Localização aproximada pela tua ligação à internet: {place}."
  },
  "cats": {
   "sehenswert": "Locais de interesse",

@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sem texti: listinn „Í grennd“, lykill {key}.",
   "Zur Liste „In der Nähe“": "Á listann „Í grennd“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Enn sem komið er þekkir listinn aðeins staði í Austurríki.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skýr form eins og í tölvuleik. Hleður litlum gögnum."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skýr form eins og í tölvuleik. Hleður litlum gögnum.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Áætluð staðsetning út frá nettengingunni þinni: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Staðsetning er ekki leyfð. Áætluð staðsetning út frá nettengingunni þinni: {place}."
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

@@ -7554,11 +7554,51 @@ function placeMe(p) {
 // opened on maps.nenaj.at/ with no place of its own in the link, and the position already allowed in this browser:
 // the map goes there once it stands, as the button would. Never asked for here: the question only comes with a tap
 if (WORLD && !FOCUS && !LAND_PAGE && !hadHash && !hashParams().has("land") && navigator.permissions?.query) {
-  navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") map.once("idle", () => locBtn.click()); }).catch(() => {});
+  navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") map.once("idle", () => { locBtn.noRough = true; locBtn.click(); }); }).catch(() => {});
+}
+/* no position from the browser (a computer without GPS or Wi-Fi positioning, the position not allowed, no answer in
+   time): only after a press of the button, the map asks its own Worker which city your internet connection belongs to
+   (worker.js /api/where, Cloudflare's own data, to a tenth of a degree) and flies there. That is not your position: no
+   arrow moves, no route or navigation starts from it, and the note says where it comes from. Asked of the Worker on
+   this address itself, never of api.nenaj.at (which has no such data); where there is none (the apps, the program on
+   your own computer, offline) the answer is not ok and the map says, as before, that there is no position */
+async function roughPlace(denied) {
+  let w = null;
+  try {
+    const r = await fetch("/api/where", { cache: "no-store", signal: AbortSignal.timeout?.(4000) });
+    if (r.ok && (r.headers.get("Content-Type") || "").includes("json")) w = await r.json();
+  } catch {}
+  const lat = Number(w?.lat), lon = Number(w?.lon), cc = /^[A-Z]{2}$/.test(w?.country || "") ? w.country : "";
+  const p = w && Number.isFinite(lat) && Number.isFinite(lon) && w.lat != null && w.lon != null ? [lon, lat] : null;
+  // the country, for its name and its box (laender.json "a2", "mb"), also on the pages that do not load it at the start
+  let land = null;
+  if (cc) land = ((await (COUNTRY_LIST || fetch(`/data/welt/laender.json?v=${DV}`).then((r) => r.json())).catch(() => [])) || []).find((c) => c.a2 === cc) || null;
+  const box = land?.mb?.length === 4 && land.mb.every(Number.isFinite) ? land.mb : null;
+  if (!p && !box) return false;
+  const city = typeof w.city === "string" ? w.city.slice(0, 60) : "";
+  const place = (p && city) || (land ? landName(land) : "") || city;
+  const text = tr(denied ? "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}." : "Ungefährer Standort über deine Internetverbindung: {place}.", { place });
+  const at = p || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  // all Austria as an island (/oesterreich) ends at its sea: a place beyond it is on the world map
+  if (BOUNDS && !inside(at)) {
+    flash(text, cityUrl(CITIES.welt, p ? `#map=10/${lat.toFixed(1)}/${lon.toFixed(1)}` : ""), tr("Dorthin"));
+    return true;
+  }
+  const dur = reduceMotion ? 0 : 2400;
+  // (a city: close enough that a city with its own page (/linz) opens as if flown into, see enterCity and worldPlace;
+  // the rounding is up to about 7 km, so no closer)
+  if (p) map.flyTo({ center: p, zoom: innerWidth < 640 ? 10 : 11, pitch: 0, bearing: 0, duration: dur, essential: true });
+  else map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { maxZoom: 7.5, padding: innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 }, pitch: 0, bearing: 0, duration: dur });
+  flash(text);
+  return true;
 }
 locBtn.addEventListener("click", () => {
   locBtn.dataset.busy = "true";
-  const fail = (err) => {
+  // (not for the press the page makes itself at the start, when the position is already allowed, nor for "Mein
+  // Standort" in the route planner, which needs your real position: there the note as before)
+  const rough = !locBtn.noRough; locBtn.noRough = false;
+  const fail = async (err) => {
+    if (rough && await roughPlace(err.code === 1)) { delete locBtn.dataset.busy; return; }
     delete locBtn.dataset.busy;
     // inside the apps the permission belongs to the app, not to a browser, and the phone asks only once
     if (err.code === 1) flash(PHONE_APP
@@ -7987,7 +8027,7 @@ function setStart(pos, name) {
 function useMyPosition() {
   startPick = null; startMarker.remove(); startToLink();
   if (player.pos) { setStartField("Mein Standort"); $("tripAsk").hidden = true; if (waypoint) updateRoute(); }
-  else $("locate").click();
+  else { locBtn.noRough = true; locBtn.click(); }
 }
 function askStart() {
   $("trip").hidden = false;

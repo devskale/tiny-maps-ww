@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Szövegként: a „A közelben” lista, {key} billentyű.",
   "Zur Liste „In der Nähe“": "Ugrás a „A közelben” listára",
   "Die Liste kennt bisher nur Orte in Österreich.": "A lista egyelőre csak ausztriai helyeket ismer.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Tiszta formák, mint egy videojátékban. Kevés adatot tölt le."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Tiszta formák, mint egy videojátékban. Kevés adatot tölt le.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Hozzávetőleges hely az internetkapcsolatod alapján: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "A helymeghatározás nincs engedélyezve. Hozzávetőleges hely az internetkapcsolatod alapján: {place}."
  },
  "cats": {
   "sehenswert": "Látnivalók",

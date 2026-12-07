@@ -105,6 +105,9 @@ const ctx = { waitUntil: (p) => Promise.resolve(p).catch(() => {}), passThroughO
 // The pictures of link previews (worker.js ogImage) are not asked for anywhere by this program: OG_RELAY names a relay
 // to try them (relay/og.mjs, docs/link-previews.md), else the pages' static pictures
 const ENV = { ASSETS, LIVE_EVERY: Deno.env.get("LIVE_EVERY") || "30", LIVE_FRESH: Deno.env.get("LIVE_FRESH") || "10", OG_RELAY: Deno.env.get("OG_RELAY") || "off" };
+// a made-up request.cf for tests (see serve below)
+const WHERE_TEST = (() => { try { const v = JSON.parse(Deno.env.get("WHERE_TEST") || "null"); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; } })();
+if (WHERE_TEST) ENV.WHERE_TEST = "1";
 // The aircraft over the map: the same relay as online (relay/air.mjs), here inside this program under /air on both
 // addresses. It reads the open ADS-B data only while a map looks at aircraft, at most once a second. AIR=off leaves
 // it out (no aircraft, no setting); AIR_REPLAY=file plays a recorded reading instead of asking the internet
@@ -150,7 +153,10 @@ function serve(port, sub) {
     // address names another, COUNTRY=XX none (the world as a whole)
     const req = new Request(url, { method: request.method, headers: request.headers });
     const cc = (url.searchParams.get("cc") || Deno.env.get("COUNTRY") || "AT").toUpperCase();
-    if (cc) Object.defineProperty(req, "cf", { value: { country: cc } });
+    // (only for tests: WHERE_TEST='{"country":"DE","city":"Berlin","latitude":"52.52437","longitude":"13.41053"}' makes
+    // up the city Cloudflare names online, for the location button's fallback, /api/where in worker.js; without it this
+    // program knows no city and /api/where answers 404)
+    if (cc) Object.defineProperty(req, "cf", { value: { country: cc, ...WHERE_TEST } });
     let res;
     try { res = await worker.fetch(req, ENV, ctx); } catch (err) {
       console.error(err);

@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Si tekst: lista „Afër“, tasti {key}.",
   "Zur Liste „In der Nähe“": "Te lista „Afër“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Deri tani lista njeh vetëm vende në Austri.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forma të qarta si në një lojë video. Ngarkon pak të dhëna."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forma të qarta si në një lojë video. Ngarkon pak të dhëna.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Vendndodhje e përafërt sipas lidhjes sate të internetit: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Vendndodhja nuk lejohet. Vendndodhje e përafërt sipas lidhjes sate të internetit: {place}."
  },
  "cats": {
   "sehenswert": "Pamje turistike",

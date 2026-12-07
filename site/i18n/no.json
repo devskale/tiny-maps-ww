@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Som tekst: listen «I nærheten», tast {key}.",
   "Zur Liste „In der Nähe“": "Til listen «I nærheten»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Foreløpig kjenner listen bare steder i Østerrike.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Rene former som i et dataspill. Laster lite data."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Rene former som i et dataspill. Laster lite data.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Omtrentlig posisjon ut fra internettforbindelsen din: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Posisjon er ikke tillatt. Omtrentlig posisjon ut fra internettforbindelsen din: {place}."
  },
  "cats": {
   "sehenswert": "Severdigheter",

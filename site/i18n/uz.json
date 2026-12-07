@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Matn sifatida: “Yaqinda” roʻyxati, {key} tugmasi.",
   "Zur Liste „In der Nähe“": "“Yaqinda” roʻyxatiga oʻtish",
   "Die Liste kennt bisher nur Orte in Österreich.": "Hozircha roʻyxat faqat Avstriyadagi joylarni biladi.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Videoo‘yindagidek aniq shakllar. Kam ma’lumot yuklaydi."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Videoo‘yindagidek aniq shakllar. Kam ma’lumot yuklaydi.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Internet ulanishingiz boʻyicha taxminiy joylashuv: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Joylashuvga ruxsat berilmagan. Internet ulanishingiz boʻyicha taxminiy joylashuv: {place}."
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

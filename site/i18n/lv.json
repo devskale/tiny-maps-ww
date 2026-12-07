@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kā teksts: saraksts “Tuvumā”, taustiņš {key}.",
   "Zur Liste „In der Nähe“": "Uz sarakstu “Tuvumā”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Pagaidām saraksts zina tikai vietas Austrijā.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skaidras formas kā videospēlē. Ielādē maz datu."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Skaidras formas kā videospēlē. Ielādē maz datu.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Aptuvenā atrašanās vieta pēc tava interneta savienojuma: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Atrašanās vieta nav atļauta. Aptuvenā atrašanās vieta pēc tava interneta savienojuma: {place}."
  },
  "cats": {
   "sehenswert": "Apskates objekti",

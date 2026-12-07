@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "به صورت متن: فهرست «نزدیک»، کلید {key}.",
   "Zur Liste „In der Nähe“": "به فهرست «نزدیک»",
   "Die Liste kennt bisher nur Orte in Österreich.": "این فهرست فعلاً فقط مکان‌های اتریش را می‌شناسد.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "شکل‌های ساده مثل بازی ویدیویی. داده کمی بارگیری می‌کند."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "شکل‌های ساده مثل بازی ویدیویی. داده کمی بارگیری می‌کند.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "اجازه دسترسی به موقعیت داده نشده است. موقعیت تقریبی بر اساس اتصال اینترنت تو: {place}."
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

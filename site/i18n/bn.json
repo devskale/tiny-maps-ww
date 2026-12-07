@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "লেখা হিসেবে: „কাছাকাছি“ তালিকা, কী {key}।",
   "Zur Liste „In der Nähe“": "„কাছাকাছি“ তালিকায় যান",
   "Die Liste kennt bisher nur Orte in Österreich.": "এখন পর্যন্ত তালিকাটি শুধু অস্ট্রিয়ার জায়গা চেনে।",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ভিডিও গেমের মতো পরিষ্কার আকার। কম ডেটা লোড করে।"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ভিডিও গেমের মতো পরিষ্কার আকার। কম ডেটা লোড করে।",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "আপনার ইন্টারনেট সংযোগ থেকে আনুমানিক অবস্থান: {place}।",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "অবস্থানের অনুমতি দেওয়া হয়নি। আপনার ইন্টারনেট সংযোগ থেকে আনুমানিক অবস্থান: {place}।"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

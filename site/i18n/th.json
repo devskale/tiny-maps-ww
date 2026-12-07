@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "แบบข้อความ: รายการ “ใกล้เคียง” ปุ่ม {key}",
   "Zur Liste „In der Nähe“": "ไปที่รายการ “ใกล้เคียง”",
   "Die Liste kennt bisher nur Orte in Österreich.": "ตอนนี้รายการรู้จักเฉพาะสถานที่ในออสเตรีย",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "รูปทรงคมชัดแบบวิดีโอเกม ใช้ข้อมูลน้อย"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "รูปทรงคมชัดแบบวิดีโอเกม ใช้ข้อมูลน้อย",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "ยังไม่ได้อนุญาตตำแหน่ง ตำแหน่งโดยประมาณจากการเชื่อมต่ออินเทอร์เน็ตของคุณ: {place}"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "텍스트로: ‘주변’ 목록, {key} 키.",
   "Zur Liste „In der Nähe“": "‘주변’ 목록으로",
   "Die Liste kennt bisher nur Orte in Österreich.": "이 목록은 아직 오스트리아의 장소만 알고 있습니다.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "비디오 게임처럼 깔끔한 모양. 데이터를 적게 사용합니다."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "비디오 게임처럼 깔끔한 모양. 데이터를 적게 사용합니다.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "인터넷 연결로 추정한 대략적인 위치: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "위치 접근이 허용되지 않았습니다. 인터넷 연결로 추정한 대략적인 위치: {place}."
  },
  "cats": {
   "sehenswert": "명소",

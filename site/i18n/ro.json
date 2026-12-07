@@ -688,7 +688,9 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ca text: lista „În apropiere”, tasta {key}.",
   "Zur Liste „In der Nähe“": "La lista „În apropiere”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Deocamdată lista cunoaște doar locuri din Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme clare ca într-un joc video. Încarcă puține date."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme clare ca într-un joc video. Încarcă puține date.",
+  "Ungefährer Standort über deine Internetverbindung: {place}.": "Locație aproximativă după conexiunea ta la internet: {place}.",
+  "Standort nicht freigegeben. Ungefährer Standort über deine Internetverbindung: {place}.": "Locația nu este permisă. Locație aproximativă după conexiunea ta la internet: {place}."
  },
  "cats": {
   "sehenswert": "Obiective turistice",
