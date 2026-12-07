@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Als tekst: de lijst ‘In de buurt’, toets {key}.",
   "Zur Liste „In der Nähe“": "Naar de lijst ‘In de buurt’",
   "Die Liste kennt bisher nur Orte in Österreich.": "De lijst kent voorlopig alleen plaatsen in Oostenrijk.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Strakke vormen zoals in een videogame. Laadt weinig gegevens."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Strakke vormen zoals in een videogame. Laadt weinig gegevens.",
+  "Startlauf": "Startaanloop",
+  "Ausrollen": "Uitrol na landing",
+  "Rollt auf die Startbahn": "Lijnt op op de baan"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

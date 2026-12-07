@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kama maandishi: orodha “Karibu”, kitufe {key}.",
   "Zur Liste „In der Nähe“": "Nenda kwenye orodha “Karibu”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Kwa sasa orodha inajua maeneo ya Austria pekee.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Maumbo safi kama kwenye mchezo wa video. Hupakia data kidogo."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Maumbo safi kama kwenye mchezo wa video. Hupakia data kidogo.",
+  "Startlauf": "Mbio za kupaa",
+  "Ausrollen": "Mbio baada ya kutua",
+  "Rollt auf die Startbahn": "Inaingia kwenye njia ya kurukia"
  },
  "cats": {
   "sehenswert": "Vivutio",

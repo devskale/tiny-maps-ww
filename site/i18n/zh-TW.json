@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "文字版：「附近」清單，按鍵 {key}。",
   "Zur Liste „In der Nähe“": "前往「附近」清單",
   "Die Liste kennt bisher nur Orte in Österreich.": "目前清單只收錄奧地利的地點。",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "像電玩一樣簡潔的造型。載入的資料很少。"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "像電玩一樣簡潔的造型。載入的資料很少。",
+  "Startlauf": "起飛滑跑",
+  "Ausrollen": "落地滑跑",
+  "Rollt auf die Startbahn": "進入跑道"
  },
  "cats": {
   "sehenswert": "景點",

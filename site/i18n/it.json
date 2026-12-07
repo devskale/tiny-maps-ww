@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Come testo: l'elenco «Nei dintorni», tasto {key}.",
   "Zur Liste „In der Nähe“": "All'elenco «Nei dintorni»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Per ora l'elenco conosce solo luoghi in Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme nitide come in un videogioco. Carica pochi dati."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme nitide come in un videogioco. Carica pochi dati.",
+  "Startlauf": "Corsa di decollo",
+  "Ausrollen": "Corsa di atterraggio",
+  "Rollt auf die Startbahn": "Si allinea in pista"
  },
  "cats": {
   "sehenswert": "Da vedere",

@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "टेक्स्ट के रूप में: „आसपास“ सूची, कुंजी {key}।",
   "Zur Liste „In der Nähe“": "„आसपास“ सूची पर जाएँ",
   "Die Liste kennt bisher nur Orte in Österreich.": "अभी यह सूची सिर्फ़ ऑस्ट्रिया की जगहें जानती है।",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "वीडियो गेम जैसी साफ़ आकृतियाँ। कम डेटा लोड होता है।"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "वीडियो गेम जैसी साफ़ आकृतियाँ। कम डेटा लोड होता है।",
+  "Startlauf": "टेकऑफ़ के लिए दौड़",
+  "Ausrollen": "लैंडिंग के बाद दौड़",
+  "Rollt auf die Startbahn": "रनवे पर आ रहा है"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

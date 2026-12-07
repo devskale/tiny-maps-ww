@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "உரையாக: „அருகில்“ பட்டியல், விசை {key}.",
   "Zur Liste „In der Nähe“": "„அருகில்“ பட்டியலுக்குச் செல்",
   "Die Liste kennt bisher nur Orte in Österreich.": "இப்போதைக்கு இந்தப் பட்டியல் ஆஸ்திரியாவில் உள்ள இடங்களை மட்டுமே அறியும்.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "வீடியோ கேம் போன்ற தெளிவான வடிவங்கள். குறைந்த தரவே ஏற்றப்படும்."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "வீடியோ கேம் போன்ற தெளிவான வடிவங்கள். குறைந்த தரவே ஏற்றப்படும்.",
+  "Startlauf": "புறப்பாட்டு ஓட்டம்",
+  "Ausrollen": "தரையிறங்கிய பின் ஓட்டம்",
+  "Rollt auf die Startbahn": "ஓடுதளத்தில் நுழைகிறது"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Som tekst: listen «I nærheten», tast {key}.",
   "Zur Liste „In der Nähe“": "Til listen «I nærheten»",
   "Die Liste kennt bisher nur Orte in Österreich.": "Foreløpig kjenner listen bare steder i Østerrike.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Rene former som i et dataspill. Laster lite data."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Rene former som i et dataspill. Laster lite data.",
+  "Startlauf": "Startløp",
+  "Ausrollen": "Utrulling etter landing",
+  "Rollt auf die Startbahn": "Kjører inn på rullebanen"
  },
  "cats": {
   "sehenswert": "Severdigheter",

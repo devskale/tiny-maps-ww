@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Kot besedilo: seznam »V bližini«, tipka {key}.",
   "Zur Liste „In der Nähe“": "Na seznam »V bližini«",
   "Die Liste kennt bisher nur Orte in Österreich.": "Seznam za zdaj pozna le kraje v Avstriji.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čiste oblike kot v videoigri. Naloži malo podatkov."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Čiste oblike kot v videoigri. Naloži malo podatkov.",
+  "Startlauf": "Zalet za vzlet",
+  "Ausrollen": "Iztek po pristanku",
+  "Rollt auf die Startbahn": "Zapelje na stezo"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Como texto: a lista “Por perto”, tecla {key}.",
   "Zur Liste „In der Nähe“": "Ir para a lista “Por perto”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Por enquanto a lista só conhece lugares na Áustria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpas como em um videogame. Carrega poucos dados."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Formas limpas como em um videogame. Carrega poucos dados.",
+  "Startlauf": "Corrida de decolagem",
+  "Ausrollen": "Corrida após o pouso",
+  "Rollt auf die Startbahn": "Alinhando na pista"
  },
  "cats": {
   "sehenswert": "Pontos turísticos",

@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "লেখা হিসেবে: „কাছাকাছি“ তালিকা, কী {key}।",
   "Zur Liste „In der Nähe“": "„কাছাকাছি“ তালিকায় যান",
   "Die Liste kennt bisher nur Orte in Österreich.": "এখন পর্যন্ত তালিকাটি শুধু অস্ট্রিয়ার জায়গা চেনে।",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ভিডিও গেমের মতো পরিষ্কার আকার। কম ডেটা লোড করে।"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ভিডিও গেমের মতো পরিষ্কার আকার। কম ডেটা লোড করে।",
+  "Startlauf": "উড্ডয়নের দৌড়",
+  "Ausrollen": "অবতরণের পর দৌড়",
+  "Rollt auf die Startbahn": "রানওয়েতে সারিবদ্ধ হচ্ছে"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

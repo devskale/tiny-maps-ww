@@ -560,10 +560,11 @@ export function flown(p, trail = []) {
   for (const q of trail) {
     if (first && q[0] >= first[0] - 1) continue;
     const o = { lat: q[1], lon: q[2], h: q[3] ? Math.max(0, q[3] * FT - gnd) : 0 };
-    if (!q[3]) {
+    // (and those "in the air" but within 15 m of the field's height on a runway: a transponder that switched over as
+    // its take-off roll began, the barometric height a step or two over the ground; they are on the runway too)
+    if (!q[3] || o.h < 15) {
       const s = icao && GROUND?.runwayLL ? GROUND.runwayLL(icao, o.lat, o.lon) : null;
-      if (!s) continue;
-      o.lat = s.lat; o.lon = s.lon;
+      if (s) { o.lat = s.lat; o.lon = s.lon; o.h = 0; } else if (!q[3]) continue;
     }
     raw.push(o);
   }
@@ -1090,8 +1091,19 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (!p || !p.pose) return NONE_ROUTE;
     const col = hex3(p.colour || NONE), pieces = [], drops = [];
     // (the flown part: the relay's older places, then the way this page drew it, up to where it is drawn now)
-    const pts = flown(p, routeSel.trail);
-    const seg = (a, b, w, alpha, dash, along) => {
+    const pts = flown(p, routeSel.trail).map((q) => (q.h < 15 ? { ...q, h: 0 } : q));
+    // (near the ground on the ground: a barometric height of a few metres over the runway (25 ft steps, a transponder
+    // saying "in the air" on its take-off roll) lifted the ribbon over the wing. And it ends behind the tail, not under
+    // the main gear in the middle of the model: from the side or from behind it came out of the fuselage)
+    for (let cut = (p.spec?.L || 30) * 0.6; pts.length > 1 && cut > 0;) {
+      const a = pts[pts.length - 2], b = pts[pts.length - 1];
+      const len = Math.hypot((b.lon - a.lon) * 111320 * Math.cos(b.lat * R), (b.lat - a.lat) * 111320);
+      if (len <= cut) { pts.pop(); cut -= len; continue; }
+      const k = 1 - cut / len;
+      pts[pts.length - 1] = { lat: a.lat + (b.lat - a.lat) * k, lon: a.lon + (b.lon - a.lon) * k, h: a.h + (b.h - a.h) * k };
+      cut = 0;
+    }
+    const seg =(a, b, w, alpha, dash, along) => {
       const e = (b.lon - a.lon) * 111320 * Math.cos(a.lat * R), nn = (b.lat - a.lat) * 111320, len = Math.hypot(e, nn);
       if (len < 0.5) return 0;
       pieces.push({ lat: a.lat, lon: a.lon, h: a.h, h2: b.h, e: e / len, n: nn / len, len, w, col, a: alpha, dash, at: along });

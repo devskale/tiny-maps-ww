@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Tekstina: loend „Lähedal“, klahv {key}.",
   "Zur Liste „In der Nähe“": "Loendisse „Lähedal“",
   "Die Liste kennt bisher nur Orte in Österreich.": "Loend tunneb seni ainult Austria kohti.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selged kujundid nagu videomängus. Laadib vähe andmeid."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Selged kujundid nagu videomängus. Laadib vähe andmeid.",
+  "Startlauf": "Stardijooks",
+  "Ausrollen": "Maandumisjärgne jooks",
+  "Rollt auf die Startbahn": "Sõidab rajale"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

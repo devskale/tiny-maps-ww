@@ -699,7 +699,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "텍스트로: ‘주변’ 목록, {key} 키.",
   "Zur Liste „In der Nähe“": "‘주변’ 목록으로",
   "Die Liste kennt bisher nur Orte in Österreich.": "이 목록은 아직 오스트리아의 장소만 알고 있습니다.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "비디오 게임처럼 깔끔한 모양. 데이터를 적게 사용합니다."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "비디오 게임처럼 깔끔한 모양. 데이터를 적게 사용합니다.",
+  "Startlauf": "이륙 활주",
+  "Ausrollen": "착륙 활주",
+  "Rollt auf die Startbahn": "활주로 진입 중"
  },
  "cats": {
   "sehenswert": "명소",
