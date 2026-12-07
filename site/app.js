@@ -7310,6 +7310,14 @@ makeSheet($("trip"), {
 });
 // (the settings grow and shrink with their groups' folds, which move the sheet themselves)
 makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, outside: true, drag: true, opener: () => $("settingsBtn") });
+// the sheets on top of the others: a tap outside, Esc, the back step and a swipe down close them (site/sheet.mjs)
+makeSheet($("shareMenu"), { kind: "top", outside: true, opener: () => shareFor?.btn, close: () => closeShare() });
+makeSheet($("favTake"), { kind: "top", outside: true, head: ".take-head", scrollers: ".gi-list", opener: () => ftk.btn, close: () => closeFavTake() });
+// (the question before a navigation starts: Esc, the back step and a swipe down answer it as its second button does)
+makeSheet($("navTake"), { kind: "top", close: () => $("navTakeClose").click() });
+// (the question before the first ride in the app: Esc, the back step and a swipe down put it away unanswered: the
+// ride goes on without the location and it is asked again next time, see appRideAsk)
+makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = $("rideExplain"); if (b._later) b._later(); else b.hidden = true; } });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
