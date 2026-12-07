@@ -2300,7 +2300,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         x: (ps[i].bx - o.bx) * kx + (ps[i].ux * pt.len) / 2 - ex, y: (ps[i].by - o.by) * ky + (ps[i].uy * pt.len) / 2 - ey }));
       let stop = Infinity;
       for (const j of [q.k, q.k + 1]) if (p.at[j] != null) stop = Math.min(stop, Math.abs(p.at[j] - q.along));
-      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop,
+      // (ahead: metres from the vehicle's middle on to the next stop's place, for a train's DMI)
+      const ahead = p.at[q.k + 1] != null ? p.at[q.k + 1] - q.along : null;
+      return { lng, lat, alt: (q.under ? 0 : liftAt(p, ps[k].mid)) + eye.h, bearing: (Math.atan2(o.ux, o.uy) * 180) / Math.PI, under: q.under, type: V.name, kind: p.kind, parts, stop, ahead,
         // (Wien's own vehicle: its line one of Wien's, no other city's fleet; a type given to any city's trams or buses
         // (the ULF B, the Citaro) has its cab only there)
         local: !p.anyLine && !p.fleet };
