@@ -1,5 +1,291 @@
 # Changelog
 
+What changed on maps.nenaj.at and in the app for your own computer, newest first. Every change to the maps goes out
+at once as a release of its own (v1.0.1, v1.0.2 ...), often several a day, so the changes are grouped here by day.
+
+<!--
+How to keep this file current:
+- Add a short line for every change a visitor can see or use, under the heading of the day it ships: a new day gets
+  its own heading at the top, the date and nothing else (two hash marks, a space, YYYY-MM-DD).
+- There is no "unreleased" heading: every push to main that changes the maps is released within minutes, so today's
+  heading is where the new lines go.
+- Group the lines under bold labels as below (Maps, Public transport, Trains, Aircraft, Cockpits, Sound, Offline,
+  Everywhere, Run it yourself, Fixes). Say what a visitor sees or can do; no file names, settings keys or commit ids.
+- Write the line in the same push as the change: the release workflow puts the top section of this file into that
+  release's notes as "Latest changes".
+- Under a day's opening sentence, name its releases: "Releases from v1.0.x on." while the day is open, closed to
+  "Releases v1.0.x to v1.0.y." when the next day's heading is added (the tags are on the releases page).
+-->
+
+## 2026-12-07
+
+Trains across Europe begin with Germany, and more of Vienna's vehicles get a driver's cab in 3D. Releases from
+v1.0.46 on.
+
+**Trains**
+- Germany's long-distance trains (ICE, IC, EC and the neighbours' trains on German timetables) run beside Austria's;
+  a train crossing the border is drawn once, from both timetables
+- Each as the type that really runs it, at its real size and in its colours: ICE 1, 2, 3, 3neo, 4, ICE T and ICE L,
+  IC1 and the IC2 double-deck trains, and the neighbours' EuroCity trains (Giruno, Astoro, ComfortJet, the Talgo,
+  PKP Intercity coaches); the card names the type
+- In Germany's big stations (Frankfurt, Köln, Leipzig, München, Hamburg, Berlin) every train stands at a platform
+  track of its own and runs in and out over the switches
+- Long-distance trains seen from far out load about a fifth of the data they did
+- Trains at their true size all over Europe (in Hamburg they came out too short from east to west)
+- When a timetable runs out, its last week runs on until the new one is out, and the card says so: ÖBB's 2026
+  timetable ends on 12 December and the 2027 one is not published yet
+- Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
+
+**Driver's cabs**
+- The U-Bahn's V and X trains above ground: the driver's view from inside the cab in 3D, the speedometer and the
+  displays live, and a switch to a passenger seat in the second car
+- Wien's Citaro buses, the articulated one too: the cab with its live dials, the small display and the stop request
+  lamp, and a seat in the rear section looking ahead through the bending joint
+- ÖBB's Cityjet, the first train with a cab: its ETCS display live (speed, target speed and the distance to the next
+  stop), and the passenger room
+
+**Aircraft**
+- The flight search also finds aircraft nobody is looking at right now (by callsign, registration or
+  transponder address)
+- A return flight gets a guessed destination: the airport its aircraft came from on its last flight today
+- Flying along no longer ends with "out of range" after the page stood still for a moment
+- The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
+  trains are no longer loaded mid-flight
+- Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
+  trains' timetable) no longer runs on every frame, and no church models load mid-flight
+
+**Maps**
+- The world view no longer shows Austria's state capitals over all of Europe: they come in like other countries'
+  big cities, once the map is closer
+- Speed cameras on the map can be switched off in the settings (the warning while driving has its own switch)
+- Streets and facades in detail close up are now a setting, off by default
+- Offline maps: "kept for good" shows as a check mark once the browser grants it; the cities fold into a list
+
+**Fixes**
+- Twice today an update left the map unable to start: once in the night and once in the morning (the start-up code
+  used a value before it was set). Both are fixed.
+- Since then no deploy goes out unless the map starts: every deploy first opens the new site on /wien, /oesterreich
+  and / with several saved settings and stops when the map does not come up
+- Charging stations brought up to date
+
+## 2026-12-06
+
+Aircraft go online all over the world, with 3D cockpits; Austria's trains run by timetable, and the maps work
+offline. Releases v1.0.31 to v1.0.45.
+
+**Maps**
+- The whole world is the start page at maps.nenaj.at, opening over your country; Austria moves to /oesterreich
+- Every country as an island at its own address (/deutschland, /germany), every capital too (/rom, /rome)
+- The Austrian cities' pages lie in the world around them, with the towns across the border named
+- World capitals and big cities on every page when you zoom far out
+- Miniatur on the whole world: NASA's Blue Marble on the globe, the Sentinel-2 cloudless mosaic closer in, and the
+  aerial photos of Bavaria, Switzerland, Czechia, South Tyrol, the Netherlands, France, Spain, Luxembourg, Flanders,
+  Brussels, Estonia, nine more German states, the USA, Japan and Uruguay, each cut to its border
+- Taxi ranks as a kind of place
+- No web of roads lighting up when zooming out, smoother edges on computers
+
+**Aircraft**
+- Live on maps.nenaj.at, all over the world and on the globe
+- Models per type from the makers' published drawings, in their airline's livery
+- Landings touch down on the runway's centreline, take-offs roll along it; on the ground at 46 airports the aircraft
+  follow the taxiways to and from their stands, the nose wheel steering
+- Airports close up: taxiways paved with their yellow centrelines and lead-in lines, holding positions, and the
+  numbers of stands and gates
+- Moving parts: the landing gear with its doors, flaps and slats in their real steps, spoilers, reversers, elevators
+  and rudder
+- Runway lights: the PAPI on every runway shows red or white as seen from your camera; edge and end lights at dusk
+  and night
+- The aircraft card in its airline's colours: the route at once, scheduled, estimated and usual times, earlier
+  flights today, height, speed, climb and squawk
+- The track since take-off on the map; where no receiver saw it, the stretch from the departure airport is dashed
+  and marked as estimated. Where no timetable knows the route, a marked guess of the destination
+- Search by flight number as on the ticket ("OS 123"), callsign, registration, transponder address or airport code
+- Where the map is crowded, aircraft labels join into one "+3" that zooms in when tapped
+
+**Flying along**
+- Fly along behind, beside or from the cockpit; zoom out to thousands of kilometres to see a long flight's whole route
+- 3D flight decks from the A320 and 737 to the 787, A350, 747 and A380, the regional jets, the ATR, the Dash 8 and the
+  Cessna, their panels laid out as on the real ones, the light following the sun
+- The instruments live: speed and Mach as the aircraft reports them, the selected altitude and heading, the radio
+  altitude, an ILS worked out from the runway, the navigation display as a moving map, the airport's pressure from
+  its weather report
+- Where the 3D cockpit cannot run, a drawn one in the same colours with live screens
+- Smoother and cooler on phones
+
+**Sound**
+- Engines per type, the landing gear, the altitude callouts, the take-off calls and the autopilot's disconnect warning
+- Before take-off: the cabin's boarding announcements, the engines starting during the pushback and a simulated
+  radio exchange naming the real runway
+- Announcements through the whole flight, from the climb to the welcome at the gate and the cabin emptying
+- Every sound stops when the page goes to the background (an iPhone kept playing with the app swiped away)
+
+**Public transport**
+- Austria's trains by timetable: S-Bahn, regional and long-distance trains on their real tracks, stopping at their
+  own platforms; the card says plainly that it is the timetable, not live
+- Train models at their real size: Cityjet, Talent, Desiro, Taurus, Railjet, Nightjet, double-deck sets, KISS, ICE
+- Long-distance trains already on the map of all Austria and on the globe
+- Trains that run in two portions run coupled and part or join where the timetable says (REX 63 and 64 from Wien,
+  parting in Neusiedl am See); the card names both destinations
+- Riding a Flexity or a ULF: the driver's view from inside its cab in 3D, its screens live, and a switch to a
+  passenger seat
+- Follow: a button on every vehicle's and aircraft's card keeps it in the middle of the map, with your own zoom, tilt
+  and turn (key V on a computer)
+- Riding along: the side view keeps the whole tram in view, the stop list folds, a drag in the driver's view looks
+  around
+- No rails under Salzburg's trolleybuses
+
+**Offline**
+- Offline maps to download in the settings: all of Austria with every place and Vienna's timetable, street detail,
+  the whole world at overview zooms, the capitals and cities
+- Each download shows its size first, can be paused and goes on after a reload; without a connection the search
+  finds the downloaded places
+- A download keeps everything the page needs to start without a network
+- The offline maps are rebuilt once a month
+
+**Everywhere**
+- Settings in five groups, one open at a time, calmer on the eyes, folding smoothly
+- Phone sheets glide like the phone's own
+- The voice (about 35 MB) is no longer downloaded again after an update of the map's data
+- A home-screen app that hangs between two versions after an update reloads itself once
+- A double tap on a place no longer zooms the map
+
+**Fixes**
+- A city's page zoomed out to all of Austria wrote the world's address, so a reload opened the world
+- A phone waking without a network kept the world's capitals away until a reload
+
+## 2026-12-05
+
+Aircraft arrive, public transport runs live in Helsinki, Oslo and London, plus favourites, the Miniatur look and
+five more voices. Releases v1.0.10 to v1.0.30.
+
+**Aircraft**
+- Aircraft over the map in 3D at their real height, the airline's colour on the tail, the callsign beside them; first
+  in the app for your own computer, online the next day
+- The aircraft's card: airline, type, registration, route, height, speed, climb and course; an airport's board of
+  arrivals and departures
+
+**Public transport**
+- Helsinki, Oslo and London live: Helsinki's trams, metro, local trains and buses, Oslo's T-bane, trams and buses,
+  central London's buses, each in its own liveries (London's red double-deckers); in the city switcher
+- Destination displays also on the side behind the front door
+- Articulated buses bend like the real ones, buses turn evenly through corners
+- Vehicles never drive into each other: they keep their distance at stops, termini and junctions
+- A tap anywhere on a vehicle's model opens its card
+- Bus stops as a kind of place, in every city and all Austria
+
+**Maps**
+- One address for everything: the world and the capitals move from world.nenaj.at to maps.nenaj.at (old links are
+  handed over)
+- Miniatur, a look in the settings: Austria's aerial photo painted as a model world, kept on the device like the
+  map tiles
+- Photo mode: a tilt-shift picture of the map, from a camera button
+- Street names as a setting: streets, squares, parks and waters
+- Town and village names on the world map and the Austria map
+- Streets and facades close up: Austrian road markings, pavements, setts, zebra crossings, facades by style
+- The camera stays above the roofs when zoomed in and tilted
+- Orbit speed in the settings (slow, normal, fast)
+- Traffic lights and speed cameras at their real height close up; traffic lights off the tram tracks
+
+**Your places**
+- Favourites: a heart in a place's card, hearts on the map (home and work with their own pictures) and a list in the
+  legend
+- Take them along by QR code, as a file or as a link; import your saved places from Google Maps, read on your device
+- Report a problem: one-tap reasons and an optional text in a place's card, sent as an anonymous OpenStreetMap note,
+  and a link to edit the place in OpenStreetMap
+- Charging stations all over Austria with operator, plugs and power; "free charger nearby" in the planner and while
+  driving, as a stop or the new destination. The live status is not known yet, and the card says so
+
+**Getting around**
+- Navigation: the position glides along the road, catches up smoothly after a GPS gap, and a running navigation can
+  be shared and taken over
+- Long street and destination names shrink to fit instead of breaking; a wheel zoom or a pinch is no longer cut off
+  by the camera following you
+- The route planner stands above the keyboard on phones
+
+**Voices**
+- Spoken directions in Turkish, Polish, Croatian, Bosnian and Serbian; Bosnian and Serbian in Latin letters as new
+  languages of the map (53 now)
+- German names of stops, streets and places said by the German voice in every language; outside Austria the voices
+  say the names themselves
+- The English voice about three times faster, and the voice no longer holds up the map while it speaks
+- The settings say that the announcements come from an AI voice running on your device
+
+**Run it yourself**
+- The desktop app updates itself with one click when a new version is out
+
+**Fixes**
+- Swiping a phone sheet up works again
+- Layers come back after the browser drops the map's graphics
+- The loading screen shows only tips for the device in hand
+
+## 2026-12-04
+
+Vienna's public transport becomes live and 3D, every address in Austria is on the map, and the desktop app comes.
+Releases v1.0.0 to v1.0.9; from today every change to the maps gets a release of its own.
+
+**Public transport**
+- Every tram, bus and U-Bahn train where it really is, from the Wiener Linien's real-time data
+- Lines on their real courses from OpenStreetMap, bends as arcs, buses on the street
+- Vehicle models after Vienna's real types (U-Bahn X, V, U11 and U6, Flexity, ULF, E2, Badner Bahn, Citaro), trams
+  in Vienna's livery, destination displays amber on black
+- The U-Bahn on a track for each direction, across the Gürtel on its arches and over its other viaducts in 3D,
+  underground as an outline through the city
+- Tram rails for every tram track
+- The vehicle's card: every stop ahead with its time, the timetable's time struck through when it runs late
+- Ride along: the camera follows the vehicle and the next stop is announced as on board (spoken with the voice on);
+  the driver's view one tap away; a pinch zooms without getting off
+- A station's departures with real-time countdowns and how late; a tap on one leads to its vehicle and follows it
+- Vehicle motion in the settings: smooth, 60 fps or battery saver
+
+**Maps**
+- Vienna's own building model as a setting, every part of a building at its real height
+- Houses lit from the side, so roofs and walls give the shape
+- Traffic lights to scale at the kerb
+- On a computer the map moves with the keyboard (W A S D or the arrows, Q E turn, R F tilt), and the keys can be
+  changed
+- A faster start on phones (about 4 instead of 9 seconds) and less data on mobile networks
+- A not-found page in the map's look
+
+**Places and addresses**
+- Every address in Austria: a right-click or long press names the address there, a click copies it
+- Saved places (home, work, marked) kept only in your browser and offered first in search and the planner
+- Bike stations show how many of the free bikes are e-bikes
+- Search prefers the city in view
+- On a phone a tap on a free spot sets the destination again
+
+**Sharing**
+- Share the view, a place, a route, a vehicle or a ride, with a QR code in the map's colours
+
+**Run it yourself**
+- Every change to the maps gets a release with the app for Windows, macOS and Linux
+- A desktop app: a small window that starts the maps, opens Austria, Vienna and the world in your browser and sets how
+  often the live times are read (Live, Normal, Saver); installers for every system, in the map's 51 languages
+- The app for your own computer answers only your own computer
+
+**Voice**
+- The German voice knows about 72,000 words, every stop of the timetables among them, and says Vienna's U-Bahn
+  stations as Vienna does
+
+**Fixes**
+- When the free plan's daily limit is reached, the page says so calmly: search, routes and live data pause until
+  midnight UTC, and the maps still open
+- Browsers that cannot start the map (no WebGL 2, Opera Mini) get a note saying so, in every language
+
+## 2026-12-03, after 1.0.0
+
+**Public transport**
+- Tap a tram, bus or U-Bahn anywhere on its body; its card lists the stops as a course and says whether it runs on
+  time, is air-conditioned, low-floor or has a ramp
+- Live positions: the vehicles in view glide to where the delay at their next stop puts them
+- Vehicle models closer to the real ones, in the Wiener Linien's liveries
+
+**Getting around**
+- Fixed speed cameras on the map, with an optional warning while driving
+- Navigation by car shows your speed and the speed limit, section controls and red light cameras
+
+**Maps**
+- Traffic lights hidden behind the buildings in front of them on a tilted map
+
 ## 1.0.0
 
 The first release: the real world as an open-world game map, free, without an account or ads.

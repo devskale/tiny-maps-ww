@@ -1742,12 +1742,13 @@ export function createRelay(opts = {}) {
         gs = await guess(a, { prio: 2 });
         // (no destination from the network: a return flight. The trace's last finished leg today ended where this flight
         // took off (e.g. Leipzig to Porto, now taking off at Porto) and the aircraft heads back towards that leg's start:
-        // that start is the likely destination, said as a guess like the others)
+        // that start is the likely destination, said as a guess like the others. Only when it heads almost straight there
+        // (20 degrees): from Porto, Leipzig and Linz lie nearly the same way, and no destination beats a wrong one)
         if (!gs?.to && traces.has(a.hex)) {
           const tr = await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(() => r(null), 1500))]);
           const d = depOf(a), last = (tr?.legs || []).filter((l) => l.on && l.to && l.from).at(-1);
           const back = last && d && last.to.icao === d.icao && last.from.icao !== d.icao && clock() / 1000 - last.on < 20 * 3600 ? placeOf(last.from.icao) : null;
-          if (back && a.trk != null && angle(a.trk, bearing(a.lat, a.lon, back.lat, back.lon)) < 35)
+          if (back && a.trk != null && angle(a.trk, bearing(a.lat, a.lon, back.lat, back.lon)) < 20)
             gs = { ...(gs || {}), to: back, p: 0.8, why: "back" };
         }
       }
