@@ -673,7 +673,10 @@
   "Schließ die App ruhig. Vor jeder Haltestelle wird deine Musik kurz leiser, und du hörst die Ansage. Vor deiner Haltestelle kommt eine eigene Ansage, und das Handy vibriert.": "Go ahead and close the app. Before each stop your music gets quieter for a moment and you hear the announcement. Before your stop there is an announcement of its own, and the phone vibrates.",
   "Dafür braucht tiny maps deinen Standort, auch wenn die App geschlossen ist, bis du aussteigst. Er bleibt auf deinem Handy.": "For this tiny maps needs your location, also while the app is closed, until you get off. It stays on your phone.",
   "Standort erlauben": "Allow location",
-  "Ohne Standort, nur bei offener App": "Without location, only while the app is open"
+  "Ohne Standort, nur bei offener App": "Without location, only while the app is open",
+  "Nur Aussicht": "View only",
+  "Alles wieder zeigen": "Show everything again",
+  "Nur die Aussicht. Tippe auf die Ansicht, um alles wieder zu zeigen.": "Just the view. Tap the view to show everything again."
  },
  "cats": {
   "sehenswert": "Sights",
