@@ -9191,7 +9191,9 @@ function navFrame(ts) {
     glide.zoom ??= map.getZoom(); glide.pitch ??= map.getPitch(); glide.camH ??= map.getBearing();
     // (the view chosen with the button over the bar sets the targets: see "the camera's views")
     const aim = viewAim(), fit = navView.v === "route" ? routeFit() : null;
-    glide.zoom += (Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(1.2);
+    // (for 3 s after a new view or a new frame of the whole route quicker: a big step, out to the route and back in,
+    // in some 2 s instead of 5)
+    glide.zoom += (Math.max(fit ? 3 : 13, Math.min(20, auto + nav.zoomOff)) - glide.zoom) * k(performance.now() - navView.at < 3000 ? 0.45 : 1.2);
     glide.pitch += (aim.pitch - glide.pitch) * k(0.5);
     glide.camH = (glide.camH + angleTo(glide.camH, aim.north ? 0 : glide.h) * k(0.6) + 360) % 360;
     glide.padTop ??= navPad().top;
@@ -9555,7 +9557,7 @@ const NAV_VIEWS = [
   ["nord", "2D Norden oben", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 10.5V5.5l4 5v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.6 12.6l1.6 6.2-3.3-1.4-2.8 2.2z" fill="currentColor"/>'],
   ["route", "Ganze Route", '<rect x="3" y="3" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 18v-5h6V8h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="7.5" r="2" fill="currentColor"/>'],
 ];
-const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitS: 0, fitAt: 0, t: 0 };
+const navView = { v: NAV_VIEWS.some(([k]) => k === localStorage.getItem("tv-navview")) ? localStorage.getItem("tv-navview") : "3d", fit: null, fitS: 0, fitAt: 0, t: 0, at: 0 };
 // what a view asks of the camera: zoom steps from the one for this speed (dz), tilt, north up, and how much lower on
 // the screen the dot sits (lift: px more padding at the top)
 function viewAim() {
@@ -9591,7 +9593,7 @@ function routeFit() {
   const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
   const had = navView.fit;
   navView.fit = { c: [xm * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * ym))) / rad], z: Math.max(3, Math.min(17.5, z)) };
-  navView.fitS = s; navView.fitAt = now;
+  navView.fitS = s; navView.fitAt = now; navView.at = now;
   // (a pinch in this view holds until the next frame of the route)
   if (had) { nav.zoomOff = 0; if (glide.blend >= 1 && glide.cam) Object.assign(glide, { blend: 0, from: [glide.cam[0], glide.cam[1]] }); }
   return navView.fit;
@@ -9618,7 +9620,7 @@ function navViews(open) {
   if (open) { navMenu(false); (navViewMenu.querySelector('[aria-checked="true"]') || navViewMenu.querySelector("button"))?.focus({ preventScroll: true }); }
 }
 function setNavView(v) {
-  navView.v = v; navView.fit = null;
+  navView.v = v; navView.fit = null; navView.at = performance.now();
   try { localStorage.setItem("tv-navview", v); } catch {}
   showNavView();
   // a pinch's own zoom belonged to the old view; the camera glides on from where it is (and back onto you, if you
