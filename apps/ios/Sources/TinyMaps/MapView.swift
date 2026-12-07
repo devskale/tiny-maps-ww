@@ -160,13 +160,22 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         app.scheme = AppSchemeHandler.scheme
         app.host = AppSchemeHandler.host
         switch c.host {
-        case "maps.nenaj.at": app.percentEncodedPath = c.percentEncodedPath.isEmpty ? "/" : c.percentEncodedPath
+        case "maps.nenaj.at": app.percentEncodedPath = Self.sharedPage(c.percentEncodedPath)
         case "world.nenaj.at": app.percentEncodedPath = "/"
         default: return
         }
         app.percentEncodedQuery = c.percentEncodedQuery
         app.percentEncodedFragment = c.percentEncodedFragment
         if let u = app.url { webView.load(URLRequest(url: u)) }
+    }
+
+    /// a shared link /s/<page>?s=... (docs/link-previews.md): the page it names, as the website sends a browser on (its
+    /// hash opens the shared place; the query only carries the link preview)
+    static func sharedPage(_ path: String) -> String {
+        guard path.hasPrefix("/s/") else { return path.isEmpty ? "/" : path }
+        let page = String(path.dropFirst(3))
+        guard !page.isEmpty, page.count <= 40, page.allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "-") }) else { return "/" }
+        return page == "welt" ? "/" : "/" + page
     }
 
     /// Another app asked for a route or a place. The route starts at the person's own position (a source another app

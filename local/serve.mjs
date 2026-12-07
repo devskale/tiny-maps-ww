@@ -102,7 +102,9 @@ const ctx = { waitUntil: (p) => Promise.resolve(p).catch(() => {}), passThroughO
 // How often the map asks for live readings of the Öffis, in seconds (worker.js paced()): online the pace is slow
 // because every visitor shares one daily limit; here you are the only one, so by default every 30 s for the trips
 // already known and 10 s for vehicles new in view. LIVE_EVERY and LIVE_FRESH change it (the launcher sets them)
-const ENV = { ASSETS, LIVE_EVERY: Deno.env.get("LIVE_EVERY") || "30", LIVE_FRESH: Deno.env.get("LIVE_FRESH") || "10" };
+// The pictures of link previews (worker.js ogImage) are not asked for anywhere by this program: OG_RELAY names a relay
+// to try them (relay/og.mjs, docs/link-previews.md), else the pages' static pictures
+const ENV = { ASSETS, LIVE_EVERY: Deno.env.get("LIVE_EVERY") || "30", LIVE_FRESH: Deno.env.get("LIVE_FRESH") || "10", OG_RELAY: Deno.env.get("OG_RELAY") || "off" };
 // The aircraft over the map: the same relay as online (relay/air.mjs), here inside this program under /air on both
 // addresses. It reads the open ADS-B data only while a map looks at aircraft, at most once a second. AIR=off leaves
 // it out (no aircraft, no setting); AIR_REPLAY=file plays a recorded reading instead of asking the internet

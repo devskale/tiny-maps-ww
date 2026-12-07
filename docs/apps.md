@@ -211,7 +211,7 @@ The page and the app share the work:
 - `site/app.js` hands the app the trip when the ride starts (`ride.start`: line, direction, colour, each stop with
   its name, place, time by the vehicle's real time where the map knows it, and its platforms, the next stop, the stop to
   get off at, every stop or not, and the app's words for its notification in the page's language). It renders the
-  announcements with its own voice (tiny-voca-de, tiny-voca in English), the stop to get off at first, then the next
+  announcements with its own voice (tiny-voca-de, tiny-voca-english in English), the stop to get off at first, then the next
   twelve stops in order, each as a WAV with the chime before it, and hands each over with its text (`ride.clip`).
   While it is in front it tells the app when the vehicle left a stop (`ride.say`) and the times every 10 s
   (`ride.times`); the choice of stop (`ride.exit`) and the end (`ride.stop`) as they happen.
