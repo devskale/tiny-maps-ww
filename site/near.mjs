@@ -29,7 +29,7 @@ const LISTED = new Set(GROUPS.flatMap((g) => g.kinds || []));
 const DIRS = ["{d} nördlich", "{d} nordöstlich", "{d} östlich", "{d} südöstlich", "{d} südlich", "{d} südwestlich", "{d} westlich", "{d} nordwestlich"];
 const WHEEL = { yes: "rollstuhlgerecht", designated: "rollstuhlgerecht", limited: "teilweise rollstuhlgerecht", no: "nicht rollstuhlgerecht" };
 const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>';
-const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 15.5 17 10 13.8 4.5 17z" fill="currentColor"/></svg>';
+const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor"><path d="M10 2 16.5 9.5 12 9.5 12 18 8 18 8 9.5 3.5 9.5z"/></g></svg>';
 
 let C = null, sheet = null, body = null, status = null, where = null;
 const st = { css: null, group: "all", rows: [], key: "", ref: null, pending: false, timer: 0, said: "", saidAt: 0, sayT: 0, seq: 0, back: null, charge: { key: "", at: 0, got: null } };
@@ -254,7 +254,7 @@ function render(groups) {
 function row(r) {
   const li = el("li"), b = el("button", "near-row"); b.type = "button"; b.dataset.key = keyOf(r);
   const dir = el("span", "near-dir"); dir.innerHTML = ARROW; dir.dataset.b = String(r.b);
-  dir.style.setProperty("--turn", `${r.b - C.map.getBearing()}deg`);
+  turn(dir, r.b - C.map.getBearing());
   const main = el("span", "near-main");
   main.append(el("span", "near-name", r.name || r.cat.label));
   const sub = el("span", "near-sub");
@@ -315,9 +315,11 @@ async function chargeStatus(list, seq, src) {
   });
   if (at) { const note = C.chargeSource(at); if (note) src.replaceChildren(note); }
 }
+// (an arrow with a shaft: the player's notched arrow, turned, read as pointing elsewhere)
+const turn = (dir, deg) => dir.querySelector("g")?.setAttribute("transform", `rotate(${Math.round(deg)} 10 10)`);
 function turnArrows() {
-  const turn = C.map.getBearing();
-  for (const d of body.querySelectorAll(".near-dir")) d.style.setProperty("--turn", `${+d.dataset.b - turn}deg`);
+  const b = C.map.getBearing();
+  for (const d of body.querySelectorAll(".near-dir")) turn(d, +d.dataset.b - b);
 }
 // the status line: polite, only what changed, at most every 10 s (the last change waits for its turn)
 function say(text, now) {
