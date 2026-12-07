@@ -223,8 +223,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Navigating to a far destination, the map asks for your start's town only with your position rounded to about a
   kilometre
 - The parking spot kept after a drive by car is deleted from the browser once it is a day old
-- A shared link never carries your own position: a view around you (or a place shared from it) goes in rounded to
-  about a kilometre, or looks at the place instead
+- A shared link never carries your own position: a view around you, or framed on a route from where you are, goes in
+  rounded to about a kilometre, and a place or route shared from it looks at the place or the goal instead (a parking
+  spot you share yourself still names where you parked)
 - "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
   the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
   rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the

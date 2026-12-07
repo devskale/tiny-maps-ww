@@ -2186,14 +2186,17 @@ function shareKind() {
   if (waypoint) return "route";
   return "view";
 }
-// your own position never goes into a link: a view whose middle is within a kilometre of where you are (the map
-// following you, or just brought there by the location button) goes in rounded to two decimals (about a kilometre)
-// and from no closer than zoom 14. `m` is the address's "zoom/lat/lon/bearing/pitch"; null when it is not near you
+// your own position never goes into a link. A view that tells it: its middle within a kilometre of where you are (the
+// map following you, or just brought there by the location button), or framed on a route from your own position
+// with you in it (its edges and the goal would give the start away). Such a view goes in rounded to two decimals
+// (about a kilometre) and from no closer than zoom 14 (viewAwayFromMe: null for any other view); a place or a route
+// shared from it looks at the place or the goal instead
 function nearMe(lon, lat) { return !!player.pos && Number.isFinite(lon) && Number.isFinite(lat) && dist(lon, lat, player.pos[0], player.pos[1]) < 1000; }
-function viewAwayFromMe(m) {
-  const [z, y, x, ...rest] = String(m || "").split("/");
-  if (!nearMe(+x, +y)) return null;
-  return [Math.min(14, +z || 14).toFixed(1), (+y).toFixed(2), (+x).toFixed(2), ...rest].join("/");
+function viewAwayFromMe() {
+  const c = map.getCenter();
+  const routeFromMe = !!(waypoint && !startPick && player.pos && map.getBounds().contains(player.pos));
+  if (!nearMe(c.lng, c.lat) && !routeFromMe) return null;
+  return `${Math.min(14, map.getZoom()).toFixed(1)}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`;
 }
 function shareLink(kind) {
   // (inside the apps the page's own address means nothing to anyone else: the link names the same view on the website)
@@ -2204,7 +2207,7 @@ function shareLink(kind) {
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
   const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
-  const mine = viewAwayFromMe(now.get("map"));
+  const mine = viewAwayFromMe();
   if (now.get("map")) p.set("map", mine || now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
@@ -2225,6 +2228,8 @@ function shareLink(kind) {
     if (tripMode !== "auto") p.set("mit", tripMode);
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
+    // (a view around you or framed on the route from you: the link looks at the goal, as a navigation's does)
+    if (mine) p.set("map", `15/${r5(waypoint.pos[1])}/${r5(waypoint.pos[0])}/0/0`);
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
     pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
     // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
@@ -2285,11 +2290,11 @@ function shareLink(kind) {
     for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
-    const c = map.getCenter(), near = nearMe(c.lng, c.lat);
-    // (the view around you: its middle rounded, as in the address above)
+    const c = map.getCenter();
+    // (a view that tells where you are: its middle rounded, as in the address above)
     pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60));
-    pv.set("p", near ? `${c.lng.toFixed(2)},${c.lat.toFixed(2)}` : `${r5(c.lng)},${r5(c.lat)}`);
-    pv.set("z", (near ? Math.min(14, map.getZoom()) : map.getZoom()).toFixed(1));
+    pv.set("p", mine ? `${c.lng.toFixed(2)},${c.lat.toFixed(2)}` : `${r5(c.lng)},${r5(c.lat)}`);
+    pv.set("z", (mine ? Math.min(14, map.getZoom()) : map.getZoom()).toFixed(1));
   }
   // (empty values out; the language the link was shared in, for the preview's words)
   for (const [k, v] of [...pv]) if (!v) pv.delete(k);
