@@ -8486,7 +8486,7 @@ function navUpdate() {
     const next = chargeMod?.arrived();
     if (next) { speak(LANG !== "de" ? vt("You have reached the charging station.") : "Du hast die Ladestation erreicht.", true, true); flash(tr("Ladestation erreicht. Danach geht es weiter nach {goal}.", { goal: next.name || tr("Ziel") })); }
     else { speak(LANG !== "de" ? vt("You have arrived.") : "Du hast dein Ziel erreicht.", true, true); flash(tr("Ziel erreicht.")); }
-    stopNav();
+    stopNav(true);
     if (next) setWaypoint(next.pos, next.name);
     return;
   }
@@ -8821,9 +8821,12 @@ async function startNav() {
   navLoop();
   try { nav.lock = await navigator.wakeLock?.request("screen"); nav.lock?.addEventListener("release", () => { nav.lock = null; }); } catch {}
 }
-function stopNav() {
+function stopNav(arrived = false) {
   if (!nav.on) return;
   nav.on = false;
+  // (what the voice was still to say, and the sentence it is saying, end with the navigation; at the destination the
+  // arrival sentence just queued is still said)
+  if (!arrived) stopVoice();
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
   try { nav.lock?.release(); } catch {}
@@ -9314,17 +9317,18 @@ function chime(ctx) {
   chimeBuf = ctx.createBuffer(1, len, rate); chimeBuf.copyToChannel(d, 0);
   return chimeBuf;
 }
-function stopVoice() { voice.queue = []; try { voice.src?.stop(); } catch {} }
+function stopVoice() { voice.queue = []; voice.gen = (voice.gen || 0) + 1; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
   if (voice.busy || !voice.engine) return;
   voice.busy = true;
   try {
     while (voice.queue.length) {
-      const item = voice.queue.shift();
+      const item = voice.queue.shift(), gen = voice.gen || 0;
       if (Date.now() - item.t > 20000 && voice.queue.length) continue;
       try {
         const { audio, rate } = await voice.engine.synthesize(item.text, 0);
-        if (!voice.on) break;
+        // (navigation ended or the voice was stopped while this sentence was being made: it is not said any more)
+        if (!voice.on || (voice.gen || 0) !== gen) break;
         if (voice.ctx.state === "suspended") await voice.ctx.resume();
         const buf = voice.ctx.createBuffer(1, audio.length, rate);
         buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
