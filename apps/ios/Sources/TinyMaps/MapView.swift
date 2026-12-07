@@ -31,7 +31,7 @@ struct MapView: UIViewRepresentable {
 }
 
 @MainActor
-final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     /// the world, as maps.nenaj.at opens, over the phone's own country (see the country script below)
     static let start = URL(string: "tinymaps://app/")!
     /// the sea around Austria (the page's own background): what shows before the first picture instead of white
@@ -42,6 +42,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let files: AppSchemeHandler
     private let bridge = Bridge()
     private var watch: NSKeyValueObservation?
+    private var offsetWatch: NSKeyValueObservation?
 
     init(page: PageState) {
         self.page = page
@@ -93,6 +94,14 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         // the page never moves as a whole, and a swipe on the map is the map's
         webView.scrollView.bounces = false
+        // The page is one screen that never scrolls or zooms as a whole (the map pans and zooms itself, its lists
+        // scroll inside): the web view's own scrolling and zooming are off, so a focused field does not shove the
+        // page up or zoom in. The keyboard then only shrinks the visual viewport, which the page measures (--kb in
+        // app.js) to stand its sheets on the keyboard, as on the home-screen app
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.minimumZoomScale = 1
+        webView.scrollView.maximumZoomScale = 1
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = false
         webView.isOpaque = false
@@ -119,6 +128,10 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         NavController.shared.userAgent = manifest.upstream.userAgent
         watch = webView.observe(\.url, options: [.initial, .new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.followPage() }
+        }
+        // (WebKit still scrolls its view to show a focused field even with scrolling off: back to the top at once)
+        offsetWatch = webView.scrollView.observe(\.contentOffset, options: [.new]) { sv, _ in
+            MainActor.assumeIsolated { if sv.contentOffset != .zero { sv.contentOffset = .zero } }
         }
         // Siri, the Shortcuts app and other apps open the map through the router (Router.swift); a request that came
         // before this web view existed (the app started for it) is opened instead of the start page
@@ -207,6 +220,9 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     /* ---------- what stays in the app, what goes to Safari ---------- */
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        // a download of the page's own (a file it made, <a download>, a blob: address): kept and offered in the share
+        // sheet, as Safari offers it in Downloads
+        if action.shouldPerformDownload { return .download }
         guard let url = action.request.url else { return .cancel }
         if AppSchemeHandler.isApp(url) {
             // a page of the app that would open in a new window opens in this one
@@ -233,6 +249,41 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
     private func leave(_ url: URL) {
         guard ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") else { return }
         UIApplication.shared.open(url)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        response.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+
+    private var downloads: [ObjectIdentifier: URL] = [:]
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = suggestedFilename.isEmpty ? "tiny-maps" : suggestedFilename.replacingOccurrences(of: "/", with: "-")
+        let url = folder.appendingPathComponent(name)
+        downloads[ObjectIdentifier(download)] = url
+        return url
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)), var top = webView.window?.rootViewController else { return }
+        while let shown = top.presentedViewController { top = shown }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = webView
+            popover.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
+            popover.permittedArrowDirections = []
+        }
+        top.present(sheet, animated: true)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+        downloads.removeValue(forKey: ObjectIdentifier(download))
+        tmLog("tiny maps download failed: %@", "\(error)")
     }
 
     /* ---------- the page's life ---------- */

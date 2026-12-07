@@ -109,15 +109,24 @@
     // closing the share sheet is an AbortError, as in browsers (the page takes it as "not shared")
     else w.reject(w.op === "share" ? new DOMException("Share canceled", "AbortError") : new DOMException("Write failed", "NotAllowedError"));
   };
-  function share(data = {}) {
-    try {
-      const url = data.url == null ? "" : new URL(String(data.url), location.href).href;
-      return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url });
-    } catch (e) {
-      return Promise.reject(e);
-    }
+  // files (the photo mode's picture, the favourites' file) go to the app as base64, at most 25 MB together
+  const MAX_FILES = 25 * 1024 * 1024;
+  const fileOk = (files) => Array.isArray(files) && files.length > 0 && files.every((f) => f instanceof Blob)
+    && files.reduce((a, f) => a + f.size, 0) <= MAX_FILES;
+  const base64 = (blob) => new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(blob);
+  });
+  async function share(data = {}) {
+    const url = data.url == null ? "" : new URL(String(data.url), location.href).href;
+    const files = data.files == null ? [] : fileOk(data.files)
+      ? await Promise.all(data.files.map(async (f, i) => ({ name: f.name || `tiny-maps-${i + 1}`, type: f.type || "", data: await base64(f) })))
+      : (() => { throw new TypeError("These files cannot be shared"); })();
+    return ask({ op: "share", title: String(data.title ?? ""), text: String(data.text ?? ""), url, files });
   }
-  const canShare = (data) => !!data && ["url", "text", "title"].some((k) => data[k] != null);
+  const canShare = (data) => !!data && (data.files != null ? fileOk(data.files) : ["url", "text", "title"].some((k) => data[k] != null));
   const clipboard = { writeText: (text) => ask({ op: "copy", text: String(text) }) };
 
   /* ---------- navigator.wakeLock: the screen stays on (during navigation) ---------- */
@@ -169,6 +178,17 @@
       try { window.AudioContext = Wrapped; if (window.webkitAudioContext) window.webkitAudioContext = Wrapped; } catch {}
     }
   }
+
+  // a phone app's feel where the page has none of its own: no grey flash on a tap, no callout (copy, look up, share)
+  // on a long press, and no text selection, except in fields and where the page asks for it (user-select: text)
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`* { -webkit-tap-highlight-color: transparent; }
+      html { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      input, textarea, [contenteditable], [contenteditable] * { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }`);
+    const adopt = () => { document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", adopt, { once: true }); else adopt();
+  } catch {}
 
   // the map is up (html data-map="ready", boot.js): the app confirms an update of the web part on trial by it
   {

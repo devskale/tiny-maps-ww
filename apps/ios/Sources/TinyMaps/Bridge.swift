@@ -40,7 +40,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         case "geo.stop":
             if wanted.removeValue(forKey: id) != nil { locate(fresh: false) }
         case "share":
-            share(id: id, url: body["url"] as? String ?? "", text: body["text"] as? String ?? "")
+            share(id: id, url: body["url"] as? String ?? "", text: body["text"] as? String ?? "", files: body["files"] as? [[String: Any]] ?? [])
         case "copy":
             UIPasteboard.general.string = body["text"] as? String ?? ""
             answer(["kind": "done", "id": id, "ok": true])
@@ -151,8 +151,21 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
 
     /* ---------- the share sheet ---------- */
 
-    private func share(id: Int, url: String, text: String) {
-        let items: [Any] = (URL(string: url).map { [$0] } ?? []) + (text.isEmpty ? [] : [text])
+    private func share(id: Int, url: String, text: String, files: [[String: Any]]) {
+        // files from the page (the photo mode's picture, the favourites' file): written to a folder of their own,
+        // shared as files with their names
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
+        var fileURLs: [URL] = []
+        for f in files {
+            guard let b64 = f["data"] as? String, let data = Data(base64Encoded: b64) else { continue }
+            let raw = (f["name"] as? String ?? "file").replacingOccurrences(of: "/", with: "-")
+            let name = raw.isEmpty || raw.hasPrefix(".") ? "tiny-maps" : raw
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let u = folder.appendingPathComponent(name)
+            if (try? data.write(to: u)) != nil { fileURLs.append(u) }
+        }
+        // (with files the page's link and text are left out: the file is what is shared, as on the website)
+        let items: [Any] = fileURLs.isEmpty ? (URL(string: url).map { [$0] } ?? []) + (text.isEmpty ? [] : [text]) : fileURLs
         guard let webView, !items.isEmpty, var top = webView.window?.rootViewController else {
             answer(["kind": "done", "id": id, "ok": false])
             return
