@@ -6941,17 +6941,17 @@ if (window.visualViewport) {
 }
 /* ---------- phone sheets: site/sheet.mjs moves them (docs/sheets.md; Bogen "tiny vienna", page "Karten-System") ---------- */
 const cardSheet = makeSheet($("card"), {
-  states: ["full", "half", "peek"], close: () => closeCard(),
+  states: ["full", "half", "peek"], close: () => closeCard(), head: ".card-head", foot: ".card-ride-row, #cardRoute", esc: false, back: false,
   get: () => ($("card").classList.contains("peek") ? "peek" : $("card").classList.contains("expanded") ? "full" : "half"),
   set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
 });
 makeSheet($("trip"), {
-  states: ["full", "half"], close: () => clearWaypoint(),
+  states: ["full", "half"], close: () => clearWaypoint(), scrollers: ".trip-legs", esc: false, back: false,
   get: () => ($("trip").classList.contains("expanded") ? "full" : "half"),
   set: (st) => $("trip").classList.toggle("expanded", st === "full"),
 });
 // (the settings grow and shrink with their groups' folds, which move the sheet themselves)
-makeSheet($("settings"), { states: ["open"], close: () => $("settingsClose").click(), get: () => "open", set: () => {} }).fixed = true;
+makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, esc: false, back: false });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");

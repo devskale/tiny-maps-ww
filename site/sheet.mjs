@@ -17,13 +17,16 @@ export const sheetMs = (d) => Math.round(Math.min(500, Math.max(260, 240 + 0.45 
 export const flickMs = (d, v) => Math.round(Math.min(500, Math.max(180, (2.25 * Math.abs(d)) / Math.max(0.05, Math.abs(v)))));
 const rubber = (x, h) => (1 - 1 / ((x * 0.55) / Math.max(1, h) + 1)) * h;
 const sheetY = (el) => { const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(el).translate || ""); return m ? +m[1] : 0; };
-export function makeSheet(el, { states, close, get, set }) {
-  const s = { el, states, close, get, set, anims: [], busy: false, lastH: 0, shown: !el.hidden, v: 0, visibleH: null };
-  // the buttons stuck to a card's bottom edge (the route, the ride row), as they are drawn now
-  s.docks = () => [...el.querySelectorAll(".card-ride-row, #cardRoute")].filter((d) => d.offsetParent && getComputedStyle(d).position === "sticky");
+export function makeSheet(el, opts = {}) {
+  const { states = ["open"], close, get = () => states[0], set = () => {} } = opts;
+  const headSel = opts.head || ".sheet-head", footSel = opts.foot || ".sheet-foot", scrollSel = opts.scrollers || ".sheet-body";
+  const s = { el, opts, states, close, get, set, anims: [], busy: false, lastH: 0, shown: !el.hidden, v: 0, visibleH: null,
+    kind: opts.kind || "base", rank: opts.rank ?? (opts.kind === "top" ? 10 : 0), fixed: !!opts.fixed };
+  // the foot (the route button, the ride row): it stays on the screen's bottom edge, as it is drawn now
+  s.docks = () => [...el.querySelectorAll(footSel)].filter((d) => d.offsetParent && (d.matches(".sheet-foot") || getComputedStyle(d).position === "sticky"));
   s.k = () => el.getBoundingClientRect().height / (el.offsetHeight || 1) || 1;   // (the text size zooms the sheet)
-  s.below = () => [...el.children].filter((x) => x.offsetParent && !x.matches(".card-head, .card-ride-row, #cardRoute"));
-  s.scrolls = () => [el, ...el.querySelectorAll(".trip-legs")].some((x) => x.scrollHeight > x.clientHeight + 4);
+  s.below = () => [...el.children].filter((x) => x.offsetParent && !x.matches(`${headSel}, ${footSel}`));
+  s.scrolls = () => [el, ...el.querySelectorAll(scrollSel)].some((x) => x.scrollHeight > x.clientHeight + 4);
   // about to close (before its content is cleared): the height it shows now is kept for the slide out
   s.leaving = () => { if (!el.hidden && s.visibleH == null && el.offsetHeight) s.visibleH = el.offsetHeight - (s.anims.length ? sheetY(el) : parseFloat(el.style.translate?.split(" ")[1]) || 0); };
   el._sheet = s;
@@ -55,6 +58,7 @@ export function makeSheet(el, { states, close, get, set }) {
   };
   // ready to move: the tallest state's height, the sheet as far down as it looks now. Offsets per state from there
   s.begin = () => {
+    if (s.locked) { s.locked = false; el.style.height = ""; }   // (moved while new content is on its way: its own height again)
     s.busy = true;
     const from = s.get(), off = s.grab();
     el._sheetTop = el.getBoundingClientRect().top;   // (the map below keeps its padding while the finger moves the sheet)
@@ -136,6 +140,32 @@ export function makeSheet(el, { states, close, get, set }) {
     if (d <= 2) { s.lastH = h0; return; }
     s.shrink(off, h0, d);
   };
+  // new content is on its way (a route asked again, another time or mode): the sheet keeps the height it has and, after
+  // a quarter of a second, dims what it shows (a quick answer shows nothing of this). Done: the new content stands in
+  // one frame and the sheet glides once to its height (the ResizeObserver below), never down and up again
+  s.loading = (on) => {
+    if (on) {
+      if (s.load) return;
+      s.load = setTimeout(() => el.classList.add("is-loading"), 250);
+      el.setAttribute("aria-busy", "true");
+      if (sheetPhone.matches && !el.hidden && !s.busy && !s.dragging && !s.frozen && el.offsetHeight) { s.locked = true; el.style.height = el.offsetHeight + "px"; }
+      return;
+    }
+    if (!s.load) return;
+    clearTimeout(s.load); s.load = null;
+    el.classList.remove("is-loading"); el.removeAttribute("aria-busy");
+    if (s.locked) { s.locked = false; if (!s.frozen) el.style.height = ""; }
+  };
+  // a field in the sheet gets the keyboard: it is brought into view inside the sheet's own scrolling part (the page
+  // itself never scrolls; the sheet stands on the keyboard by --kb, sheet.css)
+  el.addEventListener("focusin", (e) => {
+    const f = e.target, box = f.matches?.("input, textarea") && sheetPhone.matches ? f.closest(scrollSel) : null;
+    if (box) setTimeout(() => {
+      if (document.activeElement !== f) return;
+      const a = f.getBoundingClientRect(), b = box.getBoundingClientRect(), k = s.k();
+      if (a.bottom > b.bottom - 8) box.scrollTop += (a.bottom - b.bottom + 8) / k; else if (a.top < b.top + 8) box.scrollTop -= (b.top + 8 - a.top) / k;
+    }, 350);
+  });
   // a change of state from code or a tap
   s.go = (target) => {
     if (target === "closed") { s.leaving(); s.close(); return; }
@@ -149,9 +179,11 @@ export function makeSheet(el, { states, close, get, set }) {
     s.visibleH = null;
     if (shown === s.shown) return;
     s.shown = shown;
+    track(s, shown);
     if (shown) {
+      if (s.load) s.loading(false);
       for (const a of s.anims) a.cancel();
-      s.anims = []; s.busy = false; el.style.translate = el.style.height = el.style.maxHeight = ""; el._sheetTop = null; s.frozen = false;
+      s.anims = []; s.busy = false; el.style.translate = el.style.height = el.style.maxHeight = ""; el._sheetTop = null; s.frozen = false; s.locked = false;
       for (const d of s.docks()) d.style.translate = "";
       s.lastH = el.offsetHeight;
       if (!sheetPhone.matches || sheetStill.matches || !el.animate) return;
@@ -190,19 +222,22 @@ export function makeSheet(el, { states, close, get, set }) {
     const a = s.anims[0];
     a.onfinish = () => { if (s.anims[0] === a) s.anims = []; };
   }).observe(el);
-  // the finger: from anywhere but a text field, once the content is at its top
+  // the finger: from anywhere but a text field, once the content is at its top. Touch events for fingers (only they
+  // let a page take a move away from the content's own scrolling at its first step); a mouse or a pen moves the sheet
+  // by its grip and head with pointer events (touch-action: none there, sheet.css)
   let y0 = null, x0 = 0, g = null, samples = [], mine = false;
-  el.addEventListener("touchstart", (e) => {
-    const inner = e.target.closest?.(".trip-legs, .card-body");
+  const start = (x, y, target, many) => {
+    const inner = target.closest?.(scrollSel);
     g = null;
-    if (!sheetPhone.matches || e.touches.length > 1 || e.target.closest?.("input, textarea, select") || el.scrollTop > 0 || inner?.scrollTop > 0) { y0 = null; return; }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; samples = []; mine = false;
-  }, { passive: true });
-  el.addEventListener("touchmove", (e) => {
+    if (!sheetPhone.matches || many || target.closest?.("input, textarea, select") || el.scrollTop > 0 || inner?.scrollTop > 0) { y0 = null; return false; }
+    y0 = y; x0 = x; samples = []; mine = false;
+    return true;
+  };
+  const move = (x, y, t, e) => {
     if (y0 === null) return;
-    const y = e.touches[0].clientY, d = y - y0;
+    const d = y - y0;
     if (!g) {
-      const dx = Math.abs(e.touches[0].clientX - x0);
+      const dx = Math.abs(x - x0);
       if (dx > Math.abs(d) && dx > 4) { y0 = null; return; }
       // decided on the first move up or down (Safari lets a page keep its content from scrolling only then): a finger
       // going up grows the sheet while it has a taller state (its content does not scroll away under the finger); at
@@ -212,26 +247,27 @@ export function makeSheet(el, { states, close, get, set }) {
         if (!grows && scrolls) { y0 = null; return; }
       }
       if (d) mine = true;
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       if (Math.abs(d) < 8) return;
-      s.dragging = true;
+      s.dragging = true; el.classList.add("sheet-moving");
       g = s.begin(); g.y0 = y0; g.base = g.off;   // (from where the finger went down: the sheet stays under it)
     }
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     // (pulled past its tallest state it gives a little, at most 28 px, as a phone's own sheets do: before it could follow
     // the finger by up to its own height and come loose from the bottom of the screen)
     const raw = g.base + (y - g.y0) / g.m.k, o = raw < 0 ? -rubber(-raw, Math.min(g.hL, 28)) : raw;
     g.o = o;
     s.place(g, o);
-    const t = e.timeStamp || performance.now();   // (when the finger was there, not when the page got to it)
-    samples.push([t, o]);
+    samples.push([t, o]);   // (t: when the finger was there, not when the page got to it)
     while (samples.length > 2 && t - samples[0][0] > 100) samples.shift();
-  }, { passive: false });
+  };
+  el.addEventListener("touchstart", (e) => { start(e.touches[0].clientX, e.touches[0].clientY, e.target, e.touches.length > 1); }, { passive: true });
+  el.addEventListener("touchmove", (e) => move(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp || performance.now(), e), { passive: false });
   const end = () => {
     if (y0 === null) return;
     y0 = null;
     if (!g) return;
-    const gg = g; g = null; s.dragging = false;
+    const gg = g; g = null; s.dragging = false; el.classList.remove("sheet-moving");
     const o = gg.o ?? gg.off, [ta, oa] = samples[0] || [0, o], [tb, ob] = samples.at(-1) || [0, o];
     const v = tb - ta > 8 ? (ob - oa) / (tb - ta) : 0;
     // a flick (faster than 0.45 px/ms on the screen): the next state in its direction; otherwise the nearest
@@ -251,5 +287,138 @@ export function makeSheet(el, { states, close, get, set }) {
     s.settle(gg, o, target, v);
   };
   el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+  // a mouse or a pen: by the grip and the head (not from a button, a link or a field in it)
+  const onHead = (e) => (e.target === el || e.target.closest?.(headSel)) && !e.target.closest?.("button, a, input, textarea, select, [role=button]");
+  let pid = null, desk = null;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" || e.button || !onHead(e)) return;
+    if (sheetPhone.matches) { if (start(e.clientX, e.clientY, e.target, false)) pid = e.pointerId; return; }
+    // a computer: the panel floats, its head moves it about the window (opts.drag); it stays where it is put until it closes
+    if (!opts.drag) return;
+    const r = el.getBoundingClientRect(), [bx, by] = (el.style.translate || "0 0").split(" ").map((v) => parseFloat(v) || 0);
+    desk = { x: e.clientX, y: e.clientY, bx, by: by || 0, r, on: false }; pid = e.pointerId;
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== pid) return;
+    if (!desk) { move(e.clientX, e.clientY, e.timeStamp || performance.now(), e); if (g && !el.hasPointerCapture?.(pid)) el.setPointerCapture?.(pid); return; }
+    const dx = e.clientX - desk.x, dy = e.clientY - desk.y;
+    if (!desk.on) {
+      if (Math.hypot(dx, dy) < 5) return;
+      desk.on = true; el.classList.add("sheet-dragging"); el.setPointerCapture?.(pid); getSelection()?.removeAllRanges();
+    }
+    // (kept inside the window: its head stays in reach on every side)
+    const k = s.k(), r = desk.r, m = 8;
+    const cx = Math.max(m - r.left, Math.min(innerWidth - m - r.right, dx)), cy = Math.max(m - r.top, Math.min(innerHeight - m - r.top - 48, dy));
+    el.style.translate = `${Math.round(desk.bx + cx / k)}px ${Math.round(desk.by + cy / k)}px`;
+    opts.moved?.();
+  });
+  const up = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    if (desk) { const was = desk.on; desk = null; if (was) requestAnimationFrame(() => el.classList.remove("sheet-dragging")); return; }
+    end();
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  // (another window size: a panel that was moved goes back to its own place)
+  addEventListener("resize", () => { if (opts.drag && !sheetPhone.matches && !s.anims.length && !s.busy && /px/.test(el.style.translate)) el.style.translate = ""; });
+  register(s);
   return s;
 }
+
+/* ---------- which sheets are open: the one on top, Esc, the back gesture, a tap outside (docs/sheets.md) ----------
+   Every sheet is known here from makeSheet on. A sheet is "base" (beside the map: a card, the planner, the settings,
+   a list) or "top" (over everything, with a scrim on a phone: a question, the report, the share menu). The one on top
+   is the highest rank, then the one opened last. Esc and the back gesture close that one; a tap outside closes it
+   when it asks for that (opts.outside). A top sheet takes the focus, keeps Tab inside and gives the focus back to the
+   button that opened it (opts.opener) */
+const ALL = [], OPEN = [];
+let seq = 0, scrim = null;
+const above = (a, b) => a.rank - b.rank || a.at - b.at;
+const topOf = (f = () => true) => OPEN.filter(f).sort(above).at(-1);
+export const sheets = { all: ALL, open: OPEN, top: topOf };
+if (new URLSearchParams(location.search).has("test")) window.__sheets = sheets;
+function register(s) {
+  ALL.push(s);
+  // closed by the person (why: "esc", "back", "outside", "x"): as its own close does it, the focus back to its button
+  s.dismiss = (why) => {
+    const to = s.opts.opener?.();
+    s.leaving(); s.close?.(why);
+    if (to && s.el.hidden && why !== "outside" && document.contains(to)) to.focus({ preventScroll: true });
+  };
+  if (s.kind === "top") s.el.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const f = [...s.el.querySelectorAll('a[href], button, input, textarea, select, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent);
+    if (!f.length) return;
+    const first = f[0], last = f.at(-1), at = document.activeElement;
+    if (e.shiftKey && (at === first || !s.el.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !s.el.contains(at))) { e.preventDefault(); first.focus(); }
+  });
+  if (!s.el.hidden) track(s, true);
+}
+function track(s, on) {
+  const i = OPEN.indexOf(s);
+  if (i >= 0) OPEN.splice(i, 1);
+  if (on) { s.at = ++seq; OPEN.push(s); }
+  const btn = s.opts.opener?.();
+  if (btn?.hasAttribute?.("aria-expanded")) btn.setAttribute("aria-expanded", String(on));
+  if (s.kind === "top") {
+    // (on a phone nothing else can be reached while it is open: the scrim lies right under it)
+    scrim ??= Object.assign(document.createElement("div"), { className: "sheet-scrim" });
+    const tops = OPEN.filter((x) => x.kind === "top").sort(above);
+    if (tops.length) { const el = tops.at(-1).el; if (scrim.nextSibling !== el) el.before(scrim); scrim.style.zIndex = getComputedStyle(el).zIndex; requestAnimationFrame(() => scrim.classList.toggle("is-on", OPEN.some((x) => x.kind === "top"))); }
+    else scrim.classList.remove("is-on");
+    if (on) {
+      s.el.setAttribute("aria-modal", String(sheetPhone.matches));
+      queueMicrotask(() => { if (!s.el.hidden && !s.el.contains(document.activeElement)) (s.el.querySelector("[autofocus], button:not([data-sheet-x]), a[href], input, textarea") || s.el).focus({ preventScroll: true }); });
+    }
+  }
+  syncBack();
+  document.dispatchEvent(new CustomEvent("sheetchange", { detail: { sheet: s, open: on } }));
+}
+// Esc (registered before the page's own key handlers: a sheet on top keeps the key to itself; a field's own Esc, a
+// list of suggestions closing, stops the key before it gets here)
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  const s = topOf((x) => x.opts.esc !== false);
+  if (!s) return;
+  if (s.kind === "top") e.stopImmediatePropagation();
+  s.dismiss("esc");
+});
+// a tap outside: on the scrim, the map, anything that is not the sheet, its button or a sheet above it
+document.addEventListener("pointerdown", (e) => {
+  const s = topOf((x) => x.opts.outside), t = e.target;
+  if (!s || !t?.closest || s.el.contains(t) || s.opts.opener?.()?.contains(t) || t.closest("[data-sheet-keep]")) return;
+  if (OPEN.some((x) => x !== s && above(x, s) > 0 && (x.el.contains(t) || x.opts.opener?.()?.contains(t)))) return;
+  s.dismiss("outside");
+}, true);
+// the back gesture and the browser's back button: one step of the browser's history stands for "a sheet is open".
+// Back closes the one on top (and stays on the page while another is open); closed another way, the step is taken
+// back. The address (the map's place and the route live in its #part and change while a sheet is open) stays as it is
+const MARK = "tvSheet", backs = (x) => x.opts.back !== false;
+let stepping = false, href = location.href, hushHash = false;
+const marked = () => { try { return !!history.state?.[MARK]; } catch { return false; } };
+const replace = history.replaceState.bind(history);
+history.replaceState = (...a) => { replace(...a); href = location.href; };
+function keepAddress() {
+  if (location.href === href) return;
+  // (the step back also went back to the address of when the sheet opened: the newer one again, without the page
+  // reading it as a new link)
+  if (new URL(href).hash !== location.hash) { hushHash = true; setTimeout(() => { hushHash = false; }, 500); }
+  try { replace(history.state, "", href); } catch {}
+}
+function syncBack() {
+  if (stepping) return;
+  const any = OPEN.some(backs);
+  if (any && !marked()) { try { history.pushState({ ...(history.state && typeof history.state === "object" ? history.state : {}), [MARK]: 1 }, ""); } catch {} }
+  else if (!any && marked()) setTimeout(() => { if (!stepping && !OPEN.some(backs) && marked()) { stepping = true; history.back(); } }, 0);
+}
+addEventListener("popstate", () => {
+  if (stepping) { stepping = false; keepAddress(); syncBack(); return; }
+  if (marked()) { href = location.href; return; }   // (forward again: nothing opens by itself)
+  const s = topOf(backs);
+  if (!s) { href = location.href; return; }
+  keepAddress();
+  s.dismiss("back");
+  setTimeout(syncBack, 0);
+});
+addEventListener("hashchange", (e) => { if (hushHash) { hushHash = false; e.stopImmediatePropagation(); } else href = location.href; });

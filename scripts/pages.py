@@ -46,7 +46,8 @@ def minify_css(css):
     return re.sub(r"\s*([{};])\s*", r"\1", css).strip()
 
 
-CSS = minify_css(open(os.path.join(ROOT, "app.css")).read())
+# (the sheets' shared rules, site/sheet.css, go into the page with it)
+CSS = minify_css(open(os.path.join(ROOT, "app.css")).read() + "\n" + open(os.path.join(ROOT, "sheet.css")).read())
 BOOT = "\n".join(l for l in open(os.path.join(ROOT, "boot.js")).read().split("\n") if not l.lstrip().startswith("//"))
 static, hashes = [], {"css": set(), "js": set()}   # the addresses served as files; the inline blocks' hashes
 world_page = None
@@ -61,6 +62,7 @@ for slug, c in cities.items():
     # the stylesheet and the small start script go into the page, so the first paint and the start wait for no
     # second file (both allowed by their hash in the page's security policy)
     h = re.sub(r'<link rel="stylesheet" href="/app\.css\?v=[0-9a-z]+">', lambda m: "<style>" + CSS + "</style>", h)
+    h = re.sub(r'\n?<link rel="stylesheet" href="/sheet\.css\?v=[0-9a-z]+">', "", h)
     h = re.sub(r'<script type="module" src="/boot\.js\?v=[0-9a-z]+"></script>', lambda m: '<script type="module">' + BOOT + "</script>", h)
     h = re.sub(r"Wien, Karte", f"{name}, Karte", h)
     # the preview address changes with every image, so link previews that were cached show the new one
