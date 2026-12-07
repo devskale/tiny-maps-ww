@@ -743,6 +743,11 @@ function nearCells(pad = 0) {
   const mx = c.lng / BKM_CELL, my = c.lat / BKM_CELL, d = (k) => { const [x, y] = k.split("_").map(Number); return (x + 0.5 - mx) ** 2 + (y + 0.5 - my) ** 2; };
   return out.length > 64 ? out.sort((a, b) => d(a) - d(b)).slice(0, 64) : out;
 }
+// (declared before the buildings' code that uses them: bkmUpdate can run while the page is still starting)
+const churches = { loaded: new Set(), hide: [], feats: [] };
+// the tiles' houses: all but those a church model stands in for (and none where the city's model is shown)
+const houseFilter = () => ["all", ["!=", ["get", "hide_3d"], true],
+  ...(churches.hide.length ? [["match", ["id"], churches.hide, false, true]] : [])];
 let bkmActive = false;
 const bkmIn = new Map();   // the cells now in the map's source, with their parts' ids
 function bkmUpdate() {
@@ -9157,7 +9162,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) idle
 
 /* ---------- churches in 3D: walls, spires, gables, domes and onions from OpenStreetMap (scripts/churches.py) ----------
    Loaded only when you look at a city up close in 3D; the plain blocks of those buildings are left out then. */
-const churches = { loaded: new Set(), hide: [], feats: [] };
 function cityNear(c) {
   let best = null, bd = 25000;
   for (const city of Object.values(CITIES)) if (city.mode !== "tiles") { const d = dist(c.lng, c.lat, city.start[0], city.start[1]); if (d < bd) { bd = d; best = city; } }
@@ -9181,9 +9185,6 @@ async function loadChurches() {
   map.setFilter("haus-3d", houseFilter());
   bkmShown = ""; bkmUpdate();   // the city's model leaves out the new churches' place
 }
-// the tiles' houses: all but those a church model stands in for (and none where the city's model is shown)
-const houseFilter = () => ["all", ["!=", ["get", "hide_3d"], true],
-  ...(churches.hide.length ? [["match", ["id"], churches.hide, false, true]] : [])];
 onViewIdle(loadChurches);
 
 /* ---------- after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
