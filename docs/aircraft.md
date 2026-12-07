@@ -291,7 +291,9 @@ The case that started it: BCS238P (European Air Transport, a 737-800 freighter) 
 and then Porto to Linz; the card said "Ziel vermutlich Leipzig". Standing data does not list BCS238P, the network
 guess pointed at Leipzig (p 0.65 to 0.67: Leipzig lay 0 to 15 degrees off the track for most of the leg, Linz 23 to
 30) and so did the return-flight rule (back to where the last leg came from). But BCS238P flew Porto to Linz on Monday
-23 and Monday 30 November too, each time with another aircraft: a weekly callsign, not an aircraft's rotation. The
+23 and Monday 30 November too, each time with another aircraft: a weekly callsign, not an aircraft's rotation. Its
+real points of 2026-12-07 through `route()` with a table of the days before: LPPR-LOWL (learnt) every five minutes
+from the take-off at 08:21 to the approach into Linz at 11:19; without the table no route at all. The
 relay's own flights seen whole could not know it (it sees a whole flight only where someone looks, and keeps them
 seven days, exactly the gap).
 
@@ -303,7 +305,8 @@ parts, published about 04:30 UTC the next day). No account, no key, no quota.
 archive as a stream (the tar read as it comes, never stored; non-trace files skipped), runs the relay's own `legsOf`
 on every trace with an airline callsign (`ABC1...`), and keeps each flight with both ends: callsign, from, to,
 take-off. A flight in the air at midnight UTC is finished from the next day's trace (its first flight began in the
-air). Files in `AIR_STATE_DIR`: `learnt/YYYY-MM-DD.json` per day (`legs: [[hex, callsign, from, to, off, on]]`,
+air). A flight whose time does not fit the way (faster than 350 m/s, slower than 100 m/s and an hour: a gap in the
+trace taken for one flight) is left out: 1.6 % of 2026-12-06's flights, 2.5 % of those over midnight. Files in `AIR_STATE_DIR`: `learnt/YYYY-MM-DD.json` per day (`legs: [[hex, callsign, from, to, off, on]]`,
 `open: [[hex, callsign, from, off]]`), `learnt-routes.json` (per callsign `[[from, to, times seen, last take-off,
 weekdays]]` over the last 21 days, older day files deleted) and `learnt-status.json` (the last run). Fail-safe: every
 file is written to a temporary name and renamed; a run that fails (the archive not out yet, a broken download, fewer

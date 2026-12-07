@@ -3,7 +3,7 @@
 //   deno run -A scripts/test_air_learn_routes.mjs
 // (Measured against real days: scripts/air_route_eval.mjs with EVAL_LEARNT and EVAL_TRUTH, see docs/aircraft.md.)
 import { gzipSync } from "node:zlib";
-import { readTar, flightsOf, run, aggregate } from "../relay/air-learn.mjs";
+import { readTar, flightsOf, run, aggregate, plausible } from "../relay/air-learn.mjs";
 import { createRelay, dist, bearing, travel, WORLD, GUESS } from "../relay/air.mjs";
 
 let fails = 0;
@@ -50,6 +50,12 @@ const traceDay = (icao, day, pts) => gzipSync(enc.encode(JSON.stringify({ icao, 
   async function* cut() { yield tar.subarray(0, 1500); }
   try { await readTar(cut(), () => true, () => {}); } catch { threw = true; }
   ok(threw, "tar cut short: an error, not a quiet half");
+  // (cut exactly between two entries, as when the second part is not there yet: an error too)
+  threw = false;
+  const cut2 = tar.subarray(0, 512 + 3072);
+  async function* between() { yield cut2; }
+  try { await readTar(between(), () => true, () => {}); } catch (e) { threw = /incomplete/.test(e.message); }
+  ok(threw, "tar cut between two entries: incomplete, not a day with half the traces");
 }
 
 // 2. a trace's flights: the callsign during each, both ends, the one in the air at the end
@@ -61,6 +67,8 @@ const traceDay = (icao, day, pts) => gzipSync(enc.encode(JSON.stringify({ icao, 
   ok(f.open?.[2] === "LOWL" && f.open[1] === "BCS238P", `in the air at the end: from ${f.open?.[2]}`);
   const g = flightsOf({ icao: "3c0000", timestamp: 0, trace: flight(LPPR, LOWL, 2000, "DEABC") });
   ok(g.legs.length === 0 && !g.open, "no airline callsign: nothing");
+  // (a time for the way that no aircraft flies: a gap in the trace taken for one flight)
+  ok(plausible("LPPR", "LOWL", 0, 3 * 3600) && !plausible("LPPR", "LOWL", 0, 30 * 60) && !plausible("LPPR", "LOWL", 0, 15 * 3600), "Porto to Linz in 3 h yes, in 30 min or 15 h no");
 }
 
 // 3. a run: two days, the second only on staging, a flight over midnight finished from the day before; the table;

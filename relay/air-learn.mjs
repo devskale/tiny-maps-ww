@@ -13,11 +13,20 @@
 //   deno run --allow-net=github.com,objects.githubusercontent.com,release-assets.githubusercontent.com \
 //     --allow-read=/opt/air,/var/lib/air --allow-write=/var/lib/air relay/air-learn.mjs --dir /var/lib/air [--back 2] [--day 2026-12-06]
 import { gunzipSync } from "node:zlib";
-import { legsOf } from "./air.mjs";
+import { legsOf, WORLD, dist } from "./air.mjs";
 
 export const KEEP_DAYS = 21;
 const AIRLINE = /^[A-Z]{3}\d[A-Z0-9]*$/;
 const REPO = "https://github.com/adsblol/globe_history_2026/releases/download";
+const PLACE = new Map(WORLD.map((x) => [x.icao, x]));
+// (a plausible time for the way between, as the relay's own flights seen whole: not faster than 350 m/s, not slower
+// than 100 m/s and an hour; on 2026-12-06 1.6 % of the flights failed it, a gap in the trace taken for one flight)
+export function plausible(from, to, off, on) {
+  const A = PLACE.get(from), B = PLACE.get(to);
+  if (!A || !B || !(on > off)) return false;
+  const D = dist(A.lat, A.lon, B.lat, B.lon);
+  return on - off >= D / 350 && on - off <= D / 100 + 3600;
+}
 
 /* ---------- a tar archive read as it streams (ustar, GNU long names, pax paths) ---------- */
 // calls onFile(name, bytes) for every file whose name want(name) accepts; the others are skipped without being kept
@@ -59,11 +68,11 @@ export async function readTar(chunks, want, onFile) {
     if (b[124] & 0x80) { let v = 0; for (let i = 125; i < 136; i++) v = v * 256 + b[i]; return v; }
     return parseInt(str(b, 124, 12).trim() || "0", 8) || 0;
   };
-  let longName = null, files = 0;
+  let longName = null, files = 0, ended = false;
   for (;;) {
     const h = await read(512);
     if (!h) break;
-    if (h.every((x) => x === 0)) break;
+    if (h.every((x) => x === 0)) { ended = true; break; }
     const n = size(h), type = String.fromCharCode(h[156] || 48), pad = (512 - (n % 512)) % 512;
     let name = longName || ((str(h, 257, 6) === "ustar" && str(h, 345, 155) ? str(h, 345, 155) + "/" : "") + str(h, 0, 100));
     longName = null;
@@ -85,6 +94,9 @@ export async function readTar(chunks, want, onFile) {
       if (!(await skip(pad))) throw new Error("tar: cut short");
     } else if (!(await skip(n + pad))) throw new Error("tar: cut short");
   }
+  // (a stream that stops between two entries, a part not uploaded yet: the parts are whole blocks, so only the end
+  // blocks tell a whole archive from a half one)
+  if (!ended) throw new Error("tar: no end blocks, the archive is incomplete");
   return files;
 }
 
@@ -113,7 +125,7 @@ export function flightsOf(tr) {
     if (!AIRLINE.test(cs)) return;
     if (l.now) { if (l.from) open = [hex, cs, l.from.icao, Math.round(l.off || a)]; return; }
     if (i === 0 && !l.from && l.to && a - t0 < 1200) first = { to: l.to.icao, on: Math.round(l.on || b), cs };
-    if (!l.from || !l.to || l.from.icao === l.to.icao) return;
+    if (!l.from || !l.to || l.from.icao === l.to.icao || !plausible(l.from.icao, l.to.icao, Math.round(l.off || a), Math.round(l.on || b))) return;
     legs.push([hex, cs, l.from.icao, l.to.icao, Math.round(l.off || a), Math.round(l.on || b)]);
   });
   return { legs, open, first };
@@ -163,7 +175,7 @@ export async function buildDay(dir, day, { fetchPart = defaultFetch, ua = "tiny-
     if (f.open) open.push(f.open);
     // (in the air at midnight: its take-off from the day before)
     const o = f.first && before.get(String(tr.icao).toLowerCase());
-    if (o && o[2] !== f.first.to && (o[1] === f.first.cs || !f.first.cs)) { legs.push([o[0], o[1], o[2], f.first.to, o[3], f.first.on]); stitched++; }
+    if (o && o[2] !== f.first.to && (o[1] === f.first.cs || !f.first.cs) && plausible(o[2], f.first.to, o[3], f.first.on)) { legs.push([o[0], o[1], o[2], f.first.to, o[3], f.first.on]); stitched++; }
     if (traces % 20000 === 0) log(`${day}: ${traces} traces, ${legs.length} flights, ${Math.round(Deno.memoryUsage().rss / 1e6)} MB`);
   });
   if (traces < 1000) throw new Error(`${day}: only ${traces} traces in the archive`);
