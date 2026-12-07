@@ -116,6 +116,41 @@
     <p class="sr-only" id="findStatus" role="status"></p>
   </div>
 
+  <!-- the notice before the first navigation and the question before speed camera announcements: Bogen "tiny vienna",
+       page "Hinweise"; what they say is in site/impressum.html too ("Nutzungshinweise und Haftung") -->
+  <section class="legal-ask sheet sheet-grip" id="navNotice" role="dialog" aria-modal="true" aria-labelledby="navNoticeTitle" hidden>
+    <header class="legal-ask-head"><svg class="legal-ask-sign" viewBox="0 0 48 44" aria-hidden="true"><path d="M24 3 45 40H3Z" fill="#fff" stroke="#E3000F" stroke-width="5" stroke-linejoin="round"/><path d="M24 15v14" stroke="#0A121E" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="34.5" r="2.6" fill="#0A121E"/></svg>
+      <div><span class="legal-ask-label">Navigation</span><h2 id="navNoticeTitle">Bevor du losfährst</h2></div></header>
+    <div class="legal-ask-body sheet-body">
+      <ul class="legal-ask-list">
+        <li>Die Route kann falsch oder veraltet sein: Abbiegungen, Tempolimits, Fahrspuren und Zeiten.</li>
+        <li>Schilder, Ampeln und die Polizei gehen immer vor.</li>
+        <li>Gib das Ziel vor der Fahrt ein, steck das Handy in eine Halterung und hör dann nur noch zu.</li>
+        <li>Zu Fuß und im Rollstuhl können Stufen oder Baustellen im Weg sein.</li>
+        <li>Du bist unterwegs, die Karte hilft dir nur dabei.</li>
+      </ul>
+      <p class="legal-ask-more"><a id="navNoticeMore" href="/impressum#nutzung" target="_blank" rel="noopener">Nutzungshinweise und Haftung</a></p>
+    </div>
+    <div class="legal-ask-acts"><button class="legal-ask-no" id="navNoticeNo" type="button">Abbrechen</button><button class="legal-ask-yes" id="navNoticeOk" type="button">Verstanden</button></div>
+  </section>
+  <section class="legal-ask sheet sheet-grip" id="camAsk" role="dialog" aria-modal="true" aria-labelledby="camAskTitle" hidden>
+    <header class="legal-ask-head"><svg class="legal-ask-cam" viewBox="0 0 30 60" aria-hidden="true"><path d="M13 34h4v24h-4z" fill="#AEBBCD"/><rect x="2" y="4" width="26" height="32" rx="5" fill="#3A4656" stroke="rgb(255 255 255 / .7)" stroke-width="1.5"/><circle cx="15" cy="20" r="8" fill="#0A121E"/><circle cx="15" cy="20" r="4.5" fill="#8FB8E8"/><path d="M21 7h5l-3 6h3l-7 9 2-7h-3z" fill="#FFC233"/></svg>
+      <div><span class="legal-ask-label">Navigation mit dem Auto</span><h2 id="camAskTitle">Radarstandorte ansagen</h2></div></header>
+    <div class="legal-ask-body sheet-body">
+      <p class="legal-ask-lead">Die Karte sagt fixe Radarboxen nur in Österreich an. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten.</p>
+      <dl class="legal-ask-lands">
+        <dt>AT</dt><dd>An, wenn du mit dem Auto navigierst.</dd>
+        <dt class="is-off">DE</dt><dd class="is-off">Immer aus.</dd>
+        <dt class="is-off">CH</dt><dd class="is-off">Immer aus.</dd>
+      </dl>
+      <ul class="legal-ask-list is-small">
+        <li>Nur fixe Standorte aus OpenStreetMap, keine mobilen Kontrollen. Die Liste kann Lücken haben.</li>
+        <li>Es gilt immer das Tempo auf den Schildern.</li>
+      </ul>
+      <p class="legal-ask-more"><a href="/impressum#nutzung" target="_blank" rel="noopener">Nutzungshinweise und Haftung</a></p>
+    </div>
+    <div class="legal-ask-acts"><button class="legal-ask-no" id="camAskNo" type="button">Abbrechen</button><button class="legal-ask-yes" id="camAskOk" type="button">Einschalten</button></div>
+  </section>
   <section class="ride-explain sheet sheet-grip" id="rideExplain" role="dialog" aria-modal="true" aria-labelledby="rideExplainTitle" hidden>
     <h2 id="rideExplainTitle">Ansagen, während du Musik hörst</h2>
     <p>Schließ die App ruhig. Vor jeder Haltestelle wird deine Musik kurz leiser, und du hörst die Ansage. Vor deiner Haltestelle kommt eine eigene Ansage, und das Handy vibriert.</p>
@@ -145,7 +180,8 @@
         <label class="set-row" id="rowNames"><span>Straßennamen</span><input type="checkbox" id="setNames" class="switch" aria-describedby="noteNames"></label>
         <p class="set-note" id="noteNames">Zeigt beim Heranzoomen die Namen von Straßen, Plätzen, Parks und Gewässern.</p>
         <label class="set-row" id="rowBoden"><span>Straßen und Fassaden im Detail</span><input type="checkbox" id="setBoden" class="switch"></label>
-        <label class="set-row" id="rowRadar"><span>Radarstandorte</span><input type="checkbox" id="setRadar" class="switch"></label>
+        <label class="set-row" id="rowRadar"><span>Radarstandorte</span><input type="checkbox" id="setRadar" class="switch" aria-describedby="noteRadar"></label>
+        <p class="set-note" id="noteRadar">Fixe Standorte aus OpenStreetMap, ohne Gewähr und ohne Ton.</p>
         <div class="set-row" id="rowFavs"><span class="set-lab"><label for="setFavs">Favoriten auf der Karte</label> <button class="set-info" type="button" aria-expanded="false" aria-controls="noteFavs" aria-label="Mehr dazu" title="Mehr dazu"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.1" fill="currentColor"/></svg></button></span><input type="checkbox" id="setFavs" class="switch" aria-describedby="noteFavs"></div>
         <p class="set-note" id="noteFavs" hidden>Deine Favoriten bleiben nur auf diesem Gerät, in diesem Browser. Nichts davon geht an einen Server.</p>
         <div class="set-row" id="rowBauten"><span class="set-lab"><label for="setBauten">Detaillierte Gebäude in Wien</label> <button class="set-info" type="button" aria-expanded="false" aria-controls="noteBauten" aria-label="Mehr dazu" title="Mehr dazu"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="6.2" r="1.1" fill="currentColor"/></svg></button></span><input type="checkbox" id="setBauten" class="switch" aria-describedby="noteBauten"></div>
@@ -173,6 +209,7 @@
     <details class="set-grp" name="setGroup" id="grpNav">
       <summary><span class="set-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 22 2l-9 19-2-8z"/></svg></span><span class="set-gt"><span class="set-gn">Navigation</span><span class="set-gs"></span></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>
       <div class="set-gb">
+        <p class="set-note set-legal" id="noteNav">Routen ohne Gewähr. Schilder und Polizei gehen vor. Während der Fahrt nicht bedienen.</p>
         <label class="set-row" id="rowVoice"><span>Sprachansagen</span><input type="checkbox" id="setVoice" class="switch" aria-describedby="noteVoice"></label>
         <p class="set-note" id="noteVoice">Die Ansagen spricht eine KI-Stimme, die direkt auf deinem Gerät läuft.</p>
         <div class="set-row vp-row" id="rowVoicePick" hidden><span id="lblVoicePick">Stimme</span><button class="vp-cur" id="voicePickBtn" type="button" aria-expanded="false" aria-controls="voicePick" aria-labelledby="lblVoicePick voicePickName"><span id="voicePickName"></span><svg class="set-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 3.5 6 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
@@ -184,7 +221,7 @@
         <p class="set-note" id="noteWake" hidden>Ein Experiment: Sag während der Navigation „Hey Maps“ und dann, was du brauchst. Es überhört das manchmal und kann auch auf Gespräche oder das Radio reagieren. Das Mikrofon ist nur offen, solange die Navigation läuft. Alles wird auf deinem Gerät erkannt, nichts wird aufgenommen oder gesendet.</p>
         <label class="set-row" id="rowAccess"><span>Barrierefrei</span><input type="checkbox" id="setAccess" class="switch"></label>
         <label class="set-row" id="rowBlitzer"><span>Radarstandorte ansagen</span><input type="checkbox" id="setBlitzer" class="switch" aria-describedby="noteBlitzer"></label>
-        <p class="set-note" id="noteBlitzer">Fixe Radarstandorte in Österreich aus OpenStreetMap. Die Daten können unvollständig oder veraltet sein, es gilt immer das erlaubte Tempo. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten. <span id="blitzerStand"></span></p>
+        <p class="set-note" id="noteBlitzer"><span>Fixe Radarboxen in Österreich aus OpenStreetMap, nur beim Navigieren mit dem Auto. In Deutschland und der Schweiz immer aus. Es gilt immer das Tempo auf den Schildern.</span> <span id="blitzerStand"></span></p>
       </div>
     </details>
     <details class="set-grp" name="setGroup" id="grpPhone" hidden>
@@ -238,6 +275,7 @@
       <div class="card-hours" id="cardHours" hidden></div>
       <p class="card-row" id="cardCuisine" hidden></p>
       <p class="card-row" id="cardAccess" hidden></p>
+      <p class="card-src" id="cardSrc" hidden></p>
       <p class="card-row" id="cardAddr" hidden></p>
       <a class="card-row card-link" id="cardWeb" hidden target="_blank" rel="noopener"></a>
       <a class="card-row card-link" id="cardPhone" hidden></a>

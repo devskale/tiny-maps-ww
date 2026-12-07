@@ -19,20 +19,18 @@ struct TinyMapsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // The page lies below the status bar, as on the website's home-screen app (status bar style "default"):
-            // the bar shows the page's own colour (its theme-color), and the page gets no top inset; under the home
-            // indicator and beside a notch in landscape it runs to the edge as there (viewport-fit=cover,
-            // env(safe-area-inset-*))
+            // Edge to edge, as Apple Maps: the map runs up under the clock and down under the home indicator. The page
+            // gets the real insets (viewport-fit=cover, env(safe-area-inset-*)): its top HUD stands below the clock
+            // (--top in app.css), and a dark veil over the status bar's height keeps the white clock legible over a
+            // bright map (.top-tint, html[data-app="phone"]). The clock is white throughout (Info.plist
+            // UIStatusBarStyle)
             MapView(page: page)
-                .ignoresSafeArea(edges: [.bottom, .horizontal])
+                .ignoresSafeArea(edges: .all)
                 // (the keyboard: WebKit makes room for it inside the page, as in Safari; SwiftUI must not shrink the
                 // view as well)
                 .ignoresSafeArea(.keyboard)
-                // the cards are dragged from the screen's bottom edge: the first swipe there moves the card, a second
-                // one goes home (as in Maps)
-                .defersSystemGestures(on: .bottom)
                 .background(page.bar.ignoresSafeArea())
-                // the clock dark on the blue of Austria and the cities, light on the world's night sky
+                // (the app's own sheets and alerts: dark on the world's night sky, light elsewhere)
                 .preferredColorScheme(page.night ? .dark : .light)
                 // a link to maps.nenaj.at or world.nenaj.at opens the same view here (universal links)
                 .onOpenURL { page.link = $0 }
@@ -40,6 +38,8 @@ struct TinyMapsApp: App {
                 // updates of the web part: looked for when the app comes to the front (at most every 6 h), switched
                 // on in the background when nothing runs that a reload would break
                 .onChange(of: phase) { _, now in
+                    // (in the log for the development installer, which waits for the background after a stuck install)
+                    tmLog("tiny maps app: %@", now == .active ? "active" : now == .background ? "background" : "inactive")
                     if now == .active { UpdateManager.shared.check() }
                     if now == .background { UpdateManager.shared.switchIfSafe(busy: NavController.shared.active || RideController.shared.active) }
                 }

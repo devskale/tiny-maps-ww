@@ -109,6 +109,10 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         // the page never moves as a whole, and a swipe on the map is the map's
         webView.scrollView.bounces = false
+        #if DEBUG
+        // development builds only: Safari's Web Inspector and Tomacco's web_eval may look into the page
+        if #available(iOS 16.4, *) { webView.isInspectable = true }
+        #endif
         // The page is one screen that never scrolls or zooms as a whole (the map pans and zooms itself, its lists
         // scroll inside): the web view's own scrolling and zooming are off, so a focused field does not shove the
         // page up or zoom in. The keyboard then only shrinks the visual viewport, which the page measures (--kb in

@@ -750,7 +750,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // the photo shows these itself: fields, forest, parks, blocks, flat roofs, small streets, the far view's thin tracks.
   // Close up the tracks stay: the clean streets (site/boden.mjs) cover the photo's, and the rails lie on top of them
   // in the model railway's colours (boden.mjs gives them those)
-  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "taxi-paving", "taxi-paving-lane",
+  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "piste-linie", "piste-grund", "piste-saum", "piste-saum-osm", "piste-flaeche", "taxi-paving", "taxi-paving-lane",
     "weg", "gasse", "gleis", "bezirk-grenze"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];
   // a toy house: plaster walls in a few tones (picked from the height: the tiles' houses carry nothing else, and
@@ -828,6 +828,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // houses and the city's model arrive later (on demand): they get the same treatment
   const onStyle = () => {
     if (!on) return;
+    // (so do the airports' paving and the close-up ground, added once the map is near them: hidden as they come)
+    for (const id of HIDE) if (map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none") keep(id, "layout", "visibility", "none");
     if (Object.keys(HOUSES).some((id) => map.getLayer(id) && !map.getLayer(id + "-dach"))) restyle(); else syncHouses();
   };
   // in Wien the City's photo takes over close up, so basemap.at's tiles are not fetched under it as well

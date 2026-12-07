@@ -499,9 +499,13 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   numbered 2,311 m) is kept apart: drawn, and a take-off may line up on it; the landing aims at the numbered end. The
   runways are also drawn on the map: at most airports the tiles have them only as lines, without surface, which the
   style did not draw. The aircraft module paves the runways of `site/runways.mjs` (paved ones only) in the aprons'
-  colour with a dashed centreline from zoom 14; `piste-linie` in `site/app.js` draws the tiles' taxiway lines at about
-  their width from zoom 12 (not their runway lines: a grass strip would look paved). That is a change of the base
-  map at every airport, made for the aircraft; it can go without them.
+  colour with ICAO's centreline from zoom 14 (30 m stripes, 20 m gaps, as lines of their own from about 70 m beyond
+  each threshold: a dash pattern scaled with the zoom and restarted on every tile); `piste-linie` in `site/app.js`
+  draws the tiles' taxiway lines at about their width from zoom 12 (not their runway lines: a grass strip would look
+  paved). That is a change of the base map at every airport, made for the aircraft; it can go without them. The
+  runways, the taxiway paving and their markings lie over the streets (`airportStackBefore`): an airside road mapped
+  across a runway or a taxiway no longer runs over it. The rest of an airport's paved ground: see "Airport paving"
+  below.
 - **Runway lights** (`site/runway-lights.mjs`, loaded by the aircraft module with its version once it has the
   runways; a custom layer of its own, `runway-lights`, under the aircraft, drawn with or without aircraft in view).
   The PAPI of both landing directions of every runway: four units in a row at right angles to the runway on its left,
@@ -529,6 +533,45 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   `__lightsSun = -10` makes it night, `__lightsOff` switches them off. Measured 2026-12-06 (headless Chromium,
   software GL, the cockpit on final to VIE 29): 0.08 ms per frame for VIE's 16 PAPI units by day, 0.09 ms for its 320
   lights at night; the frame interval with them on and off within the noise (64 to 71 ms either way).
+- **Exterior lights** (`site/aircraft-lights.mjs`, loaded with the aircraft module's version beside the shapes; drawn
+  in the aircraft layer's own frame after the models, one instanced draw of screen-facing squares for all of them).
+  Where: read once off each detail model's corners by material (the wing's tip, leading and trailing edge, the tail
+  cone, the fin's top and middle, the fuselage's top and belly line a few metres behind the wing root, the nose gear),
+  the wing root's leading edge from the tip along the sweep and down the dihedral. Which, per family: navigation
+  lights red left, green right (each into its sector, dead ahead to 110 degrees out, a few degrees across the nose
+  softly), white aft on the tail cone (on Boeings on the wingtips' trailing edges); red beacons on top of the fuselage
+  and under the belly (on the fin's top for ATR, Dash 8, CRJ, ERJ, RJ, business jets, light aircraft and helicopters;
+  none under light aircraft and helicopters), a soft rotating pulse; white strobes on the wingtips and, on airliner
+  jets, the tail cone, a double flash on Airbus (A220 included), single on the others; landing lights in the wing
+  roots (light aircraft and helicopters: the nose), a bright wide glow straight ahead and only the lit fixture from
+  the side; taxi and two turn-off lights on the nose gear (only with the gear down); the fin washed with light at
+  night (airliners, from zoom 13). When, as crews switch them: beacons from the first movement in the readings
+  (ground speed over 0.5 m/s, push-back included) until three minutes standing on the ground (one first seen
+  standing is parked, engines off); strobes on a runway (the runway logic's take-off, roll-out or touchdown, or the
+  taxiway network's runway stretch) and in the air, off once off the runway; landing lights on the runway with
+  engines running and in the air below 10,000 ft; taxi and turn-off lights taxiing over 1.5 m/s and on the runway;
+  logo light at night below 10,000 ft with engines running; navigation lights always. Each eased over a quarter
+  second. Timing: per aircraft a cycle of 1.1 to 1.25 s and its phase from its address (no two in step); per cycle
+  the strobes' flash (two for Airbus, 0.13 s apart) and one beacon pulse half a cycle later, top and belly taking
+  turns (far out, below zoom 13, every pulse on the top one): at most three pulses a second per aircraft, measured
+  over its lights' levels read every 25 ms of the lights' clock (`__lightsT`, `__airLightsOf`). A pulse that began and is already
+  fading by the next frame is shown at its peak in it, so the layer's 10 frames a second far out miss none; close up
+  (zoom 12 and more) a flashing beacon or strobe keeps the layer at 15 frames a second at least. Reduced motion
+  (`prefers-reduced-motion`, read live): strobes and beacons glow steadily. Brightness: the sun at each aircraft's
+  place (the cockpit's formula, worked out once a minute per aircraft), night from 4 degrees down to -6; by day the
+  strobes still bright, the rest subtle. The map has no night style, so a light is a near-opaque core in its colour,
+  white-hot in the middle, with a halo that tints what lies behind as well as adding to it; a least core of 1.35 to
+  1.7 CSS px, the glow capped at 7 px round below zoom 9, growing to 70 px by zoom 13. Depth: close up (zoom 13 and
+  more) tested against the map and the models (a belly beacon behind the fuselage, a light behind a hangar), moved a
+  little towards the camera so the surface it sits on does not cut it; far out on top of the layered planes. On the
+  globe placed by the same `place()` as the models (`PLACE_GLSL`, shared), without the facing rules. Not drawn: the
+  lights' beams on the ground, wing scan lights, the aircraft flown along with in the cockpit view. `?test`:
+  `__airLightsOf(hex)` an aircraft's levels last frame, `__airLightStats` the time per frame and the lights drawn,
+  `__lightsT = s` sets the lights' clock (frame strips), `__lightsSun` as for the runway lights, `__airLightsOff`
+  switches them off. Measured 2026-12-07 (headless Chromium on the GPU, AMD RX 6900 XT through ANGLE/Vulkan, 800
+  replayed aircraft drawn at night at zoom 8.6, about 4,330 lights): 0.41 to 0.55 ms per frame for the lights (their
+  JS and the upload; two runs of 8 s each), the aircraft layer 2.0 to 2.6 ms per frame with them off and 2.4 to 3.4 ms
+  on; 86 aircraft at zoom 11.5 tilted, 485 lights: 0.12 ms.
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
@@ -949,6 +992,27 @@ in afresh 10, 20, 40 or 90 s after lift-off (before, at 40 s: 11 of 12 and 5 of 
 at every drawn touchdown (7 and 6). The cabin's sounds follow p.gearDown and p.gearT, which no longer change on
 such a re-take.
 
+#### The gear down well before the touchdown (2026-12-07)
+
+Reported: an aircraft landed and only then put its gear down. The gear came down in the air only with an airport of
+the map's runways (site/runways.mjs) within about 15 km or a runway holding the approach; landing anywhere else it
+waited until the aircraft had stood on the ground for 2 s and then ran its nine-second sequence on the runway.
+Now it goes by the height over the field (the readings' ground, or the runway file's field height where one is near)
+and the way the aircraft goes, as crews do it:
+
+- Down on the way down below 2,000 ft (descending for 3 s, or on an approach a runway holds), and descending through
+  1,000 ft at the latest; down stays down below 2,500 ft.
+- Up with a positive climb over 50 ft (after a take-off, or going around).
+- Taken in afresh in the air: low on the way down drawn down at once, else up at once (no movement, no sound).
+- Fixed gear (light aircraft, helicopters) as before.
+
+`scripts/test_air_gear.mjs` plays a 3 degree approach from 3,000 ft to VIE 29 and to a field without runway data
+(readings every 2 and 15 s), one first seen at 800 ft on final, a Cessna 172 and a take-off: commanded down at
+2,000 ft and fully down by 1,900 ft in every approach (before: at 2,493 ft at VIE, only after the touchdown at the
+other field), down at once at 800 ft, up at 51 ft after the take-off and not down again. `test_air_ground.mjs`
+(gear down again after lift-off: 0 in all twelve runs) and `test_air_real.mjs` on the VIE recording (also with
+`RENEW=40`: 0 down again, 0 up at a touchdown) as before.
+
 Still open: gaining speed past the threshold now turns an approach into a climb (needed for an aircraft first seen in
 its take-off); a speed blip of a few knots between two readings in the flare would do the same, the 13 landings
 recorded never did. A roll-out the network takes late still shows 56 m/s on the network (4bc8e2, first recording).
@@ -1267,6 +1331,42 @@ aprons, but many taxiways only as thin lines, and the grass showed where aircraf
 `taxi-hold-dashed` (two solid lines on the taxiway's side, two dashed ones on the runway's, across 23 m, from zoom 14)
 and `runway-edges` (white edge lines on the runways' paving). Checked from above at VIE and FRA and from the cockpit
 lining up on VIE 29 (local replay).
+
+### Airport paving (2026-12-07)
+
+The map showed grass where airports are paved (reported at Vienna twice). Checked against basemap.at's orthophoto on a
+grid of points (the layers drawn there, from `queryRenderedFeatures`, against the photo's colour) at zoom 13 to 17:
+almost all of it was not a grass polygon but nothing at all, the land's plain green: the aprons are mapped in pieces
+with unmapped paving between them, and the paved shoulders along every runway and taxiway (7.5 m each side at a code
+E airport) are not mapped either, so the land's green showed between the mapped grass and the paving drawn at its
+nominal width (the dark bands along the taxiways). Two more: the close-up grass (`boden-gras`, `boden-wiese`,
+setting "Boden") was drawn over everything up to the streets, aprons, runways and taxiways included; and an airside
+roads mapped across runway 11/29 (six `highway=service`, `access=private`, none a tunnel; way 30182165 by the 29
+threshold ends on the centreline, way 95126879 crosses the taxiways beside it) ran over the runway and taxiways, as
+all roads were drawn over the airport's paving. On the photo they are narrow tracks across the grass, interrupted by
+the runway.
+
+- `piste-saum` (`site/app.js`, every airport, from the tiles): the aprons' outlines 15 m wide and the taxiway lines
+  38 m wide, in the paving colour, under the grass and fields: where OpenStreetMap maps grass, the grass keeps its
+  edge; where it maps nothing, the paving shows, as on the photo.
+- `site/paving.mjs` with `site/data/paving/<ICAO>.json` (`scripts/fetch_paving.py`, from a Geofabrik extract cut
+  with osmium, not Overpass), at the 46 airports: `piste-grund`, the ground inside the airport's fence (its
+  `aeroway=aerodrome` polygon) in the paving colour under the blocks, fields and grass, so whatever OpenStreetMap maps
+  there is drawn over it and only the unmapped ground turns to paving (of that ground, about nine tenths is paved on
+  the photo at the Austrian airports and Munich, a twentieth grass); `piste-flaeche`, the airport's areas (aprons in
+  full, every `area:aeroway`, helipads) and the paved car parks and road areas inside its fence, over the grass like
+  the tiles' aprons; `piste-saum-osm`, the same halo as above from OpenStreetMap's own lines (taxiways, taxilanes,
+  runways and stopways at their mapped width or ICAO's for the code letter, plus the shoulders) and areas, under the
+  grass. Loads from zoom 11 near an airport, with or without the aircraft.
+- Measured on a 10 px grid inside the fence against the photo (grey paving drawn green / green grass drawn as paving),
+  Vienna at zoom 15 and 16: terminal 31 % / 9 % before, 0.3 % / 42 % of the few grass points after (grass islands by
+  the piers, unmapped); west aprons 29 % / 7 % to 0.1 % / 15 %; east aprons 39 % / 3 % to 6 % / 5 %. At Graz,
+  Klagenfurt, Linz and Salzburg the remaining "paving drawn green" is mostly the photo's dry, greyish grass under
+  mapped grass, not paving. The tiles' own runway polygons are drawn paved even where they are grass (Graz's grass
+  strip): the tiles carry no surface.
+- The close-up grass sits right over the map's grass (under the pitches, water and paving); runways, the taxiway
+  paving and markings over the streets. All of it is hidden in the photo look, which shows the photo's own paving
+  (`piste-linie` was not hidden there before).
 
 ### Cockpit windows and noses of every airliner family (2026-12-06, night)
 

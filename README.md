@@ -32,6 +32,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   or closed, step-free or not. Made for screen readers and the keyboard (key I, or the first Tab stop), useful for
   anyone; a row opens the place's card, and the list follows the map (see [docs/accessibility-plan.md](docs/accessibility-plan.md)).
 - **Routes** by car, bike or on foot, plus public transport trips in Vienna, leaving now or at a time you pick.
+  Before the first navigation a short notice says that routes, limits and times come without guarantee and that the
+  road and its rules come first. Fixed speed cameras in Austria show on the map; their announcement is off until you
+  confirm a question about the law, and it only speaks in Austria, never in Germany or Switzerland.
 - **Free chargers.** A charger's card says how many of its points are free right now ("2 von 2 frei") and the price
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
   navigation list the free ones near you, at the destination or on the way, and take one as a stop
@@ -240,6 +243,7 @@ python3 -I scripts/fetch_city.py bregenz 75073   # one city: slug and OpenStreet
 python3 -I scripts/addresses.py                  # every address in Austria, from the BEV's address register
 python3 -I scripts/fetch_taxi.py                 # the taxi ranks of Austria and each city (one Overpass request)
 python3 -I scripts/fetch_stands.py               # stand and gate numbers at the 46 airports (one request)
+python3 -I scripts/fetch_paving.py               # the 46 airports' paved ground, from a Geofabrik extract (osmium)
 sh scripts/deploy.sh                             # build all data, stamp versions, write pages, upload
 sh scripts/deploy.sh none                        # code and pages only
 ```
@@ -256,7 +260,8 @@ deploy` alone: it stamps new file versions, without which browsers keep the old 
 The hosts and city paths live in `worker.js` (`HOSTS`, `CITY_PATHS`) and in the routes of `wrangler.jsonc`. For your
 own instance, add your own legal pages (`impressum.html`, `datenschutz.html`, `legal.html`, `privacy.html`) under
 `site/`: mine are not in this repository, and without all four the pages show no legal links (the portable app runs
-without them). Please keep the author credit in the footer.
+without them). The map opens them in a sheet over itself: each needs its text in a `<main>` with an `<h1>`, and only
+plain text elements and links are taken over. Please keep the author credit in the footer.
 
 Other scripts: `og.mjs` renders the link previews, `icons.mjs` the app icons, `shots.mjs` takes screenshots at several
 widths, `seo.py` writes the list pages, `countries.py` and `borders.py` prepare the world and the borders, `sirens.py`

@@ -26,9 +26,34 @@ final class SpeechController {
     @ObservationIgnored private var locale: Locale?
     @ObservationIgnored private var lang = ""
     @ObservationIgnored private var transcriber: SpeechTranscriber?
+    /// Dictation as well (the keyboard's own recogniser): the only one of Apple's two that listens to the names near
+    /// the map (contextual strings). Both hear every turn: Dictation's readings first, SpeechTranscriber's after
+    @ObservationIgnored private var dictationLocale: Locale?
+    @ObservationIgnored private var dictation: DictationTranscriber?
     @ObservationIgnored private var analyzer: SpeechAnalyzer?
     @ObservationIgnored private var input: AsyncStream<AnalyzerInput>.Continuation?
-    @ObservationIgnored private var collector: Task<(texts: [String], conf: [Double]), Never>?
+    @ObservationIgnored private var collectors: [(name: String, task: Task<Reading, Never>)] = []
+    @ObservationIgnored private var contextCount = 0
+
+    /// what one recogniser heard in a turn: the text of each stretch of speech, the other readings of each, and the
+    /// confidence of each
+    struct Reading: Sendable {
+        var texts: [String] = [], alts: [[String]] = [], conf: [Double] = []
+        /// the readings as the page's own model gives them: the whole text first, then the other readings of a
+        /// single stretch of speech
+        var nbest: [String] {
+            var list = [texts.joined(separator: " ")]
+            if texts.count == 1 { list += alts[0] }
+            return list
+        }
+        var mean: Double? { conf.isEmpty ? nil : conf.reduce(0, +) / Double(conf.count) }
+    }
+
+    nonisolated private static func plain(_ a: AttributedString) -> String { String(a.characters).trimmingCharacters(in: .whitespaces) }
+    nonisolated private static func confidence(_ a: AttributedString) -> Double? {
+        let c = a.runs.compactMap { $0.transcriptionConfidence }
+        return c.isEmpty ? nil : c.reduce(0, +) / Double(c.count)
+    }
     @ObservationIgnored private var format: AVAudioFormat?
     @ObservationIgnored private var converter: AVAudioConverter?
     @ObservationIgnored private var early: [AVAudioPCMBuffer] = []
@@ -63,12 +88,32 @@ final class SpeechController {
     private func check(_ lang: String) async {
         self.lang = lang
         locale = nil
+        dictationLocale = nil
+        transcriber = nil
+        dictation = nil
         if SpeechTranscriber.isAvailable {
             for id in Self.candidates(lang) {
                 if let l = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: id)) { locale = l; break }
             }
         }
-        toPage?(["kind": "speech.status", "ok": locale != nil])
+        for id in Self.candidates(lang) {
+            if let l = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: id)) { dictationLocale = l; break }
+        }
+        tmLog("tiny maps speech: %@ transcriber %@, dictation %@", lang, locale?.identifier ?? "none", dictationLocale?.identifier ?? "none")
+        toPage?(["kind": "speech.status", "ok": locale != nil || dictationLocale != nil])
+    }
+
+    /// the recognisers of this language: Dictation (short speech, no punctuation) and SpeechTranscriber
+    private func modules() -> [any SpeechModule] {
+        if dictation == nil, let l = dictationLocale {
+            dictation = DictationTranscriber(locale: l, contentHints: [.shortForm], transcriptionOptions: [],
+                                             reportingOptions: [.alternativeTranscriptions], attributeOptions: [.transcriptionConfidence])
+        }
+        if transcriber == nil, let l = locale { transcriber = makeTranscriber(l) }
+        var list: [any SpeechModule] = []
+        if let dictation { list.append(dictation) }
+        if let transcriber { list.append(transcriber) }
+        return list
     }
 
     private func makeTranscriber(_ l: Locale) -> SpeechTranscriber {
@@ -77,14 +122,20 @@ final class SpeechController {
 
     /// the language's model on the device, fetched by iOS after the app's question when it is not there yet
     private func prepare() async {
-        guard let locale else { toPage?(["kind": "speech.ready", "ok": false]); return }
+        guard let locale = locale ?? dictationLocale, !modules().isEmpty else { toPage?(["kind": "speech.ready", "ok": false]); return }
         // (iOS asks the person once, with the text in Info.plist)
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
             _ = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
         }
-        let t = makeTranscriber(locale)
-        transcriber = t
-        var status = await AssetInventory.status(forModules: [t])
+        var mods = modules()
+        var status = await AssetInventory.status(forModules: mods)
+        // (Dictation without a model for this language on this phone: SpeechTranscriber alone, as before)
+        if status == .unsupported, dictation != nil, locale != nil {
+            tmLog("tiny maps speech: dictation unsupported here, transcriber alone")
+            dictation = nil; dictationLocale = nil
+            mods = modules()
+            status = await AssetInventory.status(forModules: mods)
+        }
         if status == .supported || status == .downloading {
             languageName = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
             progress = nil
@@ -93,14 +144,14 @@ final class SpeechController {
                 answer = c
                 showSheet?(.speechModel)
             }
-            if yes, let request = try? await AssetInventory.assetInstallationRequest(supporting: [t]) {
+            if yes, let request = try? await AssetInventory.assetInstallationRequest(supporting: mods) {
                 let watch = Task { @MainActor in
                     while !Task.isCancelled { self.progress = request.progress.fractionCompleted; try? await Task.sleep(for: .milliseconds(200)) }
                 }
                 do { try await request.downloadAndInstall() } catch { failed = true }
                 watch.cancel()
             }
-            status = await AssetInventory.status(forModules: [t])
+            status = await AssetInventory.status(forModules: mods)
             showSheet?(nil)
         }
         toPage?(["kind": "speech.ready", "ok": status == .installed])
@@ -114,46 +165,55 @@ final class SpeechController {
     }
 
     /// a turn starts: the analyzer is set up, the recording's samples go to it (those before it was ready wait).
-    /// context: the streets and stops near the map (site/match.mjs nearNames), as contextual strings. Apple says
-    /// SpeechTranscriber does not use them yet (DictationTranscriber does); set anyway, so they count once it does
+    /// context: the streets and stops near the map (site/match.mjs nearNames), as contextual strings. Only
+    /// DictationTranscriber listens to them (Apple's forum, thread 811083); SpeechTranscriber hears the same audio
+    /// without them, and its readings follow Dictation's
     private func begin(context: [String] = []) async {
         await cancel()
-        guard let locale else { return }
-        let t = transcriber ?? makeTranscriber(locale)
-        transcriber = t
+        let mods = modules()
+        guard !mods.isEmpty else { return }
         let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
         input = cont
         early = []
         MicController.shared.onBuffer = { [weak self] buffer in self?.feed(buffer) }
-        let analyzer = SpeechAnalyzer(modules: [t])
+        let analyzer = SpeechAnalyzer(modules: mods)
         self.analyzer = analyzer
+        contextCount = context.count
         if !context.isEmpty {
             let c = AnalysisContext()
             c.contextualStrings = [AnalysisContext.ContextualStringsTag("names"): context]
-            try? await analyzer.setContext(c)
+            do { try await analyzer.setContext(c) } catch { tmLog("tiny maps speech: context refused: %@", "\(error)") }
         }
-        format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t])
+        format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: mods)
         converter = nil
-        collector = Task {
-            var texts: [String] = [], alts: [[String]] = [], conf: [Double] = []
-            do {
-                for try await r in t.results {
-                    let text = String(r.text.characters).trimmingCharacters(in: .whitespaces)
-                    if text.isEmpty { continue }
-                    texts.append(text)
-                    alts.append(r.alternatives.map { String($0.characters).trimmingCharacters(in: .whitespaces) })
-                    let c = r.text.runs.compactMap { $0.transcriptionConfidence }
-                    if !c.isEmpty { conf.append(c.reduce(0, +) / Double(c.count)) }
-                }
-            } catch {}
-            // the readings as the page's own model gives them: the whole text first, then the other readings of a
-            // single stretch of speech
-            var nbest = [texts.joined(separator: " ")]
-            if texts.count == 1 { nbest += alts[0] }
-            var seen = Set<String>()
-            nbest = nbest.filter { !$0.isEmpty && seen.insert($0).inserted }
-            let mean = conf.isEmpty ? nil : conf.reduce(0, +) / Double(conf.count)
-            return (nbest, mean.map { [log(max($0, 0.001))] } ?? [])
+        collectors = []
+        if let d = dictation {
+            collectors.append(("dictation", Task {
+                var r = Reading()
+                do {
+                    for try await x in d.results {
+                        let text = Self.plain(x.text)
+                        if text.isEmpty { continue }
+                        r.texts.append(text); r.alts.append(x.alternatives.map(Self.plain))
+                        if let c = Self.confidence(x.text) { r.conf.append(c) }
+                    }
+                } catch {}
+                return r
+            }))
+        }
+        if let t = transcriber {
+            collectors.append(("transcriber", Task {
+                var r = Reading()
+                do {
+                    for try await x in t.results {
+                        let text = Self.plain(x.text)
+                        if text.isEmpty { continue }
+                        r.texts.append(text); r.alts.append(x.alternatives.map(Self.plain))
+                        if let c = Self.confidence(x.text) { r.conf.append(c) }
+                    }
+                } catch {}
+                return r
+            }))
         }
         try? await analyzer.start(inputSequence: stream)
         for b in early { feed(b) }
@@ -186,10 +246,20 @@ final class SpeechController {
         input?.finish()
         input = nil
         try? await analyzer?.finalizeAndFinishThroughEndOfInput()
-        let r = await collector?.value ?? (texts: [], conf: [])
+        var heard: [(name: String, reading: Reading)] = []
+        for c in collectors { heard.append((c.name, await c.task.value)) }
         analyzer = nil
-        collector = nil
-        toPage?(["kind": "speech.result", "nbest": r.texts, "conf": r.conf])
+        collectors = []
+        // (both in the log, to compare them: what each heard, Dictation with the names near the map)
+        for h in heard {
+            tmLog("tiny maps speech: %@ (%d names): %@ | conf %@", h.name, h.name == "dictation" ? contextCount : 0,
+                  h.reading.nbest.joined(separator: " / "), h.reading.mean.map { String(format: "%.2f", $0) } ?? "-")
+        }
+        // Dictation's readings first, then SpeechTranscriber's, each once; the confidence of the first that heard
+        var seen = Set<String>()
+        let nbest = heard.flatMap { $0.reading.nbest }.filter { !$0.isEmpty && seen.insert($0).inserted }
+        let mean = heard.first { !$0.reading.texts.isEmpty }?.reading.mean
+        toPage?(["kind": "speech.result", "nbest": nbest, "conf": mean.map { [log(max($0, 0.001))] } ?? []])
     }
 
     private func cancel() async {
@@ -198,8 +268,8 @@ final class SpeechController {
         input = nil
         await analyzer?.cancelAndFinishNow()
         analyzer = nil
-        collector?.cancel()
-        collector = nil
+        for c in collectors { c.task.cancel() }
+        collectors = []
     }
 }
 #endif

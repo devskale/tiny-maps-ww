@@ -424,6 +424,21 @@ The page picks its language from `navigator.languages`. A web view may report on
 so `Info.plist` lists the page's 51 languages in `CFBundleLocalizations` (with `CFBundleAllowMixedLocalizations`).
 Check on a phone set to another language that the page follows it.
 
+### Notices and the App Store's legal fields
+
+The app is the web page, so the notices of the page come with it as they are: the notice before the first navigation
+(`#navNotice`, once per device, "Verstanden" kept as `tv-nav-ok`), the question before speed camera announcements
+(`#camAsk`; the announcements only speak in Austria, at least 1 km from the border, never in Germany or Switzerland),
+and the small "ohne Gewähr" lines under departures, opening hours, aircraft and the like (Bogen "tiny vienna", page
+"Hinweise"). Nothing in the Swift code has to change for them: the app's spoken words come from the page (`nav.say`),
+which never sends a speed camera announcement outside Austria.
+
+For the App Store listing nothing more is needed than Apple's standard licence agreement (the "Standard Apple EULA",
+App Store Connect's default: leave the licence agreement field empty) and the privacy policy's address
+(`https://maps.nenaj.at/datenschutz`, English `https://maps.nenaj.at/privacy`). The terms of use and liability stand
+in the legal pages the bundle carries (`impressum.html` / `legal.html`, section "Nutzungshinweise und Haftung" /
+"Terms of use and liability"), which the notice links to.
+
 ### Still open
 
 - Signing: `xtool dev build --sign` signs with the Apple account xtool is logged in with, but only for development: a
