@@ -56,12 +56,13 @@ export function gtfsRt(b) {
         }
         else if (g === 3 && h === 2 && hw === 2) {
           // StopTimeUpdate: stop id (4), arrival (2) / departure (3) StopTimeEvent with delay (1)
-          let stop = "", delay = null;
+          // (and the event's time, 2: which stop is still ahead; the departure's where both are given)
+          let stop = "", delay = null, time = null;
           for (const [k, kw, ka, ke] of fields(b, ha, he)) {
             if (k === 4 && kw === 2) stop = str(b, ka, ke);
-            else if ((k === 2 || k === 3) && kw === 2) for (const [m, mw, mv] of fields(b, ka, ke)) if (m === 1 && mw === 0) delay = mv;
+            else if ((k === 2 || k === 3) && kw === 2) for (const [m, mw, mv] of fields(b, ka, ke)) { if (m === 1 && mw === 0) delay = mv; else if (m === 2 && mw === 0) time = mv; }
           }
-          if (delay != null) ent.stops.push([stop, delay]);
+          if (delay != null) ent.stops.push(time != null ? [stop, delay, time] : [stop, delay]);
         }
         else if (g === 3 && h === 5 && hw === 0) ent.delay = ha;
         else if ((h === 3 && g === 3 || h === 8 && g === 4) && hw === 2) for (const [k, kw, ka, ke] of fields(b, ha, he)) { if (k === 2 && kw === 2) ent.label = str(b, ka, ke); else if (k === 1 && kw === 2) ent.vid = str(b, ka, ke); }
@@ -78,13 +79,29 @@ export function gtfsRt(b) {
 
 /* ---------- the feeds ---------- */
 // Per feed: the credit and licence the card names, how often it may be read (every, ms), what to fetch and how to turn
-// it into trains: [{ n: the train number as the timetable has it, d: seconds late or null, x, y: its place or null,
+// it (and the time now, seconds since 1970) into trains: [{ n: the train number as the timetable has it, d: seconds late or null, x, y: its place or null,
 // ts }]. The hosts are named in the deploy notes (docs/trains-europe.md) for --allow-net
 const CLIENT = env("RAIL_CLIENT", "tiny-maps-relay");
 // (Entur parses its header as company-application: an underscore inside the company)
 const ENTUR_CLIENT = env("RAIL_ENTUR_CLIENT", "tiny_maps-relay");
-// (how late it runs: at the first stop still ahead that the update names, else the trip's own delay)
-const lastDelay = (e) => (e.stops.length ? e.stops[0][1] : e.delay ?? null);
+// (how late it runs: at the first stop still ahead, by the update's own times, past the last stop its delay. SNCF's
+// updates name every stop of the trip, those passed too, so the first one named is the start's (checked 7 Dec by day:
+// SNCF's TGV 9242 0 s at its start, 600 s at the stop ahead; 151 of 1,405 trains late now against 79 by the first
+// stop). Eurostar's give no times, only the start's and the end's delay by stop sequence ("9008": 0, then 600): the
+// last one named, the delay it is expected to arrive with. Without stops the trip's own delay)
+const lastDelay = (e, now) => {
+  if (!e.stops.length) return e.delay ?? null;
+  if (e.stops.every((s) => s[2] == null)) return e.stops[e.stops.length - 1][1];
+  const ahead = e.stops.find((s) => s[2] != null && s[2] >= now);
+  return (ahead || e.stops[e.stops.length - 1])[1];
+};
+// (Entur: the train number in the trip's id, as the timetable takes it (scripts/rail_feeds.py num_re): Vy's
+// "VYG:ServiceJourney:2234_905608-R", Go-Ahead's "707-LOD_73724-R", Flytoget's "1-2614-3742-20261207" (3742); the
+// vehicle id names Vy's train ("2234-2026-12-07") but Flytoget's and Go-Ahead's unit ("78-08", "73-02"))
+const enturNum = (e) => {
+  const m = String(e.trip.id || "").match(/ServiceJourney:(?:\d+-\d+-)?(\d+)[_-]/) || String(e.vid || "").match(/^(\d+)-\d{4}-\d\d-\d\d$/);
+  return m ? String(Number(m[1])) : null;
+};
 // (the train number in an operator's trip id: SNCF's "OCESN6201F..." and the like, the first run of three to six digits)
 const numIn = (s) => { const m = String(s || "").match(/(\d{3,6})/); return m ? String(Number(m[1])) : null; };
 export const FEEDS = {
@@ -103,7 +120,7 @@ export const FEEDS = {
     credit: "Entur", licence: "NLOD 2.0", url: "https://developer.entur.org/",
     every: 20000, box: [4.5, 57.9, 31.2, 71.2],
     fetch: ["VYG", "FLT", "GOA"].map((ds) => ({ url: `https://api.entur.io/realtime/v1/gtfs-rt/vehicle-positions?datasource=${ds}`, headers: { "ET-Client-Name": ENTUR_CLIENT }, kind: "pb" })),
-    parse: (lists) => lists.flat().map((e) => ({ n: (String(e.vid || e.label || "").match(/^(\d+)/) || [])[1] ? String(Number(String(e.vid || e.label).match(/^(\d+)/)[1])) : null, d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || null })).filter((t) => t.n && t.x != null),
+    parse: (lists) => lists.flat().map((e) => ({ n: enturNum(e), d: null, x: e.x ?? null, y: e.y ?? null, ts: e.ts || null })).filter((t) => t.n && t.x != null),
   },
   // Spain: Renfe's GTFS-Realtime positions, Cercanías every 20 s and the long-distance trains (AVE, Alvia, Larga and
   // Media Distancia) every 15 s (CC BY 4.0); the number from the vehicle's label or the trip
@@ -120,14 +137,14 @@ export const FEEDS = {
     credit: "SNCF Voyageurs", licence: "ODbL 1.0", url: "https://transport.data.gouv.fr/datasets/horaires-sncf",
     every: 60000, box: [-5.2, 41.3, 9.6, 51.1],
     fetch: [{ url: "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates", headers: {}, kind: "pb" }],
-    parse: ([tu]) => (tu || []).map((e) => ({ n: numIn(e.trip.id), d: lastDelay(e), x: null, y: null, ts: e.ts || null })).filter((t) => t.n && t.d != null),
+    parse: ([tu], now) => (tu || []).map((e) => ({ n: numIn(e.trip.id), d: lastDelay(e, now), x: null, y: null, ts: e.ts || null })).filter((t) => t.n && t.d != null),
   },
   // Eurostar: its GTFS-Realtime trip updates, every 30 s (Licence Ouverte 2.0); the number in the trip id ("9006-1207")
   eu: {
     credit: "Eurostar", licence: "Licence Ouverte 2.0", url: "https://transport.data.gouv.fr/datasets/eurostar-gtfs",
     every: 60000, box: [-0.5, 48.5, 7.5, 52.6],
     fetch: [{ url: "https://integration-storage.dm.eurostar.com/gtfs-prod/gtfs_rt_v2.bin", headers: {}, kind: "pb" }],
-    parse: ([tu]) => (tu || []).map((e) => ({ n: numIn(e.vid) || numIn(e.trip.id), d: lastDelay(e), x: null, y: null, ts: e.ts || null })).filter((t) => t.n && t.d != null),
+    parse: ([tu], now) => (tu || []).map((e) => ({ n: numIn(e.vid) || numIn(e.trip.id), d: lastDelay(e, now), x: null, y: null, ts: e.ts || null })).filter((t) => t.n && t.d != null),
   },
 };
 // the hosts the relay reads, for the unit's --allow-net
@@ -152,7 +169,7 @@ export function createRailRelay(opts = {}) {
         if (!r.ok) throw new Error(id + " " + r.status + " " + q.url);
         return q.kind === "json" ? r.json() : gtfsRt(new Uint8Array(await r.arrayBuffer()));
       }));
-      const list = F.parse(got), m = new Map();
+      const list = F.parse(got, clock() / 1000), m = new Map();
       for (const t of list) if (t.n) m.set(t.n, t);
       S.trains = m; S.at = clock(); S.fails = 0; stats.reads++;
     } catch (e) {

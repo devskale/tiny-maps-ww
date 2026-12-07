@@ -108,7 +108,10 @@ FEEDS = {
     # trains), Flytoget, Go-Ahead Norge, SJ Nord, put together (rail_europe.py fetch, parts). Trains only; own courses
     # with distances, stop points per track (NSR:Quay, platform_code). No trip_short_name: the line in
     # route_short_name ("R14", "F4", "FLY1"; its letters the category, F the long-distance trains), the train number
-    # the first number of the trip's id ("VYG:ServiceJourney:1002_791877-R": 1002; Flytoget's "1-2614-..": 2614)
+    # from the trip's id ("VYG:ServiceJourney:1002_791877-R": 1002, "GOA:ServiceJourney:707-LOD_73724-R": 707;
+    # Flytoget's "FLT:ServiceJourney:1-2614-3742-20261207": 3742, its departure, 2614 the same in every trip), as
+    # Entur's live positions have it (checked 7 Dec by day: Vy's vehicle id "2234-2026-12-07" beside the trip
+    # "2234_905608-R"; Flytoget's and Go-Ahead's vehicle ids name the unit, "78-08", "73-02")
     "no": {
         "name": "Entur",
         "parts": [f"https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_{o}-aggregated-gtfs.zip" for o in ("vyg", "flt", "goa", "sjn")],
@@ -116,7 +119,7 @@ FEEDS = {
         "page": "https://developer.entur.org/stops-and-timetable-data",
         "credit": "Entur", "licence": "NLOD 2.0", "licence_url": "https://data.norge.no/nlod/en/2.0",
         "source": "https://developer.entur.org/stops-and-timetable-data",
-        "tz": "Europe/Oslo", "country": "NOR", "owner": ["NOR"], "numbers": "line", "num_re": r"ServiceJourney:(?:\d+-)?(\d+)[_-]",
+        "tz": "Europe/Oslo", "country": "NOR", "owner": ["NOR"], "numbers": "line", "num_re": r"ServiceJourney:(?:\d+-\d+-)?(\d+)[_-]",
         "shapes": "feed", "keep": "all", "side": "left",
         "draft": True,
     },
