@@ -30,19 +30,114 @@ const d2 = (a, b) => Math.hypot((a[0] - b[0]) * KX, (a[1] - b[1]) * KY);
 export function setup(ctx) {
   if (C) { Object.assign(C, ctx); return; }
   C = ctx;
+  if (typeof document === "undefined") return;   // (scripts/test_charge.mjs: the matching and the questions without a page)
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css }));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (card.st) refreshCard(); if (watch.st) checkWatch(); } });
 }
 
+// (for scripts/test_charge.mjs: one of the module's own stations by its OSM id)
+export const _station = async (osm) => (await stations()).find((st) => st.osm === osm);
+// a row of laden.json as a station
+export const stationOf = ([lon, lat, name, op, addr, points, sockets, evse, osm, flag]) => ({ pos: [lon, lat], name, op, addr, points, sockets, evse: evse ? evse.split(";") : [], osm, flag });
+let matcher = null;
 function stations() {
-  rows ??= fetch(C.data).then((r) => r.json()).then(({ s }) => s.map(([lon, lat, name, op, addr, points, sockets, evse, osm, flag]) => {
-    const st = { pos: [lon, lat], name, op, addr, points, sockets, evse: evse ? evse.split(";") : [], osm, flag };
-    const k = lon + "," + lat;
-    (byPos.get(k) || byPos.set(k, []).get(k)).push(st);
-    for (const id of st.evse) byEvse.set(id, st);
-    return st;
-  })).catch(() => { rows = null; return []; });
+  rows ??= fetch(C.data).then((r) => r.json()).then(({ s }) => {
+    const list = s.map((row) => {
+      const st = stationOf(row);
+      const k = st.pos[0] + "," + st.pos[1];
+      (byPos.get(k) || byPos.set(k, []).get(k)).push(st);
+      for (const id of st.evse) byEvse.set(id, st);
+      return st;
+    });
+    matcher = makeMatcher(list);
+    return list;
+  }).catch(() => { rows = null; return []; });
   return rows;
+}
+
+/* ---------- matching E-Control's stations to ours by position (docs/charging.md) ----------
+   E-Control gives the status per EVSE id, and only about a quarter of our stations (OpenStreetMap, Stadt Wien) know
+   theirs. The relay therefore also says where each E-Control station is, with its name, operator and address as given
+   ("st"), and the map matches them here, at runtime and for this view only (nothing of E-Control's is ever written into
+   a file of ours, their terms, section 7):
+   - a point whose EVSE id one of our stations carries (or starts with it and "*") belongs to that station;
+   - every other E-Control station (its points at one place) goes to the nearest of ours within 40 m, 50 m when the
+     operator or name agrees (that also counts 15 m nearer), 25 m when both name an operator and they disagree; a
+     station of ours whose own EVSE ids name another operator (AT*VNA against AT*SMA) is never taken; one that already
+     holds points of the same E-Control station by id counts 30 m nearer; bike-only ones are skipped.
+   So an E-Control point belongs to one station of ours at most, several E-Control stations at one site (OSM maps one)
+   add up on it, and of several of ours at one E-Control station (OSM maps each column) the nearest gets it. The result
+   does not depend on which question brought the station (card, list or view): the map holds all its stations. */
+const NOISE = new Set(["gmbh", "mbh", "gesmbh", "ges", "und", "the", "energie", "energy", "austria", "osterreich", "oesterreich", "mobility", "emobility",
+  "charging", "charge", "ladestation", "ladestationen", "laden", "ladepunkt", "strom", "power", "service", "services", "netz", "gruppe", "group", "holding",
+  "station", "stations", "elektro", "electric", "plus", "ltd", "parkplatz", "parking", "garage", "tiefgarage"]);
+const words = (...xs) => new Set(xs.join(" ").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !NOISE.has(w)));
+const meets = (a, b) => { for (const w of a) if (b.has(w)) return true; return false; };
+// the operator's part of an EVSE id: "AT*VNA" of "AT*VNA*E1120570008"
+const evseOp = (id) => id.split("*").slice(0, 2).join("*").toUpperCase();
+export function makeMatcher(list) {
+  const grid = new Map(), ownId = new Map();
+  const gk = (x, y) => x + "," + y;
+  for (const st of list) {
+    const k = gk(Math.floor(st.pos[0] * 500), Math.floor(st.pos[1] * 500));
+    (grid.get(k) || grid.set(k, []).get(k)).push(st);
+    for (const id of st.evse) ownId.set(id.toUpperCase(), st);
+  }
+  // the station of ours that carries this id, or a station-level id it starts with
+  function owner(id) {
+    const parts = id.toUpperCase().split("*");
+    for (let n = parts.length; n >= 3; n--) { const st = ownId.get(parts.slice(0, n).join("*")); if (st) return st; }
+    return null;
+  }
+  function near(pos) {
+    const out = [], cx = Math.floor(pos[0] * 500), cy = Math.floor(pos[1] * 500);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const st of grid.get(gk(cx + dx, cy + dy)) || []) out.push(st);
+    return out;
+  }
+  // one E-Control station at one place, [lon, lat, name, operator, address, ids]: { st (ours or null), ids (its points
+  // that are not ours by id), d (metres), how ("id", "pos") }
+  function match(g) {
+    const [lon, lat, name, op, , ids] = g, pos = [lon, lat];
+    const byId = new Set(ids.map(owner).filter(Boolean));
+    const rest = ids.filter((id) => !owner(id));
+    if (!rest.length) return { st: null, ids: [], d: 0, how: "id" };
+    const theirs = words(op, name), theirOp = words(op), ops = new Set(rest.map(evseOp));
+    let best = null, bestScore = Infinity, bestD = 0;
+    for (const st of near(pos)) {
+      if (st.flag === "b") continue;
+      const d = d2(st.pos, pos);
+      if (d > 80) continue;
+      // (its own ids name another operator: another station beside this one)
+      if (!byId.has(st) && st.evse.length && !st.evse.some((id) => ops.has(evseOp(id)))) continue;
+      const ours = words(st.op, st.name);
+      const agree = meets(ours, theirs), clash = !agree && theirOp.size && words(st.op).size && !meets(words(st.op), theirOp);
+      const r = byId.has(st) ? 80 : agree ? 50 : clash ? 25 : 40;
+      if (d > r) continue;
+      const score = d - (agree ? 15 : 0) - (byId.has(st) ? 30 : 0) + (st.flag ? 10 : 0);
+      if (score < bestScore) { best = st; bestScore = score; bestD = d; }
+    }
+    return { st: best, ids: rest, d: bestD, how: "pos" };
+  }
+  return { match, owner };
+}
+// what the matching found so far: E-Control station (its ids) -> the result; stations of ours get the ids in st.ex and
+// E-Control's name, operator and address in st.ec; E-Control stations without one of ours are kept apart (only)
+const matched = new Map(), only = new Map();
+function assign(groups) {
+  if (!matcher || !Array.isArray(groups)) return;
+  for (const g of groups) {
+    if (!Array.isArray(g) || g.length < 6 || !Array.isArray(g[5]) || !Number.isFinite(g[0]) || !Number.isFinite(g[1])) continue;
+    const key = [...g[5]].sort().join(",");
+    if (matched.has(key)) { const o = only.get(key); if (o) o.g = g; continue; }
+    const m = matcher.match(g);
+    matched.set(key, m);
+    if (m.st) {
+      m.st.ex ??= new Set();
+      for (const id of m.ids) m.st.ex.add(id);
+      m.st.ec ??= [];
+      if (!m.st.ec.some((e) => e[0] === g[0] && e[1] === g[1])) m.st.ec.push(g);
+    } else if (m.ids.length) only.set(key, { g });
+  }
 }
 export const title = (st) => st.name || st.addr.split(",")[0] || st.op || C.tr("Ladestation");
 // (a point with two plugs comes from the relay as "ccs+chademo")
@@ -65,10 +160,12 @@ const pointsText = (n) => (n === 1 ? C.tr("1 Ladepunkt") : C.tr("{n} Ladepunkte"
 // (reserved counted apart in the card), out of order; anything else unknown
 const STATE = { AVAILABLE: "free", CHARGING: "busy", OCCUPIED: "busy", RESERVED: "busy", BLOCKED: "busy", INOPERATIVE: "out", OUTOFORDER: "out" };
 const LABEL = { free: "frei", busy: "besetzt", out: "außer Betrieb", unknown: "Stand unbekannt" };
-// the reading's points of a station: every id it has, and the points whose id starts with one ("...0008*1"), each once
+// the reading's points of a station: every id it has, the points whose id starts with one ("...0008*1"), and those
+// of the E-Control stations matched to it by position, each once
 function pointsOf(st, s) {
   const out = new Map();
   for (const id of st.evse) for (const k in s) if (k === id || k.startsWith(id + "*")) out.set(k, s[k]);
+  if (st.ex) for (const id of st.ex) if (s[id]) out.set(id, s[id]);
   return [...out.values()];
 }
 function statusOf(st, reading) {
@@ -96,26 +193,40 @@ async function ask(query) {
   if (!C.live || Date.now() < downUntil) return null;
   try {
     const r = await fetch(`${C.live}/charge?${query}`, { signal: AbortSignal.timeout(10000) });
+    // (400: a question this relay does not know yet, e.g. a relay older than near=1 asked by position only: that one
+    // question goes unanswered, the relay is not down)
+    if (r.status === 400) return { bad: true };
     if (!r.ok) { downUntil = Date.now() + (r.status === 429 ? 20e3 : 60e3); return null; }
     const j = await r.json();
-    return j && j.s && typeof j.s === "object" ? { t: (j.t || 0) * 1000, s: j.s, wait: !!j.wait } : null;
+    if (!j || !j.s || typeof j.s !== "object") return null;
+    assign(j.st);
+    return { t: (j.t || 0) * 1000, s: j.s, wait: !!j.wait, st: Array.isArray(j.st) };
   } catch { downUntil = Date.now() + 60e3; return null; }
 }
-// the status of these stations, one request per 30 ids, with where they are (so the relay reads a station it has not
-// read yet next); null: no live status at all
-async function liveFor(list) {
+// the status of these stations: per request at most 30 stations and 30 of their EVSE ids, each with where it is, so the
+// relay reads a station it has not read yet next and names the E-Control stations around it (near=1) for the matching
+// by position; null: no live status at all
+const pos4 = (st) => st.pos.map((v) => v.toFixed(5)).join(",");
+export async function liveFor(list) {
   if (!C.live) return null;
-  const ids = [...new Set(list.flatMap((st) => st.evse))].filter((id) => id.split("*").length >= 3);
-  if (!ids.length) return new Map(list.map((st) => [st, null]));
-  const parts = [];
-  for (let i = 0; i < ids.length; i += 30) {
-    const chunk = ids.slice(i, i + 30);
-    const at = [...new Set(list.filter((st) => st.evse.some((id) => chunk.includes(id))).map((st) => st.pos.map((v) => v.toFixed(4)).join(",")))].slice(0, 30);
-    parts.push(ask("evse=" + chunk.map(encodeURIComponent).join(",") + "&at=" + at.join(";")));
+  await stations();
+  const chunks = [];
+  let cur = [], n = 0;
+  for (const st of list) {
+    const ids = st.evse.filter((id) => id.split("*").length >= 3).slice(0, 30);
+    if (cur.length && (cur.length >= 30 || n + ids.length > 30)) { chunks.push(cur); cur = []; n = 0; }
+    cur.push([st, ids]); n += ids.length;
   }
-  const got = (await Promise.all(parts)).filter(Boolean);
+  if (cur.length) chunks.push(cur);
+  const got = (await Promise.all(chunks.map((c) => {
+    const ids = [...new Set(c.flatMap(([, ids]) => ids))];
+    return ask((ids.length ? "evse=" + ids.map(encodeURIComponent).join(",") + "&" : "") + "at=" + [...new Set(c.map(([st]) => pos4(st)))].join(";") + "&near=1");
+  }))).filter(Boolean);
   if (!got.length) return null;
-  const reading = { t: Math.min(...got.map((g) => g.t)), s: Object.assign({}, ...got.map((g) => g.s)), wait: got.some((g) => g.wait) };
+  const good = got.filter((g) => !g.bad);
+  // (only questions the relay did not know: nothing is reported for these stations, the relay itself is there)
+  if (!good.length) return new Map(list.map((st) => [st, { at: Date.now(), none: true }]));
+  const reading = { t: Math.min(...good.map((g) => g.t)), s: Object.assign({}, ...good.map((g) => g.s)), wait: good.some((g) => g.wait) };
   return new Map(list.map((st) => [st, statusOf(st, reading)]));
 }
 // E-Control's logo as a link to www.e-control.at, "Datenquelle: E-Control" with the reading's time, and their two
@@ -234,6 +345,8 @@ function renderCard(s, loading) {
   if (list.children.length) parts.push(list);
   const where = (card.named ? [st.op, st.addr] : [st.addr]).filter(Boolean).join(". ");
   if (where) parts.push(el("p", "card-row", where));
+  // (the status matched by position: the E-Control station(s) it comes from, named as E-Control names them)
+  if (s && !s.none && st.ec?.length) for (const g of st.ec.slice(0, 3)) parts.push(el("p", "card-row charge-ec", "E-Control: " + [g[2], g[3], g[4]].filter(Boolean).join(", ")));
   // (E-Control's data on the card, the current reading or one too old: their logo, the source and the disclaimers)
   if (s && !s.none) parts.push(source(s.at));
   box.replaceChildren(...parts);
@@ -547,9 +660,10 @@ export async function showBlips(on, force) {
   const box = [cx - hx, cy - hy, cx + hx, cy + hy];
   viewKey = box.map((v) => v.toFixed(4)).join(","); viewAt = Date.now();
   const seq = ++viewSeq, all = await stations();
-  const inBox = all.filter((st) => st.pos[0] >= box[0] && st.pos[0] <= box[2] && st.pos[1] >= box[1] && st.pos[1] <= box[3] && !st.flag && st.evse.length).slice(0, 600);
-  const reading = await ask("bbox=" + viewKey);
-  if (seq !== viewSeq || !reading) return;
+  const inBox = all.filter((st) => st.pos[0] >= box[0] && st.pos[0] <= box[2] && st.pos[1] >= box[1] && st.pos[1] <= box[3] && !st.flag).slice(0, 1500);
+  // (near=1: E-Control's stations in the view with where they are, matched to ours by position as they come)
+  const reading = await ask("bbox=" + viewKey + "&near=1");
+  if (seq !== viewSeq || !reading || reading.bad) return;
   src.setData({ type: "FeatureCollection", features: inBox.map((st) => ({ type: "Feature", geometry: { type: "Point", coordinates: st.pos }, properties: { s: stateOf(statusOf(st, reading)) } })) });
   mapCredit(true);
   // (a part of the view the relay has not read lately and is about to: asked again in 15 s, for a minute and a half

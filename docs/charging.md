@@ -48,6 +48,15 @@ section "E-Control Logos": the logo without claim from there is `site/e-control.
 - Section 8: the key must be kept secret. A key in the page's code is not secret, so **the browser cannot ask E-Control
   directly**, whatever CORS says.
 - A breach of sections 1 to 5 costs EUR 10,000 per case, regardless of fault.
+- Section 2 names what the "Nutzer-Service" may do: E-Control's own map "lässt ... die Ladestellen zu einem eingegebenen
+  Standort sowie deren Ladepunkte und weitere Informationen anzeigen", and the API lets a user use "die
+  Funktionalitäten und die gespeicherten Informationen unabhängig von der GUI". Their liability text in 3 e speaks of
+  "die Dateneingaben der angegebenen Standorte". So showing E-Control's stations where they are, with name, operator
+  and address as given, is the permitted use; nothing in sections 2 to 8 singles out positions. What section 7 forbids
+  is passing the collected data on ("als Datei", "als Webservice"). Hence (checked 2026-12-07, for the matching by
+  position below): the relay hands a station's position, name, operator and address only per view, card or list, only
+  to our two pages, and only the fields the page shows or needs for the matching; the matching runs in the page at
+  runtime; nothing of E-Control's (ids, positions, names) is ever written into a file of ours, `laden.json` included.
 
 ### What the owner did, and what is left
 
@@ -90,7 +99,17 @@ E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs 
   per minute (`cb`), unchanged. An id takes the points whose id starts with it and `*` ("...0008*1"). `Cache-Control:
   max-age=30` (5 while a reading of a cell asked for is coming). Answered only with an `Origin` of maps.nenaj.at or world.nenaj.at (403 otherwise; CORS for those two),
   at most 6 a second and 40 a minute per address (`CF-Connecting-IP` behind the tunnel). `GET /health`: counts only
-  (key present, reads, failures, last status, requests this hour, points, cells), no data.
+  (key present, reads, failures, last status, requests this hour, points, cells, stations and how many of them have a
+  name, an operator, an address, an id of E-Control's), no data.
+- **By position (since 2026-12-07, opt-in, `near=1`).** `GET /charge?bbox=...&near=1` and
+  `GET /charge?evse=...&at=lon,lat;...&near=1` (now also `at=` alone, at most 30 places: the points within 60 m of
+  each) answer as above plus `"st": [[lon, lat, "name", "operator", "address", ["<EVSE id>", ...]], ...]`: one entry
+  per E-Control station and place (points of one station more than about 10 m apart are two entries), each field as
+  E-Control gave it ("" when it gives none): `label`, `operatorName` (else `owner`), `street, postCode city`, the fields
+  E-Control's own map shows. Without `near=1` every answer is exactly what it was, so an older page and a newer relay,
+  or a newer page and an older relay (it answers `at=` alone with 400: the page then says nothing is reported for that
+  station and does not count the relay as down), work in either order. The state file keeps each point's station key
+  as a fifth field and the stations' fields beside the points (still `v: 1`; an older relay ignores both).
 - **The key.** From `$CREDENTIALS_DIRECTORY/econtrol.key` (systemd `LoadCredential=`), sent only as the header
   `apikey`, never in a URL; anything printed passes through a filter that cuts it out (checked with a made-up error
   page that repeats the key).
@@ -100,11 +119,19 @@ E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs 
   For adjusting the parser (`stationsOf`, `pointOf` in `relay/charge.mjs`) or `CHARGE_SEARCH` once the real answer is
   seen. The parser already reads several forms: a list of stations or an object holding one, positions as
   `{latitude, longitude}`, `{lat, lng}`, GeoJSON or `[lon, lat]`, `status` as a string or an object, connectors as
-  `{key, consumerName}` or strings.
+  `{key, consumerName}` or strings. It also counts how many stations come with an id, a name, an operator and an
+  address (`station fields:`); the names come from E-Control's own map (ladestellen.at reads `label`,
+  `operatorName`, `owner`, `street`, `postCode`, `city`), not yet from a real answer of the API, so the first probe
+  after this change says whether they are there.
 - **Tested** in `scripts/test_charge.mjs` against `scripts/fake_econtrol.mjs`, a made-up E-Control on this computer
   (Vienna's chargers from `laden.json`, invented statuses, the 50 nearest per search, apikey and Referer checked): the
   parser, cells read within the budget and split, view and id answers, Origin and limits, health without data, the
-  key in no log line and no state file, the pause after 401, a restart from the state file, `--probe`. In the browser
+  key in no log line and no state file, the pause after 401, a restart from the state file, `--probe`; and the matching
+  by position (below): `near=1` answers, the old answers unchanged without it, the page's own questions against a relay
+  with and without `near=1`, and the coverage count. The fake makes up, besides Vienna's chargers with an EVSE id, a
+  station 5 to 35 m off for most chargers without one (an invented operator id `AT*FAK`, the operator spelled
+  otherwise), two of them where OSM has one, another operator's station 12 m beside chargers with their own ids
+  (`AT*TSL`), and 40 stations OSM does not have. In the browser
   (local server with `CHARGE_API` and `CHARGE_KEY_FILE`, see below): "2 von 2 frei" and the price on Hohenbergstraße
   58's card in German and English, the list with free stations first, the dots in view, and with the relay blocked
   "Die Live-Daten sind gerade nicht erreichbar." without a page error.
@@ -176,6 +203,29 @@ E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs 
 7. Every quarter: unique visits and unique visitors to support@ladestellen.at (section 3 g); any shutdown, even a
    temporary one, too (3 f).
 
+### Update (2026-12-07): stations by position
+
+The relay change is backwards compatible (without `near=1` every answer is as before), so the relay can go first,
+the site after, or the other way round. On the VPS:
+
+```
+sudo install -m 644 relay/charge.mjs /opt/charge/relay/charge.mjs
+sudo systemctl restart charge-relay
+curl -s 127.0.0.1:8791/health          # after a few minutes: stations > 0; named, withOperator, withAddress say
+                                       # which station fields E-Control gives (0 everywhere: run --probe, adjust metaOf)
+curl -s -H 'Origin: https://maps.nenaj.at' '127.0.0.1:8791/charge?bbox=16.36,48.20,16.38,48.21&near=1' | head -c 400
+```
+
+(The state file written by the old relay is read as before; the stations' names come back with the next reading of
+each cell, within half an hour.) Then, after an hour, the real coverage, on the VPS or with a copy of the state file in
+a temporary folder (deleted afterwards, never in the repository):
+
+```
+sudo cat /var/lib/charge/state.json > /tmp/charge-state.json
+deno run --allow-read scripts/charge_coverage.mjs /tmp/charge-state.json site/data/at/laden.json
+rm /tmp/charge-state.json
+```
+
 ## Go-live mail to support@ladestellen.at (draft, not sent)
 
 ```
@@ -197,8 +247,11 @@ von meinem eigenen Server (charge.nenaj.at, IP [IP-ADRESSE DES VPS]).
 
 Wie: Der API-Key liegt nur auf diesem Server, nie im Browser. Der Server fragt die API gesammelt für alle
 Besucher ab (höchstens 1.500 Abfragen pro Stunde, jeweils eine zur gleichen Zeit) und gibt jedem Besucher nur
-die Ladepunkte der geöffneten Station, der Liste oder des Kartenausschnitts weiter, und nur an meine eigenen
-Kartenseiten. Die Daten werden nicht verändert und nicht als Datei oder Webservice an Dritte weitergegeben.
+die Ladestellen und Ladepunkte der geöffneten Station, der Liste oder des Kartenausschnitts weiter (Lage,
+Bezeichnung, Betreiber, Adresse, Status und Preis, so wie die API sie liefert), und nur an meine eigenen
+Kartenseiten. Die Karte ordnet die Ladestellen über ihre Lage den Ladestationen aus OpenStreetMap zu und zeigt
+Ladestellen, die dort fehlen, mit "Datenquelle: E-Control" als eigene Punkte. Die Daten werden nicht verändert,
+nicht in Dateien übernommen und nicht als Datei oder Webservice an Dritte weitergegeben.
 Neben den Daten stehen das E-Control-Logo als Bild-Link auf www.e-control.at, "Datenquelle: E-Control", Ihr
 Haftungsausschluss im Wortlaut und ein Haftungs- und Gewährleistungsausschluss für Störungen. Keine Werbung,
 keine Kosten für Besucher.
@@ -233,10 +286,38 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
   `AT*VNA*E1120570008`, 3 m apart. Stadt Wien has one record there, so the two points are one EVSE id at station level;
   whether E-Control's per-point ids extend it (`...0008*1`) is not known without a key. The client takes an id and
   every id that starts with it plus `*`.
-- Not measurable without a key: how many of these ids E-Control actually returns, and the match rate outside Wien.
-  Elsewhere the relay would match by operator and position within 50 m, as here (not built: the relay hands out by
-  EVSE id and position only; once the probe and the first days show the real ids, `scripts/charging.py` can take
-  E-Control's ids by position the way it takes Stadt Wien's, which section 7's "free use" allows only for our map).
+- By EVSE id alone, at most 1,771 of the 7,151 stations (25 %) can ever get a status: about three quarters of the
+  map's chargers never did. Hence the matching by position below. E-Control's ids are **not** taken into
+  `laden.json` (a public file: section 7's "als Datei"); the matching runs in the page, per view.
+
+### Matching by position (built 2026-12-07)
+
+The page asks with `near=1` (card, list, the chosen charger on the way: `evse=` with the station's ids, where they
+are in `at=`, also for stations without ids; the view: `bbox=`), gets E-Control's stations around them with position,
+name, operator and address, and matches them to its own in `makeMatcher` (`site/charging.mjs`):
+
+- A point whose EVSE id one of our stations carries (or a station-level id it starts with, `...0008` for
+  `...0008*1`) belongs to that station, as before.
+- Every other E-Control station (its points at one place) goes to the **nearest** of our stations within **40 m**;
+  **50 m** when the operator or name agrees (word by word, ignoring GmbH, Energie, Ladestation and the like; an
+  agreeing one also counts 15 m nearer); **25 m** when both name an operator and they disagree. A station of ours
+  whose own EVSE ids name another operator (`AT*VNA` against `AT*SMA`) is never taken; one that already holds points
+  of the same E-Control station by id counts 30 m nearer; bike-only ones are skipped, private ones count 10 m
+  farther.
+- So an E-Control point belongs to **one** station of ours at most. Several E-Control stations at one site (OSM maps
+  one) add up on it; of several of ours at one E-Control station (OSM maps each column) the nearest gets it, the
+  others stay "Stand unbekannt" rather than show a status twice. The result does not depend on which question
+  brought the station: the page holds all of `laden.json`.
+- The card of a station matched by position names the E-Control station(s) it got the status from, as E-Control
+  names them ("E-Control: label, operator, address"), so a wrong match is easy to see and report.
+
+**Coverage.** `scripts/charge_coverage.mjs <state.json>` counts, with the same matcher, the share of our public
+stations with a live status by EVSE id only and with the matching by position, for Austria and Vienna (bounding
+box), the E-Control stations none of ours matches, and prints 30 matches by position (ours beside E-Control's) to
+check by eye. It reads the relay's state file, which is E-Control's data: run it where the file is or on a copy in a
+temporary folder, never in the repository, and delete the copy afterwards. On the fake (Vienna's box, made-up
+stations, so only a check of the code, not a real rate): by id 553 of 833 public stations, with position 774. The
+real numbers need the new relay on the VPS for an hour (see "Update (2026-12-07)" under "Going live").
 
 ## What the page does
 

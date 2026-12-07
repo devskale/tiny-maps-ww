@@ -116,6 +116,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   order, and the price when paying directly, from E-Control's register of Austria's charge points; the "free charger
   nearby" list shows only the free ones and their price. It switches on once our own relay for it is running;
   until then the status says it is not available
+- Many more chargers get their live status: E-Control's stations are matched to the map's by where they are (the
+  nearest within 40 to 50 metres, the operator taken into account), not only by the charge point's id, which only a
+  quarter of the map's chargers knew; the card names the E-Control station the status comes from
 
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
