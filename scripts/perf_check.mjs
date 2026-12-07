@@ -74,8 +74,8 @@ function instrument() {
   }
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { P.long++; P.longMs += e.duration; } }).observe({ entryTypes: ["longtask"] }); } catch {}
 }
-// in the page once the map is there: the map's own drawing timed, and (while P.sample is on) each frame compared with
-// the one before by a few rows of its pixels
+// in the page once the map is there: the map's own drawing timed, and (while P.sample is on) each frame's pixels compared with
+// those of the one before
 function hookMap() {
   const P = window.__perf, map = window.__tv.map;
   if (P.map === map) return;
@@ -95,13 +95,12 @@ function hookMap() {
     }
     P.renderMs += dt; P.renderN++; P.renderMax = Math.max(P.renderMax, dt);
     if (P.sample) {
-      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, rows = 24;
-      buf ||= new Uint8Array(W * 4);
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      if (!buf || buf.length !== W * H * 4) buf = new Uint8Array(W * H * 4);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      const px = new Uint32Array(buf.buffer);
       let h = 2166136261;
-      for (let i = 0; i < rows; i++) {
-        gl.readPixels(0, Math.floor(((i + 0.5) * H) / rows), W, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-        for (let k = 0; k < buf.length; k += 4) h = Math.imul(h ^ ((buf[k] << 16) | (buf[k + 1] << 8) | buf[k + 2]), 16777619);
-      }
+      for (let k = 0; k < px.length; k++) h = Math.imul(h ^ px[k], 16777619);
       P.sampled++; if (h !== prev) P.changed++; prev = h;
     }
     return r;
@@ -227,9 +226,8 @@ async function tapVehicle(page, kinds) {
         .filter((o) => o.p.x > 40 && o.p.x < innerWidth - 40 && o.p.y > 120 && o.p.y < innerHeight - 320)
         .sort((a, b) => Math.hypot(a.v.x - c.lng, a.v.y - c.lat) - Math.hypot(b.v.x - c.lng, b.v.y - c.lat) || (a.v.key < b.v.key ? -1 : 1));
       if (!list[0]) return null;
-      const px = window.__vehPartPx?.(list[0].v.key), mid = px?.[Math.floor(px.length / 2)];
-      const q = mid ? [mid.reduce((s, p) => s + p[0], 0) / mid.length, mid.reduce((s, p) => s + p[1], 0) / mid.length] : [list[0].p.x, list[0].p.y];
-      return Number.isFinite(q[0]) ? q : [list[0].p.x, list[0].p.y];
+      const c0 = window.__vehPartPx?.(list[0].v.key)?.map((p) => p.c).filter(Boolean), q = c0?.[Math.floor(c0.length / 2)];
+      return q && Number.isFinite(q[0]) ? q : [list[0].p.x, list[0].p.y];
     }, kinds);
     if (at) {
       await page.touchscreen.tap(at[0], at[1]);
