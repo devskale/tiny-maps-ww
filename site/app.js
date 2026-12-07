@@ -4985,7 +4985,10 @@ function flyQuiet(on) {
       for (const id of Object.keys(map.style?.tileManagers || {})) {
         const src = map.getSource(id);
         if (!src || typeof src.calculateTileZoom !== "function" || src.calculateTileZoom.fly) continue;
-        const own = src.calculateTileZoom, M = src.maxzoom ?? 14;
+        // (the map's own GeoJSON (districts, lines, stops, runways, ...) no finer than 14 either: cut at 18 by default, each
+        // of ten such sources had some 25 tiles in the cockpit's view at its tilt, mostly empty, each one cut by the worker,
+        // masked and drawn per layer. At 14 their lines are as sharp)
+        const own = src.calculateTileZoom, M = src.type === "geojson" ? Math.min(14, src.maxzoom ?? 14) : src.maxzoom ?? 14;
         src.flyLod = own;
         // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
         // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
