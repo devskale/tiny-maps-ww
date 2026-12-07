@@ -101,13 +101,25 @@ jobs:
             [ -f "dist/$f" ] || missing+=("$f")
           done
           # the notes are for people who download the app: no commit messages (they speak of the servers behind the
-          # site), only where to see the changes and how to run it
+          # site), but the newest section of CHANGELOG.md (written for them; the day's section, so several releases
+          # of one day share it), where to see the changes and how to run it. A missing or empty changelog leaves
+          # the section out, never the release.
+          latest=""
+          if [ -f CHANGELOG.md ]; then
+            latest=$(awk '/^## /{n++} n==1' CHANGELOG.md | sed '1s/^## /### Latest changes, /') || latest=""
+          fi
           {
             echo "The current version of tiny maps. What changed since $LAST: https://github.com/$GITHUB_REPOSITORY/compare/$LAST...$TAG"
             echo
             if [ ${#missing[@]} -gt 0 ]; then
               if [ ${#missing[@]} -eq 1 ]; then why="it did not pass its test, so it comes"; else why="they did not pass their test, so they come"; fi
               echo "This time without $(IFS=,; echo "${missing[*]}" | sed 's/,/, /g'): $why with the next release. The zip for the same system works meanwhile."
+              echo
+            fi
+            if [ -n "$latest" ]; then
+              echo "$latest"
+              echo
+              echo "Every change, day by day: https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md"
               echo
             fi
             cat .github/release-download.md

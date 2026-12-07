@@ -165,6 +165,7 @@ tiny maps also runs on your own computer, as one small program for Windows, macO
 other visitors. Download it from the [latest release](https://github.com/marselnenaj/tiny-maps/releases/latest):
 `tiny-maps-windows-x64.zip`, `tiny-maps-macos-arm64.zip` (Apple silicon), `tiny-maps-macos-x64.zip` (Intel),
 `tiny-maps-linux-x64.zip` or `tiny-maps-linux-arm64.zip`. Every change to the maps gets a new release.
+What changed, day by day, is in the [changelog](CHANGELOG.md).
 
 Unzip the download and start `tiny-maps`. Your browser opens the world over Austria on `http://localhost:8787` (Vienna:
 `/wien`; `COUNTRY=DE` opens it over another country); closing the window stops it. The program is not signed with a paid certificate,
