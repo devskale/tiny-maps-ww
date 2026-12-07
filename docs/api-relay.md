@@ -15,13 +15,16 @@ ask it first:
 ```
 
 - `relay/api.mjs` (Deno) imports `worker.js` unchanged and gives it what Cloudflare gives it: `caches.default`,
-  `ctx.waitUntil`, `env` (only `LIVE_EVERY` and `LIVE_FRESH`: `worker.js` has no keys or other bindings for `/api/`;
-  `wrangler.jsonc` has `ASSETS` and these two vars, and no secrets), `request.cf.country` (from `CF-IPCountry`, not
+  `ctx.waitUntil`, `env` (`LIVE_EVERY`, `LIVE_FRESH` and `API_GATE=relay`: `worker.js` has no keys or other bindings
+  for `/api/`; `wrangler.jsonc` has `ASSETS`, these two vars and `API_RELAY`, and no secrets), `request.cf.country` (from `CF-IPCountry`, not
   used by `/api/`), and a request as from the map itself (`maps.localhost`: `worker.js`'s own origin checks pass. Not
   `world.localhost` for world.nenaj.at, which `worker.js` would scope to the world by its host: one address must be one
   answer whichever page asks, since Cloudflare's cache keeps one copy; the world's pages say `scope=world` themselves).
 - `site/app.js` `apiFetch()` chooses where each question goes. Every `/api/` call of the page goes through it.
-- The Worker's `/api/` stays exactly as it is and is the fallback. Nothing changes for the pages and files.
+- The Worker's `/api/` is the fallback, and since 2026-12-07 it hands every question on to the relay itself
+  (`worker.js` `viaRelay`, `API_RELAY` in `wrangler.jsonc`), so the relay's caps per service hold for every visitor,
+  whichever way they came. The Worker asks the services itself only while the relay cannot be reached, then wide
+  apart and never Nominatim (docs/upstream-limits.md). Nothing changes for the pages and files.
 
 ## Where a question goes (site/app.js apiFetch)
 
@@ -76,11 +79,13 @@ The state lives in the page (per tab) and is gone with a reload.
 
 `/health`: `{ok, uptime, requests, answered: {2xx, 4xx, 5xx}, refused: {origin, rate, method, path}, errors, paths:
 {interface: count}, cache: {entries, bytes, hits, misses, puts, evicted, disk...}, upstream: {host: {asked, shared,
-failed, refused, waiting}}, memory: {rssMB, heapMB}}`.
+failed, refused, waiting, paused}}, memory: {rssMB, heapMB}}`.
 
 What one process for everyone means: routes that are not cached go out about one a second for all visitors
-together (`worker.js`'s `slot()`; on the Worker each isolate had its own second), and when the queue for a service is
-longer than five seconds the question is answered `busy` (429) at once. The page shows "busy" then and does not ask
+together (`SERVICES` in `relay/api.mjs`; on the Worker each isolate had its own second), and when the queue for a
+service is longer than its `wait` (2.5 to 3 s for the search and the Wiener Linien, 8 s for routes) the question is
+answered `busy` (429) at once; so is every question to a service that answered 429 (or 503 with `Retry-After`), for
+as long as it asked (`paused` in `/health`). The page shows "busy" then and does not ask
 the Worker instead (a 429 is never passed on). Should that happen often (`/health`: `refused` under the routing
 hosts, `answered.4xx`), the answer is more cache, not a faster pace towards the FOSSGIS servers.
 

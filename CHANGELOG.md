@@ -66,6 +66,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
@@ -162,6 +163,17 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   table per kWh, per minute, start and blocking fee
 
 **Everywhere**
+- A small GitHub mark in the footer links to the source code.
+- A place's card says whether you get in with a wheelchair: accessible, partly accessible or not accessible, where
+  OpenStreetMap records it.
+- For screen readers and the keyboard: the search announces how many results it found and which one the arrow keys
+  are on, the focus moves to the card or the settings that open and back again, and the focus ring is visible on
+  any map (pink on a dark rim), also on a station's departures and in the search field.
+- Easier to hit and to read: the links under the map and the buttons on a country's map are 24 px high, and kinds
+  switched off in the legend are no longer too pale to read.
+- On a phone the place list and the search bar no longer lie on top of each other: opening one closes the other.
+- On a phone the card no longer flashes its content below the "Route hierher" button while it scrolls.
+- Route planner on a phone: the chosen connection's steps open right under it, and the planner scrolls as one column instead of a second panel lying over the list.
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
@@ -190,6 +202,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
+  where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
+  (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)
+- One blip per place: about 1,200 places in Austria (playgrounds, toilets, drinking fountains, chapels, viewpoints,
+  the pools inside a bath ...) that OpenStreetMap has twice on one spot show once, the named one
+- The share buttons work again (a tap on one did nothing)
 - Sound comes back after the phone was locked: the first touch on the page wakes the audio again, and the voice no longer
   stays silent for good when the phone held its audio back
 - The 3D cockpits are closed all round: no more slits where the ground showed through between the glareshield and
