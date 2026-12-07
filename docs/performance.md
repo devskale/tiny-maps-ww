@@ -144,6 +144,18 @@ the graphics chip compiles their program: 30 to 80 ms in the first quarter secon
 at rest) and the route's own line arriving. Waiting at rest through those frames was tried and dropped: on the
 phone's budget the frames are 33 ms long anyway, so the camera started up to 0.7 s late, into the route's arrival.
 
+The end of the flight (a lag just before it lands, reported on an iPhone). Measured from the whole route on the
+screen, as the route's preview shows it, in the last 30 % of the move and the half second after it: two things came
+in there. The tiles, let go at 68 % of the way, all arrived in its slowest part, and as the zoom passed 15 every
+tile was worked through once more for the closer zoom; and the trains, not drawn while navigating, loaded and worked
+through the courses of the regions coming into view (60 to 80 ms). Now the tiles are held to the landing with short
+pulses from 40 to 65 % of the way (the map asks for the tiles of its view for 0.12 s, then waits 0.12 s), the trains
+load nothing while a navigation runs (their `hold`), no places are fetched during the flight, and what waited for the
+landing starts 0.4 s after it. Phone budget, three runs each: the longest frame in the last 30 % went from 67 ms (two
+frames over 33 ms) to 17 to 33 ms (none over 33 ms), after the landing from 33 to 67 ms to 17 ms; desktop 17 ms
+before and after. The view late in the flight still shows the streets and houses of the landing (the pulses fetched
+them); the traffic lights come with the landing.
+
 ## Room for richer models
 
 What a frame costs now, and what the views that matter have left. The numbers are per frame at thirty frames a

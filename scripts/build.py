@@ -679,9 +679,11 @@ def ubahn():
     print("ubahn", [(f["properties"]["ref"], len(f["geometry"]["coordinates"])) for f in feats])
 
 
-# Own pictogram in the Lucide manner (24 grid, 2px stroke): a Burenwurst with a line of mustard.
-WURST = ('<path d="M5.5 17.5c-1.6-1.6-1.4-4 .4-5.8l5.8-5.8c1.8-1.8 4.2-2 5.8-.4s1.4 4-.4 5.8l-5.8 5.8'
-         'c-1.8 1.8-4.2 2-5.8.4z"/><path d="M8.5 14.5c1-.2 1.2-1.2 2.2-1.4s1.2-1.2 2.2-1.4 1.2-1.2 2.2-1.4"/>')
+# Own pictogram in the Lucide manner (24 grid, 2px stroke): a hot dog lying at 40 degrees, the sausage a capsule so
+# thin that the stroke closes it to one full bar, the two halves of the bun above and below it, both ends of the sausage
+# showing (Bogen: page Würstelstand-Blip)
+WURST = ('<g transform="rotate(-40 12 12)"><path d="M2.7 10.9h18.6a1.1 1.1 0 0 1 0 2.2H2.7a1.1 1.1 0 0 1 0-2.2z"/>'
+         '<path d="M5 10.4c0-2.1 1.6-3.5 3.7-3.5h6.6c2.1 0 3.7 1.4 3.7 3.5"/><path d="M5 13.6c0 2.1 1.6 3.5 3.7 3.5h6.6c2.1 0 3.7-1.4 3.7-3.5"/></g>')
 
 
 INK = "#0A121E"
