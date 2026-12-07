@@ -549,6 +549,14 @@ CJX 9 into Wien Hauptbahnhof, ended 27 s after the portal) is most likely its ty
 (six or four cars), a double-deck set with its cab car in front or one with a Taurus in front (site/trains.mjs), and
 only the last of these has a cab; the others keep the view of before, in a tunnel or not.
 
+A ride along ends 3 s after its vehicle is gone (no place for it in vehicles.mjs `ride()`). A vehicle on its way was
+taken off the map when a reading made it later than the time it had been on its way: the first reading of a trip
+drawn by the timetable, of the trip a vehicle turned into at its terminus or from a station's departures, or one
+reading five minutes off, saying it still waits at its first stop. It was gone until its late time came, and the ride
+with it, a few seconds after the vehicle had left the stop where it waited. A trip drawn in the last minute
+(`onItsWay`) now stands at its first stop until then, in the drawing and in `pose()`/`where()`. Checked by
+scripts/test_ride.mjs (a phone, the timetable at three times the pace, a reading via `__vehLate`; failing before).
+
 Talent (December 2026): riding a train drawn as a Talent (4024, 4124, 4023, alone or coupled) in the driver's view,
 the view is from its cab, the driver right of the cab's middle (`mid`, as the bus's on the other side). Live: the speed
 gauge (the Taurus's page to 160 km/h, `gauge`), the two brake gauges (the Cityjet's page), the vehicle's display (the
