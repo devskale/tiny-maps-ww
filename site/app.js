@@ -11342,9 +11342,10 @@ if (UNDERLAY_MODE) map.once("idle", () => {
    first, every further tap one more; driving over 140 km/h in navigation earns one too. Two quiet minutes and they
    blink and are gone. ---------- */
 const WANTED_MAX = 5;
-// a Wiener Würstel with mustard, lying at a slant like the Würstelstand blip: round-capped strokes on one arc (the
-// dark rim, the skin, a shine, a mustard wave) and the two twisted ends, so it stays round at 22 px. app.css colours
-// the parts: an earned one in colour, the others a grey silhouette (Bogen: page Fahndungsstufe)
+// a Wiener Würstel with mustard, lying at a slant like the hot dog of the Würstelstand blip, but bare and steeper:
+// round-capped strokes on one arc (the dark rim, the skin, a shine, a mustard wave) and the two twisted ends, so it
+// stays round at 22 px. app.css colours the parts: an earned one in colour, the others a grey silhouette (Bogen: page
+// Fahndungsstufe)
 const WURST = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
   + '<path class="w-end" d="M3.7 18.6l-.9.3m15.8-15.2l.3-.9" stroke-width="1.9"/>'
   + '<path class="w-rim" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="7.2"/><path class="w-skin" d="M6.2 17.8Q15 15 17.8 6.2" stroke-width="5.4"/>'
