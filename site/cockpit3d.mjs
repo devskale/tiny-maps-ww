@@ -12,7 +12,7 @@
 // deploy for a year and the cockpit failed with "does not provide an export")
 const { R, clamp, mix, smooth, norm, cross, dot, sub, add, mul, at, col, Mesh, STRIDE, frame, lerp3 } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 const { FAMILIES, familyOf, build } = await import(new URL("./cockpit-decks.mjs" + new URL(import.meta.url).search, import.meta.url).href);
-const { atlas, pfd, nd, ndRange, ewd, sd, mcdu, lcd, six, xpdr, baro, standby, approach, airData } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { atlas, pfd, pfdAux, pfdAuxKey, pfdWidth, nd, ndRange, ewd, sd, mcdu, lcd, six, xpdr, baro, standby, approach, airData } = await import(new URL("./cockpit-paint.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 export { FAMILIES, familyOf };
 export const FAMILY_IDS = Object.keys(FAMILIES);
@@ -324,11 +324,11 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
       const pt = { kind, cv, g: cv.getContext("2d"), x: px + dx, y: py, w: pw, h, every: ev, at: -1e9 };
       parts.push(pt); return pt;
     };
-    // (the wide flight display (A350, 787, ...): its flight display's square and the map beside it painted and sent as
-    // two parts, the map at the navigation display's rate; as one page the whole of it went out with every frame)
-    const split = name === "pfdw" && style !== "rose" ? (style === "airbus" ? h : Math.round(h * 1.15)) : 0;
+    // (the wide flight display (A350, 787, ...): the flight display and the auxiliary strip beside it painted and sent
+    // as two parts, the strip when its lines change; as one page the whole of it went out with every frame)
+    const split = name === "pfdw" && pfdWidth(w, h, style) < w ? pfdWidth(w, h, style) : 0;
     const first = split ? part("pfdL", 0, split, every) : part(name, 0, w, every);
-    if (split) part("pfdR", split, w - split, Math.max(100, every));
+    if (split) part("pfdR", split, w - split, Math.max(1000, every));
     pages[name] = { cv: first.cv, x: px, y: py, w, h };
     px += w + 2; rowH = Math.max(rowH, h);
   }
@@ -414,7 +414,8 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     const pf = [q(s.pitch, qa), q(s.roll, qr), q(A.ias, qs), q(A.mach, 0.001), q(s.alt, qh), q(s.vs, 25), q(hd, qh2), q(s.trk, phone ? 0.5 : 0.2), s.phase, s.ground, sel, ap, s.ra < 2500 ? q(s.ra, phone ? 5 : 1) : ""].join();
     switch (name) {
       case "pfd": return pf;
-      case "pfdw": return pf + "|" + ndk;
+      case "pfdw": return pf;
+      case "aux": return pfdAuxKey(s);
       case "nd": case "ndw": return ndk + "|" + (s.app ? [s.app.rwy, q(s.app.dist, 0.05)].join() : "") + "|" + Math.round(s.tas ?? -1);
       case "stby": return [q(s.pitch, 0.2), q(s.roll, 0.3)].join();
       case "isis": return [q(s.pitch, 0.25), q(s.roll, 0.5), q(airData(s).ias, 1), q(s.alt, 10), s.std, s.qnh].join();
@@ -436,12 +437,12 @@ export function createCockpit(gl, { model = "a320", fam = "a320", engines = 2, s
     for (const p of parts) {
       const name = p.kind;
       if (!force && now - p.at < Math.max(33, p.every)) continue;
-      const key = keyOf(name === "pfdL" ? "pfd" : name === "pfdR" ? "nd" : name, vals);
+      const key = keyOf(name === "pfdL" ? "pfd" : name === "pfdR" ? "aux" : name, vals);
       if (!force && key === p.key) continue;
       p.key = key; p.at = now;
       if (name === "apl") paintLights(p.g, p.w, p.h);
-      else if (name === "pfdL") { p.g.fillStyle = "#04060A"; p.g.fillRect(0, 0, p.w, p.h); pfd(p.g, style === "airbus" ? p.h : Math.floor(p.h * 1.15), p.h, vals, style); }
-      else if (name === "pfdR") { p.g.fillStyle = "#04060A"; p.g.fillRect(0, 0, p.w, p.h); nd(p.g, p.w, p.h, vals, style, 0); }
+      else if (name === "pfdL") pfd(p.g, p.w, p.h, vals, style);
+      else if (name === "pfdR") pfdAux(p.g, p.w, p.h, vals, style);
       else paintPage(name, p.g, p.w, p.h, vals, style);
       // (the page into its place: WebGL's rows run bottom up, the texture's v from the bottom as the quads take it)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, p.x, TH - p.y - p.h, gl.RGBA, gl.UNSIGNED_BYTE, p.cv);

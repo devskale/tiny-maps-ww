@@ -614,32 +614,34 @@ function mapNd(g, w, h, s, airbus) {
   else { g.strokeStyle = C.white; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy - u * 3.5); g.lineTo(cx - u * 2.2, cy + u * 2); g.lineTo(cx + u * 2.2, cy + u * 2); g.closePath(); g.stroke(); }
   // (the corners: ground speed and true airspeed, the wind under them (not in the data: dashed); the heading or track
   // in its box at the top; the destination with its distance, the arrival time from the distance and ground speed)
-  const big = u * 4.2, small = u * 3.6, gs = Math.round(s.gs || 0);
+  // (in the screen's width where it is narrower than high, as the drawn cockpit's portrait screens: the header's
+  // figures laid out by the height alone ran into each other there)
+  const v = Math.min(u, w / 100), big = v * 4.2, small = v * 3.6, gs = Math.round(s.gs || 0);
   const eta = s.to && gs > 50 ? new Date(Date.now() + (s.to.dist / gs) * 3600e3) : null, etaT = eta ? `${String(eta.getUTCHours()).padStart(2, "0")}${String(eta.getUTCMinutes()).padStart(2, "0")}` : "----";
   g.fillStyle = "#000"; g.strokeStyle = C.white; g.lineWidth = 1.5;
   if (airbus) {
-    txt(g, "GS", u * 2, u * 4, small, C.white, "left"); txt(g, String(gs), u * 8, u * 4, big, C.green, "left");
-    txt(g, "TAS", u * 17, u * 4, small, C.white, "left"); txt(g, s.tas != null ? String(Math.round(s.tas)) : "---", u * 25, u * 4, big, C.green, "left");
-    txt(g, "---/---", u * 2, u * 9, small, C.green, "left");
-    g.fillStyle = "#000"; g.fillRect(cx - u * 6, u * 1, u * 12, u * 6); g.strokeRect(cx - u * 6, u * 1, u * 12, u * 6); txt(g, p3(hd), cx, u * 4.2, big);
+    txt(g, "GS", v * 2, v * 4, small, C.white, "left"); txt(g, String(gs), v * 8, v * 4, big, C.green, "left");
+    txt(g, "TAS", v * 17, v * 4, small, C.white, "left"); txt(g, s.tas != null ? String(Math.round(s.tas)) : "---", v * 25, v * 4, big, C.green, "left");
+    txt(g, "---/---", v * 2, v * 9, small, C.green, "left");
+    g.fillStyle = "#000"; g.fillRect(cx - v * 6, v * 1, v * 12, v * 6); g.strokeRect(cx - v * 6, v * 1, v * 12, v * 6); txt(g, p3(hd), cx, v * 4.2, big);
     if (s.to) {
-      txt(g, s.to.id || "", w - u * 2, u * 4, big, C.white, "right");
-      txt(g, `${p3(s.to.brg ?? 0)}°`, w - u * 2, u * 9, small, C.cyan, "right");
-      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - u * 2, u * 14, small, C.green, "right");
-      txt(g, etaT, w - u * 2, u * 19, small, C.green, "right");
+      txt(g, s.to.id || "", w - v * 2, v * 4, big, C.white, "right");
+      txt(g, `${p3(s.to.brg ?? 0)}°`, w - v * 2, v * 9, small, C.cyan, "right");
+      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - v * 2, v * 14, small, C.green, "right");
+      txt(g, etaT, w - v * 2, v * 19, small, C.green, "right");
     }
-    txt(g, "ARC", u * 2, h - u * 4, small, C.green, "left"); txt(g, String(range), w - u * 2, h - u * 4, small, C.cyan, "right");
+    txt(g, "ARC", v * 2, h - v * 4, small, C.green, "left"); txt(g, String(range), w - v * 2, h - v * 4, small, C.cyan, "right");
   } else {
-    txt(g, `GS ${gs}  TAS ${s.tas != null ? Math.round(s.tas) : "---"}`, u * 2, u * 4, big, C.white, "left");
-    txt(g, "---°/ ---", u * 2, u * 9, small, C.white, "left");
-    g.fillStyle = "#000"; g.fillRect(cx - u * 6, u * 1, u * 12, u * 6); g.strokeRect(cx - u * 6, u * 1, u * 12, u * 6);
-    txt(g, "TRK", cx - u * 10, u * 4.2, small, C.green); txt(g, p3(trk), cx, u * 4.2, big); txt(g, "MAG", cx + u * 10, u * 4.2, small, C.green);
+    txt(g, `GS ${gs}  TAS ${s.tas != null ? Math.round(s.tas) : "---"}`, v * 2, v * 4, big, C.white, "left");
+    txt(g, "---°/ ---", v * 2, v * 9, small, C.white, "left");
+    g.fillStyle = "#000"; g.fillRect(cx - v * 6, v * 1, v * 12, v * 6); g.strokeRect(cx - v * 6, v * 1, v * 12, v * 6);
+    txt(g, "TRK", cx - v * 10, v * 4.2, small, C.green); txt(g, p3(trk), cx, v * 4.2, big); txt(g, "MAG", cx + v * 10, v * 4.2, small, C.green);
     if (s.to) {
-      txt(g, s.to.id || "", w - u * 2, u * 4, big, C.magenta, "right");
-      txt(g, `${etaT}z`, w - u * 2, u * 9, small, C.white, "right");
-      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - u * 2, u * 14, small, C.white, "right");
+      txt(g, s.to.id || "", w - v * 2, v * 4, big, C.magenta, "right");
+      txt(g, `${etaT}z`, w - v * 2, v * 9, small, C.white, "right");
+      txt(g, `${s.to.dist < 100 ? s.to.dist.toFixed(1) : Math.round(s.to.dist)} NM`, w - v * 2, v * 14, small, C.white, "right");
     }
-    txt(g, "MAP", u * 2, h - u * 4, small, C.green, "left"); txt(g, `${range}`, w - u * 2, h - u * 4, small, C.white, "right");
+    txt(g, "MAP", v * 2, h - v * 4, small, C.green, "left"); txt(g, `${range}`, w - v * 2, h - v * 4, small, C.white, "right");
   }
 }
 function boeingNd(g, w, h, s, x0 = 0) {
@@ -879,16 +881,35 @@ function rosePfd(g, w, h, s) {
 export function pfd(g, w, h, s, style) {
   // (the CRJ's and the Q400's: the attitude over the compass rose)
   if (style === "rose") { rosePfd(g, w, h, s); return; }
-  // (the Boeings and the decks in their manner: their own flight display; on a wide screen the map beside it)
-  if (style !== "airbus") {
-    if (w > h * 1.15) { const pw = Math.round(h * 1.15); g.save(); g.beginPath(); g.rect(0, 0, pw, h); g.clip(); boeingPfd(g, pw, h, s); g.restore(); g.fillStyle = C.bg; g.fillRect(pw, 0, w - pw, h); boeingNd(g, w - pw, h, s, pw); }
-    else boeingPfd(g, w, h, s);
-    return;
-  }
-  // (Airbus: the square display; on a wide screen the flight display in a square at the left, the map beside it)
-  if (w > h * 1.15) { g.save(); g.beginPath(); g.rect(0, 0, h, h); g.clip(); airbusPfd(g, h, h, s); g.restore(); g.fillStyle = C.bg; g.fillRect(h, 0, w - h, h); nd(g, w - h, h, s, style, h); }
-  else airbusPfd(g, w, h, s);
+  // (the Boeings and the decks in their manner a little wider than high, the Airbuses square; on a wider screen (the
+  // 787's, the A350's, the 737 MAX's ...) the flight display at the left and the strip beside it the auxiliary
+  // display's few lines, never a map: the map there was a second navigation display squeezed into the strip (its
+  // header's figures over each other, next to the real one); a strip too narrow for them stays dark, the display in
+  // the middle)
+  const pw = pfdWidth(w, h, style), side = w - pw >= h * 0.25, x0 = side ? 0 : Math.round((w - pw) / 2);
+  if (pw < w) { g.fillStyle = C.bg; g.fillRect(0, 0, w, h); }
+  g.save(); g.translate(x0, 0); g.beginPath(); g.rect(0, 0, pw, h); g.clip();
+  if (style === "airbus") airbusPfd(g, pw, h, s); else boeingPfd(g, pw, h, s);
+  g.restore();
+  if (side) { g.save(); g.translate(pw, 0); pfdAux(g, w - pw, h, s, style); g.restore(); }
 }
+// the flight display's own width on a screen w by h (the rest of a wide screen is the auxiliary strip)
+export function pfdWidth(w, h, style) {
+  return style === "rose" ? w : Math.min(w, style === "airbus" ? h : Math.round(h * 1.15));
+}
+// the strip beside the flight display on a wide screen, as the 787's auxiliary display: the flight's route, the
+// transponder's code and the time (UTC), laid out from the strip's own width; repainted when one of them changes
+export function pfdAux(g, w, h, s, style) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#2A3036"; g.lineWidth = Math.max(1, h * 0.004); g.beginPath(); g.moveTo(h * 0.01, h * 0.06); g.lineTo(h * 0.01, h * 0.94); g.stroke();
+  const fs = Math.min(h * 0.04, w * 0.12), lab = fs * 0.78, x = h * 0.04 + w * 0.04, val = style === "airbus" ? C.green : C.white;
+  const now = new Date(), utc = `${String(now.getUTCHours()).padStart(2, "0")}${String(now.getUTCMinutes()).padStart(2, "0")}z`;
+  const rows = [["RTE", [s.from?.id, s.to?.id].filter(Boolean).join(" - ") || "----"], ["XPDR", s.squawk || "----"], ["UTC", utc]];
+  // (each line no wider than the strip: a long route in a smaller size)
+  const fit = (t, f) => { g.font = `600 ${f}px ${FONT}`; const m = g.measureText(t).width, room = w - x - h * 0.03; return m > room ? (f * room) / m : f; };
+  rows.forEach(([k, v], i) => { const y = h * 0.1 + i * fs * 3.2; txt(g, k, x, y, lab, C.cyan, "left"); txt(g, v, x, y + fs * 1.3, fit(v, fs), val, "left"); });
+}
+export const pfdAuxKey = (s) => [s.from?.id, s.to?.id, s.squawk, Math.floor(Date.now() / 60000)].join();
 
 // the navigation display: the moving map above (the Airbuses heading up, in their colours and with their corners)
 export function nd(g, w, h, s, style, x0 = 0) {
