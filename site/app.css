@@ -82,8 +82,13 @@ html:not([data-map="ready"]) .where { opacity: 0; pointer-events: none; }
 .notice-link { color: #FF9CC8; font-weight: 700; }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
-.maplibregl-canvas:focus-visible { outline: 2px solid var(--hot); outline-offset: -2px; }
+/* the focus ring: pink on a dark rim, so it holds on any ground (pink alone is 1.2:1 on the map's land and water) */
+button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; box-shadow: 0 0 0 6px var(--ink); }
+/* (the map's own ring is drawn over it, at the screen's edge: a canvas paints over an inset shadow of its own) */
+.maplibregl-canvas:focus-visible { outline: none; }
+#map:has(.maplibregl-canvas:focus-visible)::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 2px solid var(--hot); box-shadow: inset 0 0 0 2px var(--ink); }
+/* the search and planner fields show it on their bar (the field itself has no edge of its own) */
+.find-bar:has(input:focus-visible), .end:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: -2px; }
 /* a panel that takes the focus when it opens (so a screen reader starts reading there) shows no ring of its own */
 .settings:focus, .card:focus { outline: none; }
 /* text for screen readers only (what a list or a notice says, where the sighted see it anyway) */
@@ -1196,6 +1201,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 /* a departure leads to its vehicle */
 .dep.is-link { cursor: pointer; border-radius: 3px; margin: 0 -4px; padding-left: 4px; padding-right: 4px; }
 .dep.is-link:hover, .dep.is-link:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+.dep.is-link:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 
 /* sharing: the button in a card's head and in the route's row, and the menu with the link, copy and a QR code
    (on a computer beside what it belongs to, on a phone a sheet from below); see share() in app.js */
