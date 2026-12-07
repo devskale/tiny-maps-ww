@@ -27,7 +27,7 @@ pub struct Loaded {
 
 const CELL: f64 = 0.01; // degrees: about 1.1 km north-south, 0.75 km east-west
 const MAX_WORDS: usize = 8;
-const CAP: usize = 30_000; // a word's entries gathered in full up to this many
+const CAP: usize = 10_000; // a word's entries gathered in full up to this many
 
 fn cell(lon: f64, lat: f64) -> (i32, i32) { ((lon / CELL).floor() as i32, (lat / CELL).floor() as i32) }
 
@@ -84,7 +84,10 @@ fn expand(l: &Loaded, w: &str, prefix: bool, out: &mut Vec<(u32, f32)>) {
             if d[i].len() > w.len() { out.push((i as u32, 0.55 + 0.4 * w.len() as f32 / d[i].len() as f32)); }
         }
     }
-    if wb.len() >= 4 && wb[0].is_ascii_lowercase() {
+    // (a common word typed in full, "Straße", "Gasse", "Wien": its typos would add only other common words, and the
+    // scan over its letter costs the most of all; a rarer word, even one that exists, "Stefansplatz", still gets them)
+    let common = out.first().is_some_and(|x| x.1 >= 1.0 && l.postings(x.0).len() > 2000);
+    if wb.len() >= 4 && wb[0].is_ascii_lowercase() && !common {
         let maxd = if wb.len() <= 7 { 1 } else { 2 };
         let qm = mask(w);
         let (lo, hi) = l.bucket(wb[0]);
@@ -95,7 +98,7 @@ fn expand(l: &Loaded, w: &str, prefix: bool, out: &mut Vec<(u32, f32)>) {
                 if let Some(dist) = osa(wb, d[i].as_bytes(), maxd) { if dist > 0 { out.push((i as u32, 0.85 - 0.15 * dist as f32)); } }
             }
             // a typo in what is still being typed: the word's beginning one typo away
-            if prefix && wb.len() >= 5 && len > wb.len() && missing <= 1 {
+            if prefix && wb.len() >= 5 && len > wb.len() && missing <= 1 && d[i].as_bytes()[1] == wb[1] {
                 let x = &d[i].as_bytes()[..wb.len()];
                 if x != wb && osa(wb, x, 1).is_some() { out.push((i as u32, 0.5)); }
             }

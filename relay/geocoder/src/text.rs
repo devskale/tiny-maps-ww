@@ -125,10 +125,13 @@ pub fn osa(a: &[u8], b: &[u8], max: usize) -> Option<usize> {
     let (n, m) = (a.len(), b.len());
     if n.abs_diff(m) > max { return None; }
     if n == 0 || m == 0 { return if n.max(m) <= max { Some(n.max(m)) } else { None }; }
-    // three rows: two back for the swap
-    let mut pp = vec![0usize; m + 1];
-    let mut p: Vec<usize> = (0..=m).collect();
-    let mut c = vec![0usize; m + 1];
+    // three rows: two back for the swap (on the stack: this runs thousands of times a search)
+    const W: usize = 64;
+    if m + 1 > W { return osa_heap(a, b, max); }
+    let mut pp = [0usize; W];
+    let mut p = [0usize; W];
+    for (j, x) in p.iter_mut().enumerate().take(m + 1) { *x = j; }
+    let mut c = [0usize; W];
     for i in 1..=n {
         c[0] = i;
         let mut row_min = c[0];
@@ -140,6 +143,24 @@ pub fn osa(a: &[u8], b: &[u8], max: usize) -> Option<usize> {
             row_min = row_min.min(v);
         }
         if row_min > max { return None; }
+        std::mem::swap(&mut pp, &mut p);
+        std::mem::swap(&mut p, &mut c);
+    }
+    if p[m] <= max { Some(p[m]) } else { None }
+}
+fn osa_heap(a: &[u8], b: &[u8], max: usize) -> Option<usize> {
+    let (n, m) = (a.len(), b.len());
+    let mut pp = vec![0usize; m + 1];
+    let mut p: Vec<usize> = (0..=m).collect();
+    let mut c = vec![0usize; m + 1];
+    for i in 1..=n {
+        c[0] = i;
+        for j in 1..=m {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut v = (p[j] + 1).min(c[j - 1] + 1).min(p[j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] { v = v.min(pp[j - 2] + 1); }
+            c[j] = v;
+        }
         std::mem::swap(&mut pp, &mut p);
         std::mem::swap(&mut p, &mut c);
     }
