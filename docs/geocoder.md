@@ -15,13 +15,13 @@ judged on what the map shows (`worker.js` `photon()` with its own ranking, `scri
 | | Photon 1.3.0, Austria | Photon, DACH | Photon, Europe | Own (Rust), Austria |
 | --- | --- | --- | --- | --- |
 | Download | 970 MB (GraphHopper's `photon-db-austria-1.0`) | about 9.2 GB (AT 0.97 + DE 7.5 + CH about 0.75) | 32.2 GB | 336 MB OSM export (`photon-dump-austria`) + 118 MB address register |
-| On disk | 1.3 GB (unpacked in 75 s) | about 12.5 GB, twice during an update | about 43 GB, twice during an update: too much for the VPS (137 GB free, 81 % used) | 182 MB per index, two kept |
-| Memory | 1.44 GB (470 MB idle after start), JVM with OpenSearch | estimated 3 to 6 GB | estimated 10 GB and more | 294 MB |
-| Start | about 4 s to the first answer | longer | longer | 0.5 s (1.7 s static build) |
-| Time per question (p50 / p95) | 4.6 / 9.5 ms warm; the very first pass 12.5 / 30.6 ms | | | 1.3 / 4.4 ms in the process (static build), 1.6 / 5.4 ms over HTTP |
-| Per keystroke, 1,501 prefixes (p50 / p95 / p99) | 3.3 / 6.4 / 11.6 ms | | | 1.3 / 4.4 / 5.7 ms |
+| On disk | 1.3 GB (unpacked in 75 s) | about 12.5 GB, twice during an update | about 43 GB, twice during an update: too much for the VPS (137 GB free, 81 % used) | 183 MB per index, two kept (about 1 GB in all with the downloads) |
+| Memory | 1.44 GB (470 MB idle after start), JVM with OpenSearch | estimated 3 to 6 GB | estimated 10 GB and more | 295 MB (300 MB on the VPS) |
+| Start | about 4 s to the first answer | longer | longer | 0.5 s (2 s for the static build on the VPS) |
+| Time per question (p50 / p95) | 4.6 / 9.5 ms warm; the very first pass 12.5 / 30.6 ms | | | 1.2 / 3.2 ms in the process (static build), 1.6 / 4.9 ms over HTTP |
+| Per keystroke, 1,501 prefixes (p50 / p95 / p99) | 3.3 / 6.4 / 11.6 ms | | | 1.2 / 3.2 / 4.5 ms; on the VPS 2.7 / 7.4 / 10.6 ms |
 | Found first / in the first three of 136 | 130 / 135 | | | 135 / 136 |
-| Update | a new 970 MB database, a restart (seconds without search) | 9 GB a week | 32 GB a week | the weekly export, built in 40 s, switched without a restart |
+| Update | a new 970 MB database, a restart (seconds without search) | 9 GB a week | 32 GB a week | the weekly export, built in 40 s on the PC (3.5 min on the VPS, niced, 1.6 GB), switched without a restart |
 | What runs | Java, OpenSearch, a container image to keep patched | | | one static binary of 1.4 MB, no runtime |
 
 DACH and Europe were not downloaded: their numbers are the published sizes and estimates from Austria's. komoot's
