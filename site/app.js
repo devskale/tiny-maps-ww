@@ -3982,6 +3982,7 @@ function showAircraft(hex) {
   });
   box.hidden = false;
   let info = null, infoAt = 0, tries = 0, off = 0, tripSig = "", asked = false;
+  const phMem = {};
   // what the map's own reading already says (the relay works routes out ahead and sends them with every aircraft):
   // the airline, the route, the take-off it saw and the landing it expects, so the card is whole at once. /flight
   // brings the rest (the profiles, the type's full name) and corrects it
@@ -4002,16 +4003,21 @@ function showAircraft(hex) {
     const m = /^([LDG]):([A-Z0-9]{4})$/.exec(s.st || ""), r = info?.route || s.route, city = (q) => placeName(q.city || q.name || q.icao);
     const at = (icao) => (info?.at?.[icao] ? placeName(info.at[icao]) : r?.to?.icao === icao ? city(r.to) : r?.from?.icao === icao ? city(r.from) : icao);
     let text, cls = "";
-    if (s.ground) {
+    // (the phase as the fly-along strip has it, see airPhaseNow: a transponder that says "in the air" on the runway
+    // rolls here too, it no longer cruises; the words with the places the card knows)
+    const ph = airPhaseNow(s, r, phMem);
+    if (ON_GROUND.has(ph)) {
       const near = r?.to && gcm(s, r.to) < 8000 ? r.to : r?.from && gcm(s, r.from) < 8000 ? r.from : null;
-      text = (s.gs ?? 0) < 3 ? (near ? tr("Parkt in {place}", { place: city(near) }) : tr("Parkt")) : near ? tr("Rollt in {place}", { place: city(near) }) : tr("Rollt");
-    } else if (m?.[1] === "G" || s.goAround) { text = m ? tr("Startet durch in {place}", { place: at(m[2]) }) : tr("Durchstarten"); cls = " is-late"; }
+      text = ph === "parked" ? (near ? tr("Parkt in {place}", { place: city(near) }) : tr("Parkt")) : ph === "taxi" ? (near ? tr("Rollt in {place}", { place: city(near) }) : tr("Rollt"))
+        : tr(PHASE_TEXT[ph]);
+    } else if (ph === "goaround") { text = m ? tr("Startet durch in {place}", { place: at(m[2]) }) : tr("Durchstarten"); cls = " is-late"; }
     else if (m?.[1] === "L") {
       const n = lastEta ? Math.round((lastEta - Date.now()) / 60000) : null;
       text = n != null && n >= 1 && n < 30 ? tr("Landet in {place} in {n} min", { place: at(m[2]), n }) : tr("Landet in {place}", { place: at(m[2]) });
     } else if (m?.[1] === "D") text = tr("Steigt nach dem Start in {place}", { place: at(m[2]) });
-    else if ((s.vr ?? 0) > 500) text = r?.to ? tr("Steigflug nach {place}", { place: city(r.to) }) : tr("Steigflug");
-    else if ((s.vr ?? 0) < -500) text = r?.to ? tr("Sinkflug nach {place}", { place: city(r.to) }) : tr("Sinkflug");
+    else if (ph === "climb") text = r?.to ? tr("Steigflug nach {place}", { place: city(r.to) }) : tr("Steigflug");
+    else if (ph === "approach") text = tr("Landeanflug");
+    else if (ph === "descent") text = r?.to ? tr("Sinkflug nach {place}", { place: city(r.to) }) : tr("Sinkflug");
     else text = tr("Reiseflug");
     stateBig.textContent = text; stateBig.className = cls.trim();
     // how fresh: the real reading's age (the relay's, and since this page got it); amber over 20 s, none past 2 min
@@ -4019,7 +4025,7 @@ function showAircraft(hex) {
     fresh.className = "air-fresh" + (old > 120 ? " is-none" : old > 20 ? " is-old" : "");
     freshText.textContent = old > 120 ? tr("keine aktuellen Daten") : old > 20 ? tr("vor {d}, letzte Messung", { d: old < 90 ? `${old} s` : fmtTime(old) }) : tr("aktualisiert vor {n} s", { n: Math.max(1, old) });
     // (parked: no climb, no course; the last landing when the trace has it)
-    const parked = s.ground && (s.gs ?? 0) < 3;
+    const parked = ph === "parked";
     T.c.dt.parentNode.hidden = parked; T.k.dt.parentNode.hidden = parked;
     T.l.dt.parentNode.hidden = !(parked && lastLanding);
   };
@@ -6262,7 +6268,12 @@ function buildFlyHud() {
   f.times = el("div", "fly-times"); f.t1 = el("span"); f.t2 = el("span"); f.times.append(f.t1, f.t2);
   const vals = el("dl", "fly-vals"), tile = (label) => { const d = el("div"), dd = el("dd"); d.append(el("dt", "", label), dd); vals.append(d); return dd; };
   f.vh = tile(tr("Höhe")); f.vv = tile(tr("Tempo")); f.vk = tile(tr("Kurs"));
-  hud.append(head, prog, f.times, vals);
+  // (the aircraft's data and its licence, while the footer's Quellen step aside: small, in the open strip only; a tap on
+  // a link opens it and does not fold the strip)
+  const credit = el("p", "fly-credit", tr("Daten") + ": "), link = (t, href) => Object.assign(el("a", "", t), { href, target: "_blank", rel: "noopener" });
+  credit.append(link("adsb.fi", "https://adsb.fi"), ", ", link("adsb.lol", "https://adsb.lol"), " (", link("ODbL", "https://opendatacommons.org/licenses/odbl/"), ")");
+  credit.addEventListener("click", (e) => e.stopPropagation());
+  hud.append(head, prog, f.times, vals, credit);
   const ctl = el("nav", "fly-ctl"), views = el("div", "fly-views");
   views.setAttribute("role", "group");
   f.viewBtns = {};
@@ -6364,9 +6375,13 @@ function flyPhase(f, a, P) {
   else if ((a.vr ?? 0) > 500) ph = ft < 3000 ? "takeoff" : "climb";
   else if ((a.vr ?? 0) < -500) ph = st === "L" || ft < 8000 ? "approach" : "descent";
   else ph = ft > 20000 ? "cruise" : (f.phase0 || "cruise");
+  // (on the runway with a transponder that already says "in the air": the strip's roll (airPhaseNow), the take-off's or
+  // the landing's sounds, not the cruise's; and it has not flown yet)
+  const rolling = !a.ground && ON_GROUND.has(f.stripPh);
+  if (rolling) ph = f.stripPh === "lineup" ? "taxi" : f.stripPh;
   f.phase0 = ph;
-  f.cabin?.phase(ph, { ground: a.ground, gs: a.gs, h: P?.h, gear: P?.gear, gearDown: P?.gearDown, gearT: P?.gearT });
-  if (!a.ground) f.wasAir = true;
+  f.cabin?.phase(ph, { ground: a.ground || rolling, gs: a.gs, h: P?.h, gear: P?.gear, gearDown: P?.gearDown, gearT: P?.gearT });
+  if (!a.ground && !rolling) f.wasAir = true;
   // (the announcements: what is known, put in words by cabinWords)
   const city = r?.to ? r.to.city || r.to.name || r.to.icao : "";
   const leftS = r?.to && (a.gs ?? 0) > 60 ? (gcm(a, r.to) * 1.25) / ((a.gs ?? 0) * KN) : 0;
@@ -6727,19 +6742,25 @@ function airPhase(s) {
   if (h != null && h > 6000) return "cruise";
   return ["climb", "descent", "approach"].includes(s.prev) ? s.prev : "cruise";
 }
+// the same for any aircraft, the one whose card is open and the one flown along with (one function for both): its
+// height as drawn, the ground logic's take-off roll and lining up, the runway logic's landing or roll-out, which end of
+// its route is near. mem keeps, per card or flight, what it did before and whether it was seen clear of the ground
+// (flew: drawn over 15 m once; the transponder's own "in the air" is not enough)
+const ON_GROUND = new Set(["parked", "taxi", "lineup", "takeoff", "rollout"]);
+function airPhaseNow(a, route, mem = {}, P = air?.poseNow?.(a.hex, performance.now())) {
+  if ((P?.h ?? 0) > 15) mem.flew = true;
+  const g = a.hex ? air?.groundOf?.(a.hex) : null, rs = a.hex ? air?.rideState?.(a.hex) : null;
+  const near = (q) => !!(q && Number.isFinite(q.lat) && Number.isFinite(a.lat) && gcm(a, q) < 8000);
+  return (mem.prev = airPhase({ ground: a.ground, gs: a.gs, vr: a.vr, h: P?.h, st: /^([LDG]):/.exec(a.st || "")?.[1], goAround: a.goAround, roll: g?.roll,
+    lined: g?.lined, wasAir: mem.flew, landing: !!(rs?.landing || a.coast || a.rwMode === "app" || a.rwMode === "out"),
+    nearFrom: near(route?.from), nearTo: near(route?.to), prev: mem.prev }));
+}
 function flyStrip(a, P) {
   const f = flying, j = f.info || {}, r = j.route || a.route, off = f.off ?? a.relayOffset ?? 0, now = Date.now();
-  const st = /^([LDG]):/.exec(a.st || "")?.[1];
   // (and the aircraft: its type as the relay names it, "Boeing 747-8F", else the type code)
   const type = typeName(j.desc, a.t, a.model);
-  // (flew: drawn clear of the ground once while flown along with; the transponder's own "in the air" is not enough)
-  if ((P?.h ?? 0) > 15) f.flew = true;
-  const g = air.groundOf?.(f.hex), near = (q) => !!(q && Number.isFinite(q.lat) && gcm(a, q) < 8000);
-  const rs = air.rideState?.(f.hex);
-  const ph = f.stripPh = airPhase({ ground: a.ground, gs: a.gs, vr: a.vr, h: P?.h, st, goAround: a.goAround, roll: g?.roll, lined: g?.lined, wasAir: f.flew,
-    landing: !!(rs?.landing || a.coast),
-    nearFrom: near(r?.from), nearTo: near(r?.to), prev: f.stripPh });
-  const onGround = ["parked", "taxi", "lineup", "takeoff", "rollout"].includes(ph);
+  const ph = f.stripPh = airPhaseNow(a, r, f.phMem ??= {}, P);
+  const onGround = ON_GROUND.has(ph);
   f.phase.textContent = tr("Mitfliegen") + " · " + tr(PHASE_TEXT[ph]) + (type ? " · " + type : "");
   const city = (q) => placeName(q.city || q.name || q.icao);
   // (no route known: the airline and the type, so a freighter's callsign such as CLX8S says who flies it)
