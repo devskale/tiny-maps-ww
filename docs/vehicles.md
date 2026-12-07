@@ -72,15 +72,17 @@ and `sup`, its supports in metres from its back):
 | TW 500 (Flexity 2) | Bo'2'Bo', bogies under modules 1, 3, 5 [20] | As the Flexity Wien; two units coupled |
 | TW 400, U6 T1 | Unverified (three sections; the T1 has bogies under its middle section in the model) | Simplified: each end section on its outer bogie and the joint, the middle section on both joints |
 | Citaro G | Front (steered) and middle axle under the front section, the rear section on one driven axle pushing at the turntable behind the middle axle | Front section on its two axles; rear section pulled at the turntable as a trailer (its axle rolls towards it), the joint stopping at 50 degrees |
-| U-Bahn V, X, U11, trains | Cars on two bogies each (X: bogie centres 3.125 m from the car ends [1]), coupled or on shared bogies | Each car on its two bogies, the next one found from the coupler (or the shared bogie) behind |
+| U-Bahn V, X, U11 | Cars on two bogies each (bogie centres 3.125 m from the car ends [1]), coupled | Each car on its two bogies, the next one found from the coupler behind |
+| Trains (site/trains.mjs) | Cars on two bogies, or on shared bogies | As before: each car on two axles of its own by distance along its track (wide curves; their shared-bogie cars are drawn with the bogies at their ends, which a chain from the joints would swing out of line); only their gangways now bend |
 
 Supports are put on the course by straight distance (chord) from the front, so neighbours always meet in their joint's
 middle and a rigid part never stretches in a bend. A city's vehicles drive on a smoothed course (rail: averaged over
-1.5 m, buses 2.5 m); where the drawn course turns tighter than the vehicle can (a track under 14 m, a bus course under
-10 m, measured over 4 m: corners cut short in the timetable's shapes), it is eased until it does not, which moves the
-vehicle up to about 4 m off the drawn line at the worst corner found (line 10, 16.2984, 48.1865); elsewhere its bogies
-stay within a few centimetres. A course turning back on itself (a stub at a terminus, as line 18's at 16.3390,
-48.1964) is left as it is.
+1.5 m, buses 2.5 m as before); where the drawn course turns tighter than the vehicle can (a track under 14 m, a bus
+course under 6 m, measured over 4 m: corners cut short in the timetable's shapes), it is eased until it does not. Of
+Wien's 1,873 km of tram courses 0.04 % move more than 25 cm, at seven corners more than a metre (line 10 at 16.2984,
+48.1864 3.9 m; line 9 at 16.3275, 48.2188 and 16.3316, 48.2261 2.1 m; lines 11, 18, 12, 62 1.1 to 1.4 m); of the bus
+courses 0.7 % more than 25 cm (most of it the smoothing as before). A course turning back on itself (a stub or a
+hairpin at a terminus, as line 18's at 16.3390, 48.1964) is left as it is: a vehicle on it folds as before.
 
 The joints: 0.5 m between the Flexity's, the E2's and the Badner Bahn's modules (the modules shortened to keep their
 lengths), the ends there rounded in plan so that two modules clear each other up to the bend they must take (36 to 38
@@ -91,15 +93,18 @@ U-Bahn's gangways) the two ends do not meet in one point, as a coupler has a piv
 about the gap's middle and stands up to 0.36 m out of line with the car behind on the U-Bahn's tightest drawn curve
 (about 43 m; not fixed: the instance has no room for the offset). Bodies lean a little out of a bend
 (at most 1.7 degrees, by speed and curvature). Wheels: the Flexity's and the TW 500's bogies show under their skirts
-close up, the E2's shared bogie sits under its joint.
+close up, the E2's shared bogie sits under its joint (drawn with B: its wheels and a short frame only, which stay
+under A's rounded end in a bend).
 
-Checked by `node scripts/test_articulation.mjs [old vehicles.mjs]`: every type through the tightest curves of its
-own lines (and drawn arcs of 18 and 15 m, a bus's of 10 and 8 m), every 10 cm: no two parts' outlines (from their
-built shapes) overlap, neighbours meet in their joint, no bellows folds inside out, no part turns more than 1.5
-degrees per 5 cm, nothing NaN past the courses' ends. Before (December 2026, the old placement on the old shapes): the
-Flexity's modules overlapped in 12,190 of 23,623 frames (up to 0.61 m deep) and its joints came up to 0.75 m apart,
-the E2's 4,745 of 15,767 (0.43 m), the TW 500's and TW 400's about 6,300 each, the Citaro G's 4,281 of 16,895 (0.85 m,
-its joint bent to 76 degrees), the ULF's joints up to 0.59 m apart; after: none. `scripts/articulation_shots.mjs` draws frame strips of the same curves (scripts/articulation.html).
+Checked by `node scripts/test_articulation.mjs [old vehicles.mjs]`: every type through the tightest curves of its own
+lines (and drawn arcs of 18 and 15 m, a bus's of 10 and 8 m, six train types on arcs of 150 and 300 m), every 10 cm:
+no two parts' outlines (from their built shapes) overlap, neighbours meet in their joint, no bellows folds inside out,
+no part turns more than 1.5 degrees per 5 cm, nothing NaN past the courses' ends; and every metre of every tram and
+bus course against the drawn one. Before (December 2026, the old placement on the old shapes): the Flexity's modules
+overlapped in 12,190 of 23,623 frames (up to 0.61 m deep) and its joints came up to 0.75 m apart, the E2's 4,745 of
+15,767 (0.43 m), the TW 500's and TW 400's about 6,300 each, the Citaro G's 4,059 of 17,311 (1.18 m, its joint bent to
+99 degrees), the ULF's joints up to 0.59 m apart; after: none (the Citaro G's joint stops at 50).
+`scripts/articulation_shots.mjs` draws frame strips of the same curves (scripts/articulation.html).
 
 ## Colours
 
