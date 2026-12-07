@@ -125,7 +125,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
   await shot(page, "05-stopp-chips");
   await page.evaluate(() => { delete document.getElementById("navBottom").dataset.vcSaid; });
   await page.click('#vc .vc-chip[data-kind="apotheke"]');
-  await page.waitForSelector("#vc .vc-row");
+  await page.waitForSelector("#vc .vc-row", { timeout: 15000 }).catch(async () => console.log("no rows after the chip:", await page.evaluate(() => JSON.stringify({ vc: document.getElementById("vc").outerHTML.slice(0, 400), hidden: document.getElementById("vc").hidden, bar: { ...document.getElementById("navBottom").dataset }, n: window.__tv.stopsAlong("apotheke").length, more: document.getElementById("navBottom").className }))));
   check("chips: no listening after a tap", (await page.getAttribute("#vc", "data-state")) === "choice");
   const apo = await page.$eval("#vc .vc-row b", (x) => x.textContent);
   await page.click("#vc .vc-row");
