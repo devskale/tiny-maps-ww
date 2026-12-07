@@ -94,7 +94,8 @@ export default {
         : env?.API_GATE === "edge" || globalThis.navigator?.userAgent === "Cloudflare-Workers" ? "edge" : "own";
       if (MODE === "edge" && env?.API_RELAY) {
         const relayed = await viaRelay(url, env, ctx);
-        if (relayed) return relayed;
+        // (the live times carry this Worker's pace, LIVE_EVERY and LIVE_FRESH of wrangler.jsonc, not the relay's)
+        if (relayed) return url.pathname === "/api/live" || url.pathname === "/api/live2" ? paced(relayed, env) : relayed;
       }
     }
     // world.nenaj.at, the world's former address: everything but the interfaces (tabs still open there use them)

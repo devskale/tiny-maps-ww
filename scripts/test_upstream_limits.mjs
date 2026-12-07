@@ -97,12 +97,13 @@ async function service(u) {
       if (relayMode === "tunnel") return new Response("<html>error 1033</html>", { status: 530 });
       if (relayMode === "busy") return json({ error: "busy" }, 429, { "X-Api": "relay", "Cache-Control": "no-store", "Retry-After": "10" });
       if (relayMode === "502") return json([], 502, { "X-Api": "relay", "Cache-Control": "no-store" });
+      if (u.pathname === "/api/live2") return json([], 200, { "X-Api": "relay", "Cache-Control": "public, max-age=20", "X-Live-Every": "60", "X-Live-Fresh": "10" });
       return json([{ name: "from the relay", pos: [16.37, 48.2] }], 200, { "X-Api": "relay", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" });
     }
     return service(u);
   };
   const { default: worker } = await import("../worker.js?edge");
-  const env = { API_GATE: "edge", API_RELAY: "https://relay.test" };
+  const env = { API_GATE: "edge", API_RELAY: "https://relay.test", LIVE_EVERY: "120", LIVE_FRESH: "25" };
   const waits = [];
   const ctx = { waitUntil(p) { waits.push(p); } };
   let ipN = 0;
@@ -120,6 +121,9 @@ async function service(u) {
   ok(relayAsked[0]?.origin === "https://maps.nenaj.at" && !r.headers.get("Access-Control-Allow-Origin"), "asked as the map, its CORS header not passed on");
   r = await ask("/api/geocode?q=Graben&lang=de"); await r.body?.cancel();
   ok(relayAsked.length === 1, "the same question again: from this data centre's cache");
+  // the live times from the relay carry the Worker's own pace (wrangler.jsonc), not the relay's
+  r = await ask("/api/live2?rbl=1,2"); await r.body?.cancel();
+  ok(r.status === 200 && r.headers.get("X-Live-Every") === "120" && r.headers.get("X-Live-Fresh") === "25", "live times through the relay: the Worker's pace", `(${r.headers.get("X-Live-Every")}/${r.headers.get("X-Live-Fresh")})`);
   // world.nenaj.at's tabs: the relay hears scope=world
   await (await worker.fetch(new Request("https://world.nenaj.at/api/geocode?q=Times&lang=en", { headers: { "Sec-Fetch-Site": "same-origin" } }), env, ctx)).body?.cancel();
   ok(/scope=world/.test(relayAsked.at(-1).path), "a question from world.nenaj.at reaches the relay with scope=world", relayAsked.at(-1).path);
