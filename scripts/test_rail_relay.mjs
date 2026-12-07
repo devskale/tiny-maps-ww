@@ -3,7 +3,7 @@
 // the positions in view, that nothing is read while nobody looks, and the answer's form; the delay at the stop still
 // ahead by the update's times, Entur's train numbers from the trip's id; Oslo's whole feed once for every map; London's
 // stops once each for every map within TfL's minute, the key on the server only, and the page asking the relay first.
-//   DENO_DIR=/tmp/deno deno run --allow-env scripts/test_rail_relay.mjs
+//   DENO_DIR=/tmp/deno deno run -A scripts/test_rail_relay.mjs   (--allow-env alone: all but the key file)
 import { createRailRelay, FEEDS, gtfsRt, tflKey } from "../relay/rail.mjs";
 import { feedFor as rtFeedFor } from "../site/rt.mjs";
 
@@ -184,6 +184,15 @@ relay.close();
   Deno.env.set("TFL_APP_KEY", "fromenv123");
   check("the key from TFL_APP_KEY", await tflKey(), "fromenv123");
   Deno.env.delete("TFL_APP_KEY");
+  // (as on the VPS: tfl.key among systemd's credentials; needs --allow-read and --allow-write, else skipped)
+  if ((await Deno.permissions.query({ name: "write" })).state === "granted" && (await Deno.permissions.query({ name: "read" })).state === "granted") {
+    const dir = await Deno.makeTempDir();
+    await Deno.writeTextFile(dir + "/tfl.key", "fromcredential456\n");
+    Deno.env.set("CREDENTIALS_DIRECTORY", dir);
+    check("the key from tfl.key under CREDENTIALS_DIRECTORY", await tflKey(), "fromcredential456");
+    Deno.env.delete("CREDENTIALS_DIRECTORY");
+    await Deno.remove(dir, { recursive: true });
+  } else console.log("skip the key file (run with -A to check it)");
   const off = createRailRelay({ sources: "fi", tick: 100000, quiet: true, tfl: "off" });
   check("RAIL_TFL=off: no London", (await off.handle(new Request("http://x/tfl?s=490030000S"), { remoteAddr: { hostname: "10.4.1.1" } })).status, 404);
   off.close();

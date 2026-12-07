@@ -114,7 +114,7 @@ None of the fetched terms forbids showing them on a free public website; no laye
    (`RAIL_RAW=off` and `RAIL_TFL=off` would switch Oslo or London off; they are not in the unit's `--allow-env`, so
    both stay on). `api.entur.io` is already in `--allow-net`. Check: `curl -sI -H 'Origin: https://maps.nenaj.at'
    https://rail.nenaj.at/raw/no-rut` gives 200 `application/x-protobuf`, `curl -s
-   'https://rail.nenaj.at/tfl?s=490000077E'` gives JSON with `s`, and `/health` lists `raw.no-rut` and `london`.
+   'https://rail.nenaj.at/tfl?s=490014697S'` gives JSON with `s`, and `/health` lists `raw.no-rut` and `london`.
    A TfL key later (docs/trains-europe.md, "Deploying the train relay"): the key file, `LoadCredential`, the
    `--allow-env`/`--allow-read` additions, restart.
 3. Air relay (VPS): copy `relay/air.mjs`, restart. `AIR_LOL_PER_DAY` is optional (450 by default).
