@@ -1696,7 +1696,9 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .fly-fold { margin-left: auto; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; background: transparent; color: #F2F5F8; cursor: pointer; }
 .fly-fold svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .fly-strip.folded { flex-direction: row; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; width: auto; max-width: calc(100vw - 24px); }
-.fly-strip.folded .fly-times, .fly-strip.folded .fly-vals, .fly-strip.folded .fly-bar, .fly-strip.folded .fly-text b { display: none; }
+.fly-credit { margin: 0; font: 500 11px/1.2 var(--font-ui); letter-spacing: .04em; color: #C9D3DF; }
+.fly-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.fly-strip.folded .fly-credit, .fly-strip.folded .fly-times, .fly-strip.folded .fly-vals, .fly-strip.folded .fly-bar, .fly-strip.folded .fly-text b { display: none; }
 .fly-strip.folded .fly-head { gap: 10px; min-width: 0; }
 .fly-strip.folded .fly-cs { font-size: 17px; padding: 5px 6px; }
 .fly-strip.folded .fly-text { flex-direction: row; align-items: center; gap: 10px; }
