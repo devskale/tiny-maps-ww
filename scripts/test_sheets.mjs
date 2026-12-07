@@ -365,7 +365,7 @@ await run("vehicle", async () => {
 /* ---------- phone: the settings ---------- */
 await run("settings", async () => {
   const ctx = await phone(), page = await open(ctx, "/wien?test" + VIEW), cdp = await ctx.newCDPSession(page);
-  const openIt = async () => { await page.evaluate(() => document.getElementById("settingsBtn").click()); return rest(page, "#settings"); };
+  const openIt = async () => { await page.evaluate(() => { if (document.getElementById("settings").hidden) document.getElementById("settingsBtn").click(); }); return rest(page, "#settings"); };
   let s = await openIt();
   await shot(page, "settings-open");
   ok(s.shown && near(s.bottom, H), "the settings open from below, on the bottom edge", JSON.stringify(s));
@@ -377,7 +377,8 @@ await run("settings", async () => {
   await openIt();
   if (!ok((await goBack(page)) && (await rest(page, "#settings")).hidden, "the back step closes the settings")) { await ctx.close(); return; }
   s = await openIt();
-  if (s.top > 60) { await tap(cdp, W / 2, Math.max(20, s.top - 40)); ok((await rest(page, "#settings")).hidden, "a tap outside closes the settings"); }
+  // (a tap on the map above it; on the title bar's own row when the sheet reaches that high)
+  await tap(cdp, 150, Math.max(24, s.top - 30)); ok((await rest(page, "#settings")).hidden, "a tap outside closes the settings", JSON.stringify(s));
   // a group unfolding (its own motion): the sheet stays on the bottom edge
   s = await openIt();
   await page.evaluate(() => document.querySelector("#settings details:not([open]) summary")?.click());
