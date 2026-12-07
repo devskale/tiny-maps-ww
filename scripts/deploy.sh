@@ -23,18 +23,26 @@ if [ "$OFFLINE" = "off" ]; then rm -f site/offline/packs.json; else python3 -I s
 node scripts/sprite.mjs
 python3 -I scripts/seo.py
 node --check site/app.js
-# the package files may live on another disk, site/offline/t a link to them (OFFLINE_HOME/t). wrangler does not follow
-# a link, so this deploy's files are put together on that disk: site/ as it is, the package files beside it, and
-# wrangler uploads from there (site/ itself stays as it is). rsync copies only what changed, wrangler uploads only
-# what Cloudflare does not have yet
+# the package files may live on another disk, site/offline/t a link to them (OFFLINE_HOME/t), and so may Europe's
+# trains, site/data/rail-eu a link to the build scripts/fetch_rail.py made last (RAIL_HOME/site/<build>). wrangler
+# does not follow a link, so this deploy's files are put together on that disk: site/ as it is, the linked files in
+# place of the links, and wrangler uploads from there (site/ itself stays as it is). rsync copies only what changed,
+# wrangler uploads only what Cloudflare does not have yet
 ASSETS=site
+STAGE=
 if [ "$OFFLINE" != "off" ] && [ -L site/offline/t ]; then
-  T=$(readlink -f site/offline/t)
-  STAGE="$(dirname "$T")/deploy-site"
+  STAGE="$(dirname "$(readlink -f site/offline/t)")/deploy-site"
+elif [ -L site/data/rail-eu ]; then
+  STAGE="$(dirname "$(dirname "$(readlink -f site/data/rail-eu)")")/deploy-site"
+fi
+if [ -n "$STAGE" ]; then
   case "$STAGE" in /?*/deploy-site) ;; *) echo "unexpected staging folder: $STAGE" >&2; exit 1 ;; esac
-  mkdir -p "$STAGE/offline/t"
-  rsync -a --delete --exclude /offline/t site/ "$STAGE/"
-  rsync -a --delete "$T/" "$STAGE/offline/t/"
+  # (--copy-unsafe-links: a link pointing out of site/, the trains', is copied as the folder it names)
+  rsync -a --delete --copy-unsafe-links --exclude /offline/t site/ "$STAGE/"
+  if [ "$OFFLINE" != "off" ] && [ -L site/offline/t ]; then
+    mkdir -p "$STAGE/offline/t"
+    rsync -a --delete "$(readlink -f site/offline/t)/" "$STAGE/offline/t/"
+  fi
   ASSETS=$STAGE
 fi
 # Cloudflare's limits for a Worker's files: 20,000 files, 25 MiB each

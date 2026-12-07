@@ -649,9 +649,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
 
   // Two trains meeting on one line of the timetable's courses going opposite ways (its courses draw some double-track
-  // stretches as one line, a station's throat too): each moves to its left (trains keep left in Austria) by half a
-  // track's distance, 2.25 m, as they near each other, and back once they are past, at 4.5 m a second. Trains only
-  // (the trams' and buses' streets have their own lanes, see opposed)
+  // stretches as one line, a station's throat too): each moves to its left (trains keep left in Austria; to its right
+  // where they keep right, p.kr: Germany) by half a track's distance, 2.25 m, as they near each other, and back once
+  // they are past, at 4.5 m a second. Trains only (the trams' and buses' streets have their own lanes, see opposed)
   const sideOf = new Map(), SIDE = 2.25;
   let passAt = 0;
   function passing(list) {
@@ -666,7 +666,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       if (lat < 3.2 && Math.abs(lon) < (pickType(P[list[i].pi], list[i].key).total + pickType(P[list[j].pi], list[j].key).total) / 2 + 200) { want.add(list[i].key); want.add(list[j].key); }
     }
     for (const q of list) {
-      const st = sideOf.get(q.key) || { s: 0 }, to = want.has(q.key) ? SIDE : 0;
+      const st = sideOf.get(q.key) || { s: 0 }, to = want.has(q.key) ? (P[q.pi]?.kr ? -SIDE : SIDE) : 0;
       st.s += Math.max(-4.5 * dt, Math.min(4.5 * dt, to - st.s)); st.t = now;
       if (st.s) sideOf.set(q.key, st); else sideOf.delete(q.key);
       q.side = st.s;
@@ -1961,7 +1961,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     onTap({ line: p.line, kind: p.kind, colour: p.hex, towards: p.sr ? p.dest : stops[stops.length - 1].name, stops, shape: p.g, pos: [q.x, q.y], live: q.live || q.rt, key: q.key, k: q.k, t0: q.t0,
       // (a train listed under two numbers: both, IR 872 / D 872; one running in portions: parts, see scripts/rail.py
       // coupled: [["s", its destination, the other's, where they part], ["j", its origin, the other's, where they join]])
-      train: p.cat ? { cat: p.cat, num: (num ? p.cat + " " + num : p.cat) + (p.al?.[j] ? " / " + p.al[j] : ""), type: pickType(p, q.key).short || "", parts: p.pt?.[j] || null } : null, planOnly: !!p.plan, beyond: !!p.beyond,
+      // (src: the timetables it comes from, by their place in site/rail.mjs's sources)
+      train: p.cat ? { cat: p.cat, num: (num ? p.cat + " " + num : p.cat) + (p.al?.[j] ? " / " + p.al[j] : ""), type: pickType(p, q.key).short || "", parts: p.pt?.[j] || null, src: p.src || [0] } : null, planOnly: !!p.plan, beyond: !!p.beyond,
       ad: ad >= 0 ? { name: ADS[ad].name, colour: ADS[ad].colour } : null });
   }
   // the dots and models are drawn, not elements: a click finds the vehicle under it. Far out (no models yet): its

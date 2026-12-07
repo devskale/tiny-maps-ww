@@ -66,6 +66,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   view work as for the trams. The long-distance trains show already on the map of all Austria, running between the
   cities. Trains that run in two portions (REX 63 and REX 64 from Wien, parting in Neusiedl am See for Pamhagen and
   Eisenstadt) run coupled end to end and part or join where the timetable says; the card names both destinations.
+  Germany's long-distance trains (ICE, IC, EC and the trains of its neighbours on German timetables) join them, a
+  train crossing the border drawn once from both timetables; Europe's other countries follow country by country.
 - **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
   Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
@@ -240,7 +242,12 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   by TfL Open Data (OGL). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
   ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
-  simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap.
+  simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap. Germany's long-distance trains:
+  gtfs.de, data by DELFI e.V. ([gtfs.de](https://gtfs.de/en/feeds/de_fv/),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week, a train listed by both
+  feeds drawn once, their courses matched onto OpenStreetMap's railways with
+  [pfaedle](https://github.com/ad-freiburg/pfaedle) (the courses © OpenStreetMap contributors, ODbL; the built files
+  under the ODbL). Each build lists its sources in `SOURCES.txt` beside the data; see `docs/trains-europe.md`.
 - Aircraft: positions from [adsb.fi](https://adsb.fi) open data (personal, non-commercial use) and
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
   [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0); airports from OurAirports

@@ -1,0 +1,13 @@
+[Unit]
+Description=tiny maps: Europe's train timetables rebuilt, checked and deployed (scripts/rail_update.sh)
+
+[Service]
+Type=oneshot
+# (the main checkout; it deploys only when that is clean on main and matches origin/main)
+WorkingDirectory=%h/Work/tiny-vienna
+Environment=RAIL_HOME=/mnt/linux-data/tiny-maps/rail-eu
+Environment=PATH=%h/.local/share/mise/installs/node/latest/bin:/usr/bin:/bin
+ExecStart=/bin/sh %h/Work/tiny-vienna/scripts/rail_update.sh
+Nice=10
+MemoryMax=24G
+TimeoutStartSec=4h

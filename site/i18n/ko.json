@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "오늘의 열차 시간표가 없습니다.",
   "Nächster Halt": "다음 정차역",
   "Fahrplan: {source}": "시간표: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date} 기준 시간표, 새 시간표는 아직 공개되지 않았습니다",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "기기에 남은 공간이 없습니다. 공간을 확보한 뒤 ‘계속’을 탭하세요.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "연결되지 않았습니다. 다시 온라인 상태가 되면 ‘계속’을 탭하세요.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "서버가 지금 응답하지 않습니다. 나중에 다시 시도하세요.",

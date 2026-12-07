@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Na dnes nie je k dispozícii cestovný poriadok vlakov.",
   "Nächster Halt": "Ďalšia zastávka",
   "Fahrplan: {source}": "Cestovný poriadok: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Cestovný poriadok z {date}, nový ešte nebol zverejnený",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "V zariadení už nie je miesto. Uvoľni priestor a ťukni na „Pokračovať“.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Bez pripojenia. Ťukni na „Pokračovať“, keď budeš znova online.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Server teraz neodpovedá. Skús to neskôr znova.",

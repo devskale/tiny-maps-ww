@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "برای امروز جدول زمانی قطار وجود ندارد.",
   "Nächster Halt": "ایستگاه بعدی",
   "Fahrplan: {source}": "جدول زمانی: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "جدول زمانی {date}، جدول جدید هنوز منتشر نشده است",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "فضای دستگاه پر شده است. کمی فضا آزاد کن و روی ادامه بزن.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "اتصال برقرار نیست. وقتی دوباره آنلاین شدی، روی ادامه بزن.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "سرور الان پاسخ نمی‌دهد. بعداً دوباره امتحان کن.",

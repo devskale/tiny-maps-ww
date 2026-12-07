@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Engin tímaáætlun lesta er fyrir daginn í dag.",
   "Nächster Halt": "Næsta stopp",
   "Fahrplan: {source}": "Tímaáætlun: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Tímaáætlun frá {date}, sú nýja hefur ekki verið birt",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Ekkert pláss eftir á tækinu. Losaðu um pláss og ýttu á Halda áfram.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Ekkert samband. Ýttu á Halda áfram þegar netið er komið aftur.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Þjónninn svarar ekki núna. Reyndu aftur síðar.",

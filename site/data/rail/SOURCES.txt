@@ -1,0 +1,3 @@
+Trains by timetable for maps.nenaj.at (tiny maps), built by scripts/rail.py from these timetables:
+
+- ÖBB-Personenverkehr AG: https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/), timetable 2025-12-14 to 2026-12-12

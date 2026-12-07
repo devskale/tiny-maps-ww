@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Mára nincs vonatmenetrend.",
   "Nächster Halt": "Következő megálló",
   "Fahrplan: {source}": "Menetrend: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Menetrend: {date}, az új még nem jelent meg",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Nincs több hely az eszközön. Szabadíts fel tárhelyet, és koppints a Folytatás gombra.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Nincs kapcsolat. Koppints a Folytatás gombra, amint újra online vagy.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "A szerver most nem válaszol. Próbáld újra később.",

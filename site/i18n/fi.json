@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Tälle päivälle ei ole junien aikataulua.",
   "Nächster Halt": "Seuraava asema",
   "Fahrplan: {source}": "Aikataulu: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Aikataulu {date}, uutta ei ole vielä julkaistu",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Laitteella ei ole enää tilaa. Vapauta tilaa ja napauta Jatka.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Ei yhteyttä. Napauta Jatka, kun olet taas verkossa.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Palvelin ei vastaa juuri nyt. Yritä myöhemmin uudelleen.",

@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "අද දින සඳහා දුම්රිය කාලසටහනක් නැත.",
   "Nächster Halt": "ඊළඟ නැවතුම",
   "Fahrplan: {source}": "කාලසටහන: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date} දින කාලසටහන, නව එක තවම ප්‍රකාශයට පත් කර නැත",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "උපාංගයේ ඉඩ ඉතිරි නැත. ඉඩ නිදහස් කර “දිගටම කරන්න” තට්ටු කරන්න.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "සම්බන්ධතාවයක් නැත. නැවත සබැඳි වූ පසු “දිගටම කරන්න” තට්ටු කරන්න.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "සේවාදායකය දැනට ප්‍රතිචාර දක්වන්නේ නැත. පසුව නැවත උත්සාහ කරන්න.",

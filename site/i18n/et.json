@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Tänaseks pole rongide sõiduplaani.",
   "Nächster Halt": "Järgmine peatus",
   "Fahrplan: {source}": "Sõiduplaan: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "Sõiduplaan {date} seisuga, uut pole veel avaldatud",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Seadmes pole enam ruumi. Vabastage veidi ruumi ja puudutage nuppu Jätka.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Võrku pole. Puudutage nuppu Jätka, kui olete jälle võrgus.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Server ei vasta praegu. Proovige hiljem uuesti.",

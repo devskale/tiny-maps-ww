@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "Bugun uchun poyezdlar jadvali yo‘q.",
   "Nächster Halt": "Keyingi bekat",
   "Fahrplan: {source}": "Jadval: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date} sanasidagi jadval, yangisi hali eʼlon qilinmagan",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "Qurilmada joy qolmadi. Biroz joy boʻshat va «Davom etish»ni bos.",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "Internet yoʻq. Qayta onlayn boʻlgach, «Davom etish»ni bos.",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "Server hozir javob bermayapti. Keyinroq qayta urinib koʻr.",

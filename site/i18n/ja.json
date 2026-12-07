@@ -559,6 +559,7 @@
   "Heute gibt es keinen Zugfahrplan.": "今日の列車の時刻表はありません。",
   "Nächster Halt": "次の停車駅",
   "Fahrplan: {source}": "時刻表: {source}",
+  "Fahrplan vom {date}, der neue ist noch nicht veröffentlicht": "{date}の時刻表です。新しい時刻表はまだ公開されていません",
   "Kein Platz mehr auf dem Gerät. Gib Speicher frei und tipp auf Weiter.": "端末の空き容量がありません。容量を空けてから「再開」をタップしてください。",
   "Kein Netz. Tipp auf Weiter, sobald du wieder online bist.": "接続がありません。オンラインに戻ったら「再開」をタップしてください。",
   "Der Server antwortet gerade nicht. Versuch es später noch einmal.": "サーバーが応答していません。しばらくしてからもう一度お試しください。",
