@@ -556,6 +556,7 @@
   "widerrechtlicher Eingriff": "yasa dışı müdahale",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} menzil dışında. Birlikte uçuş bitti.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} park pozisyonunda ve transponderi kapalı. Birlikte uçuş sona erdi.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} indi ve transponderi artık kapalı. Birlikte uçuş sona erdi.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Olağan: bu uçuşun son günlerdeki medyan iniş saati, bu hizmetin kendisinin gördüğü şekliyle (iki haftada en az üç kez, aynı rota).",
   "Verfolger": "Arkadan",
   "Seite": "Yandan",

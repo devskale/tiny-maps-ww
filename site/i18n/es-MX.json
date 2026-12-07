@@ -556,6 +556,7 @@
   "widerrechtlicher Eingriff": "interferencia ilícita",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} está fuera de alcance. Ya no vuelas con él.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} está en su posición de estacionamiento y el transpondedor está apagado. El vuelo acompañado terminó.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} aterrizó y el transpondedor ya está apagado. El vuelo acompañado terminó.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Habitual: la hora mediana de aterrizaje de este vuelo en los últimos días, tal como la vio este servicio (al menos tres veces en dos semanas, misma ruta).",
   "Verfolger": "Detrás",
   "Seite": "Lateral",

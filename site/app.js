@@ -7,6 +7,26 @@ const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new dep
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "953250189ef2";
+// The time now, as the server has it (milliseconds since 1970): every "what time is it" of the map (the timetables'
+// clock, the live readings' moment, opening hours, the trip planner's now) goes through here. A device whose clock is
+// off (by an hour, or by minutes) matched the Wiener Linien real times against the wrong moment and drew no vehicles.
+// The difference is measured at the start and every half hour from the Date header of a request no cache answers (a
+// HEAD of a static file: no Worker request, and the service worker only handles GET), and used only past 30 s, so a
+// device whose clock is right keeps its own (nowMs.off 0). How long something took (timeouts, a reading's age) stays
+// on Date.now(). (A function declaration with its state on itself: callable from any start-up code)
+function nowMs() { return Date.now() + (nowMs.off || 0); }
+async function syncClock() {
+  try {
+    const t0 = Date.now(), r = await fetch("/favicon.svg", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout?.(4000) });
+    const t1 = Date.now(), at = Date.parse(r.headers.get("date") || "");
+    // (the header counts whole seconds: its middle, against the middle of the request)
+    if (Number.isFinite(at) && t1 - t0 < 4000) { const off = at + 500 - (t0 + t1) / 2; nowMs.off = Math.abs(off) > 30000 ? Math.round(off) : 0; }
+  } catch {}
+}
+// (the vehicles and trains wait for the first measurement before they start, at most 4 s)
+nowMs.ready = Promise.race([syncClock(), new Promise((done) => setTimeout(done, 4000))]);
+setInterval(syncClock, 30 * 60000);
+if (new URLSearchParams(location.search).has("test")) window.__nowMsOff = () => nowMs.off || 0;
 
 const TILES = "https://tiles.openfreemap.org/planet";
 const IN_APP = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
@@ -217,7 +237,7 @@ function busy() {
    bikes) waits until then instead of asking again and again. What you ask for (a search, a route) is still sent: a
    refusal costs nothing ---------- */
 const dayLimit = { at: 0, until: 0, timer: 0, note: null };
-const dayLimited = () => Date.now() < dayLimit.until;
+const dayLimited = () => nowMs() < dayLimit.until;
 // Cloudflare's error 1027, whatever the status; else a 429 that is neither the Worker's own answer to one visitor
 // asking too fast ({"error":"busy"}) nor a rate limiting rule of the zone holding back one address for a few seconds
 // (error 1015)
@@ -232,12 +252,12 @@ const dayLimitTime = () => new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", mi
 const dayLimitText = () => tr("Suche, Routen und Live-Daten pausieren bis {time}", { time: dayLimitTime() });
 const dayLimitShort = () => tr("pausiert bis {time}", { time: dayLimitTime() });   // (in a row with no room)
 function reachDayLimit() {
-  const now = new Date(), at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const now = new Date(nowMs()), at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   if (dayLimit.at === at && dayLimit.note) return;
   // (each page waits up to two minutes more, so the open pages do not all ask in the same second)
   dayLimit.at = at; dayLimit.until = at + Math.random() * 120000;
   clearTimeout(dayLimit.timer);
-  dayLimit.timer = setTimeout(() => { dayLimit.until = 0; dayLimit.note?.remove(); dayLimit.note = null; }, dayLimit.until - Date.now());
+  dayLimit.timer = setTimeout(() => { dayLimit.until = 0; dayLimit.note?.remove(); dayLimit.note = null; }, dayLimit.until - nowMs());
   showDayLimit();
 }
 // the note: one line that says what is paused and until when, a tap on it shows or folds away why, and that tiny maps
@@ -2276,7 +2296,7 @@ syncRadar();
 /* ---------- info card: what a place is, whether it is open now, how to get there ---------- */
 const DAY = { Mo: 0, Tu: 1, We: 2, Th: 3, Fr: 4, Sa: 5, Su: 6 };
 function viennaNow() {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(nowMs()));
   const get = (t) => parts.find((p) => p.type === t)?.value;
   return { day: DAY[get("weekday").slice(0, 2)], min: +get("hour") * 60 + +get("minute") };
 }
@@ -3044,7 +3064,7 @@ async function maybeVehicles() {
   if (at !== "wien") return capitalVehicles(at);
   vehLoading = true;
   const [T, mod] = await Promise.all([wienTransit(),
-    import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
+    import(`./vehicles.mjs?v=${V}`).catch(() => null), nowMs.ready]);
   vehLoading = false;
   // (switched off in the settings while it loaded: nothing starts, and switching on again loads it anew)
   if (!T || !mod || vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
@@ -3054,7 +3074,7 @@ async function maybeVehicles() {
   if (vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   vehicles = mod.startVehicles(map, maplibregl, T, {
     colour: (line, own) => hex(lineColour(line) || own),
-    now: viennaClock,
+    now: viennaClock, nowMs,
     // below the blips: the first of the map's own symbol layers for places
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     // none while navigating: the road ahead matters then, and the phone's battery
@@ -3094,7 +3114,7 @@ async function capitalVehicles(slug) {
   const get = (name) => fetch(`/data/${slug}/${name}.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // (and where its metro and trams run underground, where the city has that: F.tunnels, scripts/fetch_tunnels.py)
   const [T, idx, mod, rt, tunnels] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),
-    import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null), F.tunnels ? get("tunnels") : null]);
+    import(`./vehicles.mjs?v=${V}`).catch(() => null), import(`./rt.mjs?v=${V}`).catch(() => null), F.tunnels ? get("tunnels") : null, nowMs.ready]);
   vehLoading = false;
   if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug || !vehOn()) { if (vehCity === slug && !vehicles) vehCity = null; return; }
   T.tunnels = tunnels;
@@ -3102,7 +3122,7 @@ async function capitalVehicles(slug) {
   vehicles = mod.startVehicles(map, maplibregl, T, {
     // (the operator's own line colour when its timetable has one, else the colour of the kind in that city)
     colour: (line, own, kind) => hex(own || F.colours?.[kind] || F.colours?.bus),
-    now: () => cityClock(F.tz),
+    now: () => cityClock(F.tz), nowMs,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
     feed: rt.feedFor(F, T, idx, `?v=${V}`),
@@ -3133,7 +3153,7 @@ const vehiclesNow = () => vehicles;
 function austriaDay() {
   austriaDay.test ??= new URLSearchParams(location.search).has("test");
   if (austriaDay.test && window.__railToday) return window.__railToday;
-  const now = Date.now();
+  const now = nowMs();
   if (!austriaDay.day || now - austriaDay.at > 20000) {
     austriaDay.fmt ??= new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vienna" });
     austriaDay.day = austriaDay.fmt.format(new Date(now)).replaceAll("-", ""); austriaDay.at = now;
@@ -3177,11 +3197,11 @@ async function maybeTrains() {
   if (map.getZoom() >= TRAINS_Z ? c.lng < RAIL_AREA[0] || c.lng > RAIL_AREA[2] || c.lat < RAIL_AREA[1] || c.lat > RAIL_AREA[3]
     : b.getEast() < RAIL_AREA[0] || b.getWest() > RAIL_AREA[2] || b.getNorth() < RAIL_AREA[1] || b.getSouth() > RAIL_AREA[3]) return;
   trainsLoading = true;
-  const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null)]);
+  const [rail, mod] = await Promise.all([import(`./rail.mjs?v=${V}`).catch(() => null), import(`./vehicles.mjs?v=${V}`).catch(() => null), nowMs.ready]);
   const start = (base) => rail.startRail(map, maplibregl, {
     vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR, rt: RAIL_RT || null,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
-    now: viennaClock, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
+    now: viennaClock, nowMs, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
   }).catch(() => null);
   // (Europe's trains where the deploy has them, site/data/rail-eu; else Austria's alone, from the repository)
@@ -3404,7 +3424,7 @@ function showAircraft(hex) {
     if (cardPlace?.name !== a.label || card.dataset.kind !== "flugzeug") return;
     // (today's only, as the viewer's day goes: the trace can reach back into yesterday; nothing at all from a relay
     // without /trace yet)
-    const day = new Date().toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
+    const day = new Date(nowMs()).toDateString(), legs = (j?.legs || []).filter((l) => new Date(((l.on || l.off) || 0) * 1000).toDateString() === day);
     // (/flight asked again soon: the trace has told the relay where this flight started and the way before its trail)
     if (j?.legs) infoAt = Math.min(infoAt, Date.now() - 29000);
     if (!j || j.unavailable === "offline" || (!j.unavailable && !legs.length)) return;
@@ -3644,7 +3664,7 @@ function dayClear() {
 }
 // (the flights of the viewer's day: those that ended today or are under way; the trace can reach back into yesterday)
 function dayLegs(j) {
-  const day = new Date().toDateString();
+  const day = new Date(nowMs()).toDateString();
   return (j?.day || []).filter((l) => Array.isArray(l.path) && l.path.length > 1 && (l.now || new Date(((l.on || l.t1) || 0) * 1000).toDateString() === day));
 }
 // the lines and dots: longitudes unwrapped along the day (a flight over 180 degrees stays one line, the next one
@@ -3732,7 +3752,7 @@ function dayLive() {
 // the card: the aircraft, what it flew today, the flight tapped in large
 function dayCard() {
   const s = dayView(), box = $("cardAir"), legs = s.legs, live = legs.find((l) => l.now);
-  const flown = legs.reduce((t, l) => t + Math.max(0, (l.on || (l.now ? Date.now() / 1000 : l.t1)) - (l.off || l.t0)), 0);
+  const flown = legs.reduce((t, l) => t + Math.max(0, (l.on || (l.now ? nowMs() / 1000 : l.t1)) - (l.off || l.t0)), 0);
   const parts = [];
   if (legs.length) parts.push(el("p", "day-sum", tr(legs.length === 1 ? "1 Flug, {time} in der Luft" : "{n} Flüge, {time} in der Luft", { n: legs.length, time: fmtTime(flown) })));
   const sel = legs[s.sel];
@@ -3805,7 +3825,7 @@ async function showDay(hex, o = {}) {
   s.legs = dayLegs(j); s.info = { ...s.info, last: j.last || seenLast };
   // (under way only while the trace is fresh or the map draws it in the air: a relay from before marked a trace that
   // ended in the air hours ago as under way)
-  for (const l of s.legs) if (l.now && Date.now() / 1000 - (l.t1 || 0) > 1800 && !(a && a.ground === false)) l.now = false;
+  for (const l of s.legs) if (l.now && nowMs() / 1000 - (l.t1 || 0) > 1800 && !(a && a.ground === false)) l.now = false;
   // (the flight under way: its destination from the route the map knows, when the trace cannot know it yet)
   const rt = a?.route, live = s.legs.find((l) => l.now);
   if (live && !live.to && rt?.to && (!live.from || !rt.from || rt.from.icao === live.from.icao)) live.to = rt.to;
@@ -4071,7 +4091,7 @@ async function vehicleLive(v, next) {
   const list = await liveJson(`fahrzeug?rbl=${ids.join(",")}`, 20000);
   if (!list || cardPlace?.name !== v.line) return;
   // a live vehicle's time at its next stop is the real one, a timetable vehicle's the planned one
-  const { sec } = viennaClock(), dayStart = Date.now() - sec * 1000, at = dayStart + next.sec * 1000;
+  const { sec } = viennaClock(), dayStart = nowMs() - sec * 1000, at = dayStart + next.sec * 1000;
   let best = null, bd = 5 * 60000;
   for (const d of list) {
     if (d.line !== v.line || !d.planned) continue;
@@ -5023,7 +5043,9 @@ addEventListener("keydown", (e) => { if (riding && e.key === "Escape") stopRide(
    brings the view back. A strip at the top in the ride's style (callsign in the airline's colour, the route with its
    progress and times, height, speed and course), the views, the route on the map and Aussteigen at the bottom. The
    relay reads the aircraft's area first while one flies along (air.ride). Gone from the readings: it fades, and the
-   ride ends with a short note. The link (&flug=hex&mitfliegen) opens the same ride */
+   ride ends with a short note; landing, the readings still to come are played first (it is drawn behind them near the
+   ground), and a landing whose readings stopped on the runway rolls on, turns off and stops before the ride ends (see
+   flyStep). The link (&flug=hex&mitfliegen) opens the same ride */
 // (flying: declared at the top, see below)
 function startFly(hex, { info = null, view = "chase" } = {}) {
   const a = air?.get(hex);
@@ -5786,8 +5808,18 @@ function flyStep(ts) {
   air?.step?.(now);
   const P = air?.poseNow(f.hex, now), a = air?.get(f.hex);
   if (P) { const turn = f.prevHdg == null ? 0 : Math.abs(((P.hdg - f.prevHdg + 540) % 360) - 180) / Math.max(dt, 0.001); f.prevHdg = P.hdg; f.busy = P.h < 300 || turn > 2 || Math.abs(P.roll || 0) > 3; }
-  // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile)
-  if (!P || !a || a.age > 45000) {
+  // (the landing played on after its readings stopped, the transponder switched to standby on the runway or the aircraft
+  // below the receivers' reach (site/aircraft.mjs rideCoast): come to its stop clear of the runway, the arrival's sounds
+  // as at a stand (engines down, the seat belt sign, the door), then out with a note)
+  const rs = P && a ? air?.rideState?.(f.hex) : null;
+  if (rs?.done) {
+    f.coastEnd ||= now;
+    if (now - f.coastEnd > 2000 && f.arr && !f.arr.started && flySound()) f.arr.start();
+    if (now - f.coastEnd > 4000 && !(f.arr?.busy() && now - f.coastEnd < 170000)) { stopFly(false, tr("{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.", { cs: f.label })); return; }
+  } else f.coastEnd = 0;
+  // gone from the readings: out after a few seconds, with a note (the aircraft fades meanwhile). Not while the aircraft
+  // is drawn behind the readings and some are still to be played, nor while its landing is played on to its end
+  if (!P || !a || (a.age > 45000 && !(rs && (rs.ahead > 0 || rs.coast || rs.landing)))) {
     // (gone counts only from fresh answers: after the page stood still (a busy phone, a tab in the background) its
     // readings are old because none were asked for, not because the aircraft left; the relay always sends the aircraft
     // flown along with, so two answers without it are the sign)
@@ -6277,7 +6309,7 @@ function renderOptions(select = 0) {
   more.addEventListener("click", () => {
     const last = tripList[tripList.length - 1], [hh, mm] = firstTime(last).split(":").map(Number);
     const mins = hh * 60 + mm + 1;
-    const d = new Date(); const day = $("whenInput").value && whenMode !== "now" ? $("whenInput").value.slice(0, 10).replace(/-/g, "") : `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    const d = new Date(nowMs()); const day = $("whenInput").value && whenMode !== "now" ? $("whenInput").value.slice(0, 10).replace(/-/g, "") : `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
     transitRoute({ date: day, time: String(Math.floor(mins / 60) % 24).padStart(2, "0") + String(mins % 60).padStart(2, "0"), sec: mins * 60 });
   });
   box.append(more);
@@ -6917,14 +6949,14 @@ function stopsNear(T, p, max) {
 // the day of the week and the seconds since midnight in a city's own time zone (the capitals' timetables)
 function cityClock(tz) {
   const fmt = (cityClock[tz] ||= new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
-  const parts = fmt.formatToParts(new Date());
+  const parts = fmt.formatToParts(new Date(nowMs()));
   const g = (t) => parts.find((x) => x.type === t)?.value;
   return { day: DAY[g("weekday").slice(0, 2)], sec: (+g("hour") % 24) * 3600 + +g("minute") * 60 + +g("second") };
 }
 function viennaClock() {
   // (one formatter for all calls: making one costs about a millisecond on a phone)
   const fmt = (viennaClock.fmt ||= new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", weekday: "short", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
-  const parts = fmt.formatToParts(new Date());
+  const parts = fmt.formatToParts(new Date(nowMs()));
   const g = (t) => parts.find((x) => x.type === t)?.value;
   return { day: DAY[g("weekday").slice(0, 2)], sec: +g("hour") * 3600 + +g("minute") * 60 + +g("second") };
 }
@@ -7563,7 +7595,7 @@ function shareFavs() {
 function saveFavFile() {
   const l = takeList();
   if (!l.length) return;
-  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const d = new Date(nowMs()), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const name = `tiny-maps-favoriten-${day}.json`, file = new File([ftk.mods.toFile(l, location.origin)], name, { type: "application/json" });
   const done = () => flash(tr("Gesichert als {name}. Mit „Datei laden“ kommt die Liste zurück, auch auf einem anderen Gerät.", { name }));
   const download = () => {
@@ -8282,7 +8314,7 @@ for (const b of $("tripWhen").querySelectorAll("[data-when]")) b.addEventListene
   whenMode = b.dataset.when;
   for (const x of $("tripWhen").querySelectorAll("[data-when]")) x.setAttribute("aria-pressed", String(x === b));
   if (whenMode !== "now" && !$("whenInput").value) {
-    const d = new Date(Date.now() + 15 * 60000); d.setSeconds(0, 0);
+    const d = new Date(nowMs() + 15 * 60000); d.setSeconds(0, 0);
     $("whenInput").value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
   syncWhen(); if (waypoint) updateRoute();
@@ -8490,7 +8522,7 @@ function navUpdate() {
     ? tr("danach {m}", { m: (LANG !== "de" ? navText(MOD_EN[af.mod] || "Continue") : MOD[af.mod] || "weiter") + (af.name ? ", " + af.name : "") }) : "");
   const secs = nav.route.seconds * (left / Math.max(1, total));
   setText("navTime", fmtTime(secs));
-  const eta = new Date(Date.now() + secs * 1000);
+  const eta = new Date(nowMs() + secs * 1000);
   wpEl.querySelector(".wp-label").textContent = fmtDist(left);
   setText("navRest", `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` }));
   navTexts(true);

@@ -556,6 +556,7 @@
   "widerrechtlicher Eingriff": "bezprawna ingerencja",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} jest poza zasięgiem. Lot z nim zakończony.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} stoi na swoim stanowisku postojowym, transponder jest wyłączony. Wspólny lot zakończony.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} wylądował, transponder jest teraz wyłączony. Wspólny lot zakończony.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Zwykle: mediana godziny lądowania tego lotu z ostatnich dni, tak jak widziała ją sama ta usługa (co najmniej trzy razy w dwa tygodnie, ta sama trasa).",
   "Verfolger": "Z tyłu",
   "Seite": "Z boku",

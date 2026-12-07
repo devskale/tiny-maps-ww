@@ -19,7 +19,7 @@ const TRAINS = await import(new URL("./trains.mjs" + new URL(import.meta.url).se
 // paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
   lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000,
-  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false, keep: drawnAt = null }) {
+  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false, keep: drawnAt = null, nowMs = Date.now }) {
   // (layer: the names of its map layers, layer, layer-top and layer-badges, so a second set can run beside the first:
   // the trains (site/rail.mjs) beside a city's Öffis; keyBase: added to the pattern's number in its trips' keys, so the
   // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out; farZoom: from which
@@ -565,7 +565,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const rows = list.length ? await Promise.race([liveFor(list), late]) : [];
       if (!rows) { failed(); return; }           // no answer: everything runs on as late as it was
       liveFailAt = liveFails = 0;
-      const midnight = Date.now() / 1000 - clock().sec;
+      const midnight = nowMs() / 1000 - clock().sec;
       // a row is one vehicle at one stop: it tells one trip only. So first every pair of a trip and a row that may be
       // it (its line and direction, within four minutes of our timetable), then the nearest pairs first (the stop
       // after next counts a minute further: the timetable's times are whole minutes): a trip whose own row is gone (it is past that stop) cannot take the next
@@ -624,7 +624,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   // at a stop (ki: the stop's number on its course, sec: seconds late against this timetable there), or as where it
   // is (at: [lon, lat], ts: when, in seconds since 1970), turned into how late it runs here
   async function fromFeed(ask) {
-    const { day, sec } = clock(), midnight = Date.now() / 1000 - sec, b = map.getBounds();
+    const { day, sec } = clock(), midnight = nowMs() / 1000 - sec, b = map.getBounds();
     const asked = [], byKey = new Map();
     for (const q of ask) {
       if (byKey.has(q.key)) continue;
@@ -682,30 +682,16 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     return p.o[k] + (span > 0 ? Math.max(0, Math.min(1, (along - p.at[k]) / span)) : 0) * Math.max(1, T - D);
   }
 
-  // Two trains meeting on one line of the timetable's courses going opposite ways (its courses draw some double-track
-  // stretches as one line, a station's throat too): each moves to its left (trains keep left in Austria; to its right
-  // where they keep right, p.kr: Germany) by half a track's distance, 2.25 m, as they near each other, and back once
-  // they are past, at 4.5 m a second. Trains only (the trams' and buses' streets have their own lanes, see opposed)
-  const sideOf = new Map(), SIDE = 2.25;
-  let passAt = 0;
+  // Two trains meeting going opposite ways are not moved aside any more: each stays on its course. They were moved to
+  // their left by half a track's distance, 2.25 m, as they neared each other (for the courses that draw a double
+  // track as one line between its tracks). Measured on 7 Dec (Wien, 12:00 to 12:20, every 15 s): most moves came
+  // from trains on two tracks of their own (an R 81 and a Railjet east of Wien Hauptbahnhof, both put on the ballast
+  // between), and of the rest, two trains on one course, nine in ten were on a real track before the move and 2 m
+  // beside it after. A train on its course sits on a track (Wien: 82 % of the courses within 1.5 m of
+  // OpenStreetMap's tracks)
   function passing(list) {
     if (!trains) return list;
-    const now = performance.now(), dt = Math.min(1, (now - passAt) / 1000); passAt = now;
-    const hd = list.map((q) => shapeAt(P[q.pi], q.along)), want = new Set();
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = hd[i], b = hd[j];
-      if (a[2] * b[2] + a[3] * b[3] > -0.5) continue;
-      const dx = (b[0] - a[0]) * kxAt(a[1]), dy = (b[1] - a[1]) * ky, lat = Math.abs(dx * a[3] - dy * a[2]), lon = dx * a[2] + dy * a[3];
-      // (near enough across to touch, and along within both halves and 200 m more; past each other only once clear)
-      if (lat < 3.2 && Math.abs(lon) < (pickType(P[list[i].pi], list[i].key).total + pickType(P[list[j].pi], list[j].key).total) / 2 + 200) { want.add(list[i].key); want.add(list[j].key); }
-    }
-    for (const q of list) {
-      const st = sideOf.get(q.key) || { s: 0 }, to = want.has(q.key) ? (P[q.pi]?.kr ? -SIDE : SIDE) : 0;
-      st.s += Math.max(-4.5 * dt, Math.min(4.5 * dt, to - st.s)); st.t = now;
-      if (st.s) sideOf.set(q.key, st); else sideOf.delete(q.key);
-      q.side = st.s;
-    }
-    if (sideOf.size > 500) for (const [k, v] of sideOf) if (now - v.t > 60000) sideOf.delete(k);
+    for (const q of list) q.side = 0;
     return list;
   }
   // vehicles on the same track or street in the same direction (two trams at one stop, a bus behind a tram, trains

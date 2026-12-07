@@ -23,6 +23,8 @@ Trains across Europe begin with Germany, and more of Vienna's vehicles get a dri
 v1.0.46 on.
 
 **Trains**
+- Trains stay on their rails: two trains meeting are no longer pushed aside onto the ballast between the tracks, and
+  a train that finds its platform taken moves to a real track of the station, not beside it
 - Germany's long-distance trains (ICE, IC, EC and the neighbours' trains on German timetables) run beside Austria's;
   a train crossing the border is drawn once, from both timetables
 - Each as the type that really runs it, at its real size and in its colours: ICE 1, 2, 3, 3neo, 4, ICE T and ICE L,
@@ -68,6 +70,12 @@ v1.0.46 on.
   by callsign and weekday, checked against where the aircraft flies (the Porto to Linz cargo flight from take-off);
   in a recording over Central Europe a route or a guess for 91 % of the airliners, was 84 %
 - Flying along no longer ends with "out of range" after the page stood still for a moment
+- Flying along a landing whose transponder goes quiet on the runway: the readings still to come are played first, then
+  it rolls out on the centreline with reversers and spoilers, turns off at the next exit it can make and stops clear
+  of the runway, and the ride ends after the arrival's sounds with "has landed, its transponder is now off" (it ended
+  right after touchdown before); readings that come back take over from where it is drawn
+- At every landing the hand-over from the runway to the taxiways no longer brakes the roll-out to a crawl or holds it
+  still for a moment, turning off the runway no longer steps sideways, and the reversers stay out until 70 knots
 - The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - Looking around in the cockpits and dragging the chase view work with a finger on phones again (the drag stopped
   after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go
@@ -104,6 +112,8 @@ v1.0.46 on.
   used a value before it was set). Both are fixed.
 - Since then no deploy goes out unless the map starts: every deploy first opens the new site on /wien, /oesterreich
   and / with several saved settings and stops when the map does not come up
+- A phone or computer whose clock is off (by an hour, or a few minutes) sees Vienna's live trams, buses and U-Bahn
+  again: the map now goes by the server's time, not the device's (only when the two differ by more than half a minute)
 - Charging stations brought up to date
 
 ## 2026-12-06

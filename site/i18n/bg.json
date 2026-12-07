@@ -556,6 +556,7 @@
   "widerrechtlicher Eingriff": "незаконна намеса",
   "{cs} ist nicht mehr im Empfang. Mitfliegen beendet.": "{cs} е извън обхват. Летенето с него приключи.",
   "{cs} steht an seiner Parkposition, der Transponder ist aus. Mitfliegen beendet.": "{cs} е на мястото си за паркиране и транспондерът е изключен. Летенето заедно приключи.",
+  "{cs} ist gelandet, der Transponder ist jetzt aus. Mitfliegen beendet.": "{cs} кацна и транспондерът вече е изключен. Летенето заедно приключи.",
   "Üblich: die mittlere Landezeit dieses Flugs an den letzten Tagen, wie dieser Dienst sie selbst gesehen hat (mindestens drei Mal in zwei Wochen, gleiche Strecke).": "Обичайно: медианното време на кацане на този полет през последните дни, както го е видяла самата услуга (поне три пъти за две седмици, същият маршрут).",
   "Verfolger": "Отзад",
   "Seite": "Отстрани",
