@@ -3642,7 +3642,9 @@ async function maybeTrains() {
   const start = (base) => rail.startRail(map, maplibregl, {
     vehicles: mod, base, v: DV, today: austriaDay, minZoom: TRAINS_Z, farZoom: TRAINS_FAR, rt: RAIL_RT || null,
     onNone: () => { if (!trainsNone) { trainsNone = true; flash(tr("Heute gibt es keinen Zugfahrplan.")); } },
-    now: viennaClock, nowMs, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
+    // (hold: no train files loaded or worked through while flying along or navigating: the trains are not drawn then,
+    // and their regions' courses came in just before the end of the navigation's flight in, 60 to 80 ms frames there)
+    now: viennaClock, nowMs, onTap: showVehicle, paused: () => nav.on, hold: () => !!flying || nav.on, fps: localStorage.getItem("tv-fps") || "30", keep: trainKeep,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
   }).catch(() => null);
   // (Europe's trains where the deploy has them, site/data/rail-eu; else Austria's alone, from the repository)
