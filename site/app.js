@@ -2186,6 +2186,15 @@ function shareKind() {
   if (waypoint) return "route";
   return "view";
 }
+// your own position never goes into a link: a view whose middle is within a kilometre of where you are (the map
+// following you, or just brought there by the location button) goes in rounded to two decimals (about a kilometre)
+// and from no closer than zoom 14. `m` is the address's "zoom/lat/lon/bearing/pitch"; null when it is not near you
+function nearMe(lon, lat) { return !!player.pos && Number.isFinite(lon) && Number.isFinite(lat) && dist(lon, lat, player.pos[0], player.pos[1]) < 1000; }
+function viewAwayFromMe(m) {
+  const [z, y, x, ...rest] = String(m || "").split("/");
+  if (!nearMe(+x, +y)) return null;
+  return [Math.min(14, +z || 14).toFixed(1), (+y).toFixed(2), (+x).toFixed(2), ...rest].join("/");
+}
 function shareLink(kind) {
   // (inside the apps the page's own address means nothing to anyone else: the link names the same view on the website)
   const own = location.pathname.replace(/\/index\.html$/, "/");
@@ -2195,15 +2204,17 @@ function shareLink(kind) {
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
   const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
-  if (now.get("map")) p.set("map", now.get("map"));
+  const mine = viewAwayFromMe(now.get("map"));
+  if (now.get("map")) p.set("map", mine || now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
   if (kind === "place") {
     const name = cardPlace.real || cardPlace.name || "", [x, y] = cardPlace.pos;
     p.set("ort", `${r5(x)},${r5(y)}`);
     if (name) p.set("name", name);
-    // (a card can stay open while the map moves on: the link then looks at the place)
-    if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
+    // (a card can stay open while the map moves on: the link then looks at the place; so it does when the view is
+    // around you, see viewAwayFromMe: the place is what is shared, not where you stand)
+    if (mine || !map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
     pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
     if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
@@ -2274,8 +2285,11 @@ function shareLink(kind) {
     for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
-    const c = map.getCenter();
-    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
+    const c = map.getCenter(), near = nearMe(c.lng, c.lat);
+    // (the view around you: its middle rounded, as in the address above)
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60));
+    pv.set("p", near ? `${c.lng.toFixed(2)},${c.lat.toFixed(2)}` : `${r5(c.lng)},${r5(c.lat)}`);
+    pv.set("z", (near ? Math.min(14, map.getZoom()) : map.getZoom()).toFixed(1));
   }
   // (empty values out; the language the link was shared in, for the preview's words)
   for (const [k, v] of [...pv]) if (!v) pv.delete(k);
