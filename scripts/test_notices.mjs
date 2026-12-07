@@ -155,7 +155,11 @@ for (const [lang, phone] of [["en", false], ["de", false], ["en", true]]) {
   await page.click("#setBlitzer", { force: true });
   await page.waitForTimeout(400);
   s = await state();
-  check("switched off: the answer forgotten", !s.on && s.v === "off" && s.ok === null, JSON.stringify(s));
+  check("switched off: off, the answer kept", !s.on && s.v === "off" && s.ok === "1", JSON.stringify(s));
+  await page.click("#setBlitzer", { force: true });
+  await page.waitForTimeout(500);
+  s = await state();
+  check("switched on again: on at once, no second question", !s.ask && s.on && s.v === "on", JSON.stringify(s));
   check("no page errors (question)", !errors.length, JSON.stringify(errors));
   await ctx.close();
   // an old "on" without the answer (from before the question, or carried over) announces nothing

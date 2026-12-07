@@ -2736,8 +2736,7 @@ async function openCard(f) {
   const wheelText = { yes: "Mit dem Rollstuhl zugänglich", designated: "Mit dem Rollstuhl zugänglich", limited: "Mit dem Rollstuhl teilweise zugänglich", no: "Mit dem Rollstuhl nicht zugänglich" }[wheel];
   if (wheelText) { $("cardAccess").hidden = false; $("cardAccess").textContent = tr(wheelText); }
   // (where the hours and the access come from, in one quiet line under them)
-  const srcText = hours && wheelText ? "Öffnungszeiten und Zugänglichkeit laut OpenStreetMap, ohne Gewähr." : hours ? "Öffnungszeiten laut OpenStreetMap, ohne Gewähr." : wheelText ? "Zugänglichkeit laut OpenStreetMap, ohne Gewähr." : "";
-  if (srcText) { $("cardSrc").hidden = false; $("cardSrc").textContent = tr(srcText); }
+  if (hours || wheelText) { $("cardSrc").hidden = false; $("cardSrc").textContent = tr("Laut OpenStreetMap, ohne Gewähr."); }
   if (operator || places) { $("cardCuisine").hidden = false; $("cardCuisine").textContent = [places && (+places === 1 ? tr("Platz für ein Taxi") : tr("Platz für {n} Taxis", { n: fmt(+places) })), operator && tr("Betreiber: ") + operator].filter(Boolean).join(", "); }
   if (web && /^https?:\/\//.test(web)) { $("cardWeb").hidden = false; $("cardWeb").href = web; $("cardWeb").textContent = web.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); }
   if (phone) { $("cardPhone").hidden = false; $("cardPhone").href = "tel:" + phone.replace(/[^\d+]/g, ""); $("cardPhone").textContent = phone; }
@@ -3229,7 +3228,7 @@ async function showDepartures(diva, place, tapped) {
         }
       }
       // (the departures' source under them: the Wiener Linien's real time, without guarantee)
-      if (kids.length) kids.push(Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("Echtzeit ohne Gewähr. Quelle: {src}", { src: "Wiener Linien" }) }));
+      if (kids.length) kids.push(Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("{src}, ohne Gewähr.", { src: "Wiener Linien" }) }));
       box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
       box.hidden = false;
       livePinPaint(); livePinSeen(diva, place.name, data.lines || []);
@@ -3277,7 +3276,7 @@ async function noteDisruptions(box, lines, place) {
   const fold = document.createElement("details"); fold.className = "live-notes";
   const head = document.createElement("summary");
   head.textContent = `${tr(d.lifts.some((l) => name && plainName(l.station) === name) && notes.length === 1 ? "Aufzug außer Betrieb" : "Störung")} (${notes.length})`;
-  fold.append(head, ...notes, Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("Meldungen der Wiener Linien, ohne Gewähr.") }));
+  fold.append(head, ...notes, Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("{src}, ohne Gewähr.", { src: "Wiener Linien" }) }));
   box.prepend(fold);
 }
 // on an Öffi trip: a note under every ride whose line has a disruption
@@ -3432,7 +3431,8 @@ let blitzer = null;
 // answer has a key of its own that only the question's button writes: an old "on" (from before the question, or carried
 // over from world.nenaj.at) announces nothing
 const CAM_OK = "tv-blitzer-ok";
-const blitzerWarn = () => { try { return localStorage.getItem("tv-blitzer") === "on" && localStorage.getItem(CAM_OK) === "1"; } catch { return false; } };
+const camOk = () => { try { return localStorage.getItem(CAM_OK) === "1"; } catch { return false; } };
+const blitzerWarn = () => { try { return localStorage.getItem("tv-blitzer") === "on" && camOk(); } catch { return false; } };
 let blitzerStand = "", blitzerSections = [];
 const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; blitzerSections = d.sections || []; return d.pts || []; }).catch(() => []));
 let blitzerShown = false;
@@ -3823,7 +3823,7 @@ function airCredit(src) {
   return airNote(p);
 }
 // (every flight's data: received by volunteers, not for flying; Bogen "tiny vienna", page "Hinweise")
-const AIR_NOTE = "Von Freiwilligen über ADS-B empfangen, ohne Gewähr. Nicht für die Luftfahrt oder sicherheitsrelevante Zwecke.";
+const AIR_NOTE = "Von Freiwilligen empfangen, ohne Gewähr, nicht für die Luftfahrt.";
 function airNote(p) { p.append(". ", el("span", "air-disc", tr(AIR_NOTE))); return p; }
 // an aircraft's card: its airline's livery as the head (the airline, its callsign, type and registration, in white or
 // ink, whichever reads on that colour), where from and where to (when the route fits where it flies) with the take-off
@@ -6290,7 +6290,7 @@ function buildFlyHud() {
   const vals = el("dl", "fly-vals"), tile = (label) => { const d = el("div"), dd = el("dd"); d.append(el("dt", "", label), dd); vals.append(d); return dd; };
   f.vh = tile(tr("Höhe")); f.vv = tile(tr("Tempo")); f.vk = tile(tr("Kurs"));
   // (where the flight comes from, in one quiet line under the values; folded away with them)
-  hud.append(head, prog, f.times, vals, el("p", "fly-disc", tr("ADS-B von Freiwilligen, ohne Gewähr. Nicht für die Luftfahrt.")));
+  hud.append(head, prog, f.times, vals, el("p", "fly-disc", tr(AIR_NOTE)));
   const ctl = el("nav", "fly-ctl"), views = el("div", "fly-views");
   views.setAttribute("role", "group");
   f.viewBtns = {};
@@ -7805,8 +7805,9 @@ makeSheet($("rideExplain"), { kind: "top", head: "h2", close: () => { const b = 
    vienna", page "Hinweise"; the same words stand in the legal pages, "Nutzungshinweise und Haftung") ----------
    The notice comes once, before the first navigation of any kind on this device (startNav waits for it): "Verstanden"
    starts the navigation from that tap (sound and the position may start inside it) and is remembered; Abbrechen, Esc,
-   the back step or a swipe start nothing and it comes again next time. The question comes every time the speed camera
-   announcements are switched on: only "Einschalten" switches them on; anything else leaves the switch off */
+   the back step or a swipe start nothing and it comes again next time. The question comes the first time the speed
+   camera announcements are switched on on this device: only "Einschalten" switches them on and is remembered; anything
+   else leaves the switch off. Each comes once: the card's own lines stay one short line each */
 const NAV_OK = "tv-nav-ok", NAV_NOTICE = "1";   // (a new version of the notice's words would ask once more)
 let navNoticeSeen = false, navNoticeThen = null;
 const navNoticeOk = () => { if (navNoticeSeen) return true; try { return localStorage.getItem(NAV_OK) === NAV_NOTICE; } catch { return false; } };
@@ -10926,11 +10927,12 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
     if (map.getLayer("blitzer")) blitzerLayer();
     else if (e.target.checked) maybeBlitzer();
   });
-  // (switching the announcements on asks first, every time: the switch stays off until "Einschalten" in the question;
-  // switching them off forgets that answer)
+  // (the first time the announcements are switched on on this device, the question comes first: the switch stays off
+  // until its "Einschalten". After that the switch works on its own; the answer stays when they are switched off)
   $("setBlitzer").addEventListener("change", (e) => {
-    if (e.target.checked) { e.target.checked = false; camAsk(); return; }
-    try { localStorage.setItem("tv-blitzer", "off"); localStorage.removeItem(CAM_OK); } catch {}
+    if (e.target.checked && !camOk()) { e.target.checked = false; camAsk(); return; }
+    try { localStorage.setItem("tv-blitzer", e.target.checked ? "on" : "off"); } catch {}
+    if (e.target.checked) loadBlitzer();
   });
   $("setAccess").checked = access;
   $("setAccess").addEventListener("change", (e) => { if (e.target.checked !== access) $("access").click(); });

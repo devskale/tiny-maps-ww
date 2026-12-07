@@ -1694,14 +1694,14 @@ body.in-cockpit .legend, body.in-cockpit .where, body.in-cockpit .maplibregl-mar
 .legal-ask-label { font: 600 14px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 .legal-ask h2 { margin: 0; font: 700 32px/1 var(--font-ui); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: normal; hyphens: manual; }
 .legal-ask-body { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.legal-ask-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font: 400 15px/1.4 var(--font-read, system-ui, sans-serif); }
+.legal-ask-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font: 400 16px/1.4 var(--font-read, system-ui, sans-serif); }
 .legal-ask-list li { position: relative; padding-inline-start: 28px; }
-.legal-ask-list li::before { content: ""; position: absolute; inset-inline-start: 0; top: 3px; width: 16px; height: 16px;
+.legal-ask-list li::before { content: ""; position: absolute; inset-inline-start: 0; top: 4px; width: 16px; height: 16px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%23FF3D8F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain; }
 .legal-ask-list.is-small { gap: 8px; font-size: 14px; color: #B7C3D3; }
 .legal-ask-list.is-small li::before { top: 2px; }
 .legal-ask-lead { margin: 0; font: 600 18px/1.3 var(--font-ui); letter-spacing: .02em; }
-.legal-ask-lands { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: start; font: 400 14px/1.4 var(--font-read, system-ui, sans-serif); }
+.legal-ask-lands { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; font: 400 15px/1.4 var(--font-read, system-ui, sans-serif); }
 .legal-ask-lands dt { padding: 4px 8px; background: #fff; color: #0A121E; font: 700 14px/1 var(--font-ui); letter-spacing: .08em; }
 .legal-ask-lands dd { margin: 0; }
 .legal-ask-lands .is-off { color: var(--dim); }
