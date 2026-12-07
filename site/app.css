@@ -346,7 +346,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
    is laid out for its width and the text size (data-fit): wide, every button in the row; compact, share and the
    charger behind "Mehr", a menu over the bar's right end; narrow (a small phone with large text), the time on a row
    of its own and the buttons under it. Bogen: page Navigation, "Navigation Feinschliff" */
-.nav-bottom { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100%); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--hud-solid); color: var(--fg); border-radius: 14px 14px 0 0; z-index: 6; --above: 12px; }
+.nav-bottom { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100%); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--hud-solid); color: var(--fg); border-radius: 14px 14px 0 0; z-index: 6; --above: 12px; }
 .nav-left { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .nav-time { font: 700 30px/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .nav-rest { font: 600 16px/1.1 var(--font-ui); letter-spacing: .04em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -368,6 +368,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom:not([data-fit="wide"]) .nav-more { display: grid; }
 .nav-bottom:not([data-fit="wide"]) .nav-extra { display: none; }
 .nav-bottom.more-open .nav-more { background: var(--fg); color: var(--ink); }
+/* (while the menu is open a clear catcher lies over the whole screen under the bar's content: a tap beside the menu
+   closes it and nothing else, see app.js navMenu) */
+.nav-bottom.more-open::after { content: ""; position: absolute; left: -100vw; right: -100vw; top: -100vh; bottom: -100vh; z-index: -1; }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-extra { position: absolute; right: 12px; bottom: calc(100% + 8px); z-index: 2; width: min(300px, calc(100% - 24px)); display: flex; flex-direction: column; padding: 4px 0; background: rgb(9 15 26); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-extra > button:not([hidden]) { width: 100%; height: auto; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: none; color: var(--fg); font: 700 16px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-align: start; }
 .nav-bottom.more-open:not([data-fit="wide"]) .nav-extra > button:not([hidden]) ~ button:not([hidden]) { border-top: 1px solid var(--hud-line); }
@@ -375,6 +378,10 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-bottom[data-fit="narrow"] .nav-left { flex: 1 0 100%; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
 .nav-bottom[data-fit="narrow"] .nav-time { flex: none; }
 .nav-bottom[data-fit="narrow"] .nav-end { flex: 1; }
+/* (narrow: the voice button sits at the left of the second row, under the time; its note goes over the bar's right
+   end instead, clear of the time and of the screen's edge) */
+.nav-bottom[data-fit="narrow"] .nav-voice { position: static; }
+.nav-bottom[data-fit="narrow"] .nav-voice::after { left: auto; right: 12px; bottom: calc(100% + var(--above)); transform: none; }
 /* over the bar, hung on its top edge (so never under it, however tall it grows, and as large as its text): the
    speedometer and the limit sign on its left, the sign round, white with a red ring as on the road; "GPS sucht" on its
    right; "Zurück zu mir" in the middle above them. In Miniatur the sources' line sits right over the bar: all of them

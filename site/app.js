@@ -8318,17 +8318,19 @@ function fitWords(el, min = 15, rows = false) {
 }
 // the bar at the bottom laid out for its width and the text size (app.css .nav-bottom, data-fit): every button in the
 // row while the time left fits there at full size; else share and the charger behind "Mehr" while it fits at 24 px;
-// else the time on a row of its own. Measured, so it holds for every language and text size
-function navFit() {
-  const bar = $("navBottom"), time = $("navTime"), rest = $("navRest");
+// else the time on a row of its own. Measured, so it holds for every language and text size. fresh (the start, the
+// first route, a new window size): from the widest; else only ever narrower, so the buttons do not move while you drive
+function navFit(fresh) {
+  const bar = $("navBottom"), time = $("navTime"), rest = $("navRest"), order = ["wide", "compact", "narrow"];
   if (bar.hidden) return;
   const fits = (px) => {
     time.style.fontSize = px ? px + "px" : "";
     return time.scrollWidth <= time.clientWidth + 1 && (!rest.classList.contains("eta") || rest.scrollWidth <= rest.clientWidth + 1);
   };
-  bar.dataset.fit = "wide";
-  if (!fits(0)) { bar.dataset.fit = "compact"; if (!fits(24)) bar.dataset.fit = "narrow"; }
-  if (bar.dataset.fit === "wide") navMenu(false);
+  let k = fresh ? 0 : Math.max(0, order.indexOf(bar.dataset.fit));
+  while (k < 2) { bar.dataset.fit = order[k]; if (fits(k ? 24 : 0)) break; k++; }
+  bar.dataset.fit = order[k];
+  if (k === 0) navMenu(false);
   fitWords(time, 20);
 }
 // "Mehr": share and the charger in a small menu over the bar; it closes with a choice, a tap elsewhere or Escape
@@ -8338,13 +8340,16 @@ function navMenu(open) {
 }
 $("navMore").addEventListener("click", () => navMenu(!$("navBottom").classList.contains("more-open")));
 $("navExtra").addEventListener("click", () => { if ($("navBottom").dataset.fit !== "wide") navMenu(false); });
+// (a tap beside the open menu lands on the bar's catcher, app.css .nav-bottom.more-open::after: it only closes the menu
+// and never reaches the map, where a finger's tap would set a new destination)
+$("navBottom").addEventListener("click", (e) => { if (e.target === e.currentTarget && e.currentTarget.classList.contains("more-open")) navMenu(false); });
 addEventListener("pointerdown", (e) => { if ($("navBottom").classList.contains("more-open") && !$("navBottom").contains(e.target)) navMenu(false); }, true);
 // (Escape closes only the menu: without it Escape clears the goal, which ends the navigation)
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !$("navBottom").classList.contains("more-open")) return;
   e.stopImmediatePropagation(); navMenu(false); $("navMore").focus();
 }, true);
-addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
+addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(true); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
 function navTopState(kind) {
   $("navTop").dataset.state = kind;
@@ -8428,9 +8433,11 @@ function navUpdate() {
   const eta = new Date(nowMs() + secs * 1000);
   wpEl.querySelector(".wp-label").textContent = fmtDist(left);
   const at = `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}`, rest = $("navRest");
-  if (!rest.classList.contains("eta")) { rest.classList.add("eta"); rest.textContent = ""; }
+  if (!rest.classList.contains("eta")) { rest.classList.add("eta"); rest.textContent = ""; rest.dataset.fresh = "1"; }
   rest.title = tr("Ankunft {t}", { t: at });
   setText("navRest", `${at} · ${fmtDist(left)}`);
+  // (the first route of this navigation, or a new one: the bar laid out from the widest again)
+  if (rest.dataset.fresh) { delete rest.dataset.fresh; navFit(true); }
   navTexts(true);
 }
 
@@ -8721,7 +8728,7 @@ async function startNav() {
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
-  navMenu(false); navFit(); document.fonts?.ready.then(() => { if (nav.on) { navFit(); fitWords($("navStreet"), 16, true); } });
+  navMenu(false); navFit(true); document.fonts?.ready.then(() => { if (nav.on) { navFit(true); fitWords($("navStreet"), 16, true); } });
   clearTransit();
   // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
