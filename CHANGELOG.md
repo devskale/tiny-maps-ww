@@ -52,12 +52,15 @@ v1.0.46 on.
   transponder address)
 - A return flight gets a guessed destination: the airport its aircraft came from on its last flight today
 - Flying along no longer ends with "out of range" after the page stood still for a moment
+- The 3D cockpit draws less than half the map tiles it did, so phones keep up better
 - The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
   trains' timetable) no longer runs on every frame, and no church models load mid-flight
 
 **Maps**
+- A country page opened with a saved view that does not show its island now fits the island instead of leaving it
+  somewhere on the globe
 - The world view no longer shows Austria's state capitals over all of Europe: they come in like other countries'
   big cities, once the map is closer
 - Speed cameras on the map can be switched off in the settings (the warning while driving has its own switch)
