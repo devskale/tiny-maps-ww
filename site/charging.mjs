@@ -239,6 +239,21 @@ export async function liveFor(list) {
   const reading = { t: Math.min(...good.map((g) => g.t)), s: Object.assign({}, ...good.map((g) => g.s)), wait: good.some((g) => g.wait) };
   return new Map(list.map((st) => [st, statusOf(st, reading)]));
 }
+// the status of chargers by where their blips are, for the list "In der Nähe" (site/near.mjs): per item
+// { state, free, n, at } or null where nothing is known; null for all when there is no live status
+export async function statusAt(items) {
+  if (!C.live) return null;
+  await stations();
+  const r5 = (v) => Math.round(v * 1e5) / 1e5;
+  const sts = items.map(({ pos, name }) => { const here = byPos.get(r5(pos[0]) + "," + r5(pos[1])) || []; return here.find((s) => s.name === (name || "")) || here[0] || null; });
+  const want = [...new Set(sts.filter((s) => s && !s.flag))];
+  if (!want.length) return items.map(() => null);
+  const got = await liveFor(want);
+  if (!got) return null;
+  return sts.map((s) => { const x = s && got.get(s); return x && known(x) ? { state: stateOf(x), free: freeCount(x), n: knownN(x), at: x.at } : null; });
+}
+// E-Control's source beside a status shown elsewhere: their logo, the reading's time and their liability text
+export const sourceLine = (at) => source(at, true);
 // E-Control's logo as a link to www.e-control.at, "Datenquelle: E-Control" with the reading's time, and their two
 // disclaimers: right beside the data wherever it is shown (their terms, section 3 c, d, e and h). In the card (quiet)
 // a small footer: the logo, "Stand 14:32 · Datenquelle: E-Control" and their liability text, which 3 e wants "gut

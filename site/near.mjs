@@ -1,0 +1,316 @@
+// "In der Nähe": the map as text (docs/accessibility-plan.md, item 1; Bogen "tiny vienna", page "Barrierefreiheit").
+// What is around the map's centre, or around you when your position is near it, as a real list: grouped by kind,
+// nearest first, each with its distance and compass direction ("120 m nordöstlich") and an arrow that points there on
+// the screen. A row opens the place's normal card. Stops show their next departures (the two nearest), chargers their
+// live status (with E-Control's source beside it), places their opening state and whether a wheelchair gets in.
+// The list follows the map: 1.5 s after a move ends it is worked out again (never while following, riding along,
+// flying along or navigating), and one polite status line says what is nearest now, at most every 10 s and only when
+// that changed. While the focus is on a row the rows are left as they are until it goes. A sheet of the page's sheet
+// system (site/sheet.mjs, docs/sheets.md): beside the buttons on a computer, half and full on a phone, under a card
+// opened from it. Loaded on its first use; app.js passes what it needs in setup.
+
+const NEAR = 1500, FAR = 3000;   // metres around the point: all kinds (a few of each), one kind (up to 25)
+const EACH = 3, ONE = 25, LIVE_STOPS = 2;
+const SETTLE = 1500, QUIET = 10000;
+// the kinds as the list groups them; a group without a name takes its one kind's name. "more": every other kind
+// (the diet kinds repeat places that have a blip of their own and are left out)
+const GROUPS = [
+  { id: "stops", name: "Haltestellen", kinds: ["ubahn", "fernbahnhof", "bahnhof", "tram", "bus", "flughafen"] },
+  { id: "sights", name: "Sehenswertes", kinds: ["sehenswert", "aussicht", "museum", "theater", "kirche"] },
+  { id: "food", name: "Essen", kinds: ["restaurant", "wirtshaus", "kaffeehaus", "heuriger", "wuerstel", "kebab", "pizza", "fastfood", "eis", "baeckerei"] },
+  { id: "wc", kinds: ["wc"] },
+  { id: "apotheke", kinds: ["apotheke"] },
+  { id: "laden", kinds: ["laden"] },
+  { id: "more", name: "Mehr", kinds: null },
+];
+const DIETS = new Set(["vegan", "vegetarisch", "koscher", "halal"]);
+const LISTED = new Set(GROUPS.flatMap((g) => g.kinds || []));
+// the eight directions, each a whole sentence part so every language puts the distance where it belongs
+const DIRS = ["{d} nördlich", "{d} nordöstlich", "{d} östlich", "{d} südöstlich", "{d} südlich", "{d} südwestlich", "{d} westlich", "{d} nordwestlich"];
+const WHEEL = { yes: "rollstuhlgerecht", designated: "rollstuhlgerecht", limited: "teilweise rollstuhlgerecht", no: "nicht rollstuhlgerecht" };
+const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>';
+const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 15.5 17 10 13.8 4.5 17z" fill="currentColor"/></svg>';
+
+let C = null, sheet = null, body = null, status = null, where = null;
+const st = { group: "all", rows: [], key: "", ref: null, pending: false, timer: 0, said: "", saidAt: 0, sayT: 0, seq: 0, back: null, charge: { key: "", at: 0, got: null } };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+export function setup(ctx) {
+  if (C) { Object.assign(C, ctx); return; }
+  C = ctx;
+  document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css }));
+  C.map.on("moveend", () => { if (isOpen()) soon(); });
+  // (the map turned: the arrows follow at once, nothing else changes)
+  C.map.on("rotate", () => { if (isOpen()) turnArrows(); });
+  // a card opened from a row closes again: the focus goes back to that row; the settings take the panel's place on a computer
+  document.addEventListener("sheetchange", (e) => {
+    const id = e.detail.sheet.el.id;
+    if (id === "card" && !e.detail.open && isOpen() && st.back) setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && !e.detail.sheet.el.contains(a)) return;
+      (body.querySelector(`[data-key="${CSS.escape(st.back)}"]`) || sheet).focus({ preventScroll: true });
+    }, 0);
+    if (id === "settings" && e.detail.open && isOpen() && !C.phone()) close();
+  });
+}
+export const isOpen = () => !!sheet && !sheet.hidden;
+export function toggle() { if (isOpen()) close(); else open(); }
+export function open() {
+  if (!sheet) build();
+  if (!C.phone() && !document.getElementById("settings")?.hidden) document.getElementById("settingsClose")?.click();
+  sheet.classList.remove("expanded");
+  sheet.hidden = false;
+  document.body.classList.add("near-open");
+  st.key = ""; st.said = ""; st.saidAt = 0;
+  update(true);
+  sheet.focus({ preventScroll: true });
+}
+export function close() {
+  if (!sheet || sheet.hidden) return;
+  sheet._sheet?.leaving();
+  const back = sheet.contains(document.activeElement) || document.activeElement === document.body;
+  sheet.hidden = true;
+  document.body.classList.remove("near-open");
+  clearTimeout(st.timer); clearTimeout(st.sayT); st.seq++;
+  if (back) C.button()?.focus({ preventScroll: true });
+}
+
+function build() {
+  const t = C.tr;
+  sheet = el("section", "near sheet"); sheet.id = "near"; sheet.hidden = true; sheet.tabIndex = -1;
+  sheet.setAttribute("aria-labelledby", "nearTitle");
+  const head = el("header", "near-head sheet-head"), titles = el("div", "near-titles");
+  where = el("span", "near-where"); where.id = "nearWhere";
+  const h = el("h2", "", t("In der Nähe")); h.id = "nearTitle";
+  titles.append(where, h);
+  const x = el("button", "near-close"); x.type = "button"; x.innerHTML = CLOSE; x.dataset.sheetX = "";
+  x.setAttribute("aria-label", t("Schließen")); x.title = t("Schließen");
+  x.addEventListener("click", close);
+  head.append(titles, x);
+  const chips = el("div", "near-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", t("Arten"));
+  for (const g of [{ id: "all" }, ...GROUPS]) {
+    const b = el("button", "near-chip", g.id === "all" ? t("Alle") : groupName(g)); b.type = "button"; b.dataset.group = g.id;
+    b.addEventListener("click", () => pick(g.id));
+    chips.append(b);
+  }
+  body = el("div", "near-body sheet-body");
+  // (a row has the focus: the list waits for it to go before it changes)
+  body.addEventListener("focusout", (e) => { if (st.pending && !body.contains(e.relatedTarget)) { st.pending = false; update(false); } });
+  status = el("p", "sr-only"); status.setAttribute("role", "status");
+  sheet.append(head, chips, body, status);
+  document.getElementById("app").append(sheet);
+  C.button()?.setAttribute("aria-controls", "near");
+  C.makeSheet(sheet, {
+    states: ["full", "half"], head: ".near-head", scrollers: ".near-body", drag: true, opener: () => C.button(),
+    get: () => (sheet.classList.contains("expanded") ? "full" : "half"),
+    set: (s) => sheet.classList.toggle("expanded", s === "full"),
+    close: () => close(),
+  });
+}
+function groupName(g) {
+  if (g.name) return C.tr(g.name);
+  return C.cats().find((c) => c.key === g.kinds[0])?.label || g.kinds[0];
+}
+function pick(id) {
+  st.group = id;
+  for (const b of sheet.querySelectorAll(".near-chip")) b.setAttribute("aria-pressed", String(b.dataset.group === id));
+  body.scrollTop = 0;
+  st.key = "";
+  update(true);
+}
+
+/* ---------- what is around ---------- */
+// the point the list is about: your position when the map's centre is near it, else the centre
+function refPoint() {
+  const c = C.map.getCenter().toArray(), me = C.here();
+  if (me && meters(me, c) < 400) return { pos: me.slice(), mine: true };
+  return { pos: c, mine: false };
+}
+function meters(a, b) {
+  const kx = 111320 * Math.cos((a[1] * Math.PI) / 180);
+  return Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * 110540);
+}
+const bearing = (a, b) => { const kx = Math.cos((a[1] * Math.PI) / 180); return ((Math.atan2((b[0] - a[0]) * kx, b[1] - a[1]) * 180) / Math.PI + 360) % 360; };
+function groupOf(key) {
+  for (const g of GROUPS) if (g.kinds?.includes(key)) return g.id;
+  return DIETS.has(key) ? null : "more";
+}
+// every loaded place within reach, nearest first, one row per kind and name where a place is mapped twice close by
+function around(ref, reach) {
+  const cats = C.cats(), [x, y] = ref.pos, kx = 111320 * Math.cos((y * Math.PI) / 180);
+  const dx = reach / kx, dy = reach / 110540, out = [];
+  for (const f of C.feats()) {
+    const [lon, lat] = f.geometry.coordinates;
+    if (lon < x - dx || lon > x + dx || lat < y - dy || lat > y + dy) continue;
+    const cat = cats[f.properties.c], g = cat && groupOf(cat.key);
+    if (!g) continue;
+    const d = Math.hypot((lon - x) * kx, (lat - y) * 110540);
+    if (d > reach) continue;
+    out.push({ f, cat, g, d, b: bearing(ref.pos, [lon, lat]), name: f.properties.name || "" });
+  }
+  out.sort((a, b) => a.d - b.d);
+  const kept = [];
+  for (const r of out) if (!kept.some((k) => k.cat === r.cat && k.name === r.name && meters(k.f.geometry.coordinates, r.f.geometry.coordinates) < 40)) kept.push(r);
+  return kept;
+}
+const dirText = (r) => C.tr(DIRS[Math.round(r.b / 45) % 8], { d: C.fmtDist(r.d) });
+const keyOf = (r) => `${r.f.properties.i}`;
+
+// (the map asks for its places around the point first: a far view has only the landmarks)
+function soon() {
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => update(false), SETTLE);
+}
+function update(first) {
+  if (!isOpen()) return;
+  if (!first && C.busy()) return;
+  const ref = refPoint();
+  st.ref = ref;
+  const reach = st.group === "all" ? NEAR : FAR, k = 111320 * Math.cos((ref.pos[1] * Math.PI) / 180);
+  C.loadAround([ref.pos[0] - reach / k, ref.pos[1] - reach / 110540, ref.pos[0] + reach / k, ref.pos[1] + reach / 110540]);
+  const all = around(ref, reach);
+  const groups = st.group === "all"
+    ? GROUPS.map((g) => ({ g, rows: all.filter((r) => r.g === g.id) })).filter((x) => x.rows.length)
+    : [{ g: GROUPS.find((g) => g.id === st.group), rows: all.filter((r) => r.g === st.group) }];
+  const shown = groups.flatMap((x) => x.rows.slice(0, st.group === "all" ? EACH : ONE));
+  const key = `${st.group}|${shown.map((r) => keyOf(r) + ":" + Math.round(r.d / 10)).join(",")}`;
+  where.textContent = C.tr(ref.mine ? "Rund um deinen Standort" : "Rund um die Kartenmitte");
+  if (first) for (const b of sheet.querySelectorAll(".near-chip")) b.setAttribute("aria-pressed", String(b.dataset.group === st.group));
+  // (places of the area still on their way and nothing to show yet: asked again shortly)
+  if (!shown.length && C.loading() && first !== "late") {
+    body.replaceChildren(el("p", "near-empty", C.tr("suche...")));
+    clearTimeout(st.timer); st.timer = setTimeout(() => update("late"), 800);
+    return;
+  }
+  if (key === st.key) return;
+  if (!first && body.contains(document.activeElement)) { st.pending = true; return; }
+  st.key = key; st.rows = shown;
+  render(groups);
+  // (the nearest of all shown, not the first group's first)
+  const top = shown.reduce((a, r) => (!a || r.d < a.d ? r : a), null);
+  say(top ? C.tr("{where}: am nächsten {name}, {dir}.", { where: where.textContent, name: top.name || top.cat.label, dir: dirText(top) }) : C.tr("Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art."), first);
+  // (more places may still be coming for this area: one more look when they are there)
+  if (C.loading()) { clearTimeout(st.timer); st.timer = setTimeout(() => update(false), 900); }
+}
+
+/* ---------- the list ---------- */
+function render(groups) {
+  const seq = ++st.seq, many = st.group === "all", kids = [], live = [];
+  for (const { g, rows } of groups) {
+    if (many) {
+      const h = el("h3", "near-group"), name = el("span", "", groupName(g));
+      h.append(name);
+      if (rows.length > EACH) {
+        const all = el("button", "near-all", C.tr("Alle {n}", { n: rows.length.toLocaleString(C.locale) })); all.type = "button";
+        all.setAttribute("aria-label", `${groupName(g)}: ${all.textContent}`);
+        all.addEventListener("click", () => pick(g.id));
+        h.append(all);
+      }
+      kids.push(h);
+    }
+    const list = el("ul", "near-list");
+    list.setAttribute("aria-label", groupName(g));
+    for (const r of rows.slice(0, many ? EACH : ONE)) { const li = row(r); list.append(li); live.push([r, li]); }
+    kids.push(list);
+  }
+  if (!kids.length) kids.push(el("p", "near-empty", C.tr("Hier ist nichts in der Nähe. Verschieb die Karte oder wähl eine andere Art.")));
+  const src = el("div", "near-source");
+  kids.push(src);
+  body.replaceChildren(...kids);
+  // what only the details or a live reading know, row by row as it comes
+  let stops = 0;
+  for (const [r, li] of live) {
+    C.details(r.f).then((det) => {
+      if (seq !== st.seq || !det) return;
+      const [hours, , , , , wheel, lines, diva, buses] = det;
+      const bits = [];
+      const open = hours ? C.openNow(hours) : null;
+      if (open !== null) bits.push([C.tr(open ? "Jetzt offen" : "Jetzt geschlossen"), open ? "is-open" : "is-closed"]);
+      if (WHEEL[wheel]) bits.push([C.tr(WHEEL[wheel]), ""]);
+      const names = [lines, buses].filter(Boolean).join(" ").split(" ").filter(Boolean);
+      if (names.length) bits.unshift([[...new Set(names)].join(", "), ""]);
+      addBits(r, li, bits);
+      if (diva && r.g === "stops" && stops < LIVE_STOPS) { stops++; departures(r, li, diva, seq); }
+    }).catch(() => {});
+  }
+  const chargers = live.filter(([r]) => r.cat.key === "laden");
+  if (chargers.length) chargeStatus(chargers, seq, src);
+}
+function row(r) {
+  const li = el("li"), b = el("button", "near-row"); b.type = "button"; b.dataset.key = keyOf(r);
+  const dir = el("span", "near-dir"); dir.innerHTML = ARROW; dir.dataset.b = String(r.b);
+  dir.style.setProperty("--turn", `${r.b - C.map.getBearing()}deg`);
+  const main = el("span", "near-main");
+  main.append(el("span", "near-name", r.name || r.cat.label));
+  const sub = el("span", "near-sub");
+  if (r.name) sub.append(el("span", "", r.cat.label));
+  main.append(sub);
+  // the distance large, the direction under it: the language's own phrase, split where the distance stands
+  const phrase = dirText(r), [before, after = ""] = C.tr(DIRS[Math.round(r.b / 45) % 8], { d: "\u0000" }).split("\u0000");
+  const dist = el("span", "near-dist");
+  dist.append(el("span", "near-m", C.fmtDist(r.d)), el("span", "near-way", (before + after).replace(/\s+/g, " ").trim()));
+  dist.setAttribute("aria-hidden", "true");
+  b.append(dir, main, dist);
+  r.label = [r.name || r.cat.label, r.name ? r.cat.label : "", phrase].filter(Boolean);
+  b.setAttribute("aria-label", r.label.join(", "));
+  b.addEventListener("click", () => { st.back = keyOf(r); C.open(r.f); });
+  li.append(b);
+  return li;
+}
+function addBits(r, li, bits) {
+  const sub = li.querySelector(".near-sub");
+  for (const [text, cls] of bits) sub.append(el("span", cls, text));
+  r.label.push(...bits.map(([text]) => text));
+  li.firstChild.setAttribute("aria-label", r.label.join(", "));
+}
+// a stop's next departures (Wiener Linien, through the page's own api with its memory and its day's limit)
+async function departures(r, li, diva, seq) {
+  const data = await C.departures(diva);
+  if (seq !== st.seq || !data?.lines?.length) return;
+  const next = data.lines.filter((l) => l.mins?.length).sort((a, b) => a.mins[0] - b.mins[0]).slice(0, 3);
+  if (!next.length) return;
+  const box = el("span", "near-deps"), words = [];
+  for (const l of next) {
+    const m = l.mins[0], when = m <= 0 ? C.nowWord() : C.tr("in {n} min", { n: m });
+    const d = el("span", "near-dep");
+    d.append(C.badge(l.line), el("span", "", l.towards), el("span", l.live ? "near-min is-live" : "near-min", when));
+    box.append(d);
+    words.push(`${l.line} ${l.towards} ${when}`);
+  }
+  li.querySelector(".near-main").append(box);
+  r.label.push(...words);
+  li.firstChild.setAttribute("aria-label", r.label.join(", "));
+}
+// chargers: free, occupied or out of order from E-Control's live reading, asked at most once a minute for one set
+async function chargeStatus(list, seq, src) {
+  const key = list.map(([r]) => keyOf(r)).join(","), c = st.charge;
+  let got = c.key === key && Date.now() - c.at < 60e3 ? c.got : null;
+  if (!got) {
+    got = await C.chargers(list.map(([r]) => ({ pos: r.f.geometry.coordinates, name: r.name }))).catch(() => null);
+    if (got) Object.assign(c, { key, at: Date.now(), got });
+  }
+  if (seq !== st.seq || !got) return;
+  let at = 0;
+  list.forEach(([r, li], i) => {
+    const s = got[i];
+    if (!s) return;
+    at = Math.max(at, s.at || 0);
+    const text = s.free ? C.tr("{free} von {n} frei", { free: s.free, n: s.n }) : C.tr(s.state === "out" ? "außer Betrieb" : "besetzt");
+    addBits(r, li, [[text, "is-" + (s.free ? "free" : s.state)]]);
+  });
+  if (at) { const note = C.chargeSource(at); if (note) src.replaceChildren(note); }
+}
+function turnArrows() {
+  const turn = C.map.getBearing();
+  for (const d of body.querySelectorAll(".near-dir")) d.style.setProperty("--turn", `${+d.dataset.b - turn}deg`);
+}
+// the status line: polite, only what changed, at most every 10 s (the last change waits for its turn)
+function say(text, now) {
+  clearTimeout(st.sayT);
+  if (text === st.said) return;
+  const wait = now ? 0 : st.saidAt + QUIET - Date.now();
+  const go = () => { if (!isOpen()) return; st.said = text; st.saidAt = Date.now(); status.textContent = text; };
+  if (wait <= 0) go(); else st.sayT = setTimeout(go, wait);
+}
+// (for a test: the rows as the list holds them)
+export const _rows = () => st.rows.map((r) => ({ name: r.name || r.cat.label, kind: r.cat.key, d: Math.round(r.d), dir: dirText(r) }));

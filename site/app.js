@@ -1156,7 +1156,9 @@ map.on("load", async () => {
   setBuildings();
   updateWhere();
   loadCells();
-  map.getCanvas().setAttribute("aria-label", tr("Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.", { city: CITY.name }));
+  // (and where the same is said in words: the list "In der Nähe", site/near.mjs)
+  map.getCanvas().setAttribute("aria-label", tr("Karte von {city}. Ziehen zum Verschieben, Mausrad zum Zoomen, rechte Maustaste zum Drehen und Kippen. Klick setzt einen Wegpunkt.", { city: CITY.name })
+    + " " + tr("Als Text: die Liste „In der Nähe“, Taste {key}.", { key: keyName(keyBinds().near || "i") }));
   // the loading screen steps aside once the live map has drawn its first full frame
   map.once("idle", () => {
     const poster = $("poster");
@@ -2783,6 +2785,33 @@ function charging() {
     return m;
   });
 }
+/* ---------- "In der Nähe": the map as a list, for screen readers, the keyboard and anyone who wants it (site/near.mjs,
+   docs/accessibility-plan.md item 1). The button beside the search, the key I and the skip link open it ---------- */
+let nearMod = null;
+function nearLoad() {
+  return import(`./near.mjs?v=${V}`).then((m) => {
+    m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, openNow, badge, css: `/near.css?v=${V}`,
+      cats: () => CATS, feats: () => FEATS, here: () => player.pos, phone: () => innerWidth <= 640, button: () => $("nearBtn"),
+      busy: () => nav.on || !!riding || !!following || !!flying,
+      loadAround: (box) => loadCells(box), loading: () => [...CELLS.values()].includes("loading"),
+      details: async (f) => {
+        const d = f.properties.d;
+        if (d < 0) return null;
+        if (!DET.has(d) && DREF.has(d)) { const [cell, row] = DREF.get(d), det = (await cellDetails(cell))?.[row]; if (det) DET.set(d, det); }
+        return DET.get(d) || null;
+      },
+      open: (f) => { openCard(f); focusCardSoon(); },
+      departures: (diva) => api(`/api/departures?diva=${diva}`, 45000, true).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      nowWord: () => (LANG === "de" ? "jetzt" : navText("now")),
+      chargers: (items) => (chargeBase() && !WORLD ? charging().then((m) => m.statusAt(items)) : Promise.resolve(null)),
+      chargeSource: (at) => chargeMod?.sourceLine(at) || null });
+    nearMod = m;
+    return m;
+  });
+}
+const toggleNear = () => nearLoad().then((m) => m.toggle()).catch((e) => console.warn("near", e));
+$("nearBtn").addEventListener("click", toggleNear);
+$("nearSkip").addEventListener("click", (e) => { e.preventDefault(); nearLoad().then((m) => m.open()).catch(() => {}); });
 // a destination kept behind a charger stop, from the link (a reload on the way to the charger)
 const afterFromLink = () => { const h = hashParams(), p = lonLat(h.get("weiter")); return p ? { pos: p, name: h.get("wn") || "" } : null; };
 // navigating: another destination (a charger). The goal changes only once there is a route to it: without one (no
@@ -8976,6 +9005,7 @@ if (asrModel()) {
    the buttons have a key each ("/" searches, as on many sites), set anew in the settings ---------- */
 const KEY_ACTIONS = [
   ["search", "/", "Suchen", () => openFind()],
+  ["near", "i", "In der Nähe", () => toggleNear()],
   ["plan", "p", "Route planen", () => $("plan").click()],
   ["locate", "l", "Meinen Standort verwenden", () => $("locate").click()],
   ["north", "n", "Nach Norden drehen", () => $("north").click()],
