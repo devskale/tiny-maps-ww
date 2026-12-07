@@ -530,6 +530,7 @@ export async function showBlips(on, force) {
   const reading = await ask("bbox=" + viewKey);
   if (seq !== viewSeq || !reading) return;
   src.setData({ type: "FeatureCollection", features: inBox.map((st) => ({ type: "Feature", geometry: { type: "Point", coordinates: st.pos }, properties: { s: stateOf(statusOf(st, reading)) } })) });
-  // (a part of the view the relay has not read yet and is about to: asked again in 15 s, twice at most)
-  if (reading.wait && (force || 0) < 2) setTimeout(() => { if (seq === viewSeq) showBlips(true, (force || 0) + 1); }, 15e3);
+  // (a part of the view the relay has not read lately and is about to: asked again in 15 s, for a minute and a half
+  // at most; a view over many stations may take the relay a few requests)
+  if (reading.wait && (force || 0) < 6) setTimeout(() => { if (seq === viewSeq && !document.hidden) showBlips(true, (force || 0) + 1); }, 15e3);
 }

@@ -6,17 +6,22 @@ make it easy to reach a free one. Design: Bogen file "tiny vienna" (szjbxk3gj6),
 **Short answer (checked 2026-12-05):** there is no open source of live charger status in Austria that a free public
 website may read without registering. The one source with live status per charge point and the ad-hoc price is
 E-Control's Ladestellenverzeichnis. Its API is free, but it needs a key, a usage contract and reporting, and its terms
-forbid passing the data on "als Datei oder ... als Webservice". So the live part is **designed, not built**. What is
-built works without it: the charger card from OpenStreetMap (plugs, power, points, operator, address), "Stand
-unbekannt" said plainly, and the "free charger nearby" list in the route planner and during navigation, sorted by
-distance. A single address (`CHARGE_ONLINE` in `site/charging.mjs`) switches the live status on once a shared reading
-exists (below).
+forbid passing the data on "als Datei oder ... als Webservice". What works without it: the charger card from
+OpenStreetMap (plugs, power, points, operator, address), "Stand unbekannt" said plainly, and the "free charger
+nearby" list in the route planner and during navigation, sorted by distance.
+
+**Built 2026-12-07:** the owner registered and has a key. The live part is built: the relay `relay/charge.mjs`
+(unit `relay/charge-relay.service`, public name `charge.nenaj.at`) reads E-Control with the key and hands each map
+only what it shows; `site/charging.mjs` shows the status, the ad-hoc price, E-Control's logo, "Datenquelle: E-Control"
+and their disclaimers. The address is `CHARGE_ONLINE` in `chargeBase()` in `site/app.js`. Not yet live: the relay
+waits for the steps in "Going live" below (key on the VPS, unit, tunnel, probe, the mail to E-Control); until the
+relay answers, the card says "Die Live-Daten sind gerade nicht erreichbar." and asks again after a minute at most.
 
 ## Sources
 
 | Source | What | Format | Licence, terms | Key or registration | CORS (`Origin: https://maps.nenaj.at`) | Live status | Price |
 |---|---|---|---|---|---|---|---|
-| **E-Control Ladestellenverzeichnis API**, `https://api.e-control.at/charge/1.0` (docs: Swagger UI behind a login) | every public charge point in Austria (about 39,000 points), reported by the operators under the Ladepunkt-Daten-VO (BGBl. II 257/2024, AFIR 2023/1804) | JSON; DATEX II v3.2 for the national access point | usage contract ("Nutzungsbedingungen für die 3. Nutzer-Schnittstelle"), not an open licence; free of charge | **yes**: an API key (header `apikey`), bound to the registered domains by `Referer` | unauthenticated GET: 401, no `Access-Control-Allow-Origin` (checked); preflight answers `*` (seen by the research run, not repeated) | **yes**, per charge point: AVAILABLE, CHARGING, RESERVED, BLOCKED, INOPERATIVE, OUTOFORDER (field names from third-party code, not verified without a key) | yes, ad-hoc price (`priceCentKwh`, `freeOfCharge`) |
+| **E-Control Ladestellenverzeichnis API**, `https://api.e-control.at/charge/1.0` (docs: Swagger UI behind a login, `swagger-ui.html?urls.primaryName=public-api`; `swagger.json`, `openapi.json`, `v2/api-docs`, `v3/api-docs` answer 401 without a key, checked 2026-12-07) | every public charge point in Austria (about 39,000 points), reported by the operators under the Ladepunkt-Daten-VO (BGBl. II 257/2024, AFIR 2023/1804) | JSON; DATEX II v3.2 for the national access point | usage contract ("Nutzungsbedingungen für die 3. Nutzer-Schnittstelle"), not an open licence; free of charge | **yes**: an API key in the header `apikey`, checked against the registered domains by the `Referer` header (their registration page: "Bei jedem Request wird ein API-Key als Apikey Header mitgesendet und mit der Domain des Referer Header abgeglichen") | unauthenticated GET: 401, no `Access-Control-Allow-Origin` (checked); preflight answers `*` (seen by the research run, not repeated) | **yes**, per charge point (`status`): AVAILABLE, CHARGING, BLOCKED, RESERVED, INOPERATIVE, OUTOFORDER, UNKNOWN (from E-Control's own map ladestellen.at, which reads `/search?latitude=&longitude=` with `points[]`) | yes, the ad-hoc price per point: `priceCentKwh`, `priceCentMin`, `startFeeCent`, `blockingFeeCentMin`, `freeOfCharge` (same source) |
 | **Austrian national access point**, [mobilitydata.gv.at: Ladestellenverzeichnis der E-Control](https://www.mobilitydata.gv.at/daten/ladestellenverzeichnis-der-e-control-nationales-ladepunkteregister) | an entry that points to the same E-Control API ("status of all sites, stations and charging points") | DATEX II v3.2 XML | "Nutzungsvertrag mit kostenloser Nutzung" | the same E-Control registration | the same API | same | same |
 | NAP: ÖAMTC ePower | charge points with status every 10 minutes | JSON, OAuth2 | licence with a yearly fee (SLA) | contract | not tried | yes | yes |
 | **Stadt Wien, "Elektroladestationen Standorte Wien"** (data.gv.at), WFS `ogdwien:ELADESTELLEOGD` | Wien Energie's 1,117 charging stations in Wien (624 `AT*VIE`, mostly garages and housing estates; 493 `AT*VNA`, the street chargers) | GeoJSON, 488 KB | CC BY 4.0, "Datenquelle: Stadt Wien - data.wien.gv.at" | none | `access-control-allow-origin: *` | **no**: location, address, EVSE id, operator only | no |
@@ -25,6 +30,10 @@ exists (below).
 | chargeprice, Plugsurfing and other apps | | | no open licence | | | | |
 
 ### E-Control: the terms that matter (saved text, sections 3 to 8)
+
+(Read again on 2026-12-07 in the registration app, admin.ladestellen.at, "Nutzungsbedingungen für die 3.
+Nutzer-Schnittstelle (API)". Its attachment "Beilage – Logo der E-Control" links to E-Control's press pictures,
+section "E-Control Logos": the logo without claim from there is `site/e-control.png`, 228 by 61 pixels.)
 
 - Before going live: tell support@ladestellen.at when and how the service goes live, and its public URL.
 - Show E-Control's logo as an image link to www.e-control.at, write **"Datenquelle: E-Control"** right next to the data,
@@ -40,46 +49,165 @@ exists (below).
   directly**, whatever CORS says.
 - A breach of sections 1 to 5 costs EUR 10,000 per case, regardless of fault.
 
-### What the owner would have to do
+### What the owner did, and what is left
 
-1. Write to support@ladestellen.at first, before registering, and ask in writing:
-   - whether a free, ad-free, open-source map (maps.nenaj.at) may show the live status and prices through its own
-     small server, which reads the API once a minute for all visitors and hands each visitor only the stations in
-     their view (section 7 forbids passing the data on "als Webservice");
-   - whether the quarterly visit numbers can come from Cloudflare Web Analytics.
-2. If the answer is yes: register at https://admin.ladestellen.at/#/api/registrieren as a person or an organisation
-   (name, address, phone, e-mail, website, the allowed domains `maps.nenaj.at`, `world.nenaj.at`), accept the terms.
-   The API key and the documentation come by e-mail.
-3. Put the key only on the relay host (an environment variable, never in the repository or the page), build the relay
-   below, and tell support@ladestellen.at the go-live date and URL.
-4. Add the logo link, "Datenquelle: E-Control" next to the status in the card and the list, and their two disclaimers
-   to the credits; send the visit numbers every quarter.
+1. Planned first: ask support@ladestellen.at in writing whether the relay below is fine (section 7). Done instead:
+   registered at https://admin.ladestellen.at/#/api/registrieren and accepted the terms; the key came by e-mail
+   (before 2026-12-07). The go-live mail below describes the relay openly and asks E-Control to object if it does
+   not fit their terms.
+2. The key goes only on the VPS: `/etc/charge/econtrol.key`, root, mode 600, handed to the relay as a systemd
+   credential. Never in the repository, the page, an environment variable or a log.
+3. Left: the steps in "Going live", the mail, and every quarter the visit numbers.
 
-## Shared reading (designed, not built)
+## Shared reading (built 2026-12-07)
 
 One reading for everyone, as for the aircraft (`relay/air.mjs`, docs/aircraft.md), and **not** through the Cloudflare
 Worker (its 100,000 requests a day are shared and nearly used on busy days):
 
 ```
-E-Control API  <-- one reading a minute, key on the relay --  relay/charge.mjs  <-- per open card / list / view --  site/charging.mjs
-                                                              (VPS or Pi)          at most once a minute each          (browser)
+E-Control API  <-- search around a point, key on the relay --  relay/charge.mjs  <-- per open card / list / view --  site/charging.mjs
+                   (header apikey, Referer maps.nenaj.at)      (VPS, 127.0.0.1:8791,  at most once a minute each,      (browser)
+                   at most 1,500 an hour, one at a time        charge.nenaj.at)        CORS: our two pages only
 ```
 
-- **Reading.** If the API documentation (after registration) has the DATEX II "status of all sites" call, one request
-  a minute gives all of Austria (60 an hour). Otherwise `/search?latitude=&longitude=` (about 100 nearest stations per
-  call) on a grid over Wien: about 15 to 25 calls cover Wien's roughly 1,500 stations, so one round every two
-  minutes stays near 600 an hour; all Austria only with the bulk call. The relay keeps the last good reading with its
-  time and never asks more than 2,500 an hour (a counter, as the aircraft relay's fallback has).
-- **Handing out.** `GET /charge?bbox=w,s,e,n` (at most 0.2 by 0.2 degrees) or `GET /charge?evse=AT*VNA*E1120570008,...`
-  (at most 30 ids): `{"t": <reading time, unix s>, "s": {"<EVSE id>": {"p": [["type2", 11, "AVAILABLE"], ...],
-  "ct": 49, "free": false}}}`, status strings and the price exactly as E-Control gave them (no changes allowed).
-  `Cache-Control: max-age=30`, CORS only for maps.nenaj.at and world.nenaj.at. This is what `site/charging.mjs`
-  already reads when `CHARGE_ONLINE` is set.
-- **Cost.** No Worker requests. The relay's own traffic: one reading a minute out; in, one request per open card per
-  minute, one per list, one per view change while the charging category is picked.
+- **Reading.** `GET /search?latitude=&longitude=` (the call E-Control's own map makes: the nearest stations with
+  their `points`) over a grid on Austria (cells of 0.1 by 0.15 degrees, about 11 km). A cell a map looks at (asked
+  for in the last three minutes) is read again once a minute, the rest once every 30 minutes, a cell without a
+  station every six hours. A cell whose answer was cut off (as many stations as the search ever gives, all closer than
+  the cell's corners) is split in four, down to three levels. One request at a time, at most `CHARGE_PER_HOUR`
+  (1,500) an hour and never more than 2,400 whatever it is told (E-Control: 2,500 an hour, 30 concurrent for all
+  users). The key refused (401, 403): a pause of 15 minutes; 429 or 503: 5 minutes. Should the documentation behind
+  the login have a call for all of Austria, `CHARGE_BULK=<path>` reads that once a minute instead (60 an hour).
+- **Kept.** Every point in memory (EVSE id, position, record, time read) and every 5 minutes in
+  `/var/lib/charge/state.json` (points under an hour old and the cells' split), so a restart is not an hour of
+  sweeping.
+- **Handing out.** `GET /charge?bbox=w,s,e,n` (at most 0.2 by 0.2 degrees) or
+  `GET /charge?evse=AT*VNA*E1120570008,...&at=16.3156,48.1767` (at most 30 ids; `at` names where they are, so a
+  station not read yet is read next): `{"t": <the oldest reading used, unix s, or null>, "wait": 1 (a newer reading
+  of a cell asked for is coming), "s": {"<EVSE id>": {"p": [["type2", 11, "AVAILABLE"]], "ct": 49, "cm": 5, "cs": 100,
+  "cb": 10, "free": false}}}`. Per point its plug(s) (`ccs+chademo` for a point with two), power and status as
+  E-Control gave it, and the ad-hoc price in cent per kWh (`ct`), per minute (`cm`), start fee (`cs`) and blocking fee
+  per minute (`cb`), unchanged. An id takes the points whose id starts with it and `*` ("...0008*1"). `Cache-Control:
+  max-age=30`. Answered only with an `Origin` of maps.nenaj.at or world.nenaj.at (403 otherwise; CORS for those two),
+  at most 6 a second and 40 a minute per address (`CF-Connecting-IP` behind the tunnel). `GET /health`: counts only
+  (key present, reads, failures, last status, requests this hour, points, cells), no data.
+- **The key.** From `$CREDENTIALS_DIRECTORY/econtrol.key` (systemd `LoadCredential=`), sent only as the header
+  `apikey`, never in a URL; anything printed passes through a filter that cuts it out (checked with a made-up error
+  page that repeats the key).
+- **`--probe [path ...]`** One request each (default the search at Stephansplatz) and only the answer's structure:
+  status, rate-limit headers, the keys and types (optional fields of 200 records merged), counts (stations, points
+  with an EVSE id, with a position, statuses, plugs, prices) and two records as given (arrays cut to three, ids kept).
+  For adjusting the parser (`stationsOf`, `pointOf` in `relay/charge.mjs`) or `CHARGE_SEARCH` once the real answer is
+  seen. The parser already reads several forms: a list of stations or an object holding one, positions as
+  `{latitude, longitude}`, `{lat, lng}`, GeoJSON or `[lon, lat]`, `status` as a string or an object, connectors as
+  `{key, consumerName}` or strings.
+- **Tested** in `scripts/test_charge.mjs` against `scripts/fake_econtrol.mjs`, a made-up E-Control on this computer
+  (Vienna's chargers from `laden.json`, invented statuses, the 50 nearest per search, apikey and Referer checked): the
+  parser, cells read within the budget and split, view and id answers, Origin and limits, health without data, the
+  key in no log line and no state file, the pause after 401, a restart from the state file, `--probe`. In the browser
+  (local server with `CHARGE_API` and `CHARGE_KEY_FILE`, see below): "2 von 2 frei" and the price on Hohenbergstraße
+  58's card in German and English, the list with free stations first, the dots in view, and with the relay blocked
+  "Die Live-Daten sind gerade nicht erreichbar." without a page error.
+- **Cost.** No Worker requests. Out: at most 1,500 requests an hour to E-Control. In: one request per open card per
+  minute, one or two per list, one per view (the view and a quarter around it, asked again only after a minute or
+  when the map leaves it) while the charging category is picked.
+- **On your own computer.** `local/serve.mjs` runs the same relay under `/ev` only when `CHARGE_KEY_FILE` names a key
+  file (a key of your own, `CHARGE_REFERER` for its domain); to try it without one:
+  `deno run --allow-net=127.0.0.1 --allow-read scripts/fake_econtrol.mjs 8799`, then
+  `CHARGE_API=http://127.0.0.1:8799 CHARGE_KEY_FILE=<a file holding fake-key-not-a-real-one> deno run -A local/serve.mjs`.
 - **Alternative on Cloudflare** (only if E-Control allows a file): a Cron Trigger (once a minute, 1,440 runs a day)
   writes one status file per 0.1-degree cell to R2, served from an R2 custom domain with `max-age=60`; reads from
   the cache and R2 are not Worker requests. Because section 7 names "als Datei", this needs the written yes even more.
+
+## Going live (on the VPS, beside the aircraft and train relays)
+
+1. User, folders and the key's rights (the key itself is already in `/etc/charge/econtrol.key`):
+
+   ```
+   sudo useradd --system --no-create-home --shell /usr/sbin/nologin charge
+   sudo chown root:root /etc/charge /etc/charge/econtrol.key && sudo chmod 700 /etc/charge && sudo chmod 600 /etc/charge/econtrol.key
+   sudo install -d -m 755 /opt/charge/relay
+   sudo install -m 644 relay/charge.mjs /opt/charge/relay/charge.mjs
+   sudo install -m 644 relay/charge-relay.service /etc/systemd/system/charge-relay.service
+   ```
+
+   (`charge.mjs` imports nothing else. The unit runs as `charge` with `LoadCredential=econtrol.key:/etc/charge/econtrol.key`,
+   `StateDirectory=charge`, Deno limited to `api.e-control.at` and `127.0.0.1:8791`, `ProtectSystem=strict` and the
+   rest of the hardening; the deno path `/usr/local/bin/deno` as in the other relays' units.)
+2. Probe once, before the relay runs (one request, prints only the structure; the key comes as a credential):
+
+   ```
+   sudo systemd-run --pipe --wait --quiet -p User=charge -p Group=charge \
+     -p LoadCredential=econtrol.key:/etc/charge/econtrol.key -p ProtectSystem=strict -p ProtectHome=yes \
+     -p PrivateTmp=yes -p NoNewPrivileges=yes \
+     /usr/local/bin/deno run --no-prompt --allow-net=api.e-control.at --allow-env \
+     --allow-read=/opt/charge,/run/credentials /opt/charge/relay/charge.mjs --probe
+   ```
+
+   Another call: add its path, e.g. `--probe "/search?latitude=47.0707&longitude=15.4395"`. If `parsed:` says 0
+   points with an EVSE id or no positions, the structure above shows which names to add to the parser.
+3. Start and check:
+
+   ```
+   sudo systemctl daemon-reload && sudo systemctl enable --now charge-relay
+   curl -s 127.0.0.1:8791/health          # after a minute: key true, reads > 0, lastStatus 200, points > 0
+   curl -s -H 'Origin: https://maps.nenaj.at' '127.0.0.1:8791/charge?bbox=16.30,48.17,16.33,48.19' | head -c 300
+   journalctl -u charge-relay -n 20       # no key, no URL with one: only "E-Control answered 401" and the like
+   ```
+4. The public name, the smallest change: in the Cloudflare Tunnel that serves `air.nenaj.at` and `rail.nenaj.at`, one
+   more ingress rule before the catch-all (`/etc/cloudflared/config.yml` or the dashboard's Public Hostname):
+
+   ```
+     - hostname: charge.nenaj.at
+       service: http://127.0.0.1:8791
+   ```
+
+   then `cloudflared tunnel route dns <tunnel> charge.nenaj.at` and `sudo systemctl restart cloudflared`. Check:
+   `curl -s https://charge.nenaj.at/health`. (A path on `air.nenaj.at` would need a path rule in the tunnel and
+   a second service behind one name; a host of its own is what the train relay has too.)
+5. Send the go-live mail below (section 3 a: "zeitgerecht", so before or on the day).
+6. Deploy the site: the pages' connect-src already names `https://charge.nenaj.at` and `CHARGE_ONLINE` is set. Then
+   on maps.nenaj.at, a charger in Vienna with an EVSE id (Hohenbergstraße 58) shows "x von y frei".
+7. Every quarter: unique visits and unique visitors to support@ladestellen.at (section 3 g); any shutdown, even a
+   temporary one, too (3 f).
+
+## Go-live mail to support@ladestellen.at (draft, not sent)
+
+```
+An: support@ladestellen.at
+Betreff: Produktivsetzung Nutzer-Service tiny maps (maps.nenaj.at), API des Ladestellenverzeichnisses
+
+Sehr geehrte Damen und Herren,
+
+gemäß Punkt 3 a) und b) der Nutzungsbedingungen für die 3. Nutzer-Schnittstelle (API) des E-Control
+Ladestellenverzeichnisses teile ich mit, dass mein Nutzer-Service am [DATUM] produktiv geht.
+
+Was: tiny maps, eine freie, werbefreie Open-Source-Karte von Wien und Österreich
+(Quellcode: https://github.com/marselnenaj/tiny-maps). Bei öffentlichen Ladestationen zeigt sie, wie viele
+Ladepunkte gerade frei sind, und den Preis bei Direktzahlung; der Routenplaner schlägt freie Ladestationen in
+der Nähe vor.
+
+Wo: [URL, z. B. https://maps.nenaj.at/wien], ebenso https://world.nenaj.at. Die Abfragen an die API kommen
+von meinem eigenen Server (charge.nenaj.at, IP [IP-ADRESSE DES VPS]).
+
+Wie: Der API-Key liegt nur auf diesem Server, nie im Browser. Der Server fragt die API gesammelt für alle
+Besucher ab (höchstens 1.500 Abfragen pro Stunde, jeweils eine zur gleichen Zeit) und gibt jedem Besucher nur
+die Ladepunkte der geöffneten Station, der Liste oder des Kartenausschnitts weiter, und nur an meine eigenen
+Kartenseiten. Die Daten werden nicht verändert und nicht als Datei oder Webservice an Dritte weitergegeben.
+Neben den Daten stehen das E-Control-Logo als Bild-Link auf www.e-control.at, "Datenquelle: E-Control", Ihr
+Haftungsausschluss im Wortlaut und ein Haftungs- und Gewährleistungsausschluss für Störungen. Keine Werbung,
+keine Kosten für Besucher.
+
+Zugriffszahlen: Die Unique Visits und Unique Visitors melde ich quartalsweise. Ich würde sie aus Cloudflare
+Web Analytics nehmen (cookielos); falls Sie eine andere Form brauchen, sagen Sie es mir bitte.
+
+Sollte diese Nutzung aus Ihrer Sicht nicht den Nutzungsbedingungen entsprechen, bitte ich um eine kurze
+Nachricht; ich passe sie dann an oder schalte die Anzeige ab.
+
+Mit freundlichen Grüßen
+Marsel Nenaj
+[Anschrift und Telefon wie bei der Registrierung]
+```
 
 ## Matching to the OSM charging stations
 
@@ -101,23 +229,34 @@ bike-only ones (the planner skips them). E-Control gives status per EVSE id, so 
   whether E-Control's per-point ids extend it (`...0008*1`) is not known without a key. The client takes an id and
   every id that starts with it plus `*`.
 - Not measurable without a key: how many of these ids E-Control actually returns, and the match rate outside Wien.
-  Elsewhere the relay would match by operator and position within 50 m, as here.
+  Elsewhere the relay would match by operator and position within 50 m, as here (not built: the relay hands out by
+  EVSE id and position only; once the probe and the first days show the real ids, `scripts/charging.py` can take
+  E-Control's ids by position the way it takes Stadt Wien's, which section 7's "free use" allows only for our map).
 
 ## What the page does
 
 - **Charger card** (`site/charging.mjs`, loaded only when a charger's card opens or the list is used): per plug and
   power the points ("Typ 2, 11 kW, 2 Ladepunkte"), operator and address from OSM. With live status: "1 von 2 frei"
-  large, per plug "x von y frei", occupied and out of order counted, "Stand 14:32", price if given, "Datenquelle:
-  E-Control"; asked again every 60 s while the card is open, never while the page is hidden. A reading older than 15
-  minutes counts as unknown ("Stand von 13:58, zu alt"). Without live status: "Stand unbekannt" and why.
+  large with a square per point (its status as the title), per plug and power "x von y frei", occupied, reserved and
+  out of order counted, and the ad-hoc price of that plug as E-Control gives it ("Bei Direktzahlung: 0,4999 € pro kWh,
+  Blockiergebühr 0,10 € pro Minute": every digit, nothing rounded); below it E-Control's logo as an image link to
+  www.e-control.at, "Stand 14:32. Datenquelle: E-Control", their liability text word for word (German on every
+  language's page) and our outage disclaimer ("Ohne Gewähr: Für Störungen und Ausfälle der Live-Daten wird keine
+  Haftung und keine Gewährleistung übernommen.", in all 53 languages). Asked again every 60 s while the card is open,
+  never while the page is hidden; a station the relay has not read yet ("wait") shows "Stand wird geladen" and is
+  asked again in 15 s, four times at most. A reading older than 15 minutes counts as unknown ("Stand von 13:58, zu
+  alt", still with the source). Without live status: "Stand unbekannt" and why; the relay down: "Die Live-Daten sind
+  gerade nicht erreichbar.", and nothing is asked for a minute.
 - **Blips**: with live status and the charging category picked in the legend, a small dot on the blip from zoom 14
-  (free green, occupied amber, out of order red, unknown a grey ring), asked for the view at most once a minute.
-  Without it, no dot (every one would say
-  unknown).
+  (free green, occupied amber, out of order red, unknown a grey ring), asked for the view and a quarter around it (at
+  most 0.19 degrees a side) at most once a minute or when the map leaves it; while the relay is still reading cells
+  of the view, again every 15 s for a minute and a half. Without it, no dot (every one would say unknown).
 - **Route planner** (car): "Freie Ladestation in der Nähe" near me, at the destination or on the way (detour worked
   out from the distance to the route line, no route request per candidate), filters for minimum power and plug, one
-  tap routes there (`/api/route` only on that tap). Without live status the list is by distance and says that the
-  status is unknown.
+  tap routes there (`/api/route` only on that tap). With live status only the stations with a free point now (the
+  nearest or least detour first; none free: the three nearest, said so), each with "x von y frei" and the ad-hoc
+  price of a point that fits the filter, and E-Control's logo, source and disclaimers below the list. Without live
+  status the list is by distance and says that the status is unknown.
 - **Navigation**: the same list from a button at the bottom; a charger can become a stop (the destination is kept and
   becomes the next goal when you arrive at the charger) or the new destination. The goal changes only once the
   route to the charger is there; without one the drive goes on to the old goal ("keine Route gefunden"). The kept

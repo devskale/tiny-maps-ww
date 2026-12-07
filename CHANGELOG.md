@@ -64,6 +64,12 @@ v1.0.46 on.
 - Streets and facades in detail close up are now a setting, off by default
 - Offline maps: "kept for good" shows as a check mark once the browser grants it; the cities fold into a list
 
+**Charging**
+- A charger's card can say how many of its points are free right now ("2 von 2 frei"), occupied, reserved or out of
+  order, and the price when paying directly, from E-Control's register of Austria's charge points; the "free charger
+  nearby" list shows only the free ones and their price. It switches on once our own relay for it is running;
+  until then the status says it is not available
+
 **Fixes**
 - Twice today an update left the map unable to start: once in the night and once in the morning (the start-up code
   used a value before it was set). Both are fixed.
