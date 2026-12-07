@@ -69,8 +69,48 @@ export async function startRail(map, maplibregl, opts) {
     }));
     return chunkP.get(key);
   };
+  // the long-distance trains' stretches coarse (f/<x>_<y>.json, a five-degree tile's, simplified to about 80 m), for
+  // the view from far out: their courses only need the fine ones (n/) where one looks closer, from FINE_Z on
+  const coarse = new Map(), coarseP = new Map(), FINE_Z = 9;
+  const loadCoarse = (key) => {
+    if (!coarseP.has(key)) coarseP.set(key, get(`f/${key}.json`).then((raw) => {
+      if (!raw) return false;
+      const ids = [];
+      for (let i = 0; i < raw.i.length; i += 2) for (let k = 0; k < raw.i[i + 1]; k++) ids.push(raw.i[i] + k);
+      const sc = (raw.q || 1) / 1e5;
+      raw.c.forEach((f, i) => {
+        if (typeof f === "number") return;
+        const g = [];
+        let x = 0, y = 0, len = 0, lenB = 0;
+        for (let k = 0; k < f.length; k += 2) {
+          x = k ? x + f[k] : f[k]; y = k ? y + f[k + 1] : f[k + 1];
+          const pt = [x * sc, y * sc];
+          if (g.length) {
+            const q = g[g.length - 1];
+            len += Math.hypot((pt[0] - q[0]) * kxAt((pt[1] + q[1]) / 2), (pt[1] - q[1]) * KY);
+            lenB += Math.hypot((pt[0] - q[0]) * kxb(g[0][1]), (pt[1] - q[1]) * KY);
+          }
+          g.push(pt);
+        }
+        const u = raw.u?.[i], s = lenB > 0 ? len / lenB : 1;
+        coarse.set(ids[i], { g, len, u: u ? u.map(([a, b]) => [a * s, b * s]) : null });
+      });
+      // (a stretch drawn as another of the tile, running within 120 m of it all along; negative: turned round. Its
+      // own tunnels as the build measured them: the two lengths differ by 2 % at most)
+      raw.c.forEach((f, i) => {
+        if (typeof f !== "number") return;
+        const o = coarse.get(Math.abs(f));
+        if (!o) return;
+        const u = raw.u?.[i];
+        coarse.set(ids[i], { g: f > 0 ? o.g : o.g.slice().reverse(), len: o.len, u: u ? u.map(([a, b]) => [Math.min(a, o.len), Math.min(b, o.len)]) : null });
+      });
+      return true;
+    }));
+    return coarseP.get(key);
+  };
   // a pattern of a file as vehicles.mjs takes it: its course put together from the stretches, each stop where one
-  // ends, its tunnels in metres along it (far: the long-distance trains', drawn from farZoom)
+  // ends, its tunnels in metres along it (far: the long-distance trains', drawn from farZoom; their stretches the fine
+  // ones where loaded, else the coarse: rough marks such a pattern, to be decoded again as fine ones come, see fine)
   const decode = (file, far = false) => file.pats.map((q) => {
     // (a train from several feeds: shown while any of them runs)
     const src = q.src || [0];
@@ -78,9 +118,10 @@ export async function startRail(map, maplibregl, opts) {
     const refs = [];
     for (let i = 0; i < q.ch.length; i += 2) { const r = q.ch[i], n = q.ch[i + 1], step = n > 0 ? 1 : -1; for (let k = 0; k < Math.abs(n); k++) refs.push(r + k * step); }
     const g = [], ends = [0], um = [];
-    let run = 0;
+    let run = 0, rough = false;
     for (const r of refs) {
-      const c = net.get(Math.abs(r));
+      let c = net.get(Math.abs(r));
+      if (!c && far) { c = coarse.get(Math.abs(r)); rough ||= !!c; }
       if (!c) continue;
       const pts = r > 0 ? c.g : c.g.slice().reverse();
       if (!g.length) g.push(pts[0]);
@@ -98,14 +139,48 @@ export async function startRail(map, maplibregl, opts) {
     return { id: q.id, route: [q.l, 2, railColour(q.c)], cat: q.c, dest: q.d, plan: true, diesel: !!q.x, beyond: !!q.e, lo: q.lo || null, s: sr.map((_, i) => i), sr, o: q.o, w: q.w,
       t: q.t, nums: q.n, far, al: q.al || null, cp: q.cp || null, pt: q.pt || null, g, gi: q.sc.map((k) => ends[Math.min(k, ends.length - 1)]), um: under.length ? under : null,
       // (its feeds, by their place in sources; kr: trains keep right where it runs, see vehicles.mjs passing)
-      src, kr: !!q.kr };
+      src, kr: !!q.kr, rough };
   }).filter(Boolean);
-  // a file of trains, its stretches first
+  // a file of trains, its stretches first (a long-distance file with coarse stretches: those, and the fine ones of the
+  // regions in view, see fine)
+  const farFiles = [];
   const loadFile = async (name, far) => {
     const f = await get(name);
     if (!f) return null;
-    await Promise.all((f.nk || []).map(loadChunk));
+    if (far && f.fk) {
+      await Promise.all(f.fk.map(loadCoarse));
+      farFiles.push(f);
+    } else await Promise.all((f.nk || []).map(loadChunk));
     return decode(f, far);
+  };
+  // closer in (FINE_Z): the fine stretches of the one-degree regions in view, and the long-distance trains drawn on
+  // the coarse ones there decoded again on them
+  // (rough: the patterns drawn on coarse stretches somewhere; applied: the regions whose fine stretches they were
+  // decoded again with, loaded for them or for a region's trains)
+  const rough = new Set(), applied = new Set();
+  const fine = async () => {
+    const keys = inView(index.cell, Object.keys(index.chunks || {}).map((k) => k.split("_").map(Number)), "").map((k) => k.slice(1, -5));
+    const fresh = keys.filter((k) => !applied.has(k));
+    if (!fresh.length) return;
+    for (const k of fresh) applied.add(k);
+    await Promise.all(fresh.map(loadChunk));
+    const ranges = fresh.map((k) => index.chunks[k]);
+    // (a run of stretches [first, how many] of a pattern's course: the numbers from |first| on, going down where negative)
+    const touches = (q) => {
+      for (let i = 0; i < q.ch.length; i += 2) {
+        const r = q.ch[i], n = q.ch[i + 1], a = Math.abs(r), b = Math.abs(r + (Math.abs(n) - 1) * Math.sign(n)), lo = Math.min(a, b), hi = Math.max(a, b);
+        if (ranges.some(([f, c]) => lo < f + c && hi >= f)) return true;
+      }
+      return false;
+    };
+    const again = [], done = new Set();
+    for (const f of farFiles) {
+      const pats = f.pats.filter((q) => rough.has(q.id) && !done.has(q.id) && touches(q));
+      for (const q of pats) done.add(q.id);
+      if (pats.length) again.push(...decode({ ...f, pats }, true));
+    }
+    for (const p of again) if (!p.rough) rough.delete(p.id);
+    if (again.length) veh.swap(again);
   };
 
   const veh = mod.startVehicles(map, maplibregl, { stops: [], routes: [], patterns: [] }, {
@@ -128,13 +203,27 @@ export async function startRail(map, maplibregl, opts) {
     if (!on || z < Math.min(minZoom, farZoom)) return;
     if (!sources.some((_, i) => running(i))) { veh.show(false); onNone("out"); return; }
     // (below minZoom only the long-distance trains: no region's file)
-    const want = [...inView(index.far, index.fars, "l"), ...(z < minZoom ? [] : inView(index.cell, index.cells, "r"))];
+    // (the long-distance trains: each in its home tile's file only, the index naming per tile the files of the trains
+    // that reach into it; a build from before lists each in every tile it reaches)
+    const farFilesIn = () => {
+      if (!index.via) return inView(index.far, index.fars, "l");
+      const b = map.getBounds(), out = new Set();
+      for (let x = Math.floor(b.getWest() / index.far); x <= Math.floor(b.getEast() / index.far); x++)
+        for (let y = Math.floor(b.getSouth() / index.far); y <= Math.floor(b.getNorth() / index.far); y++)
+          for (const [hx, hy] of index.via[`${x}_${y}`] || []) out.add(`l/${hx}_${hy}.json`);
+      return [...out];
+    };
+    const want = [...farFilesIn(), ...(z < minZoom ? [] : inView(index.cell, index.cells, "r"))];
     const jobs = [];
     for (const k of want) if (!have.has(k) && !busy.has(k)) {
       busy.add(k);
-      jobs.push(loadFile(k, k[0] === "l").then((list) => { busy.delete(k); if (list) { have.add(k); veh.add(list); } }));
+      jobs.push(loadFile(k, k[0] === "l").then((list) => {
+        busy.delete(k);
+        if (list) { have.add(k); for (const p of list) if (p.rough) rough.add(p.id); veh.add(list); }
+      }));
     }
     await Promise.all(jobs);
+    if (z >= FINE_Z && index.coarse) await fine();
   }
   let on = true;
   map.on("moveend", update);
