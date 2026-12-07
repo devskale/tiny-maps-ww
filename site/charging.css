@@ -14,11 +14,12 @@
 .is-out { color: #FF8A8A; }
 .is-unknown, .is-quiet { color: var(--dim); }
 .charge-plugs { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid rgb(255 255 255 / .14); }
-.charge-plug { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgb(255 255 255 / .14); font: 700 18px/1.2 var(--font-ui); letter-spacing: .02em; }
+.charge-plug { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid rgb(255 255 255 / .14); font: 700 18px/1.2 var(--font-ui); letter-spacing: .02em; }
 .charge-plug-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
 .charge-plug-icon .f { fill: currentColor; stroke: none; }
 .charge-plug-kw { color: var(--dim); font-weight: 500; white-space: nowrap; }
-.charge-plug-free { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+.charge-plug-free { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.charge-plug-name { white-space: nowrap; }
 .charge-price { margin: 12px 0 0; font: 500 16px/1.3 var(--font-ui); color: var(--fg); }
 .charge-addr { margin: 8px 0 0; font: 500 15px/1.3 var(--font-ui); color: var(--dim); }
 .charge-meta { margin: 0; font: 500 15px/1.3 var(--font-ui); color: var(--dim); }

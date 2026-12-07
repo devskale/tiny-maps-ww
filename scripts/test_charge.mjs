@@ -150,6 +150,14 @@ check("points known", relay._points.size > 300, relay._points.size);
   const got3 = await mod.liveFor([withId]);
   check("map with a relay before near=1: a station with ids still by id", !!got3 && [...got3.values()][0]?.pts?.length >= 1);
   old = false;
+  // (the same E-Control station seen in part under another key, e.g. cut by a view's edge, beside another station of
+  // ours: a point already given to one station stays there)
+  {
+    const A = await mod._station(target.truth), B = await mod._station(list.find((st) => !st.evse.length && !st.flag && Math.hypot((st.pos[0] - A.pos[0]) * 74200, (st.pos[1] - A.pos[1]) * 110540) > 500).osm);
+    mod._assign([[A.pos[0], A.pos[1], "Teil", "", "", ["AT*PRT*E1*1", "AT*PRT*E1*2"]]]);
+    mod._assign([[B.pos[0], B.pos[1], "Teil", "", "", ["AT*PRT*E1*2", "AT*PRT*E1*3"]]]);
+    check("match: a point seen again in a partial group stays with its first station", A.ex.has("AT*PRT*E1*2") && !B.ex?.has("AT*PRT*E1*2") && B.ex?.has("AT*PRT*E1*3"));
+  }
   await page.shutdown();
 
   // the coverage count (scripts/charge_coverage.mjs) on this relay's state file
@@ -158,6 +166,9 @@ check("points known", relay._points.size > 300, relay._points.size);
   check("state file: the points' stations with name, operator, address", state.stations?.length > 100 && state.points.every((p) => typeof p[4] === "string") && state.stations.some((x) => x[3] && x[4] && x[5]));
   const cov = coverage(rows, state);
   check("coverage: more stations of ours with a status by position than by id only", cov.wien.after > cov.wien.before && cov.wien.before > 300, JSON.stringify(cov.wien));
+  // (a state file of the relay deployed before near=1: points without their station, no station fields)
+  const oldCov = coverage(rows, { ...state, points: state.points.map((p) => p.slice(0, 4)), stations: undefined });
+  check("coverage: a state file of the older relay works too (by position, without names)", oldCov.wien.before === cov.wien.before && oldCov.wien.after > oldCov.wien.before, JSON.stringify(oldCov.wien));
   realLog(`  (coverage on the fake, Vienna: by id ${cov.wien.before} of ${cov.wien.stations}, with position ${cov.wien.after}; E-Control only ${cov.wien.ecOnly})`);
 }
 

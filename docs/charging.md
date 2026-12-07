@@ -217,13 +217,19 @@ curl -s -H 'Origin: https://maps.nenaj.at' '127.0.0.1:8791/charge?bbox=16.36,48.
 ```
 
 (The state file written by the old relay is read as before; the stations' names come back with the next reading of
-each cell, within half an hour.) Then, after an hour, the real coverage, on the VPS or with a copy of the state file in
-a temporary folder (deleted afterwards, never in the repository):
+each cell, within half an hour.)
+
+The real coverage needs no deploy for the numbers: `scripts/charge_coverage.mjs` also reads the state file of the
+relay running now (its points have a position but no station names, so it matches by position alone; the sample of
+30 then shows only our side and E-Control's EVSE ids). With the new relay running for an hour the sample has
+E-Control's names, operators and addresses to compare. The script imports `site/charging.mjs`, so it runs in the
+repository on the PC, with a copy of the state file in a private temporary folder that is deleted afterwards (it is
+E-Control's data: never into the repository):
 
 ```
-sudo cat /var/lib/charge/state.json > /tmp/charge-state.json
-deno run --allow-read scripts/charge_coverage.mjs /tmp/charge-state.json site/data/at/laden.json
-rm /tmp/charge-state.json
+d=$(mktemp -d) && ssh <vps> sudo cat /var/lib/charge/state.json > "$d/state.json"
+deno run --allow-read scripts/charge_coverage.mjs "$d/state.json"
+rm "$d/state.json" && rmdir "$d"
 ```
 
 ## Go-live mail to support@ladestellen.at (draft, not sent)

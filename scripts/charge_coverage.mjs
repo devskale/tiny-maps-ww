@@ -80,6 +80,6 @@ if (import.meta.main) {
   const pick = [...c.pairs].map((p) => [rnd(), p]).sort((a, b) => a[0] - b[0]).slice(0, opt("sample", 30)).map(([, p]) => p);
   console.log(`\n${pick.length} matches by place (ours | E-Control's):`);
   for (const { st, g, d } of pick) {
-    console.log(`- ${Math.round(d)} m  ${[st.name, st.op, st.addr].filter(Boolean).join(" / ") || "(no name)"}  |  ${[g[2], g[3], g[4]].filter(Boolean).join(" / ") || "(no name)"}  (${g[5].length} points)`);
+    console.log(`- ${Math.round(d)} m  ${[st.name, st.op, st.addr].filter(Boolean).join(" / ") || "(no name)"}  |  ${[g[2], g[3], g[4]].filter(Boolean).join(" / ") || g[5].slice(0, 2).join(", ")}  (${g[5].length} points)`);
   }
 }

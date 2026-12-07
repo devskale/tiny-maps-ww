@@ -122,7 +122,8 @@ export function makeMatcher(list) {
 }
 // what the matching found so far: E-Control station (its ids) -> the result; stations of ours get the ids in st.ex and
 // E-Control's name, operator and address in st.ec; E-Control stations without one of ours are kept apart (only)
-const matched = new Map(), only = new Map();
+const matched = new Map(), only = new Map(), idTo = new Map();
+export const _assign = (groups) => assign(groups);   // (for scripts/test_charge.mjs)
 function assign(groups) {
   if (!matcher || !Array.isArray(groups)) return;
   for (const g of groups) {
@@ -131,14 +132,20 @@ function assign(groups) {
     if (matched.has(key)) { const o = only.get(key); if (o) o.g = g; continue; }
     const m = matcher.match(g);
     matched.set(key, m);
+    // (a point already given to a station stays there: the same E-Control station seen in part, cut by a view's edge
+    // or the 60 m of a question by place, comes back under another key and must not land on a second station)
+    const ids = m.ids.filter((id) => !idTo.has(id));
+    if (!ids.length) continue;
     if (m.st) {
       m.st.ex ??= new Set();
-      for (const id of m.ids) m.st.ex.add(id);
+      for (const id of ids) { m.st.ex.add(id); idTo.set(id, m.st); }
       m.st.ec ??= [];
       if (!m.st.ec.some((e) => e[0] === g[0] && e[1] === g[1])) m.st.ec.push(g);
-    } else if (m.ids.length) {
+    } else {
       // (E-Control has it, OSM does not: a station of its own on the map, named and placed as E-Control gives it)
-      only.set(key, { g, key, st: { only: true, pos: [g[0], g[1]], name: g[2], op: g[3], addr: g[4], evse: [], ex: new Set(m.ids), ec: [g], sockets: [], points: m.ids.length, flag: "" } });
+      const st = { only: true, pos: [g[0], g[1]], name: g[2], op: g[3], addr: g[4], evse: [], ex: new Set(ids), ec: [g], sockets: [], points: ids.length, flag: "" };
+      for (const id of ids) idTo.set(id, st);
+      only.set(key, { g, key, st });
     }
   }
   ringsSoon();
@@ -372,6 +379,9 @@ function renderCard(s, loading) {
   // (E-Control's data on the card, the current reading or one too old: their logo, the source and their disclaimer)
   if ((s && !s.none) || st.only) parts.push(source(s && !s.none ? s.at : 0, true));
   box.replaceChildren(...parts);
+  // (a long word in a long language, "ΚΑΤΕΙΛΗΜΜΕΝΑ" on a 320 px phone: the line a little smaller, never a word split)
+  const bigEl = now.firstChild;
+  requestAnimationFrame(() => { let px = 40; while (px > 24 && bigEl.scrollWidth > bigEl.clientWidth + 1) bigEl.style.fontSize = (px -= 2) + "px"; });
 }
 // the folded rest: every point (EVSE id, plug, kW, status), every price per plug, the E-Control station(s) matched by
 // position, the key to the rings on the map, our outage disclaimer. Stays open across the card's refreshes
@@ -753,7 +763,7 @@ function ringLayer() {
   // (E-Control's stations that none of ours matches: a charger blip of their own, from zoom 12, tapped for their card)
   map.addSource("ev-only", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({ id: "ev-only", type: "symbol", source: "ev-only", minzoom: 12,
-    layout: { "icon-image": "cat-laden", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78], "icon-allow-overlap": true } },
+    layout: { "icon-image": "cat-laden", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .52, 13, .64, 16, .78], "icon-allow-overlap": true, "icon-ignore-placement": true } },
   map.getLayer("pois-hover") ? "pois-hover" : undefined);
   map.on("click", "ev-only", (e) => { const k = e.features?.[0]?.properties?.k; if (k && only.has(k)) openOnly(only.get(k)); });
   map.on("mouseenter", "ev-only", () => { map.getCanvas().style.cursor = "pointer"; });
