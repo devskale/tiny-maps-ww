@@ -67,8 +67,9 @@ const slowDown = () => new Response(JSON.stringify({ error: "busy" }), { status:
 // iMessage asks as "... facebookexternalhit/1.1 Facebot Twitterbot/1.0", Signal as "WhatsApp/2"
 const PREVIEW_BOTS = /WhatsApp|TelegramBot|Twitterbot|facebookexternalhit|meta-externalagent|Facebot|LinkedInBot|Slackbot|Discordbot|Applebot|SkypeUriPreview|Iframely|Embedly|Pinterestbot|redditbot|Mastodon|Cardyb|Synapse/i;
 const isPreviewBot = (request) => PREVIEW_BOTS.test(request.headers.get("User-Agent") || "");
-const PV_KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view"];
-const PV_KEYS = ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "r"];
+// (city: a page as a whole, a city, a country or the world: the pages of the countries and capitals name it as their picture)
+const PV_KINDS = ["place", "route", "nav", "veh", "ride", "flight", "view", "city"];
+const PV_KEYS = ["s", "pg", "hl", "n", "c", "p", "f", "fp", "l", "d", "dp", "m", "km", "min", "h", "z", "t", "r"];
 function pvText(v, max) {
   if (typeof v !== "string") return "";
   const s = v.normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿￰-￿]/g, " ")
@@ -96,6 +97,7 @@ function previewOf(q) {
   if (q.has("m")) { if (!["auto", "rad", "fuss", "oeffi"].includes(q.get("m"))) return null; o.m = q.get("m"); }
   if (q.has("hl")) { if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(q.get("hl"))) return null; o.hl = q.get("hl"); }
   if (q.has("pg")) { if (!/^[a-z0-9-]{1,40}$/.test(q.get("pg"))) return null; o.pg = q.get("pg"); }
+  if (q.has("t")) { if (!["stadt", "land", "welt"].includes(q.get("t"))) return null; o.t = q.get("t"); }
   // (the line as the page simplified it, an encoded polyline: only its characters and length here, the relay reads it)
   if (q.has("r")) { if (!/^[\x3f-\x7e]{2,400}$/.test(q.get("r"))) return null; o.r = q.get("r"); }
   if (!o.p || ((s === "veh" || s === "ride" || s === "flight") && !o.l)) return null;
@@ -131,7 +133,7 @@ async function previewMeta(o, html, url, env, shared) {
   const num = (v) => (hl === "de" ? String(v).replace(".", ",") : String(v));
   const facts = [mode, o.km ? `${num(o.km)} km` : "", o.min ? (o.min >= 60 ? `${Math.floor(o.min / 60)} h ${String(o.min % 60).padStart(2, "0")} min` : `${o.min} min`) : ""].filter(Boolean);
   let title, desc;
-  if (o.s === "place" || o.s === "view") {
+  if (o.s === "place" || o.s === "view" || o.s === "city") {
     const name = o.n || city || own;
     title = o.n && city && o.n !== city ? `${o.n}, ${city}` : name;
     desc = tr("{place} auf der Karte", { place: name });

@@ -74,6 +74,10 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   stop), and the passenger room
 
 **Aircraft**
+- A tapped aircraft or vehicle glides to the middle of the part of the map its card leaves free (above the card on a
+  phone, beside it on a computer, clear of the top bar and the buttons) and stays there when the card is pulled to
+  another height; a tapped place moves only when the card would hide it, and closing the card leaves the map as it is.
+  Following keeps it in that same free part
 - Norway's airport boards credit their times as "Flydata fra Avinor", in the words Avinor asks for
 - The A380's window rows sit where Airbus draws them (the main deck's row was behind the wing root) and its doors
   are where they belong, the upper deck's three on the upper deck
@@ -211,6 +215,13 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   voice at the pitch and length they had before
 
 **Everywhere**
+- "In der Nähe": what is around the map's middle (or around you) as a list instead of a picture, for screen readers,
+  the keyboard and anyone who prefers reading. Grouped into stops, sights, food, toilets, pharmacies, chargers and the
+  rest, nearest first, each with its distance and direction ("120 m nordöstlich") and an arrow that points there; the
+  two nearest stops show their next departures, chargers whether they are free, places whether they are open and
+  whether a wheelchair gets in. A row opens the place's card. Filters by kind; the list follows the map and says
+  quietly, at most every ten seconds, what is nearest now. Open it with the list button under the search, the key I or
+  the first Tab stop of the page; the map tells screen readers where to find it. In all 53 languages
 - London's live buses come through our own server: TfL is asked once for every map together and within its limits,
   so the buses keep their live times when many people look at London at once
 - Every card, list and dialog on a phone now behaves the same way: it slides up from the bottom, follows your finger
@@ -245,6 +256,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - A shared link shows what it opens: in WhatsApp, Telegram, iMessage, Signal, Slack, Discord, X and the like a place,
   a route, a navigation, a vehicle or a flight gets its own title ("Route nach Linz", "U6 Richtung Siebenhirten") and
   a picture of it on the real streets in the map's look, with the name in the lettering of the district names
+- A city, a country or the world shared as it is gets the same kind of picture: its city map in the map's colours and
+  its name in the middle, with "Stadtplan" or "Karte" above it
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
