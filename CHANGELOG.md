@@ -110,6 +110,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   747 and others) the end of the wing no longer shows round the winglet's root
 
 **Maps**
+- Tapping a city anywhere in the world lands where its blips are: sights, viewpoints, museums, stations, cafés and
+  restaurants are there when the flight ends, not only the U-Bahn; the rarer kinds keep their spot where blips meet
 - Navigation on phones, tidied up: the speed and the limit sign always sit above the bottom bar, never under it; the
   bar shows the time left on one line with arrival and distance under it ("18:29 · 201,6 km"); share and the
   charging stations go behind a "More" button where the row is short, and on a small phone with large text the bar
