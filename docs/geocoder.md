@@ -20,7 +20,9 @@ judged on what the map shows (`worker.js` `photon()` with its own ranking, `scri
 | Start | about 4 s to the first answer | longer | longer | 0.5 s (2 s for the static build on the VPS) |
 | Time per question (p50 / p95) | 4.6 / 9.5 ms warm; the very first pass 12.5 / 30.6 ms | | | 1.2 / 3.2 ms in the process (static build), 1.6 / 4.9 ms over HTTP |
 | Per keystroke, 1,501 prefixes (p50 / p95 / p99) | 3.3 / 6.4 / 11.6 ms | | | 1.2 / 3.2 / 4.5 ms; on the VPS 2.7 / 7.4 / 10.6 ms |
-| Found first / in the first three of 136 | 130 / 135 | | | 135 / 136 |
+| Found first / in the first three of 136 (the set it was tuned on) | 130 / 135 | | | 135 / 136 |
+| The same with the `photon()` ranking before this change | 129 / 135 | | | 132 / 136 |
+| Found first / in the first three of 33 questions written after tuning (`scripts/geocoder_holdout.json`) | 33 / 33 | | | 32 / 33 |
 | Update | a new 970 MB database, a restart (seconds without search) | 9 GB a week | 32 GB a week | the weekly export, built in 40 s on the PC (3.5 min on the VPS, niced, 1.6 GB), switched without a restart |
 | What runs | Java, OpenSearch, a container image to keep patched | | | one static binary of 1.4 MB, no runtime |
 
@@ -28,13 +30,27 @@ DACH and Europe were not downloaded: their numbers are the published sizes and e
 public Photon answers like the local Photon over the same Austrian box (8 questions, two seconds apart: 7 first, 8 in
 the first three, the same miss).
 
-The own service wins on every line, chiefly because it is built for this one country from the two best sources:
+On questions it was not tuned on the two find the same (one typo with a house number, "Taborstrase 1", comes second
+instead of first); the own service wins on time, memory, disk and updates, and on the questions it was built for
+(umlauts written out, words written together or apart, typos in the first letter, house numbers of the register),
+because it is built for this one country from the two best sources:
 
 - the BEV address register (every address, its access point, 2.5 million house numbers on 137,605 streets), which
   Photon's OpenStreetMap import only partly has (Mödling's "Hauptstraße 3-5" is one house in the register; OSM has a
   hairdresser at "Hauptstraße 5");
 - OpenStreetMap as Photon itself exports it (1.17 million named places, streets and objects, with Nominatim's
-  importance and full addresses), so nothing of what Photon knew is lost.
+  importance and full addresses, and 75,000 house numbers the register writes otherwise, "12-16" where it has "16"),
+  so nothing of what Photon knew in Austria is lost.
+
+### Beyond the border
+
+The Austrian maps search a box (`worker.js` `AUSTRIA_BOX`, 9.5 to 17.2 east, 46.3 to 49.1 north) that reaches
+München, Passau, Budweis, Bratislava, Sopron, Maribor and Bozen, which komoot's Photon finds. The index therefore
+also holds the 10,533 towns, villages and suburbs beyond the border inside the box (`relay/geocoder/border_places.tsv`,
+from OpenStreetMap by `scripts/geocoder_border.py`; places change rarely, run it again once a year). A search whose
+first answer is one of them, or with a word that names a town abroad and no place in Austria ("Marienplatz
+München"), is marked (`X-Geocoder-Abroad: 1`): the relay asks komoot's Photon for it, under its cap, and uses the own
+answer only when komoot is busy or fails. Streets, addresses and objects abroad come only from komoot.
 
 ## How it searches (relay/geocoder/src)
 
@@ -53,7 +69,8 @@ in a fraction of a second with a few simple structures and no search engine:
   distance that counts a swapped pair as one typo. A word that is not in the dictionary also matches by its sound
   (Kölner Phonetik, the same rules as the voice search on the phone, kept the same by
   `relay/geocoder/tests/match_fixture.json` from `scripts/geocoder_fixture.mjs`): "Daliastraße" finds the
-  Thaliastraße, "Weiringergasse" the Weyringergasse.
+  Thaliastraße, "Weiringergasse" the Weyringergasse. (The port keeps a quirk of `match.mjs`: there a word ending in d or
+  t ends in 8, as `"csz".includes("")` is true in JavaScript; fixing it means changing both and the fixture.)
 - **Each question's words marked in one array** by the dictionary's numbering, stamped per question (nothing cleared
   between questions): an entry is then checked by its word numbers only, never by its text.
 - **A word too common to gather in full** (a prefix of three letters, "Straße"): its first, most important entries,
@@ -70,9 +87,10 @@ The answers are Photon's GeoJSON (`name`, `street`, `housenumber`, `postcode`, `
 
 `relay/api.mjs` (`GEOCODER_URL=http://127.0.0.1:8789` in `api-relay.service`): a Photon search with Austria's box
 (`worker.js` `photon()`, every map but the world's) goes to the own service first. Its answer is the answer, nothing
-found too; it failing (down, an error, 1.5 s) sends the search on to komoot's Photon under the relay's cap for everyone
+found too, except one marked as being about a place beyond the border (above), which goes to komoot; it failing (down, an error, 1.5 s) sends the search on to komoot's Photon under the relay's cap for everyone
 together (4 a second), and the next ones for 30 seconds. The relay's `/health` has a `geocoder` part: `asked`,
-`answered`, `empty`, `failed`, `toKomoot`, `down`, and `last` (the service's own health a minute ago: its index, its
+`answered`, `empty`, `failed`, `toKomoot`, `abroad` (sent to komoot as places abroad), `abroadOwn` (komoot busy: the own
+answer), `down`, and `last` (the service's own health a minute ago: its index, its
 times). The Cloudflare Worker runs `worker.js` without `GEOCODER_URL`: while the relay is unreachable it asks komoot as
 before.
 
@@ -93,7 +111,7 @@ still asks komoot), and the Worker's limit per address for the search is 90 a mi
 | Update script | `/opt/geocoder/update.sh` (`relay/geocoder/update.sh`) |
 | Data | `/var/lib/geocoder` (user `geocoder`, 0750): `current.idx` and `previous.idx` (links), `releases/a.idx`, `releases/b.idx`, `dl/` (the downloads), `work/` (the build) |
 | Units | `geocoder.service` (127.0.0.1:8789, `MemoryMax=1G`, no network beyond localhost), `geocoder-update.service` + `.timer` (Tuesdays 03:30 UTC) |
-| Monitoring | Prometheus job `app` probes `http://127.0.0.1:8789/health` (alert `AppDown`), job `geocoder` scrapes `/metrics` (`geocoder_search_seconds`, `geocoder_requests_total`, `geocoder_empty_total`, `geocoder_errors_total`, `geocoder_reload_failed_total`, `geocoder_index_*`); a failed update shows as `SystemdUnitFailed` |
+| Monitoring | Prometheus job `app` probes `http://127.0.0.1:8789/health` (alert `AppDown`), job `geocoder` scrapes `/metrics` (`geocoder_search_seconds`, `geocoder_requests_total`, `geocoder_empty_total`, `geocoder_abroad_total`, `geocoder_errors_total`, `geocoder_reload_failed_total`, `geocoder_index_*`); a failed update shows as `SystemdUnitFailed` |
 
 Install (as root, once):
 
@@ -102,6 +120,7 @@ useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nolo
 install -d -m 755 /opt/geocoder /opt/geocoder/bin
 install -m 755 geocoder /opt/geocoder/bin/geocoder
 install -m 755 relay/geocoder/update.sh /opt/geocoder/update.sh
+install -m 644 relay/geocoder/border_places.tsv /opt/geocoder/border_places.tsv
 install -d -o geocoder -g geocoder -m 750 /var/lib/geocoder
 install -m 644 relay/geocoder/geocoder.service relay/geocoder/geocoder-update.service relay/geocoder/geocoder-update.timer /etc/systemd/system/
 systemctl daemon-reload
