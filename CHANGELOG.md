@@ -179,6 +179,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   while you look at the route, so nothing loads in the middle of the move
 - Navigating keeps a phone cooler: the map is drawn thirty times a second as the settings say, where it was drawn
   close to sixty times with every other picture the same
+- Following, riding or flying along and navigating step down to twenty frames a second by themselves when the
+  battery is low or when one of them has run for ten minutes without a break on a phone, so a long ride does not
+  heat it up; "60 fps" in the settings keeps every frame
 
 **Run it yourself**
 - The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at

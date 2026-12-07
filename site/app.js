@@ -4678,7 +4678,7 @@ function followStep(ts) {
   if (moving) f.handAt = now;
   // (held by the gate only from the second such frame: the first is drawn by a frame the map had asked for before)
   const was = f.every > 0;
-  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.handAt || -1e9) < 600 ? 0 : fps === "eco" || cool() ? 50 : 33;
   f.gated = was && f.every > 0;
   if (f.stepAt && now - f.stepAt < f.every - 4) return;
   const dt = f.stepAt ? Math.min(0.25, (now - f.stepAt) / 1000) : 0;
@@ -4892,7 +4892,7 @@ function startRide(v) {
     // pixels' side. The gate holds the vehicles' own frames for the camera's next step, see followGate)
     const at0 = Number.isFinite(ts) && ts > 0 ? Math.max(ts, riding.stepAt || 0) : performance.now(), fps = localStorage.getItem("tv-fps");
     if (map.isMoving() || at0 - (riding.pinchAt || -1e9) < 250) riding.handAt = at0;
-    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" ? 50 : PHONE_COOL ? 33 : 0;
+    riding.every = fps === "60" || at0 - (riding.handAt ?? -1e9) < 600 ? 0 : fps === "eco" || cool() ? 50 : PHONE_COOL ? 33 : 0;
     if (riding.stepAt && at0 - riding.stepAt < riding.every - 4) { riding.raf = requestAnimationFrame(step); return; }
     riding.stepAt = at0;
     followGate(true);
@@ -5170,7 +5170,7 @@ function rideCam(r, sig, place) {
    when saving power, and never more than about 8 million pixels */
 let egoRatio = 0;
 function egoSharp(on) {
-  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData();
+  const want = on && localStorage.getItem("tv-fps") !== "eco" && !saveData() && !cool();
   if (!want) { if (egoRatio) { try { map.setPixelRatio(egoRatio); } catch {} egoRatio = 0; } return; }
   const base = egoRatio || map.getPixelRatio(), c = map.getCanvasContainer();
   const r = Math.min(base * 1.5, 3, Math.sqrt(8.3e6 / Math.max(1, c.clientWidth * c.clientHeight)));
@@ -6056,6 +6056,27 @@ function flyStrip(a) {
 // low over the ground (take-off, landing, taxiing); else thirty a second, where nothing on screen moves fast. The same
 // gate holds every other request for a frame (the aircraft layer's own timer, tiles coming in), or those drew the
 // whole map again in between. (A phone at 120 Hz drew everything 120 times a second before: the heat)
+/* "cool": the camera led by the map (following, riding or flying along, navigating) steps twenty times a second
+   instead of thirty, as on Sparsam, and the driver's view is not drawn finer, while
+   - the battery is low (under 20 % and not charging, where the browser tells: Chrome on Android; Safari does not), or
+   - the app says the phone is warm or in its power saving mode (the page's "tinymaps" message { kind: "device.heat",
+     cool: true }; the apps can send it from the system's thermal state), or
+   - on a phone one of these has run without a break for ten minutes: heat builds up over a long ride.
+   "60 fps" chosen in the settings is the visitor's word and stays. docs/performance.md */
+function cool() {
+  const now = performance.now();
+  // (asked with every step of such a camera: more than five seconds without one starts the count again)
+  if (now - (cool.seen || 0) > 5000) cool.since = now;
+  cool.seen = now;
+  return !!(cool.app || cool.low || (PHONE_COOL && now - cool.since > 600000));
+}
+try {
+  navigator.getBattery?.().then((b) => {
+    const set = () => { cool.low = !b.charging && b.level <= 0.2; };
+    set(); b.addEventListener("levelchange", set); b.addEventListener("chargingchange", set);
+  }).catch(() => {});
+} catch { /* not told */ }
+addEventListener("tinymaps", (e) => { if (e.detail?.kind === "device.heat") cool.app = !!e.detail.cool; });
 // a phone (touch only): flying along it draws the map with one and a half device pixels per CSS pixel instead of two
 // (44 % fewer pixels for the graphics chip, hardly seen while everything moves) and keeps to thirty frames a second
 const PHONE_COOL = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
@@ -6150,7 +6171,7 @@ function flyStep(ts) {
   // Otherwise, on a phone to keep it cool: thirty a second also in turns and low over the ground, faster only under a
   // finger; on "eco" twenty)
   const fps = localStorage.getItem("tv-fps");
-  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" ? 50 : 33;
+  f.every = fps === "60" || now - (f.dragAt || 0) < 1000 || (f.busy && !PHONE_COOL) ? 0 : fps === "eco" || cool() ? 50 : 33;
   if (now - (f.stepAt || 0) < f.every - 4) return;
   f.stepAt = now;
   // (what the gate held since the last step (tiles come in, the aircraft layer's own timer) drawn with this step's frame)
@@ -9047,7 +9068,7 @@ function navFrame(ts) {
   const per = glide.prevTs ? Math.min(50, Math.max(4, ts - glide.prevTs)) : 16.7;
   glide.prevTs = ts;
   // (the flight in as the navigation starts: every frame the screen has, for its two seconds)
-  const every = nav.fps === "60" || glide.intro ? 0 : nav.fps === "eco" ? 50 : 1000 / 30;
+  const every = nav.fps === "60" || glide.intro ? 0 : nav.fps === "eco" || cool() ? 50 : 1000 / 30;
   if (every && glide.t && ts - glide.t < every - per / 2) return;
   const dt = glide.t ? Math.min(0.25, (ts - glide.t) / 1000) : 0;
   glide.t = ts;
