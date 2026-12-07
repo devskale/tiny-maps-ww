@@ -3309,6 +3309,16 @@ async function maybeAircraft() {
     keep: !ISLE ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
 map.on("moveend", maybeAircraft);
+// (the aircraft fly above everything drawn on the ground: place blips, viewpoints and their names added after the aircraft
+// layer, a kind picked in the legend or a city's blips loading later, came on top of them; kept last whenever the layers
+// change)
+map.on("styledata", airOnTop);
+function airOnTop() {
+  if (!air || !map.getLayer("aircraft")) return;
+  const order = map.getLayersOrder?.();
+  if (!order || order.at(-1) === "aircraft-badges") return;
+  try { map.moveLayer("aircraft"); if (map.getLayer("aircraft-badges")) map.moveLayer("aircraft-badges"); } catch {}
+}
 // the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
 let standsOn = false;
 function maybeStands() {
