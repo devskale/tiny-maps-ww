@@ -199,7 +199,7 @@ def main():
         h = re.sub(r'\s*<a href="/orte/">[^<]*</a>\.', "", h)
         # without Wien's detailed buildings the setting for them is hidden (nothing would come of it)
         if not have["data/wien/bkm"]:
-            h, n3 = re.subn(r'(<label\b[^>]*\bid="rowBauten")', r"\1 hidden", h, count=1)
+            h, n3 = re.subn(r'(<[a-z]+\b[^>]*\bid="rowBauten")', r"\1 hidden", h, count=1)
             assert n3 == 1, slug
         # the security policy as a meta tag, first in the head, made after every other change to the page
         h = h.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{page_csp(h, hosts)}">', 1)
