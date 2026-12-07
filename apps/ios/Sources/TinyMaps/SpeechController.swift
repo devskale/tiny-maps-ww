@@ -53,7 +53,7 @@ final class SpeechController {
         switch m["op"] as? String {
         case "speech.check": Task { await check(m["lang"] as? String ?? "") }
         case "speech.prepare": Task { await prepare() }
-        case "speech.begin": Task { await begin() }
+        case "speech.begin": let names = (m["context"] as? [String] ?? []).prefix(100); Task { await begin(context: Array(names)) }
         case "speech.finish": Task { await finish() }
         case "speech.cancel": Task { await cancel() }
         default: break
@@ -113,8 +113,10 @@ final class SpeechController {
         if !yes { showSheet?(nil) }
     }
 
-    /// a turn starts: the analyzer is set up, the recording's samples go to it (those before it was ready wait)
-    private func begin() async {
+    /// a turn starts: the analyzer is set up, the recording's samples go to it (those before it was ready wait).
+    /// context: the streets and stops near the map (site/match.mjs nearNames), as contextual strings. Apple says
+    /// SpeechTranscriber does not use them yet (DictationTranscriber does); set anyway, so they count once it does
+    private func begin(context: [String] = []) async {
         await cancel()
         guard let locale else { return }
         let t = transcriber ?? makeTranscriber(locale)
@@ -125,6 +127,11 @@ final class SpeechController {
         MicController.shared.onBuffer = { [weak self] buffer in self?.feed(buffer) }
         let analyzer = SpeechAnalyzer(modules: [t])
         self.analyzer = analyzer
+        if !context.isEmpty {
+            let c = AnalysisContext()
+            c.contextualStrings = [AnalysisContext.ContextualStringsTag("names"): context]
+            try? await analyzer.setContext(c)
+        }
         format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t])
         converter = nil
         collector = Task {

@@ -139,6 +139,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   works at any time. Only with the map's voice switched on and already on the device; the microphone is closed while
   the map speaks and open for one answer
 - The typed search forgives misspellings ("Weiringergasse" finds the Weyringergasse)
+- Voice search no longer guesses between street names that sound alike: both show in the first two rows, and where
+  the recording does not tell them apart the map asks which one was meant; the typed search lists a street spelt the
+  other way too
 - Cards and sheets on phones can no longer be pulled up and away from the bottom of the screen
 - A country page opened with a saved view that does not show its island now fits the island instead of leaving it
   somewhere on the globe

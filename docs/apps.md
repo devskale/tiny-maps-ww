@@ -667,6 +667,12 @@ app, after its own question with the size; the app fetches the file from the web
 no Worker request), checks it against the SHA-256 in `asr/manifest.json`, keeps it in Application Support (not in
 the backup) and serves it from there afterwards, also offline. ONNX Runtime comes with the voice in the bundle.
 
+`begin(lang, context)` also hands over the 100 street, stop and station names nearest the map (`nearNames` in
+`site/match.mjs`); the app sets them as the analyzer's contextual strings (`AnalysisContext`, tag "names"). Apple's
+SpeechTranscriber does not use contextual strings yet (DictationTranscriber does, and takes a custom language model,
+`SFSpeechLanguageModel`, as well), so for now they change nothing; an older app leaves them out. The names that sound
+alike are sorted out on the page either way (docs/voice-search.md, "Names that sound alike").
+
 ## Updates without the App Store
 
 The web part (pages, code, data, voices) updates over the air; only native changes (Swift, Info.plist, entitlements)

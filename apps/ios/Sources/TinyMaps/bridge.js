@@ -256,7 +256,8 @@
   const speech = Object.freeze({
     check: (lang) => speechAsk("speech.check", "speech.status", { lang }),
     prepare: () => speechAsk("speech.prepare", "speech.ready").then((m) => !!m.ok),
-    begin: (lang) => post({ op: "speech.begin", lang }),
+    // (context: names to expect, the streets and stops near the map; the app keeps at most 100)
+    begin: (lang, context) => post({ op: "speech.begin", lang, ...(Array.isArray(context) ? { context: context.slice(0, 100).map(String) } : {}) }),
     finish: () => speechAsk("speech.finish", "speech.result").then((m) => ({ nbest: m.nbest || [], conf: m.conf || [] })),
     cancel: () => post({ op: "speech.cancel" }),
   });

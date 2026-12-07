@@ -4,8 +4,10 @@
 // the n best readings out.
 //   { type: "load", lang, dv, runtime } -> { type: "progress", loaded, total } ..., { type: "ready", ms }
 //   { type: "run", id, audio, beams }    -> { type: "result", id, nbest, ms: { enc, dec } }
+//   { type: "score", id, texts }          -> { type: "scores", id, scores }: how well each text fits the last utterance
+//                                            (its log-probability under the model; -Infinity where it cannot be written)
 const FILES = ["frontend", "encoder", "adapter", "cross_kv", "decoder"];
-let model = null, loading = null;
+let model = null, loading = null, last = null;
 
 async function load(lang, dv, runtime) {
   if (!/^[a-z]{2}$/.test(lang)) throw new Error("no model for " + lang);
@@ -47,7 +49,7 @@ async function load(lang, dv, runtime) {
   for (const f of FILES) bytes.push(await get(f + ".onnx"));
   const sessions = [];
   for (const b of bytes) sessions.push(await ort.InferenceSession.create(b, { executionProviders: ["wasm"], graphOptimizationLevel: "all" }));
-  model = { ort, cfg, s: sessions, special: new Set(cfg.special) };
+  model = { ort, cfg, s: sessions, special: new Set(cfg.special), pieces: pieces(cfg) };
   return performance.now() - t0;
 }
 
@@ -60,6 +62,18 @@ function decode(ids) {
     if (m) bytes.push(parseInt(m[1], 16)); else bytes.push(...te.encode(p.replaceAll("▁", " ")));
   }
   return new TextDecoder().decode(new Uint8Array(bytes)).replace(/\s+/g, " ").trim();
+}
+// every token as the bytes it writes (a word's start "▁" as a space, a byte token as its byte), and the tokens by
+// their first byte, for score()
+function pieces(cfg) {
+  const te = new TextEncoder(), special = new Set(cfg.special), bytes = [], first = Array.from({ length: 256 }, () => []);
+  cfg.vocab.forEach((p, id) => {
+    if (special.has(id) || !p) { bytes.push(null); return; }
+    const m = /^<0x([0-9A-F]{2})>$/.exec(p), b = m ? Uint8Array.of(parseInt(m[1], 16)) : te.encode(p.replaceAll("▁", " "));
+    bytes.push(b);
+    if (b.length) first[b[0]].push(id);
+  });
+  return { bytes, first };
 }
 // a loop of the same few tokens (seq2seq models fall into them on short or noisy clips)
 function looping(t) {
@@ -83,6 +97,8 @@ async function run(audio, beams) {
   const enc = await encoder.run({ features: fe.features });
   const mem = await adapter.run({ encoded: enc.encoded, pos_offset: zero() });
   const kv = await cross.run({ memory: mem.memory });
+  // (kept for score(): names close to what was heard are weighed against this utterance)
+  last = kv;
   const t1 = performance.now();
   const D = c.depth, H = c.nheads, hd = c.head_dim, V = c.vocab_size, B = Math.max(1, Math.min(6, beams | 0));
   const max = Math.ceil((audio.length / 16000) * 6.5) + 2;
@@ -112,11 +128,55 @@ async function run(audio, beams) {
   return { nbest: live.map((b) => decode(b.toks)), conf: live.map((b) => b.lp / Math.max(1, b.toks.length)), ms: { enc: t1 - t0, dec: performance.now() - t1 } };
 }
 
+// How well a text fits the last utterance: the model made to write exactly this text, token by token (at each step
+// the token the model likes best of those that continue the text), the log-probabilities of its tokens and of the end
+// summed. Two names a vowel apart are weighed by the sound itself here, not only by which word the model knows
+// better; each text costs one decoder step per token.
+async function score(texts) {
+  if (!last) throw new Error("nothing heard");
+  const { ort: o, cfg: c, s: [, , , , decoder], pieces: P } = model, te = new TextEncoder(), V = c.vocab_size;
+  const empty = new o.Tensor("float32", new Float32Array(0), [c.depth, 1, c.nheads, 0, c.head_dim]);
+  const out = [];
+  for (const text of texts.slice(0, 8)) {
+    const want = te.encode(" " + String(text).trim());
+    let pos = 0, lp = 0, tok = c.bos_id, ks = empty, vs = empty, steps = 0;
+    for (;;) {
+      const r = await decoder.run({ token: new o.Tensor("int64", BigInt64Array.from([BigInt(tok)]), [1, 1]), k_self: ks, v_self: vs, out_k_cross: last.k_cross, out_v_cross: last.v_cross });
+      const lg = r.logits.data;
+      let mx = -Infinity; for (let k = 0; k < V; k++) if (lg[k] > mx) mx = lg[k];
+      let zs = 0; for (let k = 0; k < V; k++) zs += Math.exp(lg[k] - mx);
+      const lz = mx + Math.log(zs);
+      if (pos >= want.length) { lp += lg[c.eos_id] - lz; break; }
+      // (the first token may leave out the word's space)
+      let best = -1, bv = -Infinity, adv = 0;
+      for (const from of pos === 0 ? [0, 1] : [pos]) {
+        for (const id of P.first[want[from]] || []) {
+          const b = P.bytes[id];
+          if (b.length > want.length - from || lg[id] <= bv) continue;
+          let ok = true; for (let i = 1; i < b.length; i++) if (b[i] !== want[from + i]) { ok = false; break; }
+          if (ok) { best = id; bv = lg[id]; adv = from + b.length; }
+        }
+      }
+      if (best < 0 || ++steps > 64) { lp = -Infinity; break; }
+      lp += bv - lz; pos = adv; tok = best; ks = r.out_k_self; vs = r.out_v_self;
+    }
+    out.push(lp);
+  }
+  return out;
+}
+
 let chain = Promise.resolve();
 self.onmessage = ({ data }) => {
   if (data?.type === "load") {
     loading ??= load(String(data.lang), String(data.dv || ""), !!data.runtime);
     loading.then((ms) => self.postMessage({ type: "ready", ms }), (err) => { loading = null; self.postMessage({ type: "error", message: String(err?.message || err) }); });
+    return;
+  }
+  if (data?.type === "score") {
+    chain = chain.then(async () => {
+      try { if (!model) throw new Error("not loaded"); self.postMessage({ type: "scores", id: data.id, scores: await score(Array.isArray(data.texts) ? data.texts : []) }); }
+      catch (err) { self.postMessage({ type: "scores", id: data.id, error: String(err?.message || err) }); }
+    });
     return;
   }
   if (data?.type !== "run") return;
@@ -128,3 +188,5 @@ self.onmessage = ({ data }) => {
     } catch (err) { self.postMessage({ type: "result", id: data.id, error: String(err?.message || err) }); }
   });
 };
+// (the same code without a worker, for measurements in Node)
+export { load, run, score };
