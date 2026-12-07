@@ -7,7 +7,7 @@
 
 // (each part asked for with this module's own version (?v=): unversioned, a browser kept the part of an older
 // deploy for a year and the cockpit failed with "does not provide an export")
-const { R, clamp, mix, add, sub, mul, dot, cross, norm, lerp3, frame, at, panelFrame, col, rrect, Mesh } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { R, clamp, mix, add, sub, mul, cross, norm, lerp3, frame, at, panelFrame, col, rrect, Mesh } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 const { AP, EFIS, styleOf } = await import(new URL("./cockpit-panels.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 /* ---------- the families. Per family:
@@ -221,7 +221,7 @@ export function familyOf(model, fam) {
 export function build(spec, o = {}) {
   const m = new Mesh(), th = spec.th, tiles = o.tiles || {}, C = (k, f = 1) => col(th[k] || k, f);
   const S = { displays: [], lights: [], levers: [], spec };
-  const eye = [0, spec.eyeY, 0], centre = [0.1, 0, -0.05];
+  const centre = [0.1, 0, -0.05];
   const tile = (n) => tiles[n] || tiles.plain || [0, 0, 1, 1];
 
   /* the window ring: the posts from the captain's aft post round to the first officer's, each [bottom, top, width] */
@@ -240,7 +240,7 @@ export function build(spec, o = {}) {
     m.face([P1, Q1, q1, p1], sc, { n: norm(add(a, inn)), occ });
     m.face([P2, p2, q2, Q2], sc, { n: norm(sub(inn, a)), occ });
   };
-  const lining = C("lining"), frameC = C("frame"), dark = C("glare");
+  const lining = C("lining"), frameC = C("frame");
   // the posts
   for (const [b, t, w] of ring) if (w > 0.01) bar(b, t, w, 0.06, frameC, 0.9);
   // the windows' glass (faint, tinted; at night it carries the dark outside) and their top and bottom frames

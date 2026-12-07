@@ -47,6 +47,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - Vienna's tram rails meet at the switches, and crossovers lie on the main track's sleepers
 
 **Driver's cabs**
+- Riding a Vienna tram in the cab or beside it, the rails ahead stay calm: they no longer flicker, crawl or break
+  up toward the horizon, on phones too. They lie at their real gauge and thin out into the street in the distance
 - ÖBB's Railjet from its cab car and every train with a Taurus in front: the driver's desk in 3D with the speed and
   traction dials, the ETCS display and the distance to the next stop live; the Railjet's passenger room car by car
   (Economy, restaurant, First)
@@ -128,6 +130,15 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   short row per plug, one price line, operator and address small; every point, every fee and the map's key are under
   "Details"; the source and E-Control's notice sit small at the bottom. The free-charger list shows the shorter price
 
+**Everywhere**
+- Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
+  first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
+  daily limit is reached
+
+**Run it yourself**
+- The program for your own computer still asks the open services itself; it can now be pointed at api.nenaj.at or at
+  your own server for routes and search instead (see its README)
+
 **Fixes**
 - Flying along over a town, the aircraft no longer jumps between a large and a small size (the camera was pushed
   away and back as it passed over the roofs below, in the side, chase and cockpit views)
@@ -145,7 +156,12 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   together on the narrower screens (Q400, ATR, CRJ and others)
 - Following a vehicle or an aircraft, a zoom step no longer makes the camera jump: after the mouse wheel's zoom the
   map stood still for a fifth of a second while the vehicle went on, then caught up with it, and the + and - keys and
-  buttons first paused and then jumped half the way
+  buttons first paused and then jumped half the way; a moment after the step the vehicle no longer shifts a little
+  either, and a followed bus stays in the middle as drawn in its lane, not 1.6 m beside it
+- Following an aircraft up high, zooming in now stops before the camera reaches it: it used to swell over the screen
+  and vanish behind the camera; as it climbs the camera eases back
+- After following ended, a tilted camera could again go down between the houses: following switched off the rule
+  that keeps the camera above the roofs for the rest of the visit
 
 ## 2026-12-06
 

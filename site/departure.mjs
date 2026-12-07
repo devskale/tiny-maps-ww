@@ -63,13 +63,6 @@ export function atcLines(key, { cs, rw = "", via = "" }) {
   }
   return [];
 }
-// every line the radio may say for this flight, for rendering ahead: the runway ends of the airport given
-export function atcAll(cs, ends = []) {
-  const out = new Set();
-  for (const k of ["push", "contact"]) for (const l of atcLines(k, { cs })) out.add(l);
-  for (const rw of ends) for (const k of ["lineup", "takeoff"]) for (const l of atcLines(k, { cs, rw })) out.add(l);
-  return [...out];
-}
 export const cabinLine = (lang, key, x = {}) => CABIN[lang]?.[key]?.(x) || "";
 
 /* the sequence. obs, twice a second:
@@ -106,7 +99,7 @@ export function createDeparture({ cs = "", lang = "de", airline = "", city = "",
         if (mode === "stand") fire(out, "engines-off", "engines", "off", []);
       }
       if (mode === "none") return out;
-      const onRwAhead = o.ahead?.cls === 3, onRwHere = o.here?.cls === 3;
+      const onRwAhead = o.ahead?.cls === 3;
       if (o.rwAhead && (onRwAhead || o.roll)) runway = o.rwAhead;
       // (off the ground: after the take-off, the hand-over; nothing else once airborne)
       if (!o.ground) {

@@ -10,7 +10,6 @@
 // lights stand on the street's middle line, where the camera rides through them): they fade out as they come within
 // a few metres, instead of filling the screen
 export function startSignals(map, maplibregl, points, image, { beforeId, from = 15.3, id = "ampeln", size: sizeOf = null, ratio = 2, metres = 3.5 }) {
-  const R = Math.PI / 180;
   // places once in map units; a grid of 0.01 degrees to take only those near the view
   const cell = 0.01, grid = new Map();
   points.forEach(([x, y], i) => {

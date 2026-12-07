@@ -28,8 +28,10 @@ const path = PATHS.includes(from) && from !== "/welt" ? from : "/";
 // send a browser that had it straight back here; with von the address is another one (app.js takes it out again)
 const rest = location.search.slice(1).split("&").filter((x) => x && !/^(von|nochmal)(=|$)/.test(x));
 const search = "?" + [...rest, "von=world"].join("&");
-// (the hand-over's own parts only from here: a link that already carries some is not passed on with them)
-const hash = location.hash.slice(1).split("&").filter((x) => x && !/^(umzug|wfav|wset)(=|$)/.test(x)).join("&");
+// (the hand-over's own parts only from here: a link that already carries some is not passed on with them. The name
+// is read as the map reads it, decoded: "%77fav=" is wfav there, and written so it passed this filter)
+const keyOf = (x) => { try { return decodeURIComponent(x.split("=")[0].replace(/\+/g, " ")); } catch { return "wfav"; } };
+const hash = location.hash.slice(1).split("&").filter((x) => x && !/^(umzug|wfav|wset)$/.test(keyOf(x))).join("&");
 const target = (extra) => MAPS + path + search + ((hash || extra) ? "#" + [hash, extra].filter(Boolean).join("&") : "");
 
 // the page's few words in every language of the map (site/i18n.js LANGS), here and not from /i18n/, so the page stays
@@ -100,7 +102,7 @@ function match(tag) {
   if (/^sr-(latn|me)/.test(t) || t === "sh") return "sr-Latn";
   const base = t.split("-")[0];
   const alias = { zh: "zh-CN", pt: t === "pt" || t === "pt-pt" ? "pt" : "pt-BR", es: "es-MX", nb: "no", nn: "no", tl: "fil", iw: "he", in: "id" };
-  return alias[base] || CODES.get(base) || null;
+  return (Object.hasOwn(alias, base) && alias[base]) || CODES.get(base) || null;
 }
 const LANG = (() => {
   if (match(q.get("lang"))) return match(q.get("lang"));

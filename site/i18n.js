@@ -18,7 +18,8 @@ function match(tag) {
   if (/^sr-(latn|me)/.test(t) || t === "sh") return "sr-Latn";
   const base = t.split("-")[0];
   const alias = { zh: "zh-CN", pt: t === "pt" || t === "pt-pt" ? "pt" : "pt-BR", es: "es-MX", nb: "no", nn: "no", tl: "fil", iw: "he", in: "id" };
-  return alias[base] || CODES.get(base) || null;
+  // (hasOwn: "constructor" is a name every object answers to, and ?lang=constructor came out as a function)
+  return (Object.hasOwn(alias, base) && alias[base]) || CODES.get(base) || null;
 }
 export const LANG = (() => {
   const q = new URLSearchParams(location.search).get("lang");

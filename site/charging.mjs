@@ -17,7 +17,6 @@ const POWERS = [0, 11, 22, 50, 150];
 const ECONTROL = "https://www.e-control.at/";
 // (E-Control's liability text, word for word as their terms require it, in German on every language's page)
 const LIABILITY = "Die Dateneingaben der angegebenen Standorte und Informationen werden ausschließlich durch die Betreiber der Ladepunkte direkt und selbst vorgenommen. Diese Betreiber haben die Möglichkeit, die Informationen tagesaktuell zu halten. Für die Richtigkeit, Vollständigkeit und Aktualität der von den Betreibern selbst vorgenommenen Angaben kann keine Haftung übernommen werden. Für Schäden, die sich aus fehlerhaften Inhalten oder Handlungen ergeben, welche im Vertrauen auf die Richtigkeit des Inhaltes gemacht wurden, übernimmt die E-Control keine Haftung";
-const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6z" fill="#9BE67A"/></svg>';
 const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>';
 
 let C = null;                // the page's helpers (setup)
@@ -225,7 +224,8 @@ export async function liveFor(list) {
   const chunks = [];
   let cur = [], n = 0;
   for (const st of list) {
-    const ids = st.evse.filter((id) => id.split("*").length >= 3).slice(0, 30);
+    // (whole ids only, as the relay takes them)
+    const ids = st.evse.filter((id) => { const parts = id.split("*"); return parts.length >= 3 && parts.every(Boolean); }).slice(0, 30);
     if (cur.length && (cur.length >= 30 || n + ids.length > 30)) { chunks.push(cur); cur = []; n = 0; }
     cur.push([st, ids]); n += ids.length;
   }
@@ -412,7 +412,13 @@ function details(st, s) {
 /* ---------- "Freie Ladestation in der Nähe": the list in the planner and during navigation ---------- */
 let sheet = null;
 const pick = { where: "me", kw: 0, plug: "", open: -1, list: [], seq: 0 };
-try { Object.assign(pick, JSON.parse(localStorage.getItem("tv-charge") || "{}")); } catch {}
+// (only what save() writes, each of its kind: a stored value with other names in it would overwrite the list itself)
+try {
+  const o = JSON.parse(localStorage.getItem("tv-charge") || "{}") || {};
+  if (typeof o.where === "string") pick.where = o.where;
+  if (typeof o.kw === "number") pick.kw = o.kw;
+  if (typeof o.plug === "string") pick.plug = o.plug;
+} catch {}
 pick.open = -1;
 function fits(st) {
   if (st.flag) return false;
@@ -639,7 +645,6 @@ export function arrived() {
   stopWatch();
   return next;
 }
-export const isStop = () => !!watch.after;
 async function checkWatch() {
   if (!watch.st || document.hidden || !C.navOn()) return;
   const st = watch.st, got = await liveFor([st]);

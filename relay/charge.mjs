@@ -394,7 +394,9 @@ export function createChargeRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     const now = clock();
     const proxied = O.trustProxy && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    const ip = proxied || info?.remoteAddr?.hostname || "?";
+    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
+    let ip = proxied || info?.remoteAddr?.hostname || "?";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
     if (limited(ip, now)) return reply(req, { error: "busy" }, 0, 429);
     if (path === "/health") {
       await keyReady;
@@ -433,14 +435,20 @@ export function createChargeRelay(opts = {}) {
     }
     if (q.has("evse") || (near && q.has("at"))) {
       const ids = (q.get("evse") || "").split(",").map((s) => s.trim()).filter(Boolean);
-      if ((!ids.length && !near) || ids.length > 30 || ids.some((s) => s.length > 64)) return reply(req, { error: "evse=id,id (at most 30)" }, 60, 400);
-      // (an id is its own point and every point whose id starts with it and "*": "AT*VNA*E1120570008" and "...0008*1")
+      // (an id as a station has it: country, operator and the station's own part, "AT*VNA*E1120570008", as the page
+      // sends them (site/charging.mjs). A shorter one, "AT" or "AT*VNA", would be the beginning of a whole operator's
+      // or the whole country's points, far more than the view a map may ask for)
+      const whole = (s) => { const parts = s.split("*"); return parts.length >= 3 && parts.every(Boolean); };
+      if ((!ids.length && !near) || ids.length > 30 || ids.some((s) => s.length > 64 || !whole(s))) return reply(req, { error: "evse=id,id (at most 30)" }, 60, 400);
+      // (an id is its own point and every point whose id starts with it and "*": "AT*VNA*E1120570008" and "...0008*1";
+      // at most 60 of those per id, a station's points and no more)
       const found = new Map();
       for (const id of ids) {
         const own = points.get(id);
         if (own) found.set(id, own);
         const pre = id + "*";
-        for (const [k, p] of points) if (k.startsWith(pre)) found.set(k, p);
+        let n = 0;
+        for (const [k, p] of points) if (k.startsWith(pre)) { found.set(k, p); if (++n >= 60) break; }
       }
       const used = new Set(), at = [];
       for (const pair of (q.get("at") || "").split(";").slice(0, 30)) {

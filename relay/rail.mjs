@@ -206,7 +206,10 @@ export function createRailRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     // (at most 5 questions a second from one address)
     const proxied = env("RAIL_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    const ip = proxied || info?.remoteAddr?.hostname || "?", sec = Math.floor(clock() / 1000), c = perIp.get(ip);
+    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
+    let ip = proxied || info?.remoteAddr?.hostname || "?";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) perIp.clear();
     if (path === "/health") return reply(req, { ok: true, ...stats, feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);

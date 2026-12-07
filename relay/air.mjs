@@ -933,7 +933,6 @@ export function createRelay(opts = {}) {
       return [...up, ...past];
     };
     const rows = async (L, side) => Promise.all(order(L).map(async ({ x, st, time }) => {
-      const a = store.get(x.hex);
       // (what is known now: a board never waits for route files; those are fetched in the background, see track())
       const rt = x.cs ? routeCache.get(x.cs)?.route : null;
       // (once known, kept: a reading where the route does not fit for a moment does not take it off the board)
@@ -1336,7 +1335,7 @@ export function createRelay(opts = {}) {
     (async () => {
       try {
         const text = opts.avinorSource ? await opts.avinorSource(iata) : await (async () => {
-          const r = await fetch(`https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=${iata}`, { headers: { "User-Agent": O.ua } });
+          const r = await fetch(`https://asrv.avinor.no/XmlFeed/v1.0?TimeFrom=2&TimeTo=6&airport=${iata}`, { headers: { "User-Agent": O.ua }, signal: AbortSignal.timeout(15000) });
           if (!r.ok) { await r.body?.cancel(); throw new Error("HTTP " + r.status); }
           return new TextDecoder("iso-8859-1").decode(await r.arrayBuffer());
         })();
@@ -1456,7 +1455,7 @@ export function createRelay(opts = {}) {
           // (for the checks: opts.sdSource(path) answers the file's text, or null for one that is not there)
           if (opts.sdSource) { const t = await opts.sdSource(job.path); if (t != null) rows = job.parse(t); }
           else {
-            const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua } });
+            const r = await fetch(`${SD}/${job.path}`, { headers: { "User-Agent": O.ua }, signal: AbortSignal.timeout(30000) });
             if (r.ok) rows = job.parse(await r.text());
             else await r.body?.cancel();
           }
@@ -1595,6 +1594,19 @@ export function createRelay(opts = {}) {
     const o = req.headers.get("Origin");
     return o && O.origins.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" };
   }
+  // What one address may take of the two budgets everyone shares (adsb.lol's day's tracks and its search, see
+  // traceOf and lookup): 40 new tracks and 30 searches an hour. Without it one caller asking for one made-up
+  // aircraft after the other had the day's 400 tracks and 150 searches used up within a minute, for everyone
+  const spent = new Map();
+  function spend(ip, what, max) {
+    const k = what + ip, now = clock();
+    let c = spent.get(k);
+    if (!c || now - c.at > 3600000) c = { at: now, n: 0 };
+    c.n++;
+    spent.delete(k); spent.set(k, c);
+    if (spent.size > 5000) spent.delete(spent.keys().next().value);
+    return c.n <= max;
+  }
   async function reply(req, body, maxAge, status = 200) {
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff",
@@ -1701,7 +1713,12 @@ export function createRelay(opts = {}) {
     // would otherwise jump from one to the next, and on the map they vanished and came back
     const cell = z < 8 ? 0.125 * 2 ** (8 - z) : 0, taken = new Set(), rank = { W: 0, N: 1, R: 2, S: 3, H: 4 };
     if (cell) {
-      const shown = farShown.get(z) || farShown.set(z, new Map()).get(z);
+      // (the zoom comes as the page has it, fractions and all: at most 48 of these tables are kept, the one asked
+      // for longest ago dropped first. Kept one per value ever sent, a caller counting the zoom up in small steps
+      // filled the memory with them)
+      const shown = farShown.get(z) || new Map();
+      farShown.delete(z); farShown.set(z, shown);
+      if (farShown.size > 48) farShown.delete(farShown.keys().next().value);
       const kept = (a) => (nowMs - (shown.get(a.hex) || 0) < 120000 ? 0 : 1);
       // (the aircraft whose card is open or that is flown along with, ride=, always stays and takes its cell first: it was
       // dropped when a larger one flew in the same cell, and its card said "no current data" once zoomed out)
@@ -1859,17 +1876,21 @@ export function createRelay(opts = {}) {
   // not again within a minute
   let lookupDay = "", lookupN = 0;
   const lookupAt = new Map();
-  async function lookup(r) {
+  async function lookup(r, ip) {
     const qc = r.q.replace(/[\s-]/g, "");
     const kind = r.kind === "callsign" || r.kind === "flight" ? "callsign" : r.kind;
     if (!["callsign", "reg", "hex"].includes(kind) || (kind === "callsign" && !/^[A-Z]{3}[A-Z0-9]{1,5}$/.test(qc))) return false;
     if (kind === "flight") return false;
+    // (a registration goes into the address asked upstream: letters, digits, "-" and "+" only, no "/", "?" or "..")
+    if (kind === "reg" && !/^[A-Z0-9+-]{2,12}$/i.test(r.q.replace(/\s/g, ""))) return false;
     const day = new Date(clock()).toISOString().slice(0, 10);
     if (day !== lookupDay) { lookupDay = day; lookupN = 0; }
     const key = kind + ":" + qc;
     if (lookupN >= O.lookupPerDay || clock() - (lookupAt.get(key) ?? -1e15) < 60000) return false;
     if (clock() < lolResetAt || (stats.lolRemaining != null && stats.lolRemaining < 100)) return false;
     if (source || O.replay) return false;
+    // (the address's share of the hour, counted here: only a search that does go upstream costs one)
+    if (!spend(ip, "find", 30)) return false;
     lookupAt.set(key, clock()); lookupN++; stats.lookups = (stats.lookups || 0) + 1;
     if (lookupAt.size > 500) lookupAt.delete(lookupAt.keys().next().value);
     const path = kind === "hex" ? `hex/${qc.toLowerCase()}` : kind === "reg" ? `reg/${r.q.replace(/\s/g, "")}` : `callsign/${qc}`;
@@ -1899,7 +1920,9 @@ export function createRelay(opts = {}) {
     // (behind a Cloudflare Tunnel every request comes from 127.0.0.1: AIR_TRUST_PROXY=1 takes the visitor's address
     // from Cloudflare's CF-Connecting-IP, else from X-Forwarded-For; only set it where a proxy in front sets these)
     const proxied = env("AIR_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    const ip = proxied || info?.remoteAddr?.hostname || "?";
+    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
+    let ip = proxied || info?.remoteAddr?.hostname || "?";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) perIp.clear();
@@ -1985,13 +2008,16 @@ export function createRelay(opts = {}) {
       const c = (url.searchParams.get("c") || "").split(",").map(Number);
       const q = url.searchParams.get("q") || "", cc = c.length === 2 && c.every(Number.isFinite) ? c : null;
       let r = find(q, cc);
-      if (r.out && await lookup(r)) r = find(q, cc);
+      if (r.out && await lookup(r, ip)) r = find(q, cc);
       return reply(req, r, 2);
     }
     if (path === "/trace") {
       const hex = (url.searchParams.get("hex") || "").toLowerCase();
       if (!/^[0-9a-f]{6}$/.test(hex)) return reply(req, { error: "hex=" }, 60, 400);
       // (paths=1: the day's map as well, from the same fetch; without it the answer as before)
+      // (a track kept from the last ten minutes costs nothing; a new one counts against the address's share)
+      const had = traces.get(hex);
+      if (!(had && clock() - had.at < 600000) && !spend(ip, "trace", 40)) return reply(req, { hex, legs: null, unavailable: "budget" }, 0);
       const res = await traceOf(hex);
       if (url.searchParams.get("paths") === "1" || !res) return reply(req, res, 60);
       const { day: _d, last: _l, r: _r, t: _t, desc: _x, ...old } = res;
@@ -2011,7 +2037,7 @@ export function createRelay(opts = {}) {
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
-  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); }, _store: store, _boards: boards, _tick: tick, _track: track,
+  return { handle, close() { stopped = true; clearInterval(loop); clearInterval(globalLoop); clearInterval(resolveLoop); clearInterval(metarLoop); clearInterval(learntLoop); }, _store: store, _farShown: farShown, _boards: boards, _tick: tick, _track: track,
     _readAt: readAt, _wantedAt: wantedAt, _traffic: traffic, _globalTick: globalTick, _expire: expire, _learn: learn, _learnt: learnt, _usualOf: usualOf,
     _flushState: flushState, _stateReady: stateReady, _routeCache: routeCache, _merge: merge, _route: route, _guess: guess, _deps: deps, _depOf: depOf, _flownOf: flownOf, _learntOf: learntOf, _loadLearnt: loadLearnt, _saveCallsigns: saveCallsigns,
     _metarTick: metarTick, _metars: metars, _metarWanted: metarWanted };

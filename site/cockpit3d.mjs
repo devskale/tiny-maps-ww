@@ -194,7 +194,7 @@ function paintPage(name, g, w, h, s, style) {
    2D cockpit's screens, which have no WebGL of their own) ---------- */
 export function deckValues(id, spec, engines = 2) {
   const vals = { pitch: 0, roll: 0, gs: 0, ias: null, alt: 0, vs: 0, hdg: 0, trk: 0, ground: true, phase: "parked", engines, n1: 0.2, t: 0, to: null, from: null };
-  let lastH = null, lastT = 0, n1 = 0.2;
+  let lastT = 0, n1 = 0.2;
   // the flaps' detents as the crew sees them (Airbus by the lever's names, Boeing in degrees: the 737 to 40, the rest
   // to 30) and their share of full travel; from the pose (flapDetent, flap) where it gives them, else from the phase
   // and the speed as crews set them
@@ -225,7 +225,7 @@ export function deckValues(id, spec, engines = 2) {
     Object.assign(vals, v);
     // (the climb as the aircraft reports it, eased so the needle moves and does not jump)
     if (v.vsReported != null) vals.vs = lastT ? vals.vs + (v.vsReported - vals.vs) * Math.min(1, dt * 1.2) : v.vsReported;
-    lastH = v.alt; lastT = now;
+    lastT = now;
     // (the approach from the geometry, the flaps, the gear lever; the radio altitude is the pose's height over the
     // ground, as the callouts hear it)
     vals.app = approach(vals);

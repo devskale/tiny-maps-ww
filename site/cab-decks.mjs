@@ -8,7 +8,7 @@
 // No DOM in here: the checks import it too.
 
 // (each part asked for with this module's own version (?v=), as the aircraft's decks do)
-const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, rrect, Mesh } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
+const { R, clamp, mix, add, sub, mul, norm, cross, frame, at, col, Mesh } = await import(new URL("./cockpit-kit.mjs" + new URL(import.meta.url).search, import.meta.url).href);
 
 /* ---------- which family each vehicle type of site/vehicles.mjs and site/trains.mjs has (a type not named: no cab
    of its own yet, the driver's view stays as it was) ---------- */
