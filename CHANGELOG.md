@@ -132,6 +132,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   the transponder code and the time, as on the 787, in the 3D and the drawn cockpit
 - In the drawn (2D) cockpits the navigation display's top line (ground speed, track, destination) no longer runs
   together on the narrower screens (Q400, ATR, CRJ and others)
+- Following a vehicle or an aircraft, a zoom step no longer makes the camera jump: after the mouse wheel's zoom the
+  map stood still for a fifth of a second while the vehicle went on, then caught up with it, and the + and - keys and
+  buttons first paused and then jumped half the way
 
 ## 2026-12-06
 
