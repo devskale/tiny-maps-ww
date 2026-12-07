@@ -355,6 +355,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Voices for Turkish, Polish and Croatian/Bosnian/Serbian, in the Piper format: tr_TR-antalia-medium (CC BY 4.0, Antalia
   corpus by Patientdesk.ai), pl_PL-gosia-medium (CC0), sr_Marko_medium (MIT); details in
   [`site/licenses/piper-voices-NOTICE.txt`](site/licenses/piper-voices-NOTICE.txt) and [docs/voices.md](docs/voices.md).
+- Wake word ("Hey Maps"): a small model of my own, trained on speech from the map's own voices; the speech it must not
+  react to includes [MInDS-14](https://huggingface.co/datasets/PolyAI/minds14) recordings by PolyAI (CC BY 4.0)
 - Voice search: [Moonshine Streaming](https://huggingface.co/moonshine-ai) tiny by Moonshine AI (MIT), one model per
   language, in the ONNX export by Masterx (MIT), checked against the official weights and made smaller by
   [`scripts/asr_models.py`](scripts/asr_models.py) ([docs/voice-search.md](docs/voice-search.md)).
