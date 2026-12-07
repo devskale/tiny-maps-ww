@@ -39,7 +39,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     private let location = CLLocationManager()
     private var player: AVAudioPlayer?
     private let speech = AVSpeechSynthesizer()
-    private var queue: [(text: String, url: URL?, cue: Bool)] = []
+    private var queue: [(text: String, url: URL?, cue: Bool, why: String)] = []
+    /// sentences waiting for the page's clip (asked for when the move came up without one), until their deadline
+    private var awaiting: [String: (cue: Bool, task: Task<Void, Never>)] = [:]
     private var speaking = false
     private let clipDir = FileManager.default.temporaryDirectory.appendingPathComponent("nav-clips", isDirectory: true)
 
@@ -68,7 +70,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             // the bike pushed), with the page's voice when it sent a clip, else the phone's speech
             guard let text = m["text"] as? String, !text.isEmpty else { return }
             if !active, let l = m["lang"] as? String { lang = l }
-            say(text, url: store(m["wav"] as? String, text: text), cue: (m["cue"] as? Bool) ?? false)
+            let url = store(m["wav"] as? String, text: text)
+            say(text, url: url, cue: (m["cue"] as? Bool) ?? false, why: url != nil ? "the page's sentence" : "the page had no voice")
         case "nav.stop": stop(nil)
         case "nav.voice":
             muted = !((m["on"] as? Bool) ?? true)
@@ -128,7 +131,31 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
 
     private func clip(_ m: [String: Any]) {
         guard active, let text = m["text"] as? String else { return }
-        if let url = store(m["wav"] as? String, text: text) { clips[text] = url }
+        if let url = store(m["wav"] as? String, text: text) {
+            clips[text] = url
+            // a move that is waiting for exactly this clip is said now, with the page's voice
+            if let w = awaiting.removeValue(forKey: text) {
+                w.task.cancel()
+                say(text, url: url, cue: w.cue, why: "clip came after it was asked for")
+            }
+        }
+    }
+
+    /// A move: with the page's clip when there is one; else, while the page is awake, the page is asked for this very
+    /// sentence and up to 3 s are waited for it; asleep (the screen locked), or after that, the phone's speech
+    private func sayMove(_ text: String, cue: Bool) {
+        if let url = clips[text] { say(text, url: url, cue: cue, why: "clip ready"); return }
+        guard UIApplication.shared.applicationState == .active, awaiting[text] == nil else {
+            say(text, url: nil, cue: cue, why: "no clip, the page sleeps")
+            return
+        }
+        toPage?(["kind": "nav.need", "texts": [text], "first": true])
+        let task = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self, self.awaiting.removeValue(forKey: text) != nil else { return }
+            self.say(text, url: self.clips[text], cue: cue, why: "no clip within 3 s")
+        }
+        awaiting[text] = (cue, task)
     }
 
     private func store(_ wav: String?, text: String) -> URL? {
@@ -155,10 +182,10 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
             guard -fix.timestamp.timeIntervalSinceNow < 30 else { return }
             for e in engine.update(lon: fix.coordinate.longitude, lat: fix.coordinate.latitude, accuracy: fix.horizontalAccuracy) {
                 switch e {
-                case let .say(text, cue): say(text, url: clips[text], cue: cue)
+                case let .say(text, cue): sayMove(text, cue: cue)
                 case .offRoute: offRoute(from: fix)
                 case let .arrived(text):
-                    say(text, url: clips[text], cue: true)
+                    say(text, url: clips[text], cue: true, why: clips[text] != nil ? "clip ready" : "no clip for the arrival")
                     stop("arrived")
                 }
             }
@@ -176,7 +203,7 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
               let url = NavEngine.osrmURL(profile: engine.profile, from: [fix.coordinate.longitude, fix.coordinate.latitude], to: goal) else { return }
         routing = true
         lastReroute = Date()
-        say(engine.phrases.rerouting, url: clips[engine.phrases.rerouting], cue: false)
+        say(engine.phrases.rerouting, url: clips[engine.phrases.rerouting], cue: false, why: "rerouting while the page sleeps")
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         Task { [weak self] in
@@ -193,9 +220,9 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
 
     /* ---------- saying it over the music ---------- */
 
-    private func say(_ text: String, url: URL?, cue: Bool) {
+    private func say(_ text: String, url: URL?, cue: Bool, why: String) {
         guard !muted else { return }
-        queue.append((text, url, cue))
+        queue.append((text, url, cue, why))
         if !speaking { playNext() }
     }
 
@@ -211,8 +238,12 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         if let url = item.url, let p = try? AVAudioPlayer(contentsOf: url) {
             p.delegate = self
             player = p
-            if p.play() { return }
+            if p.play() {
+                NSLog("tiny maps voice: page (%@): %@", item.why, item.text)
+                return
+            }
         }
+        NSLog("tiny maps voice: system (%@): %@", item.url != nil ? "the clip did not play" : item.why, item.text)
         // (no clip: the phone's own voice, without the chime the page's clips carry)
         let u = AVSpeechUtterance(string: item.text)
         u.voice = AVSpeechSynthesisVoice(language: lang) ?? AVSpeechSynthesisVoice(language: String(lang.prefix(2)))
@@ -227,6 +258,8 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
     }
 
     private func stopAudio() {
+        for w in awaiting.values { w.task.cancel() }
+        awaiting.removeAll()
         queue.removeAll()
         player?.stop()
         speech.stopSpeaking(at: .immediate)
