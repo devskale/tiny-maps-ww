@@ -1903,7 +1903,9 @@ export function createRelay(opts = {}) {
     // (behind a Cloudflare Tunnel every request comes from 127.0.0.1: AIR_TRUST_PROXY=1 takes the visitor's address
     // from Cloudflare's CF-Connecting-IP, else from X-Forwarded-For; only set it where a proxy in front sets these)
     const proxied = env("AIR_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    const ip = proxied || info?.remoteAddr?.hostname || "?";
+    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
+    let ip = proxied || info?.remoteAddr?.hostname || "?";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) perIp.clear();

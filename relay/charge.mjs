@@ -330,7 +330,9 @@ export function createChargeRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     const now = clock();
     const proxied = O.trustProxy && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
-    const ip = proxied || info?.remoteAddr?.hostname || "?";
+    // (one IPv6 subscriber holds a whole /64: counted as one, as the Worker does)
+    let ip = proxied || info?.remoteAddr?.hostname || "?";
+    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
     if (limited(ip, now)) return reply(req, { error: "busy" }, 0, 429);
     if (path === "/health") {
       await keyReady;
