@@ -5783,10 +5783,13 @@ function flyPhase(f, a, P) {
   if (f.view === "cockpit" && a.ground && f.cabin && flySound() && a.cls !== "H" && !f.toWords) {
     f.toWords = true;
     const fam = flyFamily(a), V1 = { airbus: [0.659, -0.237], boeing: [0.665, 0.026] }[fam] || [0.665, 0.026];
-    const W = { speed: [fam === "airbus" ? "one hundred knots" : "eighty knots", "pm"], v1: ["vee one", "auto"], rotate: ["rotate", "pm"], positive: ["positive rate", "pm"], gearup: ["gear up", "pf"] };
+    // (each call: [words, who, speed, pitch shift]; the pilot monitoring's and the pilot flying's at the pitch and
+    // length the voice before gave them, see RA_VOICE)
+    const W = { speed: fam === "airbus" ? ["one hundred knots", "pm", 1.081, 0.16] : ["eighty knots", "pm", 1.07, 0.062], v1: ["vee one", "auto", ...V1],
+      rotate: ["rotate", "pm", 1.025, 0.358], positive: ["positive rate", "pm", 0.872, 0.087], gearup: ["gear up", "pf", 1.147, 0.634] };
     enVoice().then((e) => e && f.cabin?.prepareTakeoff((k) => {
-      const [text, who] = W[k];
-      return e.synthesize(text, who === "auto" ? { voice: "M2", speed: V1[0], pitchShift: V1[1], pitchRange: 0 } : who === "pm" ? { voice: "M2", speed: 1.05, pitchShift: 0.12, pitchRange: 1 } : { voice: "M2", speed: 1.15, pitchShift: 0.63, pitchRange: 1 });
+      const [text, who, speed, pitchShift] = W[k];
+      return e.synthesize(text, { voice: "M2", speed, pitchShift, pitchRange: who === "auto" ? 0 : 1 });
     }));
   }
   // (the height callouts' words made ahead, once the approach starts or the cockpit is open, said in flyStep)

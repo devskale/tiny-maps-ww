@@ -228,7 +228,8 @@ eight voices trained from scratch with the architecture, training code and phone
 before (same dizione fingerprint, lexicon and g2p hashes), so the page's engine (`site/tts/en/tiny-voca.js`, dizione's
 JS port) runs it unchanged. `scripts/voice_gguf.mjs` writes its `model.safetensors` (never the `.pt` pickle) into the
 GGUF layout the engine reads: the big matrices in Q8_0 as ggml writes them, the rest F32, all eight voices, 7,998,112
-bytes (`site/tts/en/tiny-voca-english.gguf`, a new address, as /tts/ files are cached a year). Made from tiny-voca's
+bytes (`site/tts/en/tiny-voca-english.gguf`, a new address, as /tts/ files are cached a year; attribution in
+`site/licenses/tiny-voca-english-NOTICE.txt`). Made from tiny-voca's
 own F32 file with the old file as template, the script gives that old file back byte for byte.
 
 The map asks for the voices by tiny-voca's names, and `tts/en.mjs` maps them: F2 (directions) is `a000`
@@ -236,9 +237,12 @@ The map asks for the voices by tiny-voca's names, and `tts/en.mjs` maps them: F2
 a factor of the speed asked for that keeps its sentences as long as before (a000 1.12, nm2 1.25), and they differ in
 loudness (peaks from 0.3 to 0.9), so each gets a fixed gain to the old voice's level (a000 0.63, nm2 0.79). The radio
 altimeter's words, the V1 and the take-off calls (`RA_VOICE` and around it in `app.js`) were fitted again so each comes
-out at the pitch (within 4 Hz) and length (within 0.04 s) the old voice gave it.
+out at the pitch (within 4 Hz) and length (within 0.04 s; "thirty" and "positive rate" 0.03 to 0.04 s longer) the
+old voice gave it. That keeps "gear up" (the pilot flying) at the old voice's 290 Hz, high for this voice: a matter of
+taste, samples at lower pitches were made for the report. The captain's announcements keep their settings and so take
+nm2's own lower pitch (about 130 Hz against 180 Hz before).
 
-How it was compared: whisper large-v3-turbo (int8, CPU, English, primed with the 76 street and stop names), numbers
+How it was compared: whisper large-v3-turbo (int8, CPU, English, primed with the 54 street and stop names in the tests), numbers
 written as words and British spellings folded on both sides; "English words" leaves out the German names, which the
 German voice says in both.
 
@@ -249,7 +253,7 @@ German voice says in both.
 | 120 generated announcements in Node (names in mapped sounds): WER | 5.0 % | 3.9 % (nf2 4.1 %) |
 | the same, English words only | 1.1 % (10/943) | 0.7 % (7/943) (nf2 0.7 %) |
 | sentences heard exactly, of 120 | 77 | 85 (nf2 83) |
-| flight deck calls with their own settings, heard exactly | 24 of 26 | 24 of 26 |
+| flight deck calls with their own settings, heard exactly (whisper is unsteady on single words) | 24 of 26 | 24 of 26 |
 | male voice, 35 announcements: WER | 1.4 % | 0.7 % (am6 1.4 %) |
 | time per English sentence, main thread, CPU slowed 4x | 640 ms | 705 ms |
 | with a German name | 907 ms | 924 ms |
