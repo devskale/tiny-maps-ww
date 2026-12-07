@@ -1250,7 +1250,7 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 /* a note while riding along sits under the next stop's sign (its top set in app.js) */
 .notice.under-sign { transform: translateX(-50%); max-width: min(calc(100% - 24px), 620px); }
 @media (max-width: 640px) {
-  .share-menu { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 0 0 100vmax rgb(10 18 30 / .35); }
+  .share-menu { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 8px 16px max(24px, env(safe-area-inset-bottom, 0px)); border-radius: 14px 14px 0 0; background: rgb(9 15 26); box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
   .share-menu::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: rgb(255 255 255 / .25); }
   .share-head h2 { font-size: 22px; padding-top: 8px; }
   .share-head button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: 0 -10px 0 0; padding: 0; border: 0; background: none; color: var(--dim); }

@@ -2282,14 +2282,7 @@ $("shareMore").addEventListener("click", () => {
   closeShare();
 });
 $("shareClose").addEventListener("click", closeShare);
-document.addEventListener("pointerdown", (e) => {
-  if ($("shareMenu").hidden || e.target.closest("#shareMenu") || (shareFor?.btn && shareFor.btn.contains(e.target))) return;
-  closeShare();
-}, true);
-addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("shareMenu").hidden) return;
-  e.stopImmediatePropagation(); const btn = shareFor?.btn; closeShare(); btn?.focus();
-}, true);
+// (a tap outside, Esc, the back step and a swipe down close it: one of the sheets, on top of the others, site/sheet.mjs)
 $("share").addEventListener("click", () => share(shareKind(), $("share")));
 $("cardShare").addEventListener("click", () => share(riding ? "ride" : $("card").dataset.kind === "fahrzeug" ? "vehicle" : "place", $("cardShare")));
 $("tripShare").addEventListener("click", () => { if (waypoint) share("route", $("tripShare")); });
@@ -7036,6 +7029,7 @@ makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true,
     fit();
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 }
+makeSheet($("shareMenu"), { kind: "top", outside: true, opener: () => shareFor?.btn, close: () => closeShare() });
 // folded to its title: as tall as its head (measured: the head grows with a long name)
 function peekSize() {
   const card = $("card"), head = card.querySelector(".card-head");
