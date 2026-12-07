@@ -1,0 +1,130 @@
+# Voice search
+
+A microphone in the search field: tap, say a place, an address, a stop or a flight, tap the right row of a short list.
+The speech is recognised on the phone by a small model; no recording leaves the device. The same matching that makes
+sense of what was heard also helps typed search: a misspelt name of the city still finds its place.
+
+Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a written spec).
+
+## What happens
+
+1. The microphone shows in the search field only in the languages that have a speech model: German, English, Spanish,
+   Japanese, Chinese (both scripts use the Mandarin model), Vietnamese, Arabic and Filipino (`scripts/asr_models.json`,
+   `app_langs`). The other 44 languages of the map have no microphone.
+2. The first tap asks before anything is downloaded and says how much: the model (about 30 MB, English 36 MB) and,
+   when the voice has never been used, ONNX Runtime's WebAssembly (15 MB, shared with the voice). On mobile data (where
+   the browser says so) the sheet says that it counts against the data plan. The download shows its progress; then the
+   model is kept by the service worker (`sw.js`, cache `asr-<version>`) and works without a network.
+3. A tap listens. An energy gate over 20 ms frames finds the speech: it starts after 80 ms above three times the room's
+   floor and ends 0.8 s after the last loud frame (7 s without speech: "nothing heard"; 15 s at most). A second tap ends
+   it at once; closing the search cancels it. A level meter shows that the phone hears you.
+4. The recording, cut to the speech and 0.3 s around it, goes to a worker (`site/asr-worker.mjs`): Moonshine Streaming
+   tiny on the whole utterance, beam search with four readings. The samples are dropped after that.
+5. The four readings are matched against the names of the city on the device (`site/match.mjs`, below); the best
+   reading that names something known wins. The list under the search field shows "Heard: ..." and up to five rows to
+   tap. The map never jumps by itself. Without a match the words go to the normal search, as if typed (and from there,
+   as typed text does, to the server's address search when the map does not know them).
+6. Silence or noise alone give "nothing heard" and no text; so do the phrases speech models write when nobody spoke
+   ("Vielen Dank.", "Thank you.").
+
+`?asrtest` in the address opens a measuring panel on the phone: each step's time (download, loading, the recording, the
+end of speech, encoder and decoder), the four readings, the list, and the last recording as a WAV to save.
+
+## The models
+
+Moonshine Streaming tiny (moonshine-ai, MIT; 27 M parameters, English 44 M), one model per language. Its encoder
+works on the audio's length, not on a fixed 30 s window as Whisper's does, so a 2 s phrase takes milliseconds.
+
+- Source: the ONNX export by Masterx (MIT, made with the official `moonshine/scripts/export.py`), at pinned revisions,
+  every file pinned by SHA-256 (`scripts/asr_models.json`).
+- Checked against the official weights (`model.safetensors` at a pinned revision): 99.98 % of the parameters are found
+  in the export, exactly where it keeps them in float and within int8 rounding where it keeps them quantized; what is
+  not found one by one are the layer norms' scales (0.02 %), which the export folds into the next layer.
+- Made smaller by `scripts/asr_models.py` so every file stays under Cloudflare's 25 MiB and the download is small:
+  the decoder's token table once, as int8 with a scale per token, used by the output layer in int8 (MatMulInteger) and
+  by the input as rows; the frontend's convolutions in 16 bits (in 8 bits they nearly doubled the English word errors:
+  the frontend feeds everything after it); the position table cut to 30 s. Encoder and cross attention as exported.
+  (8-bit blocks with float activations, MatMulNBits, were as accurate but three to five times slower per decoder step
+  in WebAssembly.)
+- Checked after packing: real phone recordings (MInDS-14, 30 per language) give the same word error rate as the export
+  (German 19.4 % against 18.9 %, English 25.3 % against 26.2 %); teacher-forced on 12 real recordings, the packed
+  graphs pick the export's next token at 99.0 % of the steps in German, 96.3 % in English, 99.1 % in Spanish and 99.2 %
+  in Chinese (MInDS-14 es-ES and zh-CN), and at 95 to 98 % for Japanese, Vietnamese, Arabic and Filipino fed German
+  speech (no recordings in those languages here: a check of the packing, not of accuracy).
+
+| | download | largest file |
+|---|---|---|
+| German, Spanish, Japanese, Chinese, Vietnamese, Arabic, Filipino | 29.8 MiB each | 15.0 MiB |
+| English (32,768 tokens) | 36.3 MiB | 21.3 MiB |
+
+Built apart and kept out of git like the offline maps (about 250 MB for the eight):
+
+    python3 -m venv v && v/bin/pip install numpy onnx onnxruntime
+    ASR_HOME=/a/big/disk/asr v/bin/python -I scripts/asr_models.py
+    ln -s /a/big/disk/asr/site site/asr
+
+`scripts/deploy.sh` stops without `site/asr/manifest.json` (or `ASR=off`) and uploads the linked folder like the
+offline packages. `scripts/stamp.py` names the models' version (`ASR_VERSION` in `sw.js`) after their manifest.
+
+## Matching with the map's names
+
+`scripts/names.py` writes `site/data/<city>/names.json` on every deploy (not in git): the city's places (its own set
+and Austria's cells inside its bounds), Wien's stops and lines, and every street of the address register inside the
+bounds. Wien: 31,277 names, 1.26 MB, 0.43 MB compressed; the other cities 0.02 to 0.09 MB.
+
+`site/match.mjs` compares letters without spaces ("Schweden Platz") and the sounds of the words (Kölner Phonetik:
+"Weiringergasse" is the Weyringergasse, "Stefans" is Stephans), turns number words into digits ("zwölf", "one two
+three"), knows "Flug O S 123" and "flight OS 123" as a flight, "Linie 13A" as a line, "Billa in der Nähe", "nächste
+U-Bahn" and "pharmacy near me" as the nearest of a chain or a kind, and a house number after a street. A weak match is
+no match: the words then go on unchanged. A cheap sieve on the letters a word has keeps it at about 8 ms per phrase
+for Wien's 31,000 names on a PC.
+
+Typed search uses the same names: when the page has fewer than three names that begin with what was typed, the three
+closest names of the city come below them.
+
+## Measured (December 2026)
+
+On this PC, the site's ONNX Runtime Web (wasm, one thread, as on a phone: the site is not cross-origin isolated), in
+secure Chromium; "4x" is the CPU slowed four times, the stand-in for a mid-range phone. Clips of about 2.3 s.
+
+| | per phrase | 4x |
+|---|---|---|
+| Moonshine tiny German, one reading | 68 ms | 262 ms |
+| Moonshine tiny German, four readings (as shipped) | 160 to 250 ms | 0.5 to 1.2 s |
+| Whisper tiny (for comparison) | 795 ms | 3.1 s |
+| Whisper base (for comparison) | 1.66 s | 6.5 s |
+
+(The four-reading rows: measured on the packed models with the machine under heavy load from other work, so the
+upper ends are pessimistic.)
+
+Accuracy, end to end (is the first row of the list the place that was meant?), on 50 names drawn at random from
+Wien's names and said by the site's two German voices, never used to tune the matching:
+
+| | clean | 20 dB SNR | 10 dB SNR (loud street) |
+|---|---|---|---|
+| right / a wrong place | 80 % / 8 % | 74 % / 9 % | 47 % / 14 % |
+| today's search with the same words | 25 % | 20 % | 9 % |
+
+The rest is passed on as heard. Phrases that are not in the index were never turned into a place (0 of 30); silence
+and noise gave no place (0 of 20). These are synthetic voices: real recordings from phones are the next check
+(`?asrtest` saves them). The evaluation is kept in `/mnt/linux-data/tiny-maps-asr` (bench/, work/).
+
+## Privacy
+
+The recording stays in the page's memory and in the worker, and is dropped once it has been recognised; it is never
+sent and never stored. The model comes from this site and stays in the browser's cache. What was heard goes into the
+search like typed text: matched with the names on the device, and only when the map does not know it, to the address
+search on the server, as a typed search does. The microphone is asked for only when the microphone button is tapped
+(`Permissions-Policy: microphone=(self)` in `site/_headers`; no other site may use it).
+
+Text for the privacy pages (site/datenschutz.html, site/privacy.html):
+
+> **Spracheingabe.** Wenn du in der Suche aufs Mikrofon tippst, fragt dein Browser nach dem Mikrofon. Die Aufnahme
+> wird vollständig in deinem Browser erkannt (ein Sprachmodell, das beim ersten Mal von meinem Server geladen wird
+> und im Zwischenspeicher deines Browsers bleibt) und danach verworfen. Sie wird nie gesendet oder gespeichert. Das
+> erkannte Wort geht wie getippter Text in die Suche.
+
+> **Voice search.** When you tap the microphone in the search, your browser asks for the microphone. The recording is
+> recognised entirely in your browser (a speech model loaded from my server the first time, which stays in your
+> browser's cache) and then discarded. It is never sent or stored. The recognised words go into the search like typed
+> text.

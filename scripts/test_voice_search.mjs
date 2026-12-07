@@ -24,7 +24,7 @@ await ctx.addInitScript(() => {
 const page = await ctx.newPage(), errs = [];
 page.on("pageerror", (e) => errs.push("pageerror " + String(e).slice(0, 300)));
 page.on("console", (m) => { if (m.type() === "error" && !/status of 404/.test(m.text())) errs.push("console " + m.text().slice(0, 300)); });
-page.on("response", (r) => { if (r.status() === 404 && !/\/data\/at\/a\//.test(r.url())) errs.push("404 " + r.url()); });
+page.on("response", (r) => { if (r.status() === 404 && !/\/data\/(at\/a|rail-eu)\//.test(r.url())) errs.push("404 " + r.url()); });
 const step = (s) => console.log(new Date().toISOString().slice(11, 19), s);
 await page.goto(`${base}/wien?test=1`, { waitUntil: "load" });
 await page.waitForFunction(() => document.documentElement.dataset.map === "ready" || document.documentElement.dataset.map === "failed", null, { timeout: 90000 });

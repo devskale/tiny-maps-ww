@@ -15,7 +15,7 @@ numpy onnx onnxruntime. For each language (default: all of scripts/asr_models.js
 3. pack: smaller, so every file stays under Cloudflare's 25 MiB per file and the download is small on a phone:
    - decoder: the token table (vocabulary x 320, float, 15 MiB for German, 40 MiB for English) once, as int8 with a
      scale per token; the output layer multiplies with it in int8 (MatMulInteger), the input picks rows of it
-   - frontend: its two convolutions' weights int8 per output channel (DequantizeLinear in front of the Conv)
+   - frontend: its two convolutions' weights in 16 bits (a Cast in front of the Conv; 8 bits cost too much accuracy)
    - adapter: the position table cut to its first 1536 rows (30 s; the page records 15 s at most)
    - encoder, cross attention: as exported
    plus config.json (the dimensions, ids of the start and end tokens, the vocabulary as a list)
@@ -133,7 +133,9 @@ def pack(lang, d):
     os.makedirs(out, exist_ok=True)
     inits = lambda g: {t.name: t for t in g.initializer}
 
-    # decoder: one int8 token table for both ends
+    # decoder: one int8 token table for both ends, a scale per token; the output layer multiplies with it in int8
+    # (MatMulInteger: fast in WebAssembly; 8-bit blocks with float activations, MatMulNBits, were as accurate but
+    # three to five times slower per step there), the input takes rows of it
     m = onnx.load(os.path.join(d, "decoder_kv_int8.onnx")); g = m.graph
     E = numpy_helper.to_array(inits(g)["embed_tokens.weight"])          # [V, D]
     scale = (np.max(np.abs(E), axis=1) / 127).astype(np.float32)
@@ -169,15 +171,14 @@ def pack(lang, d):
     onnx.checker.check_model(m)
     onnx.save(m, os.path.join(out, "decoder.onnx"))
 
-    # frontend: the convolutions' weights int8 per output channel
+    # frontend: the convolutions' weights stored in 16 bits, back to 32 when the graph is loaded (in 8 bits they nearly
+    # doubled the English word errors: the frontend feeds everything after it)
     m = onnx.load(os.path.join(d, "frontend.onnx")); g = m.graph
     for n in [n for n in g.node if n.op_type == "Conv"]:
         w = n.input[1]; t = inits(g)[w]; W = numpy_helper.to_array(t)
-        sc = (np.max(np.abs(W.reshape(W.shape[0], -1)), axis=1) / 127).astype(np.float32); sc[sc == 0] = 1
-        Wq = np.clip(np.round(W / sc.reshape(-1, *[1] * (W.ndim - 1))), -127, 127).astype(np.int8)
         g.initializer.remove(t)
-        g.initializer.extend([numpy_helper.from_array(Wq, w + "_q"), numpy_helper.from_array(sc, w + "_s"), numpy_helper.from_array(np.zeros_like(sc, np.int8), w + "_z")])
-        g.node.insert(0, helper.make_node("DequantizeLinear", [w + "_q", w + "_s", w + "_z"], [w], axis=0))
+        g.initializer.append(numpy_helper.from_array(W.astype(np.float16), w + "_h"))
+        g.node.insert(0, helper.make_node("Cast", [w + "_h"], [w], to=TensorProto.FLOAT))
     onnx.checker.check_model(m)
     onnx.save(m, os.path.join(out, "frontend.onnx"))
 

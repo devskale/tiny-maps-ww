@@ -169,13 +169,15 @@ export function bestReading(hyps, ix, opts) {
   hyps.forEach((h, i) => {
     const u = understand(h, ix, opts);
     const s = (u.kind === "names" ? u.hits[0].score : u.kind === "flight" || u.kind === "line" || u.kind === "near" ? 1 : 0) - 0.04 * i;
-    if (!best || s > best.s) best = { u, s, text: h };
+    if (!best || s > best.s) best = { u, s, text: h.replace(/[\s.!?,;:。！？、]+$/u, "").trim() };
   });
   return best;
 }
 
 // names by letters and sounds, the five best different ones above the line
-const KIND_BONUS = { place: 0.02, stop: 0.02, street: 0, city: 0.04, line: -1 };
+const KIND_BONUS = { place: 0.02, stop: 0.015, street: 0, city: 0.04, line: -1 };
+// (a station or a sight is what a name usually means, a bike station or a taxi rank seldom)
+const CAT_BONUS = { ubahn: 0.012, fernbahnhof: 0.012, bahnhof: 0.01, sehenswert: 0.01, flughafen: 0.01, tram: 0.004, citybike: -0.015, taxi: -0.015, laden: -0.015 };
 export function bestNames(name, ix, here, nr = null, max = 5, floor = 0.78) {
   const s = squash(name), p = phon(name), f = fold(name), m = letters(s);
   if (s.length < 3) return [];
@@ -191,11 +193,13 @@ export function bestNames(name, ix, here, nr = null, max = 5, floor = 0.78) {
     if (s.length < 7) score -= 0.06;
     if (prefix) score = Math.max(score, 0.93 - 0.002 * (e.s.length - s.length));
     if (e.k === "city" && p.length >= 2 && p === e.p) score = Math.max(score, 0.86);
-    score += KIND_BONUS[e.k] || 0;
+    score += (KIND_BONUS[e.k] || 0) + (CAT_BONUS[e.c] || 0);
     score -= Math.min(0.03, dist(here, [e.x, e.y]) / 300000);
     if (score < floor) continue;
     if (top.length < max || score > top[top.length - 1].score) {
-      const same = top.findIndex((t) => t.e.n === e.n);
+      // (one row per name and kind: Schwedenplatz the U-Bahn station, the tram stop and the bikes' station apart, a
+      // chain's branches once, the nearest)
+      const same = top.findIndex((t) => t.e.n === e.n && t.e.k === e.k && (t.e.c === e.c || e.k !== "place" || ix.chains.has(e.f)));
       if (same >= 0) { if (top[same].score >= score) continue; top.splice(same, 1); }
       top.push({ e, score }); top.sort((a, b) => b.score - a.score); if (top.length > max) top.pop();
     }
