@@ -9,6 +9,8 @@ import WebKit
 @MainActor @Observable
 final class PageState {
     var night = false
+    /// the page's own colour (its theme-color) behind the status bar, as iOS draws it for the website's home-screen app
+    var bar = Color(red: 46 / 255, green: 145 / 255, blue: 176 / 255)
     /// a link to the website opened in the app (onOpenURL), shown by the web view once
     var link: URL?
     /// one of the app's own sheets (Sheets.swift)
@@ -193,6 +195,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
                 let r = Double((n >> 16) & 255), g = Double((n >> 8) & 255), b = Double(n & 255)
                 let night = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.25
                 if self.page.night != night { self.page.night = night }
+                self.page.bar = Color(red: r / 255, green: g / 255, blue: b / 255)
             }
         }
     }
