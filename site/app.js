@@ -4854,7 +4854,7 @@ function cardRoom(rest = false, bare = false) {
     } else room.bottom = cardPad();
   }
   const top = box.top, bottom = box.bottom - room.bottom;
-  for (const el of [$("legend"), document.querySelector(".controls")]) {
+  for (const el of [$("legend"), document.querySelector(".controls"), $("wanted")]) {
     const q = seen(el);
     if (!q) continue;
     if (Math.min(q.bottom, bottom) - Math.max(q.top, top) > 0.4 * (bottom - top)) {
@@ -4890,7 +4890,7 @@ function cardTapCam() {
     if (P && Number.isFinite(P.lat)) {
       const R = Math.PI / 180, d = (P.v || 0) * (ms / 1000);
       at = [P.lon + (Math.sin(P.hdg * R) * d) / (111320 * Math.cos(P.lat * R)), P.lat + (Math.cos(P.hdg * R) * d) / 111320]; h = Math.max(0, P.drawnH || 0);
-    }
+    } else at = cardPlace?.pos;
   } else if (kind === "fahrzeug") at = (shownVehicle && vehOf(shownVehicle.key)?.where(shownVehicle.key)) || shownVehicle?.pos;
   else at = cardPlace?.pos;
   if (!at) return;
@@ -4901,7 +4901,8 @@ function cardTapCam() {
     const p = map.project(at), c = map.getContainer(), b = c.getBoundingClientRect(), cr = card.getBoundingClientRect(), free = cardRoom(true, true), m = 24;
     const seen = p.x > free.left + m && p.x < c.clientWidth - free.right - m && p.y > free.top + m && p.y < c.clientHeight - free.bottom - m;
     const under = innerWidth <= 640 ? p.y > c.clientHeight * 0.4 - m : p.x > cr.left - b.left - m && p.x < cr.right - b.left + m;
-    if (seen && !under) return;
+    // (the card before it eased the map: its padding goes back, the picture stays, nothing follows this card)
+    if (seen && !under) { cardTapCam.on = false; if (followPad) { restorePadding(followPad); followPad = null; } return; }
   }
   followPad ??= map.getPadding();
   cardTapCam.on = true;
