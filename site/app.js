@@ -1551,8 +1551,10 @@ function rounded(line) {
   return pts;
 }
 let routeLine = null;   // the route on screen, for the chargers on the way
+let routeFacts = null;  // its length and time, for a shared link's preview
 function setRoute(r) {
   routeLine = r?.line || null;
+  routeFacts = r ? { metres: r.metres || 0, seconds: r.seconds || 0 } : null;
   showAbroad(!!r && leavesAustria([r.line, ...(r.walk || [])]));
   const mode = r?.profile === "foot" ? "fuss" : r?.profile === "bike" ? "rad" : "auto";
   const fc = r ? { type: "FeatureCollection", features: [
@@ -2038,11 +2040,37 @@ function appTake(it, how) {
    vehicle   #map=...&linie=U6&nach=Siebenhirten&bei=lon,lat&fahrt=7140213
    ride      the same and &mitfahren (&fahrersicht)
    bei is the stop the vehicle was heading for, so a link opened tomorrow still finds the next U6 towards
-   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint. The cities' pages are files
-   without the Worker, so their link preview is the city's own; on "/" (Austria, the world), which the Worker
-   serves anyway, ?at= puts the name into the preview as well. ---------- */
+   Siebenhirten there; fahrt (the trip's number in today's timetable) is only a hint.
+   The link preview (docs/link-previews.md): what it needs goes into the query as well, where a server sees it (the hash
+   never reaches one): the kind, the name, the point, for a route its line simplified to 32 points, but only from a
+   start someone chose, never from your own position. The cities' pages are files without the Worker, so their links
+   go through /s/<page>, which sends a visitor straight on to the page and its hash; "/" stays "/". ---------- */
 const coarsePointer = matchMedia("(pointer: coarse)");
 const r5 = (n) => (+n).toFixed(5);
+// a line for a preview: at most 32 points (Douglas-Peucker, the tolerance grown until it fits), as an encoded polyline
+function previewLine(line) {
+  if (!line || line.length < 2) return "";
+  const kx = Math.cos(line[0][1] * Math.PI / 180);
+  let keep, tol = 0.00002;
+  for (let round = 0; round < 40; round++, tol *= 1.6) {
+    keep = new Uint8Array(line.length); keep[0] = keep[line.length - 1] = 1;
+    const todo = [[0, line.length - 1]];
+    while (todo.length) {
+      const [a, b] = todo.pop(), [ax, ay] = line[a], [bx, by] = line[b], dx = (bx - ax) * kx, dy = by - ay, l = dx * dx + dy * dy;
+      let best = -1, at = 0;
+      for (let i = a + 1; i < b; i++) {
+        const px = (line[i][0] - ax) * kx, py = line[i][1] - ay, t = l ? Math.max(0, Math.min(1, (px * dx + py * dy) / l)) : 0, d = Math.hypot(px - t * dx, py - t * dy);
+        if (d > best) { best = d; at = i; }
+      }
+      if (best > tol) { keep[at] = 1; todo.push([a, at], [at, b]); }
+    }
+    if (keep.reduce((n, k) => n + k, 0) <= 32) break;
+  }
+  let out = "", pa = 0, po = 0;
+  const one = (v) => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { out += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+  line.forEach(([lon, lat], i) => { if (!keep[i]) return; const a = Math.round(lat * 1e5), o = Math.round(lon * 1e5); one(a - pa); one(o - po); pa = a; po = o; });
+  return out.length <= 400 ? out : "";
+}
 function shareKind() {
   if (flying) return "flight";
   if (nav.on && waypoint) return "nav";
@@ -2063,7 +2091,7 @@ function shareLink(kind) {
   // ?source: the person who opens it gets their own language)
   const q = new URLSearchParams(location.search);
   for (const k of ["city", "planner"]) if (q.has(k)) u.searchParams.set(k, q.get(k));
-  const now = hashParams(), p = new URLSearchParams();
+  const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
   if (now.get("map")) p.set("map", now.get("map"));
   if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
   let title = document.title, text = "", at = "";
@@ -2074,6 +2102,8 @@ function shareLink(kind) {
     // (a card can stay open while the map moves on: the link then looks at the place)
     if (!map.getBounds().contains([x, y])) p.set("map", `${Math.max(16, map.getZoom()).toFixed(1)}/${r5(y)}/${r5(x)}/${Math.round(map.getBearing())}/${Math.round(map.getPitch())}`);
     title = name || title; text = tr("{place} auf der Karte", { place: name || CITY.name }); at = name;
+    pv.set("s", "place"); pv.set("n", name.slice(0, 60)); pv.set("p", `${r5(x)},${r5(y)}`);
+    if (cardPlace.report?.kind) pv.set("c", cardPlace.report.kind);
   } else if (kind === "route") {
     p.set("ziel", `${r5(waypoint.pos[0])},${r5(waypoint.pos[1])}`);
     const goal = waypoint.name || $("goalInput").value.trim();
@@ -2082,6 +2112,14 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     if (startPick) { p.set("start", `${r5(startPick.pos[0])},${r5(startPick.pos[1])}`); if (startPick.name) p.set("sn", startPick.name); }
     title = text = tr("Route nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "route"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
+    // (the line, its length and time only from a chosen start: from your own position they would tell where you are)
+    if (startPick) {
+      pv.set("fp", p.get("start")); if (startPick.name) pv.set("f", startPick.name.slice(0, 60));
+      if (routeLine && tripMode !== "oeffi") { const r = previewLine(routeLine); if (r) pv.set("r", r); }
+      if (routeFacts?.metres > 0) pv.set("km", String(Math.round(routeFacts.metres / 100) / 10));
+      if (routeFacts?.seconds > 0) pv.set("min", String(Math.max(1, Math.round(routeFacts.seconds / 60))));
+    }
   } else if (kind === "nav") {
     // a running navigation: the goal, the way and step-free, opened on another device it starts from that device's
     // own position. Never this one's: the map looks at the goal, not at where the camera follows you
@@ -2094,6 +2132,7 @@ function shareLink(kind) {
     if (access) p.set("bf", "1");
     p.set("navi", "");
     title = text = tr("Navigation nach {goal}", { goal: goal || tr("Punkt auf der Karte") }); at = goal;
+    pv.set("s", "nav"); pv.set("n", goal.slice(0, 60)); pv.set("p", p.get("ziel")); pv.set("m", tripMode);
   } else if (kind === "flight") {
     // flying along: the aircraft's hex and where it is, the view (chase or cockpit); opened elsewhere it flies along too
     const a = air?.get(flying.hex);
@@ -2104,6 +2143,13 @@ function shareLink(kind) {
     const to = flying.info?.route?.to;
     title = text = to ? tr("Mitfliegen: {cs} nach {to}", { cs: flying.label, to: placeName(to.city || to.name || to.icao) }) : tr("Mitfliegen: {cs}", { cs: flying.label });
     at = flying.label;
+    const from = flying.info?.route?.from, ll = (x) => (Number.isFinite(x?.lat) && Number.isFinite(x?.lon) ? `${r5(x.lon)},${r5(x.lat)}` : "");
+    if (a) {
+      pv.set("s", "flight"); pv.set("l", String(flying.label || "").slice(0, 12)); pv.set("p", `${r5(a.lon)},${r5(a.lat)}`);
+      if (Number.isFinite(a.trk)) pv.set("h", String(Math.round(a.trk) % 360));
+      if (from && ll(from)) { pv.set("fp", ll(from)); pv.set("f", placeName(from.city || from.name || from.icao || "").slice(0, 60)); }
+      if (to && ll(to)) { pv.set("dp", ll(to)); pv.set("d", placeName(to.city || to.name || to.icao || "").slice(0, 60)); }
+    }
   } else if (kind === "vehicle" || kind === "ride") {
     const v = shownVehicle, key = riding?.key ?? v.key, k = vehOf(key)?.state(key)?.k ?? v.k;
     // the stop it is heading for (at the end of the line its last one), on the line where the vehicle stops
@@ -2117,14 +2163,24 @@ function shareLink(kind) {
       title = text = tr("Mitfahren: {line} Richtung {to}, ab {stop}", { line: v.line, to: v.towards, stop: stop.name });
     } else title = text = what;
     at = what;
+    pv.set("s", kind === "ride" ? "ride" : "veh"); pv.set("l", String(v.line).slice(0, 12)); pv.set("d", String(v.towards || "").slice(0, 60));
+    pv.set("n", String(stop.name || "").slice(0, 60)); pv.set("p", `${r5(stop.pos[0])},${r5(stop.pos[1])}`);
   } else {
     // the view: as the address has it, with the route if one is shown
     // (a start from an earlier route stays in the address: in a link only with a goal)
     for (const k of ["ziel", "zn", "mit", "bf", "start", "sn", "polar", "land", "vgl"]) if (now.has(k) && (waypoint || !["ziel", "zn", "mit", "bf", "start", "sn"].includes(k))) p.set(k, now.get(k));
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
+    const c = map.getCenter();
+    pv.set("s", "view"); if (at) pv.set("n", at.slice(0, 60)); pv.set("p", `${r5(c.lng)},${r5(c.lat)}`); pv.set("z", map.getZoom().toFixed(1));
   }
-  if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  // (empty values out; the language the link was shared in, for the preview's words)
+  for (const [k, v] of [...pv]) if (!v) pv.delete(k);
+  if (pv.has("s") && pv.has("p")) {
+    pv.set("hl", LANG);
+    if (own !== "/" && /^\/[a-z0-9-]+$/.test(own)) u.pathname = "/s" + own;
+    for (const [k, v] of pv) u.searchParams.set(k, v);
+  } else if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
   u.hash = hashString(p);
   return { url: u.href, title, text };
 }
