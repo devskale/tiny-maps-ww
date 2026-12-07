@@ -9264,10 +9264,15 @@ function loadVoice() {
   // (?de=0 outside Austria: no German voice for the names there. On the world page that is where the navigation
   // starts, as the world page reaches Austria too)
   const here = player.pos || [map.getCenter().lng, map.getCenter().lat], de0 = WORLD && !inAustria(here) ? "&de=0" : "";
+  const t0 = performance.now();
   voice.loading = voiceEngine(new URL(LANG === "de" ? `/tts/voca.mjs?v=${DV}` : LANG === "en" ? `/tts/en.mjs?v=${DV}${de0}` : `/tts/vits.mjs?v=${DV}&lang=${encodeURIComponent(LANG)}${de0}`, location.href).href).then((e) => {
-    voice.engine = e; $("navVoice").dataset.state = "ready";
+    voice.engine = e; voice.failed = false; $("navVoice").dataset.state = "ready";
+    if (APP) console.info(`voice ready in ${Math.round(performance.now() - t0)} ms`);
     playQueue();
-  }).catch(() => { voice.loading = null; $("navVoice").dataset.state = "error"; });
+  }).catch((err) => {
+    voice.loading = null; voice.failed = true; $("navVoice").dataset.state = "error";
+    if (APP) { console.warn("voice did not load", err?.message || err); playQueue(); }
+  });
   return voice.loading;
 }
 // the voice runs in a worker (tts/worker.mjs), so making a sentence never holds up the map; where a worker cannot
@@ -9300,8 +9305,8 @@ function speak(text, force, cue = false) {
   if (!voice.on || !HAS_VOICE) return;
   if (!force && voice.said.has(text)) return;
   voice.said.add(text);
-  // (navigating in the app: the app says it, in turn with its own announcements)
-  if (appNav?.on && nav.on) { appNavSay(text, cue); return; }
+  // (in the app the app says it, in turn with its own announcements, also with the screen locked: the page renders
+  // the sentence with its voice when it has it, else the phone speaks the text; see playQueue)
   // the audio is unlocked inside the tap that starts a navigation (iOS plays nothing otherwise)
   try { voice.ctx ??= new AudioContext(); if (voice.ctx.state === "suspended") voice.ctx.resume(); } catch {}
   voice.queue.push({ text, t: Date.now(), chime: cue });
@@ -9326,6 +9331,12 @@ function chime(ctx) {
 }
 function stopVoice() { voice.queue = []; try { voice.src?.stop(); } catch {} }
 async function playQueue() {
+  // (in the iOS app the sound goes through the app: WebKit's audio on the app's own address is not to be relied on,
+  // and the app ducks the music around each sentence. Without the voice the phone's speech says the text)
+  if (APP && !voice.engine && voice.failed && !voice.busy) {
+    for (const item of voice.queue.splice(0)) APP.post({ op: "nav.say", text: item.text, wav: "", cue: !!item.chime, lang: appVoiceLang() });
+    return;
+  }
   if (voice.busy || !voice.engine) return;
   voice.busy = true;
   try {
@@ -9335,6 +9346,7 @@ async function playQueue() {
       try {
         const { audio, rate } = await voice.engine.synthesize(item.text, 0);
         if (!voice.on) break;
+        if (APP) { APP.post({ op: "nav.say", text: item.text, wav: wavBase64(audio, rate, item.chime && voice.chime), cue: !!item.chime, lang: appVoiceLang() }); continue; }
         if (voice.ctx.state === "suspended") await voice.ctx.resume();
         const buf = voice.ctx.createBuffer(1, audio.length, rate);
         buf.copyToChannel(audio instanceof Float32Array ? audio : Float32Array.from(audio), 0);
@@ -9612,6 +9624,8 @@ $("navVoice").addEventListener("click", () => { if (voice.on && $("navVoice").da
    the website is unchanged. ---------- */
 // (var: speak, stopNav and setVoice may run before this line has)
 var appNav = { on: false, gen: 0, sent: new Set() };
+// the language the phone's own speech uses when no clip of the page's voice is there
+function appVoiceLang() { return { de: "de-AT", en: "en-GB", "sr-Latn": "sr" }[LANG] || LANG; }
 function appNavPhrases() {
   const en = LANG !== "de";
   const v = (s) => vt(s, { d: "{d}", what: "{what}", then: "{then}", street: "{street}", next: "{next}" }).replace(/[⁨⁩]/g, "");
@@ -9635,7 +9649,11 @@ function appNavRoute(r) {
   if (!APP || !HAS_VOICE || !nav.on) return;
   if (!appNav.on) {
     appNav.on = true; appNav.gen++; appNav.sent.clear();
-    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, lang: { de: "de-AT", en: "en-GB", "sr-Latn": "sr" }[LANG] || LANG, phrases: appNavPhrases() });
+    APP.post({ op: "nav.start", route: appNavRouteOf(r), profile: navProfile(), goal: waypoint?.pos, lang: appVoiceLang(), phrases: appNavPhrases() });
+    // (the app says that it took the navigation; without that within 3 s the page announces the moves itself)
+    const gen = appNav.gen;
+    appNav.acked = false;
+    setTimeout(() => { if (appNav.on && appNav.gen === gen && !appNav.acked) { appNav.on = false; console.warn("the app did not take the navigation"); } }, 3000);
     if (!voice.on) APP.post({ op: "nav.voice", on: false });
   } else APP.post({ op: "nav.route", route: appNavRouteOf(r) });
 }
@@ -9643,12 +9661,6 @@ function appNavStop() {
   if (!appNav?.on) return;
   appNav.on = false; appNav.gen++;
   APP.post({ op: "nav.stop" });
-}
-// the page's own words while navigating, rendered with its voice when it can (else the phone speaks the text)
-async function appNavSay(text, cue) {
-  let wav = "";
-  try { await loadVoice(); const { audio, rate } = await voice.engine.synthesize(text, 0); wav = wavBase64(audio, rate, cue && voice.chime); } catch {}
-  if (appNav.on) APP.post({ op: "nav.say", text, wav, cue: !!cue });
 }
 // the sentences the app will say, rendered one by one while the page is in front
 async function appNavClips(texts) {
@@ -9666,6 +9678,7 @@ async function appNavClips(texts) {
 }
 addEventListener("tinymaps", (e) => {
   const m = e.detail || {};
+  if (m.kind === "nav.started") appNav.acked = true;
   if (m.kind === "nav.need" && appNav.on) appNavClips(m.texts || []);
   if (m.kind === "nav.ended" && appNav.on) {
     appNav.on = false; appNav.gen++;
