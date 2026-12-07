@@ -719,6 +719,8 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   // houses and the city's model arrive later (on demand): they get the same treatment
   const onStyle = () => {
     if (!on) return;
+    // (so do the airports' paving and the close-up ground, added once the map is near them: hidden as they come)
+    for (const id of HIDE) if (map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none") keep(id, "layout", "visibility", "none");
     if (Object.keys(HOUSES).some((id) => map.getLayer(id) && !map.getLayer(id + "-dach"))) restyle(); else syncHouses();
   };
   // in Wien the City's photo takes over close up, so basemap.at's tiles are not fetched under it as well

@@ -93,11 +93,13 @@ export function startTaxiMarkings(map, apts, ground, { beforeId, stackBefore = (
     const width = ["interpolate", ["exponential", 2], ["zoom"], 13, 0.7, 16, 1, 18, 1.5, 20, 2.5, 22, 7];
     const layer = (id, kinds, paint, minzoom = 13) => map.addLayer({ id, type: "line", source: "taxi-markings", minzoom, filter: ["in", ["get", "kind"], ["literal", kinds]],
       layout: { "line-join": "round", "line-cap": "butt" }, paint: { "line-color": YELLOW, "line-opacity": fade, "line-width": width, ...paint } }, before);
-    // (the paving first, under the lines: its width in metres, at 48 degrees north about 0.1 m a pixel at zoom 20)
+    // (the paving first, under the lines: its width in metres, at 48 degrees north about 0.1 m a pixel at zoom 20; and
+    // under the runway's centreline, which it covered where an exit leaves the runway)
     const colour = map.getPaintProperty("piste", "fill-color") || "#AEB6C3";
+    const under = map.getLayer("aircraft-runway-centre") ? "aircraft-runway-centre" : before;
     for (const [id, kind, m] of [["taxi-paving", "pave", 23], ["taxi-paving-lane", "lane", 15]]) {
       map.addLayer({ id, type: "line", source: "taxi-markings", minzoom: 11, filter: ["==", ["get", "kind"], kind], layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": colour, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 11, m / 40, 20, m * 10, 24, m * 160] } }, before);
+        paint: { "line-color": colour, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 11, m / 40, 20, m * 10, 24, m * 160] } }, under);
     }
     layer("taxi-centre", ["c", "lead"], {});
     layer("taxi-hold-solid", ["hs"], { "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.8, 18, 1.6, 20, 3, 22, 8] }, 14);
