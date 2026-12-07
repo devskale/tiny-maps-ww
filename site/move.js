@@ -102,7 +102,7 @@ function match(tag) {
   if (/^sr-(latn|me)/.test(t) || t === "sh") return "sr-Latn";
   const base = t.split("-")[0];
   const alias = { zh: "zh-CN", pt: t === "pt" || t === "pt-pt" ? "pt" : "pt-BR", es: "es-MX", nb: "no", nn: "no", tl: "fil", iw: "he", in: "id" };
-  return alias[base] || CODES.get(base) || null;
+  return (Object.hasOwn(alias, base) && alias[base]) || CODES.get(base) || null;
 }
 const LANG = (() => {
   if (match(q.get("lang"))) return match(q.get("lang"));
