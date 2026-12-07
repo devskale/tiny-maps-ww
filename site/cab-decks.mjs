@@ -19,6 +19,8 @@ export const FAMILY_OF = {
   // (the Railjet ridden from its cab car in front; from its Taurus in front, the Railjet's room behind; the other
   // trains a Taurus pulls: its cab only. Not the new Railjet's cab car, the ComfortJet's Vectron, PKP's EU44 (an ES64U4,
   // another desk), the double-deck set's cab car)
+  // (the Talent: the four-car 4024 alone and coupled, the three-car 4023)
+  rlTAL4: "talent", rlTAL4x2: "talent", rlTAL3: "talent",
   rlRJp: "railjet", rlRJ: "taurusRj", rlRJNG: "taurusRj", rlNJ: "taurus", rlNJC: "taurus", rlIC: "taurus", rlDD: "taurus",
 };
 export const familyOf = (type) => FAMILY_OF[String(type || "").split("@")[0]] || null;
@@ -602,6 +604,67 @@ FAMILIES.railjet = { ...FAMILIES.taurus, name: "Railjet cab car (80-90.7)",
   eye: { back: 1.85, h: 2.85, right: 0 }, rail: -2.85,
   // (standing in the aisle of the fourth car, Economy, looking ahead through the restaurant and First to the cab car)
   inside: { ...RJ_INSIDE, eye: { part: 3, fromBack: 7.0, right: 0, h: 2.8 } } };
+
+// Talent (Bombardier, ÖBB 4024 / 4124, and the three-car 4023): the driver right of the middle behind a blue desk
+// under the large rounded windscreen; on the desk's upper part the dark instrument band (the speed and two brake
+// gauges, the row of coloured lamp buttons) running into the vehicle's display on the right, turned toward the
+// driver; left of the middle the radio's unit with its handset, the big grey console with the emergency stop and the
+// fire alarm's yellow button, the second display low on the left; the levers on the desk top, the drive's right of the
+// driver; the camera monitor at the top right. Fitted to "Cockpit of an ÖBB 4024 at Mödling, Austria" (Florian
+// Prischl, CC BY-SA 3.0, Wikimedia Commons; Sony DSLR-A100 at 18 mm, 27 mm in 35 mm terms, f 960 px on 1280): the
+// camera's tilt from the straight tracks' vanishing point on the right (the own track curves), its turn and the cab's
+// middle from the windscreen's foot between the pillars taken as the exterior model's glass width (2.10 m; the glass
+// itself runs on behind the pillars' feet to 1.18 m either side of the middle), the
+// display's place from its glass's corners taken as a 10.4 inch 4:3 panel (0.6 px rms; the Cityjet's and the
+// Taurus's assumption). The two scales are not checked against each other by the photo (each fits exactly); the
+// display then stands 0.47 m behind the windscreen's foot and 0.05 m under it, as it does in the photo. The photographer
+// stood: the desk's near edge 1.04 m ahead of the camera, the camera 0.67 m right of the cab's middle (the driver's side:
+// the drive's levers and the display are there) and 0.63 m over the desk top. Estimated: the seated driver's eye 0.70 m
+// ahead of and 0.13 m under the camera, its height over the rail (2.15 m; the glass's foot then 1.78 m, the exterior
+// model has 1.32 m), the windscreen's top and rake, walls, ceiling, the seat, the second display's housing
+FAMILIES.talent = {
+  name: "Talent (4024)",
+  vmax: 140, gauge: 160,
+  eye: { back: 2.0, h: 2.15, right: 0.67 },
+  mid: 0.673,
+  rail: -2.15, floor: -1.15, ceil: 0.85, wall: 1.38, rear: -1.2, rest: -12, restUpright: -20,
+  ws: { bot: [1.41, -0.367], top: [0.78, 0.82], halfBot: 1.18, halfTop: 1.1, bow: 0.26, postD: 0.08 },
+  side: [[-0.15, -0.9, -0.3, 0.55]],
+  mullions: [],
+  c: { wall: "#D6D9DA", ceil: "#E2E4E4", post: "#B9BEC2", seal: "#141619", floor: "#3E4247", desk: "#2F5FA8", deskTop: "#3166B4", panel: "#2A2C30",
+    rim: "#8E959C", bezel: "#17191C", seat: "#3A4B78", visor: "#C9CCCE", trim: "#8E959C" },
+  tiles: [["tlBand", 512, 176, "talentBand", 3], ["tDisp", 384, 304, "taurusDisp", 5], ["tLev", 256, 192, "taurusLev", 7], ["tlLeft", 256, 192, "talentLeft", 9], ["plate", 128, 128, "chequer", 11]],
+  parts: [
+    // the desk round the knees (blue), its upper part under the glass with the grey console on the left
+    ["desk", { outline: [[1.42, 2.05], [1.42, -0.71], [0.22, -0.71], [0.3, -0.45], [0.35, -0.2], [0.36, 0.3], [0.45, 0.7], [0.72, 1.1], [0.82, 2.05]], z0: -1.15, z1: -0.5, top: "deskTop", side: "desk", bevel: 0.02 }],
+    ["desk", { outline: [[1.42, 2.05], [1.42, -0.71], [1.02, -0.71], [1.02, -0.2], [1.1, -0.15], [1.12, 0.55], [1.04, 0.62], [1.04, 2.05]], z0: -0.5, z1: -0.33, top: "panel", side: "panel", bevel: 0.02 }],
+    ["box", { x: [1.04, 1.42], y: [1.55, 0.62], z: [-0.5, -0.36], c: "trim" }],
+    // the instrument band: the speed and two brake gauges live, the lamp buttons painted
+    ["panel", { tile: "tlBand", x: 1.024, y: 0.18, z: -0.426, w: 0.74, h: 0.24, tilt: 34, turn: -10.1, frame: 0.0, depth: 0.05, rim: "panel", side: "panel", items: [
+      ["screen", -0.051, 0.047, "tSpeed", 0.08, 0.08], ["screen", 0.085, 0.062, "cjGauge", 0.066, 0.066], ["screen", 0.188, 0.067, "cjGauge", 0.066, 0.066]] }],
+    // the vehicle's display on the right, turned toward the driver
+    ["panel", { tile: "tDisp", x: 0.941, y: -0.328, z: -0.417, w: 0.27, h: 0.21, tilt: 34, turn: -10.1, frame: 0.0, depth: 0.05, rim: "panel", side: "panel", items: [["screen", 0, 0.0, "tDiag", 0.211, 0.158]] }],
+    // the grey console's face: the emergency stop, the fire alarm's button; the radio's unit by it
+    ["panel", { tile: "tlLeft", x: 1.0, y: 1.1, z: -0.44, w: 0.4, h: 0.16, tilt: 40, turn: 25, frame: 0.0, depth: 0.04, rim: "trim", side: "trim", items: [
+      ["mushroom", -0.06, 0.0, 0.03, "#D7262B", "#3A3C40"], ["mushroom", 0.1, 0.01, 0.022, "#E8C21C", "#3A3C40"]] }],
+    ["panel", { tile: "tDisp", x: 1.0, y: 0.75, z: -0.43, w: 0.16, h: 0.12, tilt: 40, turn: 12, frame: 0.0, depth: 0.04, rim: "panel", side: "panel", items: [["screen", 0, 0.02, "gsmr", 0.09, 0.045], ["push", 0.05, -0.035, 0.009, "#D7262B"]] }],
+    ["rod", { path: [[0.98, 0.66, -0.35], [0.92, 0.62, -0.22], [0.82, 0.56, -0.24]], r: 0.008, tip: 0.05 }],
+    // the second display low on the left, on its sloped housing
+    ["panel", { tile: "tDisp", x: 0.56, y: 0.81, z: -0.47, w: 0.24, h: 0.17, tilt: 55, turn: 30, frame: 0.0, depth: 0.06, rim: "panel", side: "panel", items: [["screen", 0, 0.0, "cjInfo", 0.16, 0.1]] }],
+    // the switches' plate and the levers: the brake's left of the book, the drive's right of the driver
+    ["panel", { tile: "tLev", x: 0.67, y: 0.28, z: -0.495, w: 0.46, h: 0.22, tilt: 86, turn: 0, frame: 0.0, depth: 0.012, rim: "desk", side: "desk", items: [
+      ["key", -0.16, 0.05, 0.012, 0.03, "#1E2024"], ["key", -0.12, 0.05, 0.012, 0.03, "#1E2024"], ["knob", 0.0, 0.06, 0.012], ["key", 0.1, 0.06, 0.012, 0.03, "#1E2024"], ["key", 0.14, 0.06, 0.012, 0.03, "#1E2024"]] }],
+    ["stick", { y: 0.52, x: 0.6, z: -0.49, len: 0.07, r: 0.008, knob: 0.016 }], ["stick", { y: 0.44, x: 0.6, z: -0.49, len: 0.07, r: 0.008, knob: 0.016 }],
+    ["stick", { y: -0.214, x: 0.785, z: -0.49, len: 0.14, r: 0.008, knob: 0.022 }],
+    ["stick", { y: -0.553, x: 0.836, z: -0.49, len: 0.14, r: 0.008, knob: 0.018 }],
+    // the camera monitor at the top right, the wiper on the left of the glass, the dome light, the door behind
+    ["monitor", { y: -0.47, x: 0.75, z: -0.05, w: 0.4, h: 0.28, d: 0.08 }],
+    ["wiper", { y: 1.3, z0: -0.35, z1: 0.3, gap: 0.05 }],
+    ["dome", { x: -0.45, y: 0.67, r: 0.1 }],
+    ["door", { y: 0.67, w: 0.7, z1: 0.62 }],
+    ["seat", { x: -0.25, y: 0, z: -0.62, c: "#3A4B78" }],
+  ],
+};
 
 /* ---------- the builder: the cab's mesh, its screens (where each page is drawn) and its lights. One mesh for all
    (the screens last, so their range is known); the atlas's tiles placed by the renderer and handed in as uv

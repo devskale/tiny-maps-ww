@@ -273,6 +273,23 @@ const PAINT = {
     g.fillStyle = "#D8DBDE"; for (let i = 0; i < 9; i++) g.fillRect(w * 0.08, h * (0.1 + i * 0.09), w * (i % 2 ? 0.08 : 0.14), 3);
     for (let i = 0; i < 9; i++) g.fillRect(w * 0.84, h * (0.1 + i * 0.09), w * (i % 2 ? 0.06 : 0.1), 3);
   },
+  // the Talent's instrument band (0.74 x 0.24 m, turned and tilted as its display): dark, the gauges' black rings,
+  // the row of coloured lamp buttons under them (red, orange, yellow, blue, white and green caps as in the photo), the
+  // keys' grey plates at its foot
+  talentBand(g, w, h) {
+    const X = (u) => (u / 0.74 + 0.5) * w, Y = (v) => (0.5 - v / 0.24) * h;
+    g.fillStyle = "#2A2C30"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#16171A"; for (const [u, v, r] of [[-0.051, 0.047, 30], [0.085, 0.062, 26], [0.188, 0.067, 26]]) { g.beginPath(); g.arc(X(u), Y(v), r, 0, 7); g.fill(); }
+    const caps = ["#D7262B", "#F08A1E", "#E8C21C", "#2F66C9", "#E9EBEC", "#3FA45A", "#D7262B", "#E9EBEC", "#F08A1E", "#2F66C9", "#E8C21C", "#E9EBEC", "#D7262B", "#3FA45A", "#E9EBEC", "#F08A1E"];
+    caps.forEach((c, i) => { const x = X(-0.29 + i * 0.034); g.fillStyle = "#101113"; g.fillRect(x - 9, Y(-0.07) - 7, 18, 14); g.fillStyle = c; g.fillRect(x - 7, Y(-0.07) - 5, 14, 10); });
+    g.fillStyle = "#4A4E54"; g.fillRect(X(-0.33), Y(0.06), X(-0.12) - X(-0.33), Y(-0.02) - Y(0.06));
+    g.fillStyle = "#9DA3A9"; for (let i = 0; i < 6; i++) g.fillRect(X(-0.32 + i * 0.033), Y(0.04), 12, 9);
+  },
+  // the grey console's face on the left: grey, the two buttons' dark rings, a legend bar under each
+  talentLeft(g, w, h) {
+    g.fillStyle = "#8E959C"; g.fillRect(0, 0, w, h);
+    legend(g, w * 0.22, h * 0.8, w * 0.2, 9); legend(g, w * 0.62, h * 0.8, w * 0.2, 9);
+  },
   // the X's panel right of the screens' hood: dark, a row of keys under its display
   xPanel(g, w, h) {
     g.fillStyle = "#33363B"; g.fillRect(0, 0, w, h);
@@ -607,7 +624,7 @@ function paintPage(name, g, w, h, s) {
     // (the Taurus's dials: white faces, black ticks and figures. The speed 0 to 240 km/h, from the train's top speed
     // up marked red; the traction force -150 to 300 kN (braking under zero), from the train's mass (about 440 t) times
     // its acceleration and the running resistance)
-    const speed = name === "tSpeed", lo = speed ? 0 : -150, hi = speed ? 240 : 300, val = speed ? clamp(s.kmh || 0, 0, 240) : clamp(s.kn || 0, -150, 300);
+    const speed = name === "tSpeed", lo = speed ? 0 : -150, hi = speed ? s.gaugeTop || 240 : 300, val = speed ? clamp(s.kmh || 0, 0, hi) : clamp(s.kn || 0, -150, 300);
     const cx = w / 2, cy = h / 2, r = w * 0.46, a = (v) => (135 + ((v - lo) / (hi - lo)) * 270) * (Math.PI / 180);
     g.fillStyle = "#151618"; g.fillRect(0, 0, w, h);
     g.fillStyle = night ? "#C9C6B8" : "#F2F0E8"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
@@ -616,9 +633,9 @@ function paintPage(name, g, w, h, s) {
     for (let v = lo; v <= hi; v += minor) {
       const c = Math.cos(a(v)), sn = Math.sin(a(v)), big = v % major === 0;
       g.lineWidth = big ? 3 : 1.5; g.beginPath(); g.moveTo(cx + c * r * 0.93, cy + sn * r * 0.93); g.lineTo(cx + c * r * (big ? 0.8 : 0.86), cy + sn * r * (big ? 0.8 : 0.86)); g.stroke();
-      if (big && (speed || v % 100 === 0)) { g.font = `600 22px ${FONT}`; g.fillText(String(v), cx + c * r * 0.64, cy + sn * r * 0.64); }
+      if (big && (speed ? hi > 200 || v % 40 === 0 : v % 100 === 0)) { g.font = `600 22px ${FONT}`; g.fillText(String(v), cx + c * r * 0.64, cy + sn * r * 0.64); }
     }
-    if (speed && s.vmax) { g.strokeStyle = "#D2262B"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r * 0.9, a(s.vmax), a(240)); g.stroke(); }
+    if (speed && s.vmax) { g.strokeStyle = "#D2262B"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r * 0.9, a(s.vmax), a(hi)); g.stroke(); }
     g.font = `600 15px ${FONT}`; g.fillStyle = "#3A3C40"; g.fillText(speed ? "km/h" : "kN", cx, cy + r * 0.4);
     const va = a(val); g.strokeStyle = "#1A1B1D"; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(va) * r * 0.82, cy + Math.sin(va) * r * 0.82); g.stroke();
     g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill();
@@ -1081,7 +1098,7 @@ export function attach({ map, ride, vehicles, tr = (s) => s, test = false }) {
       // (a locomotive's traction force: about 440 t (a Taurus and seven Railjet cars) times the acceleration, and the
       // running resistance while it moves; under zero braking)
       const kn = st.kmh > 0.5 ? 440 * st.acc + 2 + 0.0045 * st.kmh * st.kmh : 0;
-      st.vals = { kmh: st.kmh, kn, vmax: sp.vmax, dialMax: (sp.vmax || 0) > 180 ? 250 : 180, toStop, vperm, vtarget: 0, tsm, cars: at.parts?.length || 3, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
+      st.vals = { kmh: st.kmh, kn, vmax: sp.vmax, gaugeTop: sp.gauge, dialMax: (sp.vmax || 0) > 180 ? 250 : 180, toStop, vperm, vtarget: 0, tsm, cars: at.parts?.length || 3, line: v.line || "", dest: v.towards || "", next: stops[k + 1]?.name || "", ahead: stops.slice(k + 1, k + 4).map((s) => s.name), doors: st.doors, req: !!st.req, now: new Date(),
         doorCount: FAMILIES[fam].doorCount || 6, t: { dir: tr("Richtung"), next: tr("Nächste Haltestelle"), open: tr("Türen frei"), closed: tr("Türen zu") } };
       // (the sun where the vehicle is, every five seconds; the cab takes it only when it has moved enough to be seen)
       if (now - st.sunAt > 5000) { st.sunAt = now; const s = sunAt(at.lat, at.lng, new Date(Date.now() + (globalThis.__cabSun || 0))); st.sun = [s.el, s.az - (r.bear ?? at.bearing)]; }

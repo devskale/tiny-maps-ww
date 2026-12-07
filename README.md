@@ -55,7 +55,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   (spoken too, with the voice on); the driver's view is one more tap away. From a station's departures, a tap takes
   you to the vehicle on its way there.
 - **From the driver's cab.** In a Flexity or a ULF, in the U-Bahn's V and X trains wherever they run above ground,
-  in Wien's Citaro buses (the articulated one too), in ÖBB's Cityjet (Desiro ML) trains, in the Railjet's cab car and
+  in Wien's Citaro buses (the articulated one too), in ÖBB's Cityjet (Desiro ML) and Talent trains, in the Railjet's cab car and
   in the Taurus at the head of a Railjet, Nightjet or IC, the driver's view is from
   inside its cab in 3D, its screens live (speed, line, destination, next stop, the doors, the time; the V's and the
   bus's speedometers needles, the bus's stop request lit, the Cityjet's ETCS display with the target speed and the
