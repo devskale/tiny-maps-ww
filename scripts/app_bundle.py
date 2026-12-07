@@ -93,10 +93,14 @@ def main():
     ap.add_argument("out", nargs="?", default=os.path.join(REPO, "build", "phone"))
     ap.add_argument("--data", help="a site/ folder with the data that is not in the repository (data/wien/bkm, data/at/a)")
     ap.add_argument("--legal", default=os.path.expanduser("~/.config/tiny-maps/legal"), help="the apps' own legal pages")
+    ap.add_argument("--site", default=SITE, help="the site to bundle (default: this checkout's)")
+    ap.add_argument("--stamped", action="store_true", help="the site is stamped and its pages written already (a deploy, "
+                    "scripts/deploy.sh): neither is done again, so the bundle's files are the website's (app_manifest.py)")
     args = ap.parse_args()
+    site = os.path.abspath(args.site)
     out = os.path.abspath(args.out)
     # never into the site, over the checkout or over something that is not an earlier bundle
-    if out in (REPO, SITE) or out.startswith(SITE + os.sep) or REPO.startswith(out + os.sep):
+    if out in (REPO, SITE, site) or out.startswith(SITE + os.sep) or out.startswith(site + os.sep) or REPO.startswith(out + os.sep):
         sys.exit(f"not there: {out}")
     if os.path.isdir(out) and os.listdir(out) and not os.path.isfile(os.path.join(out, "phone", "app.json")):
         sys.exit(f"{out} is not empty and holds no app bundle: left as it is")
@@ -115,11 +119,14 @@ def main():
     # the list pages and their inputs (pois.json, details.json) are never fetched by the map, as in the portable app;
     # pages.py writes c/, m/ and p/ anew; hidden files and tool folders stay behind
     def leave(d, names):
-        top = os.path.normpath(d) == os.path.normpath(SITE)
+        top = os.path.normpath(d) == os.path.normpath(site)
         # (the voice search's speech models, site/asr, about 245 MB for nine languages, stay out: the app fetches the
-        # page's language on first use from the website, manifest "remote", see docs/apps.md)
-        return [n for n in names if n.startswith(".") or n in ("pois.json", "details.json") or (top and n in ("c", "m", "p", "asr"))]
-    shutil.copytree(SITE, www, ignore=leave)
+        # page's language on first use from the website, manifest "remote", see docs/apps.md; so do the offline
+        # packages and the list pages, which the apps do not use; a stamped site keeps its pages)
+        made = () if args.stamped else ("c", "m", "p")
+        return [n for n in names if n.startswith(".") or n in ("pois.json", "details.json")
+                or (top and n in (*made, "asr", "offline", "orte", "en", "app"))]
+    shutil.copytree(site, www, ignore=leave)
     # the data that is not in the repository: from --data when this checkout has none of it
     have = {}
     for d in UNTRACKED:
@@ -135,7 +142,8 @@ def main():
         for f in LEGAL:
             shutil.copy2(os.path.join(args.legal, f), os.path.join(www, f))
     for f in ("stamp.py", "pages.py"):
-        subprocess.run([sys.executable, "-I", os.path.join(stage, "scripts", f)], check=True)
+        if not args.stamped:
+            subprocess.run([sys.executable, "-I", os.path.join(stage, "scripts", f)], check=True)
 
     # what only the website needs: the list pages, the service worker (the apps carry every file, and a service worker
     # would only stand in their way), Cloudflare's header rules, the file that answers old pages' /api/live, the link
@@ -247,6 +255,13 @@ def main():
     assert not untyped, f"files without a content type: {untyped[:8]}"
     odd = sorted(f for f in files if not re.fullmatch(r"[A-Za-z0-9._/-]+", f))
     assert not odd, f"paths the apps would have to decode: {odd[:8]}"
+
+    # the bundle's own list of its files with their SHA-256 (scripts/app_manifest.py): what an update is compared with
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("app_manifest", os.path.join(REPO, "scripts", "app_manifest.py"))
+    am = importlib.util.module_from_spec(spec); spec.loader.exec_module(am)
+    json.dump({"stamp": stamp, "files": {k: v[0] for k, v in am.files_of(www).items()}},
+              open(os.path.join(www, am.SELF), "w"), separators=(",", ":"), sort_keys=True)
 
     shutil.rmtree(out, ignore_errors=True)
     os.rename(www, out)

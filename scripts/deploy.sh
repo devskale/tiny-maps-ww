@@ -30,6 +30,16 @@ if [ "$OFFLINE" = "off" ]; then rm -f site/offline/packs.json; else python3 -I s
 node scripts/sprite.mjs
 python3 -I scripts/seo.py
 node --check site/app.js
+# every deploy is also an update of the phone apps' web part (docs/apps.md, "Updates without the App Store"): the
+# apps' bundle made from this stamped site, compared with it, and its signed list in site/app. Signed only where the
+# key is (~/.config/tiny-maps/app-update.key, never in git); without it the apps take no update and the site goes out
+# as before. APP_UPDATE=off leaves it out. The bundle is about 400 MB: on the disk of the speech models when they are a
+# link there, else build/app-bundle
+if [ "$APP_UPDATE" != "off" ]; then
+  if [ -L site/asr ]; then APPB="${APP_BUNDLE_DIR:-$(dirname "$(readlink -f site/asr)")/app-bundle}"; else APPB="${APP_BUNDLE_DIR:-build/app-bundle}"; fi
+  python3 -I scripts/app_bundle.py "$APPB" --stamped
+  python3 -I scripts/app_manifest.py "$APPB" site
+fi
 # the package files may live on another disk, site/offline/t a link to them (OFFLINE_HOME/t), and so may Europe's
 # trains, site/data/rail-eu a link to the build scripts/fetch_rail.py made last (RAIL_HOME/site/<build>), and the speech
 # models, site/asr a link to ASR_HOME/site (scripts/asr_models.py). wrangler

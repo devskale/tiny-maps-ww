@@ -548,6 +548,36 @@ app, after its own question with the size; the app fetches the file from the web
 no Worker request), checks it against the SHA-256 in `asr/manifest.json`, keeps it in Application Support (not in
 the backup) and serves it from there afterwards, also offline. ONNX Runtime comes with the voice in the bundle.
 
+## Updates without the App Store
+
+The web part (pages, code, data, voices) updates over the air; only native changes (Swift, Info.plist, entitlements)
+need an App Store update.
+
+- **Each deploy** (`scripts/deploy.sh`) makes the apps' bundle from the stamped site (`scripts/app_bundle.py
+  --stamped`) and `scripts/app_manifest.py` writes `site/app/`: `manifest.json` (every file of the bundle: SHA-256,
+  size and where to fetch it: the website's own address when the file is the website's byte for byte, else
+  `/app/f/<sha256>.<ext>`, the app's pages and `phone/*`), `manifest.sig` (Ed25519 over the manifest's bytes) and
+  `version.json` (the stamp). All static files, no Worker requests. `APP_UPDATE=off` leaves it out.
+- **The key:** the private key is `~/.config/tiny-maps/app-update.key` (PEM, mode 600, never in git), its backup
+  `app-update-key.age` (age to both YubiKeys over FIDO2, as `updater-key.age`). Without the key the deploy writes no
+  signature and the apps take no update. The public key is in `Info.plist` (`TinyMapsUpdateKey`):
+  `2HABYJHNzYRGr6W3ovEUtafMv+TwC0nKUsrJw5tAv7o=`.
+- **The app** (`UpdateManager`, the logic in AppCore `Updater` and `WebUpdate`, tested with `swift test`) looks at
+  launch and at most every 6 h while in front, only over Wi-Fi or a network without a data cap. A newer stamp, not
+  marked bad, whose signature holds: only the files whose content differs from the bundle's (`phone/files.json`) or the
+  update in use are fetched, each checked against its SHA-256, into Application Support/web/<stamp> (out of the
+  backup). A file that does not match, or an interrupted download, leaves everything as it was.
+- **Switching:** at the next launch, or when the app goes to the background with no navigation or ride along running;
+  never in the middle of one. The scheme handler then serves the update's files first, the bundle's for the rest.
+- **Rollback:** after a switch the page must report its map ready (`data-map="ready"`, bridge op `page.ready`) within
+  30 s; else the app goes back to what it had, marks that stamp as bad and never takes it again.
+- **Native too old:** `MIN_NATIVE` in `scripts/app_manifest.py` (raised with page code that needs something new from
+  the app) against `TinyMapsNativeLevel` in `Info.plist`: an app below it keeps its web part and says once, natively,
+  that the map needs an app update.
+- **App Review:** guideline 2.5.2 allows code that is downloaded and run by WebKit or JavaScriptCore as long as it does
+  not change the app's main purpose; these updates are the same map's pages, code and data, checked by signature.
+  The review notes say so (`apps/store/review-notes.md`).
+
 ## Links that open the app
 
 A link to a map page of the website (maps.nenaj.at/, /wien, /graz ... and world.nenaj.at/) opens the same view in the
