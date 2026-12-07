@@ -77,7 +77,8 @@ export function setup(o) {
     const has = async (path) => ("caches" in self ? !!(await caches.match(new URL(path, location.href).href).catch(() => null)) : false);
     for (const [f, v] of Object.entries(m.files)) if (!(await has(`/asr/${o.model}/${f}`))) bytes += v.bytes;
     let runtime = false;
-    if (!(await has("/tts/ort-wasm-simd-threaded.wasm"))) {
+    // (the iOS app carries ONNX Runtime with the voice: nothing to fetch for it)
+    if (!window.__tinymaps?.mic && !(await has("/tts/ort-wasm-simd-threaded.wasm"))) {
       runtime = true;
       const head = await fetch(`/tts/ort-wasm-simd-threaded.wasm?v=${o.dv}`, { method: "HEAD" }).catch(() => null);
       bytes += Number(head?.headers.get("content-length")) || 15000000;
@@ -120,10 +121,13 @@ export function setup(o) {
 
   // ---------------------------------------------------------------- listening
   async function listen(ctx) {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // (in the iOS app the page has no getUserMedia, its address being no secure context: the app records and hands
+    // over the samples at 16 kHz itself, docs/apps.md "Voice search in the app")
+    const app = window.__tinymaps?.mic || null;
+    const stream = app ? null : await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (ctx.state === "suspended") await ctx.resume().catch(() => {});
-    const src = ctx.createMediaStreamSource(stream);
-    const ratio = ctx.sampleRate / SR;
+    const src = app ? null : ctx.createMediaStreamSource(stream);
+    const ratio = app ? 1 : ctx.sampleRate / SR;
     const frames = [], levels = new Float32Array(20);
     let carry = new Float32Array(0), pos = 0, n = 0, started = -1, last = -1, loud = 0, quietN = 0, stopped = false;
     // (the room's floor: the quietest frame of the last 1.5 s, so it follows a street that gets louder or quieter)
@@ -133,13 +137,14 @@ export function setup(o) {
     let node;
     const finish = (why) => {
       if (stopped) return; stopped = true;
-      try { node.disconnect(); src.disconnect(); } catch {}
-      for (const tr of stream.getTracks()) tr.stop();
+      try { node?.disconnect(); src?.disconnect(); } catch {}
+      if (stream) for (const tr of stream.getTracks()) tr.stop();
+      app?.stop();
       ctx.close().catch(() => {});
       cancelAnimationFrame(raf);
       const all = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => all.set(f, i * FRAME));
       const speech = started >= 0 ? all.subarray(Math.max(0, (started - PAD) * FRAME), Math.min(all.length, (last + PAD) * FRAME)) : null;
-      resolve({ speech, all, why, frames: frames.length, speechFrames: started >= 0 ? last - started + 1 : 0, rate: ctx.sampleRate });
+      resolve({ speech, all, why, frames: frames.length, speechFrames: started >= 0 ? last - started + 1 : 0, rate: app ? SR : ctx.sampleRate });
     };
     // 16 kHz from the device's rate: each output sample the mean of the input samples it covers
     const take = (block) => {
@@ -165,7 +170,9 @@ export function setup(o) {
       else if (started < 0 && n >= NO_SPEECH) finish("nothing");
       else if (n >= MAX_FRAMES) finish("long");
     };
-    if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+    if (app) {
+      await app.start((block) => take(block));
+    } else if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
       await ctx.audioWorklet.addModule(new URL("./asr-capture.js" + Q, import.meta.url).href);
       node = new AudioWorkletNode(ctx, "asr-capture");
       node.port.onmessage = ({ data }) => take(data);

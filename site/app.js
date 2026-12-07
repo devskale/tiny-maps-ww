@@ -8168,7 +8168,8 @@ async function heardItems(nbest) {
 function asrModel() {
   const q = new URLSearchParams(location.search), own = { de: "de", en: "en", "es-MX": "es", ja: "ja", "zh-CN": "zh", "zh-TW": "zh", vi: "vi", ar: "ar", fil: "tl" }[LANG];
   const want = q.has("asrtest") && /^[a-z]{2}$/.test(q.get("asrlang") || "") ? q.get("asrlang") : own;
-  return want && typeof WebAssembly === "object" && typeof Worker === "function" && navigator.mediaDevices?.getUserMedia ? want : null;
+  // (in the iOS app the app records: window.__tinymaps.mic, see site/voice-search.mjs listen)
+  return want && typeof WebAssembly === "object" && typeof Worker === "function" && (navigator.mediaDevices?.getUserMedia || window.__tinymaps?.mic) ? want : null;
 }
 function voiceSearch() {
   return vsLoad ??= import(new URL("./voice-search.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => {
