@@ -4516,6 +4516,9 @@ function followStep(ts) {
   f.padB = ease(f.padB, cardPad()); f.padR = ease(f.padR, deskPad());
   f.want = { lng: T.lng, lat: T.lat, h: T.h, L: T.L, off };
   f.stepT = performance.now(); f.stepGated = f.gated;
+  // (the closest zoom as the map's own limit too, never under the zoom it has: a wheel or a pinch past it kept turning
+  // in, and the first notches back out did nothing until the gesture's own zoom came back under it)
+  if (f.hex) { const zl = followZoomMax(f.want, pitch); if (Number.isFinite(zl)) { const mz = Math.max(zl, map.getZoom()); if (Math.abs(map.getMaxZoom() - mz) > 0.005) map.setMaxZoom(mz); f.capped = true; } else if (f.capped) { f.capped = false; camLimits(); } }
   // (a hand or an ease moving the camera: MapLibre places it itself, with followHold's middle, asked again every frame.
   // MapLibre asks only when the hand or the ease changes the camera, and a wheel's zoom stays "moving" for 0.2 s after
   // its last change: the camera stood still that long while the vehicle went on, then jumped to it as the zoom ended
@@ -4544,6 +4547,7 @@ function stopFollow(note = "") {
   cancelAnimationFrame(f.raf);
   map.off("render", f.drawn);
   if (f.key != null) vehOf(f.key)?.xray?.(null); else if (f.hex) air?.xray?.(null);
+  if (f.capped) camLimits();
   following = null;
   followGate(false);
   map.setTransformCameraUpdate?.(f.camWas ?? null);
