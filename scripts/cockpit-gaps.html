@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Where does the outside show through a 3D flight deck other than through its windows? Each family of
+     site/cockpit3d.mjs is drawn from the captain's eye (the eye moving with the look as in the app) with the outside
+     a solid magenta, over a grid of looks. The windows' glass adds green, so an open window turns white and a part
+     outside the hull seen through a window gets the glass's full green; the backing behind the deck's parts (material
+     7, never to be seen where the parts meet) is orange. Every magenta pixel left is a gap; the windows' openings need
+     no mask of their own, and what hides a window hides its white too.
+     Run by scripts/test_cockpit_gaps.mjs, or serve the repository's root and open /scripts/cockpit-gaps.html
+       f      families (default all)
+       vp     the views' sizes and vertical fields of view: 960x540@62 (a desktop), 360x720@84 (a phone upright),
+              960x540@14 (zoomed in as far as the app goes)
+       yaw    from,to,step (degrees right of the nose; default -150,150,15); pitch from,to,step (default -60,30,10)
+       st     ground,air: parked on the ground (gear lever down, levers idle) and climbing (gear up, thrust)
+       show   family,yaw,pitch[,vp]: draw that one look only (for pictures)
+       plain  with show: the deck as the app draws it, the outside a flat grey-blue, no colours of the check
+     The result is in document.body.dataset.result (JSON): per family the gap pixels in all (total), the backing seen
+     (back), parts outside the hull seen through a window (poke) and the windows' open pixels (win, to compare: a fix
+     must not cover a window); per look the counts; per direction from the eye (degrees right of and over the nose, in
+     bins of 5) the most pixels any one look has there, and that look -->
+<html lang="en"><head><meta charset="utf-8"><title>cockpit gaps</title>
+<style>body { margin: 0; background: #222; } canvas { display: block; }</style></head>
+<body>
+<script type="module">
+import { createCockpit, FAMILY_IDS, camOrient, viewAxes } from "../site/cockpit3d.mjs";
+const q = new URLSearchParams(location.search);
+window.__ck3nocache = true;
+const show = q.get("show") ? q.get("show").split(",") : null, plain = q.has("plain");
+if (!plain) window.__ck3gaps = true;
+const fams = show ? [show[0]] : q.get("f") ? q.get("f").split(",") : FAMILY_IDS;
+const vps = (show?.[3] || q.get("vp") || "960x540@62,360x720@84,960x540@14").split(",").map((s) => { const [wh, f] = s.split("@"); const [w, h] = wh.split("x").map(Number); return { w, h, fov: +f, name: s }; });
+const range = (s, d) => { const [a, b, c] = (s || d).split(",").map(Number), out = []; for (let v = a; v <= b + 1e-9; v += c) out.push(v); return out; };
+const yaws = show ? [+show[1]] : range(q.get("yaw"), "-150,150,15"), pitches = show ? [+show[2]] : range(q.get("pitch"), "-60,30,10");
+const STATES = {
+  ground: { pitch: 0, roll: 0, gs: 0, ias: 0, alt: 600, hdg: 290, trk: 290, ground: true, phase: "parked", vsReported: 0, gear: 1, gearDown: true, modes: [], squawk: "2000" },
+  air: { pitch: 3, roll: 6, gs: 268, ias: 268, alt: 14250, hdg: 124, trk: 126, ground: false, phase: "climb", to: { id: "LOWW", brg: 140, dist: 86 }, from: { id: "EDDF" }, vsReported: 1800, std: true, selAlt: 24000, selHdg: 130, modes: ["autopilot", "vnav", "lnav"], squawk: "4721", gear: 0 },
+};
+const states = show ? ["air"] : (q.get("st") || "ground,air").split(",");
+const cv = document.createElement("canvas");
+cv.width = Math.max(...vps.map((v) => v.w)); cv.height = Math.max(...vps.map((v) => v.h));
+if (show) { cv.width = vps[0].w; cv.height = vps[0].h; document.body.append(cv); }
+const gl = cv.getContext("webgl2", { antialias: false, alpha: false, premultipliedAlpha: true, preserveDrawingBuffer: true, depth: true });
+const att = { hdg: 0, pitch: 0, roll: 0 }, R = Math.PI / 180;
+const result = {};
+let t = 1000;
+for (const id of fams) {
+  const ck = createCockpit(gl, { family: id, engines: id === "b747" || id === "a380" ? 4 : 2 });
+  ck.sun(30, 35);
+  const fam = { total: 0, back: 0, poke: 0, win: 0, tris: ck.stats.tris, looks: [], dirs: {} };
+  for (const st of states) {
+    ck.values(STATES[st], t); ck.values(STATES[st], t + 100); t += 200;
+    for (const vp of vps) {
+      const buf = new Uint8Array(vp.w * vp.h * 4), tv = Math.tan((vp.fov * R) / 2), aspect = vp.w / vp.h;
+      for (const yaw of yaws) for (const pitch of pitches) {
+        const o = camOrient(att, { yaw, pitch }), ax = viewAxes(att, o.bearing, o.pitch, o.roll);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, vp.w, vp.h);
+        gl.clearColor(plain ? 0.55 : 1, plain ? 0.62 : 0, plain ? 0.7 : 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        ck.draw(ax, vp.fov * R, aspect, [0, 0], (t += 50));
+        if (show) continue;
+        gl.readPixels(0, 0, vp.w, vp.h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        let gap = 0, win = 0, back = 0, poke = 0;
+        const bins = new Map();
+        for (let y = 0; y < vp.h; y++) for (let x = 0; x < vp.w; x++) {
+          const i = (y * vp.w + x) * 4, r = buf[i], g = buf[i + 1], b = buf[i + 2];
+          let kind;
+          if (r > 250 && g < 6 && b > 250) kind = "gap";
+          else if (r > 250 && g > 250 && b > 250) { win++; continue; }
+          else if (r > 250 && g > 120 && g < 136 && b < 6) kind = "back";
+          else if (g > 250) kind = "poke";
+          else continue;
+          if (kind === "gap") gap++; else if (kind === "back") back++; else poke++;
+          // (its direction from the eye in the aircraft's frame, in bins of 5 degrees: one bin per slit)
+          const px = ((x + 0.5) / vp.w) * 2 - 1, py = ((y + 0.5) / vp.h) * 2 - 1;
+          const d = [0, 1, 2].map((k) => ax.d[k] + ax.r[k] * px * tv * aspect + ax.u[k] * py * tv);
+          const key = kind + " " + Math.round(Math.atan2(-d[1], d[0]) / R / 5) * 5 + "/" + Math.round(Math.atan2(d[2], Math.hypot(d[0], d[1])) / R / 5) * 5;
+          bins.set(key, (bins.get(key) || 0) + 1);
+        }
+        fam.total += gap; fam.back += back; fam.poke += poke; fam.win += win;
+        fam.looks.push({ st, vp: vp.name, yaw, pitch, gap, back, poke, win });
+        for (const [key, n] of bins) { const c = fam.dirs[key]; if (!c || n > c.n) fam.dirs[key] = { n, st, vp: vp.name, yaw, pitch }; }
+      }
+    }
+  }
+  result[id] = fam;
+  ck.dispose();
+}
+document.body.dataset.result = JSON.stringify(result);
+document.body.dataset.ready = "1";
+</script>
+</body></html>

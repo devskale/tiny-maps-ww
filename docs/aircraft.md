@@ -561,8 +561,10 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   on the ground: 0 px off on the sphere, at most 1.5 px while it blends (zoom 11.5 to 11.9, also tilted). Cost about
   as flat: 0.52 ms CPU a frame for 215 aircraft drawn at zoom 7 on the world map, 0.48 ms for 206 on the Austria map
   at the same view (a replay with 400 cloned aircraft, headless Chromium with software GL).
-- **The aircraft in focus far out**: the one whose card is open, followed or flown along with keeps a larger least
-  size (38 px at zoom 9, growing to 44 px by zoom 3; blended back to its class's own from zoom 9 to 12). Further out
+- **The aircraft in focus far out**: the one whose card is open, followed or flown along with keeps one steady size
+  far out (31 px from zoom 9 out, whatever its class; blended back to its class's own from zoom 9 to 12). Below zoom 9
+  (not while flying along) the view round it is calm: the other aircraft thinned to one per 96 px square of the screen
+  and drawn at 55 %, and while its page element shows none inside its ring and 8 px more. Further out
   than zoom 11 (to where the world's city tags reach) it is a page element over the map instead of a model in it
   (`placeMark`): its outline from above (the model's plan, as the shadow has it) in white with a dark rim, laid onto
   the map by the screen's way along its nose and left wing projected as the layer projects it (heading, tilt, bearing

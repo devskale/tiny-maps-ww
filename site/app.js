@@ -1141,7 +1141,10 @@ map.on("load", async () => {
   map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",
     filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
     paint: { "circle-radius": 1, "circle-opacity": 0 } });
-  map.addLayer({ id: "pois-hover", type: "symbol", source: "pois", filter: ["==", ["get", "i"], -1],
+  // (the blip under the pointer, drawn larger: one feature in a source of its own. A filter on "pois" made MapLibre lay
+  // out every blip of the city again on each new blip under the pointer, and on a phone after every tap)
+  map.addSource("hover-blip", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer({ id: "pois-hover", type: "symbol", source: "hover-blip",
     layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": 1.12, "icon-allow-overlap": true, "icon-ignore-placement": true,
               "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
   if (shown) for (const k of [...shown]) if (!CATS.some((c) => c.key === k)) shown.delete(k);
@@ -1267,9 +1270,20 @@ $("legendToggle").addEventListener("click", () => {
 });
 
 /* ---------- the blip under the pointer: drawn larger, named ---------- */
-function blipAt(point) {
+// finger: a tap on a touch screen. It looks round the finger's spot (a fingertip covers more than a blip), never at the
+// mouse's enlarged blip, which stays on after a tap (no mouseout on a touch screen) and covered the blips beside it.
+// Where several blips are under the finger the named one wins, then the one nearest the spot
+function blipAt(point, finger = false) {
   if (!map.getLayer("pois-0")) return null;
-  const f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
+  let f;
+  if (finger) {
+    const near = (box) => map.queryRenderedFeatures(box, { layers: POI_LAYERS });
+    let hits = near(point);
+    if (!hits.length) hits = near([[point.x - 10, point.y - 10], [point.x + 10, point.y + 10]]);
+    const far = (g) => { if (g.geometry.type !== "Point") return 0; const p = map.project(g.geometry.coordinates); return Math.hypot(p.x - point.x, p.y - point.y); };
+    const named = (g) => !!(g.properties.name || g.properties["name:de"] || g.properties["name:latin"]);
+    f = hits.map((g) => [g, far(g)]).sort((a, b) => named(b[0]) - named(a[0]) || a[1] - b[1])[0]?.[0];
+  } else f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
   if (f && (f.layer.id === "pois-w" || f.layer.id === "flughafen-w")) {
     const key = f.layer.id === "flughafen-w" ? "flughafen" : worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
     if (c < 0) return null;
@@ -1286,23 +1300,33 @@ function showTip(f, point) {
   tip.style.left = point.x + "px"; tip.style.top = point.y + "px";
   tip.hidden = false;
 }
-function setHover(i) {
+function setHover(f) {
+  const i = f ? f.properties.i : -1;
   if (i === hoverI) return;
   hoverI = i;
-  if (map.getLayer("pois-hover")) map.setFilter("pois-hover", ["==", ["get", "i"], i]);
+  map.getSource("hover-blip")?.setData({ type: "FeatureCollection", features: i < 0 ? [] : [{ type: "Feature", geometry: f.geometry, properties: { ...f.properties } }] });
 }
 // while the map is dragged, zoomed or turned no blip is looked up: the name comes once the pointer rests on a blip
 // for a moment (looked up at most once a frame), so sweeping across the map shows no flicker of names
 let hoverAt = null, hoverRaf = 0;
-const clearHover = () => { clearTimeout(tipTimer); setHover(-1); tip.hidden = true; };
+const clearHover = () => { clearTimeout(tipTimer); setHover(null); tip.hidden = true; };
 map.on("dragstart", () => { dragging = true; clearHover(); });
 map.on("dragend", () => { dragging = false; });
 map.on("zoomstart", clearHover);
 map.on("rotatestart", clearHover);
+// a finger has no hover: the mouse events a phone sends after a tap (Safari and Chrome both do) look up no blip, draw
+// none larger and show no name. Before, the name came up over the card the tap had just opened and the enlarged blip
+// stayed (there is no mouseout) over its neighbours; and Safari may skip the click of a tap whose mouse events change
+// what is shown
+let moveBy = "";
+for (const ev of ["pointerdown", "pointermove"]) map.getCanvasContainer().addEventListener(ev, (e) => {
+  moveBy = e.pointerType;
+  if (moveBy === "touch" && (hoverI >= 0 || !tip.hidden)) clearHover();
+}, { capture: true, passive: true });
 map.on("mousemove", (e) => {
   pointer = e.lngLat;
   queueWhere();
-  if (dragging || map.isMoving() || e.originalEvent.buttons) return;
+  if (moveBy === "touch" || dragging || map.isMoving() || e.originalEvent.buttons) return;
   hoverAt = e.point;
   if (hoverRaf) return;
   hoverRaf = requestAnimationFrame(() => {
@@ -1312,14 +1336,14 @@ map.on("mousemove", (e) => {
     // a station dot of a tapped line: its name and the vehicle's time there
     const st = map.getLayer("veh-stops") && map.queryRenderedFeatures([[point.x - 8, point.y - 8], [point.x + 8, point.y + 8]], { layers: ["veh-stops"] })[0];
     if (st) {
-      setHover(-1); map.getCanvas().style.cursor = "";
+      setHover(null); map.getCanvas().style.cursor = "";
       tip.replaceChildren(document.createTextNode(st.properties.name), Object.assign(document.createElement("small"), { textContent: st.properties.t }));
       tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
       return;
     }
     const fav = favAt(point);
     if (fav) {
-      setHover(-1); map.getCanvas().style.cursor = "pointer";
+      setHover(null); map.getCanvas().style.cursor = "pointer";
       tip.replaceChildren(document.createTextNode(fav.properties.name), Object.assign(document.createElement("small"), { textContent: tr(fav.properties.kind === "star" ? "Favorit" : "Gespeichert") }));
       tip.style.left = point.x + "px"; tip.style.top = point.y + "px"; tip.hidden = false;
       return;
@@ -1330,13 +1354,13 @@ map.on("mousemove", (e) => {
       // the same blip again: the name follows the pointer; a new one shows after a short rest
       if (f.properties.i === hoverI && !tip.hidden) { showTip(f, point); return; }
       tip.hidden = true;
-      tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f.properties.i); showTip(f, point); } }, 140);
+      tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f); showTip(f, point); } }, 140);
     // (a tram, bus or U-Bahn under the pointer: a click opens it, see vehicles.mjs pick. Not on the world page,
     // whose own pointer rule for the city names sets it back on every move)
-    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && (vehicles?.pick?.(point) || trains?.veh.pick(point)) ? "pointer" : ""; setHover(-1); tip.hidden = true; }
+    } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && (vehicles?.pick?.(point) || trains?.veh.pick(point)) ? "pointer" : ""; setHover(null); tip.hidden = true; }
   });
 });
-map.on("mouseout", () => { setHover(-1); tip.hidden = true; pointer = null; queueWhere(); });
+map.on("mouseout", () => { setHover(null); tip.hidden = true; pointer = null; queueWhere(); });
 
 /* ---------- street graph and routes ---------- */
 const SPEED = [25, 19, 14, 12, 11, 9, 8, 4, 12]; // m/s by class, in the order of roads.json "classes"
@@ -1627,7 +1651,7 @@ map.on("click", (e) => {
     map.flyTo({ center: town.geometry.coordinates, zoom: 13.2, pitch: 55, bearing: -20, duration: reduceMotion ? 0 : 3200, curve: 1.5, essential: true });
     return;
   }
-  const f = blipAt(e.point);
+  const f = blipAt(e.point, lastPointer === "touch");
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
   // a tram, bus or U-Bahn under the finger comes first: they move, and a blip nearby would win otherwise
@@ -2100,7 +2124,7 @@ function shareLink(kind) {
     const here = $("bezirk").textContent.trim() || CITY.name;
     text = tr("{place} auf der Karte", { place: here }); at = here !== CITY.name ? here : "";
   }
-  if (path === "/" && at) u.searchParams.set("at", at.slice(0, 60));
+  if (own === "/" && at) u.searchParams.set("at", at.slice(0, 60));
   u.hash = hashString(p);
   return { url: u.href, title, text };
 }
@@ -3309,6 +3333,16 @@ async function maybeAircraft() {
     keep: !ISLE ? null : (lon, lat) => !AT_RING || (lon > 9.4 && lon < 17.2 && lat > 46.3 && lat < 49.1 && inRing([lon, lat], AT_RING)) });
 }
 map.on("moveend", maybeAircraft);
+// (the aircraft fly above everything drawn on the ground: place blips, viewpoints and their names added after the aircraft
+// layer, a kind picked in the legend or a city's blips loading later, came on top of them; kept last whenever the layers
+// change)
+map.on("styledata", airOnTop);
+function airOnTop() {
+  if (!air || !map.getLayer("aircraft")) return;
+  const order = map.getLayersOrder?.();
+  if (!order || order.at(-1) === "aircraft-badges") return;
+  try { map.moveLayer("aircraft"); if (map.getLayer("aircraft-badges")) map.moveLayer("aircraft-badges"); } catch {}
+}
 // the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
 let standsOn = false;
 function maybeStands() {
@@ -5371,7 +5405,15 @@ function flyQuiet(on) {
         // (never finer than the source's own tiles: zoomed in close to the aircraft the view's zoom is 19 or 20, and every
         // level above 14 was the same tile parsed again: the chase view lagged as one zoomed in)
         // (and no finer than the ground nearest the camera needs, see flyTileCap: n is the view's zoom in the source's tiles)
-        src.calculateTileZoom = (n, r, i, a, fov) => { const E = own(n, r, i, a, fov), C = Math.min(M, n + flyTileCap()); return E > C ? C : E; };
+        // (in the 3D cockpit the tiles' detail as at the eye's resting tilt, wherever the head looks: MapLibre takes i, the
+        // camera's height over the map's middle, for its height over the ground, and the cockpit's middle floats 300 m
+        // along the line of sight, so i went with the look, D times its cosine: the far ring a zoom level coarser looking
+        // at the horizon than resting, and at exactly level (i 0) no answer at all, the tile under the eye split down to
+        // level 22. A quarter of the middle's distance is i at a tilt of 75.5 degrees, about the resting one)
+        src.calculateTileZoom = (n, r, i, a, fov) => {
+          const E = own(n, r, flying?.ck3 && flying.view === "cockpit" ? a * 0.25 : i, a, fov), C = Math.min(M, n + flyTileCap());
+          return E > C ? C : E === E ? E : Math.min(M, n);
+        };
         src.calculateTileZoom.fly = true; changed = true;
       }
       if (changed) map._update?.(true);
@@ -5405,6 +5447,8 @@ function flyQuiet(on) {
 // a cruising aircraft (the map's tilt about 35 degrees, its zoom 16 for the middle 300 m away) MapLibre took the whole
 // ground in view at zoom 14, over 1,100 tiles per source and 10,000 in all, and removing them on the next look round
 // took one task of 14 seconds on a 4x slowed phone: the hang "looking down". Read once per frame of the camera
+// (MapLibre 6 has neither map.transform nor getFreeCameraOptions: there it caps nothing, and what keeps that hang away
+// is the cockpit's middle going down to the ground looking down, see flyStep)
 function flyTileCap() {
   const t = map.transform, key = t ? `${t.zoom}|${t.pitch}|${t.bearing}|${t.elevation}|${t.center?.lng}|${t.center?.lat}` : "";
   if (key === flyTileCap.key) return flyTileCap.v;
@@ -5416,6 +5460,32 @@ function flyTileCap() {
     if (Number.isFinite(h) && Number.isFinite(d) && d > 0 && h > d) flyTileCap.v = 0.5 - Math.log2(h / d);
   } catch { /* an older MapLibre: no cap */ }
   return flyTileCap.v;
+}
+// the 3D cockpit's far plane, how far out the map is drawn: MapLibre puts it from the map's middle, by how far its
+// horizon lies above the middle, and the cockpit's middle floats 300 m along the line of sight (see flyStep), so it went
+// with the look. Over the ground straight ahead: on the runway 3 km looking a little down, 18.5 km level, 39 km up; on
+// final 0.9 to 70 km; at cruise 15 to 940 km: the map ended in a line well under the horizon, sky in between, as the
+// head went down. In the cockpit
+// it ends at a fixed distance over the ground instead, from the eye's height h alone: MapLibre's own looking level (178
+// times the height and 700 m), at least that of 200 m up (36 km on the runway: the city and the hills round the
+// airport). The far plane at that ground's depth along the look. MapLibre 6 has no call for it: written into its
+// camera's state (nearFarZOverride, in pixels at the map's zoom, so again after every jumpTo); h null clears it
+function flyFar(h) {
+  try {
+    const s = map._camera?._store, cam = s?.getState?.()?.camera, v = cam?.view;
+    if (!v || !("nearFarZOverride" in v)) return;
+    let o = null;
+    // (the world page's globe only once it is drawn flat, as it is this close: while it is round the field also feeds the
+    // globe's camera, in units of its own)
+    if (h != null && (cam.projection === "mercator" || cam.projectionTransition === 0)) {
+      const R = Math.PI / 180, p = v.pitchInRadians ?? map.getPitch() * R, ppm = (v.tileSize * 2 ** v.zoom) / (40075016.686 * Math.cos(v.center.lat * R));
+      const X = 178 * Math.max(h, 200) + 700, nearZ = v.height / 50, farZ = (X * Math.sin(p) + h * Math.cos(p)) * ppm;
+      if (Number.isFinite(farZ) && Number.isFinite(nearZ)) o = { nearZ, farZ: Math.max(nearZ * 4, farZ) };
+    }
+    const w = v.nearFarZOverride;
+    if (o ? w && w.nearZ === o.nearZ && Math.abs(w.farZ - o.farZ) <= o.farZ * 1e-6 : !w) return;
+    s.setState({ camera: { ...cam, view: { ...v, nearFarZOverride: o } } });
+  } catch { /* another MapLibre: its own far plane */ }
 }
 // the address bar not rewritten with every frame while a camera of its own moves the map (flying, riding along: the
 // map's hash wrote it three times a second, each a history.replaceState, 1.4 % of a 4x slowed phone's time in the
@@ -5769,6 +5839,7 @@ function fov2dOff(f) {
 }
 function cockpit3dOff(f) {
   fov2dOff(f);
+  flyFar(null);
   if (!f.ck3) return;
   if (f.ck3.top) map.off("styledata", f.ck3.top);
   try { if (map.getLayer("cockpit3d")) map.removeLayer("cockpit3d"); } catch {}
@@ -6179,7 +6250,7 @@ function flyStep(ts) {
     // (the displays: the pose this frame, the route's end where it lies; the sun every few seconds)
     f.ck3.ck?.values(deckReadings(f, a, P, dt, f.att), now);
     if (f.ck3.ck && now - f.ck3.sunAt > 5000) { f.ck3.sunAt = now; const sun = f.ck3.m.sunAt(P.lat, P.lon, new Date(Date.now() + (window.__ck3sun || 0))); f.ck3.ck.sun(sun.el, sun.az - P.hdg); }
-    if (!blind) try { map.jumpTo(c); } catch {}
+    if (!blind) { try { map.jumpTo(c); } catch {} flyFar(eyeH); }
     flyPaint();
     return;
   }
@@ -10532,7 +10603,7 @@ async function wail() {
   } catch (err) { console.warn("siren", err); }
 }
 // a double click on a blip opens it, it never zooms the map in (quick taps are for the blip's own surprises)
-map.on("dblclick", (e) => { if (blipAt(e.point)) e.preventDefault(); });
+map.on("dblclick", (e) => { if (blipAt(e.point, lastPointer === "touch")) e.preventDefault(); });
 
 /* ---------- a route that leaves Austria: the land over there shows through a dark veil, like a game area you may not enter ---------- */
 let AT_RING = null;

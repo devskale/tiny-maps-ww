@@ -105,7 +105,8 @@ function rrect(x0, y0, x1, y1, r, seg = 3) {
 /* ---------- the mesh: per corner its place, normal, colour, how open it is to the light through the windows (occ),
    a texture coordinate and its material:
      0 matte, 1 a painted panel face (the atlas, with its backlit legends), 2 a display (lit by itself),
-     3 glass, 4 a lamp (lit by itself, its colour), 5 metal or lacquer (a sharper sheen), 6 cloth ---------- */
+     3 glass, 4 a lamp (lit by itself, its colour), 5 metal or lacquer (a sharper sheen), 6 cloth, 7 the backing
+     behind the parts (matte; never seen where they meet, orange in scripts/cockpit-gaps.html) ---------- */
 const STRIDE = 13;
 class Mesh {
   constructor() { this.v = []; this.ix = []; this.glass = []; this.n = 0; }

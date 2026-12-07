@@ -71,6 +71,8 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
 - The aircraft whose card is open stays on the map when you zoom far out, also where a larger one flies nearby
 - The aircraft you follow or whose card is open stays clearly visible far out: drawn larger, on a soft ring in its
   airline's colour with its callsign, above the city pins and place names that used to cover it
+- Following an aircraft or with its card open, zoomed out it keeps one steady size and a softer ring, and the view
+  round it is calmer: fewer other aircraft, drawn fainter, and none inside its ring
 - Search by registration or callsign, even for aircraft parked or not seen for a while, and see an aircraft's day:
   all of today's flights as lines on the map, the airports with their times, tap a flight for its details or the
   live one to follow it; the card's "flown today" rows open it too
@@ -93,6 +95,9 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   after a few pixels); the 2D cockpit turns back to ahead a few seconds after you let go
 - Looking down from the 3D cockpit at cruising height no longer freezes the page (the map loaded some 10,000 tiles
   at full detail; now its detail follows the real distance to the ground)
+- In the 3D cockpit the map reaches as far whether you look up, ahead or down: after take-off, on the approach and at
+  cruise it no longer ends in a line well below the horizon with sky in between as you look down, and the far map's
+  detail no longer changes as the head moves
 - The cockpit and the fly-along no longer freeze for a second or more when trains of a new region come into view;
   trains are no longer loaded mid-flight
 - Flying along runs smoother: the work meant for a finished map move (place names, roof heights, city labels, the
@@ -157,6 +162,7 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   table per kWh, per minute, start and blocking fee
 
 **Everywhere**
+- A small GitHub mark in the footer links to the source code.
 - Routes, the address search, departures, live times, disruptions, bikes and roadworks now come from my own server
   first (api.nenaj.at) and from Cloudflare only when it does not answer, so they no longer pause when Cloudflare's
   daily limit is reached
@@ -168,8 +174,17 @@ vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
   wobbles when the police step it up
 
 **Fixes**
+- Tapping places on a phone where blips lie close together: a tap looks round the finger and takes the named place
+  where several are, no name label pops up over the card it opened, and no enlarged blip stays behind after a tap
+  (a finger now skips the mouse's hover, which also laid out every blip of the city again on each tap)
+- One blip per place: about 1,200 places in Austria (playgrounds, toilets, drinking fountains, chapels, viewpoints,
+  the pools inside a bath ...) that OpenStreetMap has twice on one spot show once, the named one
+- The share buttons work again (a tap on one did nothing)
 - Sound comes back after the phone was locked: the first touch on the page wakes the audio again, and the voice no longer
   stays silent for good when the phone held its audio back
+- The 3D cockpits are closed all round: no more slits where the ground showed through between the glareshield and
+  the side wall, under the windscreen, beside the panel or where the walls meet the roof; the glareshield and the
+  panel run into the side walls, in every aircraft type
 - The language you pick in the settings is kept: the map no longer falls back to the phone's language on the next visit or in the app
 - Voice search no longer fills the search with sentences nobody said: the microphone is now converted for the speech
   model on the page itself, the same in every browser (iPhones were the likely cause), and words that name no place
