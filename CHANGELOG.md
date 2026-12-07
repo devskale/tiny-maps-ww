@@ -17,10 +17,18 @@ How to keep this file current:
   "Releases v1.0.x to v1.0.y." when the next day's heading is added (the tags are on the releases page).
 -->
 
+## 2026-12-08
+
+Small fixes. Releases from v1.0.67 on.
+
+**Fixes**
+- On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
+  buttons on the right
+
 ## 2026-12-07
 
 Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
-vehicles get a driver's cab in 3D. Releases from v1.0.46 on.
+vehicles get a driver's cab in 3D. Releases v1.0.46 to v1.0.66.
 
 **Notices**
 - Before your first navigation a short notice says what the map can and cannot promise: routes, limits and times
