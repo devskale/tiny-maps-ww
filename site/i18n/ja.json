@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "テキストで：「近く」リスト、キー {key}。",
   "Zur Liste „In der Nähe“": "「近く」リストへ",
   "Die Liste kennt bisher nur Orte in Österreich.": "このリストは今のところオーストリアの場所だけを扱っています。",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ビデオゲームのようなすっきりした形。データ量は少なめです。"
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "ビデオゲームのようなすっきりした形。データ量は少なめです。",
+  "Startlauf": "離陸滑走",
+  "Ausrollen": "着陸滑走",
+  "Rollt auf die Startbahn": "滑走路に進入中"
  },
  "cats": {
   "sehenswert": "観光スポット",

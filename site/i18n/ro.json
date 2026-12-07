@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Ca text: lista „În apropiere”, tasta {key}.",
   "Zur Liste „In der Nähe“": "La lista „În apropiere”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Deocamdată lista cunoaște doar locuri din Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme clare ca într-un joc video. Încarcă puține date."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Forme clare ca într-un joc video. Încarcă puține date.",
+  "Startlauf": "Rulaj de decolare",
+  "Ausrollen": "Rulaj după aterizare",
+  "Rollt auf die Startbahn": "Se aliniază pe pistă"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

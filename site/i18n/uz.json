@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Matn sifatida: “Yaqinda” roʻyxati, {key} tugmasi.",
   "Zur Liste „In der Nähe“": "“Yaqinda” roʻyxatiga oʻtish",
   "Die Liste kennt bisher nur Orte in Österreich.": "Hozircha roʻyxat faqat Avstriyadagi joylarni biladi.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Videoo‘yindagidek aniq shakllar. Kam ma’lumot yuklaydi."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Videoo‘yindagidek aniq shakllar. Kam ma’lumot yuklaydi.",
+  "Startlauf": "Uchish uchun yugurish",
+  "Ausrollen": "Qoʻnishdan keyingi yugurish",
+  "Rollt auf die Startbahn": "Uchish yoʻlagiga chiqmoqda"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

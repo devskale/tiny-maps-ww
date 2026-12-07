@@ -688,7 +688,10 @@
   "Als Text: die Liste „In der Nähe“, Taste {key}.": "Sebagai teks: daftar “Di sekitar”, tombol {key}.",
   "Zur Liste „In der Nähe“": "Ke daftar “Di sekitar”",
   "Die Liste kennt bisher nur Orte in Österreich.": "Untuk saat ini daftar hanya mengenal tempat di Austria.",
-  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Bentuk yang bersih seperti di gim video. Memuat sedikit data."
+  "Klare Formen wie im Videospiel. Lädt wenig Daten.": "Bentuk yang bersih seperti di gim video. Memuat sedikit data.",
+  "Startlauf": "Lari lepas landas",
+  "Ausrollen": "Lari setelah mendarat",
+  "Rollt auf die Startbahn": "Masuk ke landasan"
  },
  "cats": {
   "sehenswert": "Tempat wisata",
