@@ -9205,7 +9205,9 @@ function cityNear(c) {
   return best;
 }
 async function loadChurches() {
-  if (map.getZoom() < 14 || map.getPitch() < 8 || !map.getLayer("haus-3d")) return;
+  // (not while flying along: a city's churches came in as the chase camera passed near it, half a second's work on a
+  // phone in the middle of the flight; they come when one looks at the city again)
+  if (flying || map.getZoom() < 14 || map.getPitch() < 8 || !map.getLayer("haus-3d")) return;
   const city = cityNear(map.getCenter());
   if (!city || churches.loaded.has(city.slug)) return;
   churches.loaded.add(city.slug);
@@ -10038,7 +10040,8 @@ if (WORLD) {
   let last = 0, pend = 0;
   // (flying along the camera moves with every frame: then every 700 ms, the tags far below hardly move between)
   map.on("move", () => { const now = performance.now(), gap = flying ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
-  map.on("moveend", place);
+  // (flying along every frame ends a move: then the throttled placing on "move" alone)
+  map.on("moveend", () => { if (!flying) place(); });
   document.addEventListener("island", place);
 }
 
