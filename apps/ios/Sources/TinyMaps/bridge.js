@@ -165,6 +165,8 @@
     }
     addEventListener("error", (e) => log("error", [e.message, `${e.filename}:${e.lineno}`]));
     addEventListener("unhandledrejection", (e) => log("error", ["unhandled", e.reason?.message || String(e.reason)]));
+    // (whether the page's settings outlived the last start: how many are kept, and whether a language was picked)
+    addEventListener("load", () => { try { log("info", [`kept settings: ${localStorage.length}, language picked: ${localStorage.getItem("tv-lang") || "none"}`]); } catch (e) { log("warn", ["no localStorage", e.message]); } });
   }
 
   const install = (name, value) => Object.defineProperty(navigator, name, { value, configurable: true, enumerable: true });
