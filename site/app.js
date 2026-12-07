@@ -863,7 +863,8 @@ function bkmUpdate() {
   Promise.all(want.map((k) => loadCell(bkmCells, k, `/data/wien/bkm/${k}.json?v=${DV}`, withIds(k)))).then(show);
   show();
 }
-map.on("moveend", bkmUpdate);
+// (a camera of its own ends a move with every frame: then once a second)
+map.on("moveend", () => { if (camLed()) { const t = performance.now(); if (t - (bkmUpdate.at || 0) < 1000) return; bkmUpdate.at = t; } bkmUpdate(); });
 map.once("idle", bkmUpdate);
 
 /* ---------- the U-Bahn's viaducts (the Gürtel's Stadtbahnbögen and the others): deck, piers and arches as blocks,
@@ -924,6 +925,8 @@ let roofT = 0;
 function roofBlips() {
   clearTimeout(roofT);
   roofT = setTimeout(() => {
+    // (while a camera of its own leads, the navigation's too, at most every 3 s: it reads every house in view)
+    if (camLed()) { const t = performance.now(); if (t - (roofBlips.at || 0) < 3000) return; roofBlips.at = t; }
     const src = map.getSource("pois");
     if (!src?.updateData || map.getZoom() < 15 || map.getPitch() < 8) return;
     const b = map.getBounds(), w = b.getWest(), e = b.getEast(), so = b.getSouth(), no = b.getNorth();
@@ -1018,7 +1021,16 @@ if (WORLD) fetch(`/data/at/outline.json?v=${DV}`).then((r) => r.json()).then((fc
   AT_AREA = { type: "Polygon", coordinates: [ring] };
   applyFilters();
 }).catch(() => {});
+// navigating by car or by bike: only what helps on the road. By car the fuel and charging stations, by bike none (the
+// saved places, the traffic lights and the speed cameras have their own layers and stay); on foot all as before.
+// Set by startNav and stopNav; the legend's choice (shown) and the link stay as they are
+let navKinds = null;
 function poiFilter(i) {
+  if (navKinds) {
+    if (POI_LAYERS[i] === "pois-w") return navKinds.length && AT_AREA ? ["all", ["in", WORLD_KIND, ["literal", navKinds]], ["!", ["within", AT_AREA]]] : NONE;
+    if (POI_LAYERS[i] === "flughafen-w") return NONE;
+    return i === 0 && navKinds.length ? ["in", ["get", "k"], ["literal", navKinds]] : NONE;
+  }
   // airports of the world from the tiles (those in Austria come with our own data): the ones with an IATA code
   if (POI_LAYERS[i] === "flughafen-w") {
     if (!AT_AREA || (shown && !shown.has("flughafen"))) return NONE;
@@ -1779,8 +1791,10 @@ function onViewIdle(fn) {
     last = k; at = t; fn();
   });
 }
-// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up)
-function camLed() { try { return !!(flying || riding || following); } catch { return false; } }
+// whether a camera of its own moves the map every frame (read safely: the map starts before these are set up). The
+// navigation's camera too while it follows you: its jumpTo ends a move about 30 times a second, and the street under
+// the cross, the place tags and the work on "idle" ran with each (a phone's zoom while driving stuttered)
+function camLed() { try { return !!(flying || riding || following || (nav.on && nav.follow)); } catch { return false; } }
 onViewIdle(updateWhere);
 
 /* ---------- the camera above the roofs: zoomed in all the way and tilted, the camera came down among the houses
@@ -2710,8 +2724,9 @@ map.on("moveend", chargeBlips);
   const n = document.createElement("button");
   n.type = "button"; n.id = "navCharge"; n.className = "nav-charge"; n.hidden = true; n.innerHTML = bolt;
   n.setAttribute("aria-label", tr("Freie Ladestation in der Nähe")); n.title = tr("Freie Ladestation in der Nähe");
+  n.append(Object.assign(document.createElement("span"), { className: "nav-label", textContent: tr("Freie Ladestation in der Nähe") }));
   n.addEventListener("click", () => charging().then((m) => (m.listOpen() ? m.closeList() : m.openList(waypoint ? "route" : "me"))));
-  $("navEnd").before(n);
+  $("navExtra").append(n);
 }
 
 /* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
@@ -8721,15 +8736,50 @@ function snapFix(f) {
 function navGlyph(d, filled) {
   $("navGlyph").innerHTML = `<path d="${d}" fill="${filled ? "#fff" : "none"}" stroke="${filled ? "none" : "#fff"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
-const setText = (id, text) => { const el = $(id); if (el.textContent === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el); return true; };
+// (the bar is laid out anew only when the time or the arrival line changes its length: not for every 10 m)
+const setText = (id, text) => { const el = $(id), was = el.textContent; if (was === text) return false; el.textContent = text; if (id === "navStreet") fitWords(el, 16, true); else if ((id === "navTime" || id === "navRest") && was.length !== text.length) navFit(); return true; };
 // a long name (a street, a goal): smaller until its longest word fits the line, a word is never split
-function fitWords(el) {
+function fitWords(el, min = 15, rows = false) {
   el.style.fontSize = "";
   if (!el.clientWidth) return;
   let size = parseFloat(getComputedStyle(el).fontSize);
-  while (size > 15 && el.scrollWidth > el.clientWidth) { size -= 1; el.style.fontSize = size + "px"; }
+  // (rows: the street, kept to two lines in app.css, also until it fits them)
+  while (size > min && (el.scrollWidth > el.clientWidth || (rows && el.scrollHeight > el.clientHeight + 1))) { size -= 1; el.style.fontSize = size + "px"; }
 }
-addEventListener("resize", () => { if (nav.on) fitWords($("navStreet")); if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
+// the bar at the bottom laid out for its width and the text size (app.css .nav-bottom, data-fit): every button in the
+// row while the time left fits there at full size; else share and the charger behind "Mehr" while it fits at 24 px;
+// else the time on a row of its own. Measured, so it holds for every language and text size. fresh (the start, the
+// first route, a new window size): from the widest; else only ever narrower, so the buttons do not move while you drive
+function navFit(fresh) {
+  const bar = $("navBottom"), time = $("navTime"), rest = $("navRest"), order = ["wide", "compact", "narrow"];
+  if (bar.hidden) return;
+  const fits = (px) => {
+    time.style.fontSize = px ? px + "px" : "";
+    return time.scrollWidth <= time.clientWidth + 1 && (!rest.classList.contains("eta") || rest.scrollWidth <= rest.clientWidth + 1);
+  };
+  let k = fresh ? 0 : Math.max(0, order.indexOf(bar.dataset.fit));
+  while (k < 2) { bar.dataset.fit = order[k]; if (fits(k ? 24 : 0)) break; k++; }
+  bar.dataset.fit = order[k];
+  if (k === 0) navMenu(false);
+  fitWords(time, 20);
+}
+// "Mehr": share and the charger in a small menu over the bar; it closes with a choice, a tap elsewhere or Escape
+function navMenu(open) {
+  $("navBottom").classList.toggle("more-open", open);
+  $("navMore").setAttribute("aria-expanded", String(open));
+}
+$("navMore").addEventListener("click", () => navMenu(!$("navBottom").classList.contains("more-open")));
+$("navExtra").addEventListener("click", () => { if ($("navBottom").dataset.fit !== "wide") navMenu(false); });
+// (a tap beside the open menu lands on the bar's catcher, app.css .nav-bottom.more-open::after: it only closes the menu
+// and never reaches the map, where a finger's tap would set a new destination)
+$("navBottom").addEventListener("click", (e) => { if (e.target === e.currentTarget && e.currentTarget.classList.contains("more-open")) navMenu(false); });
+addEventListener("pointerdown", (e) => { if ($("navBottom").classList.contains("more-open") && !$("navBottom").contains(e.target)) navMenu(false); }, true);
+// (Escape closes only the menu: without it Escape clears the goal, which ends the navigation)
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !$("navBottom").classList.contains("more-open")) return;
+  e.stopImmediatePropagation(); navMenu(false); $("navMore").focus();
+}, true);
+addEventListener("resize", () => { if (nav.on) { fitWords($("navStreet"), 16, true); navFit(true); } if (!$("navTake").hidden) fitWords($("navTakeTitle")); });
 // the top while there is no next move to show: looking for your position, or planning anew after you left the route
 function navTopState(kind) {
   $("navTop").dataset.state = kind;
@@ -8737,6 +8787,7 @@ function navTopState(kind) {
     navGlyph(TURN.search);
     setText("navIn", `${Math.round((performance.now() - nav.gpsStart) / 1000)} s`);
     setText("navWhat", tr("GPS sucht deinen Standort")); setText("navStreet", goalName()); setText("navThen", tr("Die Route startet, sobald er da ist"));
+    $("navRest").classList.remove("eta"); $("navRest").removeAttribute("title");
     setText("navTime", modeName()); setText("navRest", tr("nach {goal}", { goal: goalName() }));
   } else {
     navGlyph(TURN.reroute);
@@ -8811,7 +8862,12 @@ function navUpdate() {
   setText("navTime", fmtTime(secs));
   const eta = new Date(nowMs() + secs * 1000);
   wpEl.querySelector(".wp-label").textContent = fmtDist(left);
-  setText("navRest", `${fmtDist(left)}, ` + tr("Ankunft {t}", { t: `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}` }));
+  const at = `${String(eta.getHours()).padStart(2, "0")}:${String(eta.getMinutes()).padStart(2, "0")}`, rest = $("navRest");
+  if (!rest.classList.contains("eta")) { rest.classList.add("eta"); rest.textContent = ""; rest.dataset.fresh = "1"; }
+  rest.title = tr("Ankunft {t}", { t: at });
+  setText("navRest", `${at} · ${fmtDist(left)}`);
+  // (the first route of this navigation, or a new one: the bar laid out from the widest again)
+  if (rest.dataset.fresh) { delete rest.dataset.fresh; navFit(true); }
   navTexts(true);
 }
 
@@ -8832,7 +8888,9 @@ puckEl.innerHTML = PLAYER_SVG.replace('id="c"', 'id="puckc"').replace("url(#c)",
 // (a marker, not the map's own layer: a layer's data reaches the screen a frame or two after it is set, the marker
 // in the same frame as the camera, so the dot sits still on the screen while the city moves under it)
 const puck = new maplibregl.Marker({ element: puckEl, rotationAlignment: "map", pitchAlignment: "map", subpixelPositioning: true });
-const navPad = () => (innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+// (kept until the window changes: read in every frame, the window's width made the browser lay the page out first)
+const navPad = () => (navPad.v ??= innerWidth <= 640 ? { top: 150, bottom: 170, left: 0, right: 0 } : { top: 130, bottom: 140, left: 0, right: 0 });
+addEventListener("resize", () => { navPad.v = null; });
 const angleTo = (from, to) => ((to - from + 540) % 360) - 180;
 function stepGlide(dt, now) {
   const f = nav.fix;
@@ -9103,8 +9161,12 @@ async function startNav() {
   voice.said.clear();
   document.body.classList.add("navigating");
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
+  navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null; applyFilters();
+  // (the address keeps the goal, not the camera: the map's position is not written three times a second while driving)
+  hashQuiet(true);
+  navMenu(false); navFit(true); document.fonts?.ready.then(() => { if (nav.on) { navFit(true); fitWords($("navStreet"), 16, true); } });
   clearTransit();
-  // the blips and the U-Bahn stay on the map while you drive, as on a game map; only the district borders go
+  // the district borders go; by car and by bike the blips too, but for fuel and chargers by car (see navKinds)
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
   navSave();
   $("navCharge").hidden = nav.profile !== "car" || WORLD;
@@ -9126,6 +9188,7 @@ function stopNav(arrived = false, fromApp = false) {
   if (!fromApp) appNavStop(arrived);
   chargeMod?.navStopped();
   for (const id of ["pois-hover", "bezirk-grenze", "player", "player-shadow"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+  navKinds = null; applyFilters(); navMenu(false); hashQuiet(false);
   try { nav.lock?.release(); } catch {}
   nav.lock = null;
   cancelAnimationFrame(glide.raf); glide.raf = 0;

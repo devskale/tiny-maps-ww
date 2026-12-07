@@ -334,8 +334,6 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .trip-charge:hover { background: rgb(255 255 255 / .06); }
 .trip-charge svg, .nav-charge svg { width: 20px; height: 20px; flex: none; }
 .trip-charge[hidden], .nav-charge[hidden] { display: none; }
-.nav-charge { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); }
-.navigating .nav-charge + .nav-end { margin-left: 0; }
 .go:hover { background: #B566F5; }
 /* navigation: the next move large at the top, time left at the bottom */
 .nav-top { position: absolute; left: 50%; top: var(--top); transform: translateX(-50%); width: min(520px, calc(100% - 24px)); display: flex; align-items: stretch; background: var(--hud-solid); color: var(--fg); z-index: 6; }
@@ -344,29 +342,25 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .nav-turn span { font: 700 26px/1 var(--font-ui); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .nav-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 14px; }
 .nav-what { font: 600 14px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-.nav-street { font: 700 27px/1.05 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; }
+/* (the street: two lines at most, app.js fitWords makes it smaller until it fits them) */
+.nav-street { font: 700 27px/1.05 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .nav-then { font: 600 14px/1.2 var(--font-ui); letter-spacing: .06em; color: var(--dim); }
 .nav-then:empty { display: none; }
-.nav-bottom { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100%); display: flex; align-items: center; gap: 8px; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--hud-solid); color: var(--fg); border-radius: 14px 14px 0 0; z-index: 6; }
-.nav-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin-right: 4px; flex: 1 0 88px; }
-/* (too narrow for the time and four buttons, as with the largest text on a small phone: the buttons go to a row of
-   their own instead of squeezing the time into a column of single words) */
-.nav-bottom { flex-wrap: wrap; row-gap: 10px; }
-/* the speedometer and the limit sign, above the bar on its left: the sign round, white with a red ring as on the road */
-.nav-speed { position: absolute; left: max(12px, calc(50% - 248px)); bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 6; display: flex; align-items: center; gap: 8px; pointer-events: none; }
-.nav-limit { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #C8102E, 0 3px 10px rgb(10 18 30 / .35); color: #0A121E; font: 700 25px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.nav-limit.section { box-shadow: inset 0 0 0 6px #C8102E, 0 0 0 3px #FFC233, 0 3px 10px rgb(10 18 30 / .35); }
-.nav-kmh { min-width: 70px; display: flex; flex-direction: column; align-items: center; padding: 7px 10px 6px; background: var(--hud-solid); color: var(--fg); }
-.nav-kmh b { font: 700 30px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-.nav-kmh small { font: 600 11px/1.2 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-.nav-speed.over .nav-kmh b { color: #FF4A4A; }
-.nav-time { font: 700 34px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-.nav-rest { font: 600 15px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.nav-share { margin-left: auto; width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); }
-.nav-share svg { width: 22px; height: 22px; }
-.nav-share + .nav-voice { margin-left: 0; }
-.nav-voice { margin-left: auto; flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); }
-.nav-voice svg { width: 22px; height: 22px; }
+/* the bar at the bottom: the time left large, arrival and distance under it, the buttons. app.js navFit picks how it
+   is laid out for its width and the text size (data-fit): wide, every button in the row; compact, share and the
+   charger behind "Mehr", a menu over the bar's right end; narrow (a small phone with large text), the time on a row
+   of its own and the buttons under it. Bogen: page Navigation, "Navigation Feinschliff" */
+.nav-bottom { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(520px, 100%); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--hud-solid); color: var(--fg); border-radius: 14px 14px 0 0; z-index: 6; --above: 12px; }
+.nav-left { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.nav-time { font: 700 30px/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.nav-rest { font: 600 16px/1.1 var(--font-ui); letter-spacing: .04em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (arrival and distance: a flag for the word "Ankunft", so the line is as short in every language) */
+.nav-rest.eta::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-inline-end: 6px; vertical-align: -1px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 15V2m0 0h8l-1.8 3 1.8 3h-8' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 15V2m0 0h8l-1.8 3 1.8 3h-8' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+.nav-extra { display: contents; }
+.nav-share, .nav-voice, .nav-more, .nav-charge { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .1); color: var(--fg); }
+.nav-share svg, .nav-voice svg, .nav-more svg { width: 22px; height: 22px; }
+.nav-label, .nav-more { display: none; }
 .nav-voice[aria-pressed="false"] .wave { display: none; }
 .nav-voice[aria-pressed="false"] { color: var(--dim); }
 .nav-voice { position: relative; }
@@ -374,10 +368,43 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 /* the voice did not load: "try again" over the button (from its right edge: it sits at the screen's), a tap tries again */
 .nav-voice[aria-pressed="true"][data-state="error"]::after { content: attr(data-error); position: absolute; bottom: calc(100% + 6px); right: 0; padding: 4px 8px; background: var(--hud-solid); color: var(--fg); font: 700 12px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .nav-voice[aria-pressed="true"][data-state="error"] .wave { opacity: .35; }
-.nav-end { margin-left: 0; flex: none; padding: 14px 14px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
+.nav-end { flex: none; height: 44px; padding: 0 14px; border: 0; background: #C8102E; color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.nav-bottom:not([data-fit="wide"]) .nav-more { display: grid; }
+.nav-bottom:not([data-fit="wide"]) .nav-extra { display: none; }
+.nav-bottom.more-open .nav-more { background: var(--fg); color: var(--ink); }
+/* (while the menu is open a clear catcher lies over the whole screen under the bar's content: a tap beside the menu
+   closes it and nothing else, see app.js navMenu) */
+.nav-bottom.more-open::after { content: ""; position: absolute; left: -100vw; right: -100vw; top: -100vh; bottom: -100vh; z-index: -1; }
+.nav-bottom.more-open:not([data-fit="wide"]) .nav-extra { position: absolute; right: 12px; bottom: calc(100% + 8px); z-index: 2; width: min(300px, calc(100% - 24px)); display: flex; flex-direction: column; padding: 4px 0; background: rgb(9 15 26); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
+.nav-bottom.more-open:not([data-fit="wide"]) .nav-extra > button:not([hidden]) { width: 100%; height: auto; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: none; color: var(--fg); font: 700 16px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-align: start; }
+.nav-bottom.more-open:not([data-fit="wide"]) .nav-extra > button:not([hidden]) ~ button:not([hidden]) { border-top: 1px solid var(--hud-line); }
+.nav-bottom.more-open:not([data-fit="wide"]) .nav-label { display: inline; }
+.nav-bottom[data-fit="narrow"] .nav-left { flex: 1 0 100%; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+.nav-bottom[data-fit="narrow"] .nav-time { flex: none; }
+/* (and where even that row is too short, 320 px with the largest text: arrival and distance under the time, whole) */
+.nav-bottom[data-fit="narrow"] .nav-left { flex-wrap: wrap; row-gap: 4px; }
+.nav-bottom[data-fit="narrow"] .nav-rest { flex: 0 0 auto; max-width: 100%; }
+.nav-bottom[data-fit="narrow"] .nav-end { flex: 1; }
+/* (narrow: the voice button sits at the left of the second row, under the time; its note goes over the bar's right
+   end instead, clear of the time and of the screen's edge) */
+.nav-bottom[data-fit="narrow"] .nav-voice { position: static; }
+.nav-bottom[data-fit="narrow"] .nav-voice::after { left: auto; right: 12px; bottom: calc(100% + var(--above)); transform: none; }
+/* over the bar, hung on its top edge (so never under it, however tall it grows, and as large as its text): the
+   speedometer and the limit sign on its left, the sign round, white with a red ring as on the road; "GPS sucht" on its
+   right; "Zurück zu mir" in the middle above them. In Miniatur the sources' line sits right over the bar: all of them
+   a line higher (two while the voice button shows its note) */
+.nav-bottom > .nav-speed { position: absolute; left: 12px; bottom: calc(100% + var(--above)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.nav-bottom > .nav-gps { position: absolute; right: 12px; bottom: calc(100% + var(--above)); margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.nav-bottom > .nav-recenter { bottom: calc(100% + var(--above) + 72px); white-space: nowrap; }
+.nav-speed[hidden], .nav-gps[hidden] { display: none; }
+.nav-limit { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 6px #C8102E, 0 3px 10px rgb(10 18 30 / .35); color: #0A121E; font: 700 24px/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.nav-limit.section { box-shadow: inset 0 0 0 6px #C8102E, 0 0 0 3px #FFC233, 0 3px 10px rgb(10 18 30 / .35); }
+.nav-kmh { width: 64px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--hud-solid); color: var(--fg); box-shadow: 0 3px 10px rgb(10 18 30 / .35); }
+.nav-kmh b { font: 700 30px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.nav-kmh small { font: 600 12px/1.1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.nav-speed.over .nav-kmh b { color: #FF4A4A; }
 .ride-recenter[hidden], .nav-recenter[hidden] { display: none; }
 .nav-recenter { position: absolute; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 6; padding: 12px 18px; border: 0; background: var(--route); color: #fff; font: 700 16px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 18px rgb(10 18 30 / .4); }
-.nav-gps { position: absolute; right: var(--edge-r); bottom: calc(110px + env(safe-area-inset-bottom, 0px)); z-index: 6; margin: 0; padding: 6px 10px; background: var(--hud-solid); color: #FFB45E; font: 700 13px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; }
 /* the top while there is no move to show (GPS looking, a new route on its way): the box in the street sign's blue */
 .nav-top[data-state] .nav-turn { background: #1E3A5C; }
 .nav-turn span:empty { display: none; }
@@ -416,7 +443,7 @@ body.taking .trip { display: none !important; }
 }
 @media (max-width: 360px) {
   .nav-bottom { padding-left: 12px; padding-right: 12px; }
-  .nav-end { padding: 14px 10px; letter-spacing: .06em; }
+  .nav-end { padding: 0 10px; letter-spacing: .06em; }
 }
 .navigating .controls { display: none !important; }
 .navigating .legend, .navigating .controls > :not(#mode):not(#north), .navigating .trip, .navigating .card, .navigating .bezirk, .navigating .credit, .navigating .foot, .navigating .radar { display: none !important; }
@@ -575,6 +602,8 @@ body.taking .trip { display: none !important; }
 body.look-mini .nav-bottom::before { content: var(--mini-credit, "\00A9\FE0E" " OpenStreetMap \00B7" " Datenquelle: basemap.at"); position: absolute; left: 12px; bottom: calc(100% + 4px); padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 /* (while the voice button shows its note, loading or failed, the credit steps a line up, clear of it) */
 body.look-mini .nav-bottom:has(.nav-voice[data-state="loading"], .nav-voice[aria-pressed="true"][data-state="error"])::before { bottom: calc(100% + 28px); }
+body.look-mini .nav-bottom { --above: 30px; }
+body.look-mini .nav-bottom:has(.nav-voice[data-state="loading"], .nav-voice[aria-pressed="true"][data-state="error"]) { --above: 54px; }
 /* the same on a phone while a sheet (a place, a trip, the settings) hides the footer: under the title, at the top */
 .mini-compact { display: none; position: absolute; left: var(--edge-l); top: calc(var(--top) + 44px); z-index: 3; padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 @media (max-width: 640px) { body.look-mini:is(.card-open, .trip-open, .settings-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; } }
@@ -591,7 +620,7 @@ noscript .notice { z-index: 9; }
   .bezirk { font-size: 44px; -webkit-text-stroke-width: 5px; }
 }
 @media (max-width: 640px) {
-  .nav-top { top: max(8px, env(safe-area-inset-top, 0px)); width: calc(100% - 16px); }
+  .nav-top { top: max(8px, calc(env(safe-area-inset-top, 0px) + 4px)); width: calc(100% - 16px); }
   .nav-turn { width: 96px; }
   .nav-turn span { font-size: 28px; }
   .nav-street { font-size: 28px; }
