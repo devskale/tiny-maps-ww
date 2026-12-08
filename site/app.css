@@ -760,6 +760,10 @@ noscript .notice { z-index: 9; }
      zoom of a larger text size, --tz) */
   body.kb-up .trip, body.kb-up .trip.expanded { max-height: calc(100% - (var(--kb, 0px) + var(--kb-top, 0px) + max(64px, env(safe-area-inset-top, 0px) + 12px)) / var(--tz, 1)); }
   .trip { width: auto; }
+  /* folded: only the row with the ways and the time (app.js tripPeekSize), the start and goal fields out of the way */
+  .trip.peek { max-height: calc(var(--peek, 96px) + max(16px, env(safe-area-inset-bottom, 0px) - 6px)); overflow: hidden; }
+  .trip.peek .ends { display: none; }
+  .trip.peek > :not(.trip-row):not(.trip-close) { visibility: hidden; }
   /* the sheet's own close button sits by the bar on top; the x at the goal field is not needed beside it */
   .trip::before { margin: 10px auto 16px; }
   .trip-close { display: grid; place-items: center; position: absolute; top: 0; right: 6px; width: 40px; height: 34px; border: 0; background: none; color: var(--dim); }

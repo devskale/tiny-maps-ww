@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261208193307";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208193307";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208193307";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208193307";
-const V = "20261208193307"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261208234550";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208234550";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208234550";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208234550";
+const V = "20261208234550"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "8a1e44e66a58";
+const DV = "9cae75ae9072";
 // The time now, as the server has it (milliseconds since 1970): every "what time is it" of the map (the timetables'
 // clock, the live readings' moment, opening hours, the trip planner's now) goes through here. A device whose clock is
 // off (by an hour, or by minutes) matched the Wiener Linien real times against the wrong moment and drew no vehicles.
@@ -8577,11 +8577,28 @@ const cardSheet = makeSheet($("card"), {
   get: () => ($("card").classList.contains("peek") ? "peek" : $("card").classList.contains("expanded") ? "full" : "half"),
   set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
 });
-makeSheet($("trip"), {
-  states: ["full", "half"], close: () => clearWaypoint(), scrollers: ".trip-legs",
-  get: () => ($("trip").classList.contains("expanded") ? "full" : "half"),
-  set: (st) => $("trip").classList.toggle("expanded", st === "full"),
+// (folded down like a place's card: only the row with the ways and the time stays, the map above is free; a tap on it
+// unfolds it again. --peek is that row's bottom edge, measured once the start and goal fields are out of the way)
+const tripSheet = makeSheet($("trip"), {
+  states: ["full", "half", "peek"], close: () => clearWaypoint(), scrollers: ".trip-legs",
+  get: () => ($("trip").classList.contains("peek") ? "peek" : $("trip").classList.contains("expanded") ? "full" : "half"),
+  set: (st) => {
+    const t = $("trip");
+    if (st === "peek" && !t.classList.contains("peek")) { document.activeElement?.blur?.(); t.classList.add("peek"); tripPeekSize(); }
+    else if (st !== "peek") t.classList.remove("peek");
+    t.classList.toggle("expanded", st === "full");
+  },
 });
+function tripPeekSize() {
+  const t = $("trip"), row = t.querySelector(".trip-row");
+  if (row) t.style.setProperty("--peek", Math.ceil((row.getBoundingClientRect().bottom - t.getBoundingClientRect().top) / (tripSheet?.k?.() || 1)) + "px");
+}
+$("trip").addEventListener("click", (e) => {
+  // (the ways switch where they are: folded, a tap on Auto or Öffis changes the route and the row's time, nothing more)
+  if (!$("trip").classList.contains("peek") || e.target.closest("#tripClose, #tripModes button")) return;
+  e.preventDefault(); e.stopPropagation();
+  tripSheet.go("half");
+}, true);
 // (the settings grow and shrink with their groups' folds, which move the sheet themselves)
 makeSheet($("settings"), { close: () => $("settingsClose").click(), fixed: true, outside: true, drag: true, opener: () => $("settingsBtn") });
 // the sheets on top of the others: a tap outside, Esc, the back step and a swipe down close them (site/sheet.mjs)
