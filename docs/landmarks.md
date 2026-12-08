@@ -83,6 +83,8 @@ No commercial or unlicensed 3D model, no photogrammetry (no Google or Apple 3D t
   four river figures, the two flags beside it), the bronze chariot groups with Nike on the chamber blocks' corners, the
   76 marble statues on the attic (here one about every 4.6 m along the wings' outer edges, 76 in all, not at their real places), the three flags on the gables; the
   Rathaus's 98 m tower with the 3.4 m Rathausmann and its standard, the Gothic pinnacles and pointed windows.
+- Where they are credited: the map's "Sources" panel (`site/sources.mjs`: Stadt Wien's entry, shown on Wien's page
+  where the models are drawn, and OpenStreetMap's, always), the sources line in the footer, the README.
 - The Stadt Wien LoD2 roof model (Dachmodell) would give real roof shapes but is only offered per tile through the
   city's map viewer, without a stable download address; it is not used.
 

@@ -93,6 +93,8 @@ export const SOURCES = [
     what: "Zeichnet die Karte im Browser", lic: { name: "BSD-3", href: "/licenses/maplibre-gl.txt" }, credit: null, when: [] },
   { id: "naturalearth", group: "karte", name: "Natural Earth", icon: "globe", href: "https://www.naturalearthdata.com/",
     what: "Länder, Küsten und Städte der Weltkarte", lic: PD, credit: null, when: ["world"], only: "world" },
+  // (the landmarks in 3D, site/landmarks.mjs, are built from this building model and OpenStreetMap: these two entries
+  // credit them, on Wien's page where they are drawn; docs/landmarks.md)
   { id: "wien", group: "karte", name: "Stadt Wien", icon: "building-complex", href: "https://data.wien.gv.at/",
     what: "Bezirke, Baustellen und Baukörpermodell in Wien", lic: CC_BY, credit: WIEN, when: ["city:wien", "bkm"] },
   { id: "polygon", group: "karte", name: "polygon-clipping", icon: "pentagon", href: "https://github.com/mfogel/polygon-clipping",
