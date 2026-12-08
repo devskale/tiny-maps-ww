@@ -57,6 +57,7 @@ fixes. Releases from v1.0.67 on.
 - The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
+- A tap on the map during a navigation no longer sets a new destination
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
   the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam
   round the coasts any more (the map's water only close up, the game look's shallow-water band off)
