@@ -2,9 +2,12 @@
 // curves (its own network's: the trams', the articulated buses', the U-Bahn's, found on the smoothed courses) and
 // through drawn arcs at the tightest radii a real one takes (tram 18 and 15 m, bus 10 and 8 m on its course), every
 // 10 cm, placed by DEPOT.articulate on the course the map draws them on (DEPOT.smoothCourse). Per frame:
-//   - neighbours meet in their joint (where each one's end puts the joint's middle);
+//   - neighbours meet in their joint (where each one's end puts the joint's middle; the ULF's modules: their pivots on
+//     their portal's);
 //   - no two parts overlap: each part's outline from above (the convex hull of its built shape, without its shadow:
-//     its real end shape, rounded where it meets a joint), the ULF's portals as rigid bodies of their own;
+//     its real end shape, rounded where it meets a joint); the ULF's portals from their own poses: a module's end
+//     under a portal's shell stays within the shell's sides (each end's last metre in slices of 10 cm, clipped to the
+//     shell's length: nothing shows through it), the shells overlap nothing else;
 //   - no bellows folds inside out (its inner side shorter than nothing);
 //   - every bogie, axle and portal on the drawn course (rail; within the smoothing's few centimetres, more only where
 //     the data turns tighter than a tram can);
@@ -172,8 +175,22 @@ function outlines(D, trains = false) {
     }
     return out;
   };
+  // (a shape's faces as points every 5 cm along their edges: its slices' outlines then follow its steps)
+  const dense = (name) => {
+    const m = byName.get(name), out = [];
+    if (!m) return out;
+    for (let i = m.first; i + 2 < m.first + m.count; i += 3) {
+      const P = [0, 1, 2].map((k) => { const o = geo.ix[i + k] * VS; return [geo.v[o], geo.v[o + 1], geo.v[o + 2], Math.floor(geo.v[o + 6] + 0.0005)]; });
+      if (P.some((q) => q[3] === MT.SHADOW || q[2] < 0.12)) continue;
+      for (let k = 0; k < 3; k++) {
+        const a = P[k], b = P[(k + 1) % 3], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05));
+        for (let j = 0; j < n; j++) out.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
+      }
+    }
+    return out;
+  };
   const cache = new Map();
-  return (part) => {
+  return (part, pivot = false) => {
     if (cache.has(part)) return cache.get(part);
     const body = hull(verts(part.mesh, (a) => a >= -0.001 && a <= part.len + 0.001)).map(([a, s]) => (part.rev ? [part.len - a, -s] : [a, s]));
     const J = part.joint && D.SHAPES?.get(part.joint), half = J?.half || 0;
@@ -183,12 +200,34 @@ function outlines(D, trains = false) {
     const portal = half ? hull(jv.filter(([a]) => -a > half - 0.001 && -a < part.gap - half + 0.001)) : null;
     const bel = part.joint ? verts(part.joint, (a, s, z, mat) => (mat === MT.BELLOWS || mat === MT.BELLOWG) && z > 0.15) : [];
     const hwb = bel.length ? Math.max(...bel.map(([, s]) => Math.abs(s))) : 0;
-    const r = { body, portal, half, hwb };
+    // (a portal drawn apart, the ULF's shell over the modules' ends: its outline about its own middle, how far it
+    // reaches along and to the sides)
+    const shell = J?.apart ? hull(jv.map(([a, s]) => [a + part.gap / 2, s])) : null;
+    // (and each end's last metre as the outlines of slices 10 cm long: the whole body's outline would bridge a step
+    // in its side, a side sign's, with a slant)
+    let ends = null;
+    if (pivot) {
+      const pts = dense(part.mesh).map(([a, s]) => (part.rev ? [part.len - a, -s] : [a, s]));
+      const slices = (a0, a1) => { const out = []; for (let a = a0; a < a1 - 1e-6; a += 0.1) { const q = pts.filter(([x]) => x >= a - 1e-6 && x <= a + 0.1 + 1e-6); if (q.length > 2) out.push(hull(q)); } return out; };
+      ends = { back: slices(-0.05, 1), front: slices(part.len - 1, part.len + 0.05) };
+    }
+    const r = { body, portal, half, hwb, shell, ends, E: shell ? Math.max(...shell.map(([a]) => Math.abs(a))) : 0, W: shell ? Math.max(...shell.map(([, s]) => Math.abs(s))) : 0 };
     cache.set(part, r);
     return r;
   };
 }
 // ---- convex polygons: placed, and how deep they overlap (by separating axes) ----
+// how far a convex polygon (in a frame: x along, y across) reaches to either side within |x| <= E (clipped to that
+// slab, its edges included)
+function reachIn(Pl, E) {
+  let m = -Infinity;
+  for (let i = 0; i < Pl.length; i++) {
+    const p = Pl[i], q = Pl[(i + 1) % Pl.length];
+    if (Math.abs(p[0]) <= E) m = Math.max(m, Math.abs(p[1]));
+    for (const x of [E, -E]) if ((p[0] - x) * (q[0] - x) < 0) { const t = (x - p[0]) / (q[0] - p[0]); m = Math.max(m, Math.abs(p[1] + (q[1] - p[1]) * t)); }
+  }
+  return m;
+}
 const place = (poly, X, Y, ux, uy) => poly.map(([a, s]) => [X + ux * a - uy * s, Y + uy * a + ux * s]);
 function depth(A, B) {
   let best = Infinity;
@@ -218,12 +257,13 @@ function distTo(C, x, y) {
 
 // ---- one type through its courses ----
 function drive(D, name, old) {
-  const V = D.TYPES[name], kind = RUNS[name], O = outlines(D, !!V.train), parts = V.parts.map(O), n = V.parts.length;
-  const st = { frames: 0, bad: 0, apart: 0, depth: 0, where: "", bend: 0, folds: 0, fold: Infinity, dev: 0, devAt: "", yaw: 0, yawAt: "", nan: 0 };
+  const V = D.TYPES[name], kind = RUNS[name], O = outlines(D, !!V.train), parts = V.parts.map((p) => O(p, !!V.pivot)), n = V.parts.length;
+  const st = { frames: 0, bad: 0, apart: 0, depth: 0, where: "", bend: 0, folds: 0, fold: Infinity, dev: 0, devAt: "", yaw: 0, yawAt: "", nan: 0, out: 0, clear: Infinity, clearAt: "" };
+  const pv = old ? 0 : V.pivot || 0;
   for (const course of COURSES[kind]) {
     const { C } = course;
     const at = old ? (V.kind === "bus" ? sampler(oldSmooth(C.rx, C.ry)) : rawSampler(C)) : V.train ? rawSampler(C) : sampler(D.smoothCourse(Float32Array.from(C.rx), Float32Array.from(C.ry), V.kind === "bus" ? "bus" : "rail"));
-    const prev = new Float64Array(n).fill(NaN);
+    const prev = new Float64Array(2 * n).fill(NaN);
     // (the whole vehicle on the course: past its ends it runs straight on, see ends())
     const s0 = Math.max(V.total / 2 + 1, course.at - V.total - 25), s1 = Math.min(C.total - V.total / 2 - 1, course.at + V.total + 25);
     for (let along = s0; along <= s1; along += STEP) {
@@ -242,14 +282,33 @@ function drive(D, name, old) {
         }
         if (part.joint && k < n - 1) st.bend = Math.max(st.bend, Math.abs(ps[k].bend) / R);
       }
+      // (the ULF: its portals' shells from their own poses; the modules' ends under them must stay within the shell
+      // to its sides (nothing showing through it), the modules' pivots on the portal's)
+      if (pv) for (let k = 0; k < n - 1; k++) {
+        const o = ps[k], sh = parts[k], cx = o.pX, cy = o.pY, ux = o.pux, uy = o.puy;
+        polys.push({ k: k + 0.5, P: ccw(place(sh.shell, cx, cy, ux, uy)) });
+        for (const m of [k, k + 1]) {
+          const q = ps[m];
+          let reach = -Infinity;
+          for (const e of parts[m].ends[m === k ? "back" : "front"]) reach = Math.max(reach, reachIn(place(e, q.X, q.Y, q.ux, q.uy).map(([x, y]) => [(x - cx) * ux + (y - cy) * uy, -(x - cx) * uy + (y - cy) * ux]), sh.E));
+          const clear = sh.W - reach;
+          if (clear < st.clear) { st.clear = clear; st.clearAt = `module ${m} under portal ${k}, ${course.name}`; }
+          if (clear < 0.005) st.out++;
+        }
+        const a = ps[k], b = ps[k + 1], ga = V.parts[k].gap, lb = V.parts[k + 1].len;
+        const bk = [a.X + a.ux * (pv - ga / 2), a.Y + a.uy * (pv - ga / 2)], fk = [b.X + b.ux * (lb + ga / 2 - pv), b.Y + b.uy * (lb + ga / 2 - pv)];
+        st.apart = Math.max(st.apart, Math.hypot(bk[0] - cx - pv * ux, bk[1] - cy - pv * uy), Math.hypot(fk[0] - cx + pv * ux, fk[1] - cy + pv * uy));
+      }
       let worst = 0, pair = "";
       for (let i = 0; i < polys.length; i++) for (let j = i + 1; j < polys.length; j++) {
+        // (a module and the shell over its end: checked above)
+        if (pv && Math.abs(polys[i].k - polys[j].k) === 0.5) continue;
         const d = depth(polys[i].P, polys[j].P);
         if (d > 0.005 && d > worst) { worst = d; pair = `parts ${polys[i].k} and ${polys[j].k}`; }
       }
       if (worst > 0) { st.bad++; if (worst > st.depth) { st.depth = worst; st.where = `${pair}, ${course.name}`; } }
       // (two parts at a joint (a bellows between them): where each one's end says the joint's middle is)
-      for (let k = 0; k < n - 1; k++) if (V.parts[k].joint) {
+      for (let k = 0; k < n - 1; k++) if (V.parts[k].joint && !pv) {
         const a = ps[k], b = ps[k + 1], g = V.parts[k].gap, lb = V.parts[k + 1].len;
         st.apart = Math.max(st.apart, Math.hypot(a.X - a.ux * g / 2 - (b.X + b.ux * (lb + g / 2)), a.Y - a.uy * g / 2 - (b.Y + b.uy * (lb + g / 2))));
       }
@@ -269,7 +328,10 @@ function drive(D, name, old) {
         }
       }
       // the supports on the drawn course (rail): before, the axles were on it by construction
-      if (!old && V.kind !== "bus") for (let k = 0; k < n; k++) {
+      if (pv) for (let k = 0; k < n - 1; k++) {
+        const d = distTo(C, ps[k].pX, ps[k].pY);
+        if (d > st.dev) { st.dev = d; st.devAt = course.name; }
+      } else if (!old && V.kind !== "bus") for (let k = 0; k < n; k++) {
         const o = ps[k], part = V.parts[k];
         const sups = part.run === "hung" || part.run === "trail" ? [] : part.run === "end" ? [part.sup[0] > part.len ? part.len + part.gp / 2 : -part.gap / 2] : part.sup;
         for (const a of sups) {
@@ -277,8 +339,8 @@ function drive(D, name, old) {
           if (d > st.dev) { st.dev = d; st.devAt = course.name; }
         }
       }
-      for (let k = 0; k < n; k++) {
-        const h = Math.atan2(ps[k].uy, ps[k].ux);
+      for (let k = 0; k < (pv ? 2 * n - 1 : n); k++) {
+        const h = k < n ? Math.atan2(ps[k].uy, ps[k].ux) : Math.atan2(ps[k - n].puy, ps[k - n].pux);
         if (Number.isFinite(prev[k])) { const dy = Math.abs(((h - prev[k] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) / R * (0.05 / STEP); if (dy > st.yaw) { st.yaw = dy; st.yawAt = course.name; } }
         prev[k] = h;
       }
@@ -301,13 +363,14 @@ function ends(D) {
 
 const fmt = (st) => `frames ${st.frames}, overlapping ${st.bad} (deepest ${st.depth.toFixed(3)} m${st.where ? " in " + st.where : ""}), joints apart up to ${st.apart.toFixed(2)} m, joint bend up to ${st.bend.toFixed(1)}°, `
   + (st.fold < Infinity ? `bellows inner side at least ${st.fold.toFixed(3)} m (${st.folds} inside out), ` : "")
+  + (st.clear < Infinity ? `the modules' ends under the portals' shells at least ${st.clear.toFixed(3)} m from their sides (${st.out} out, ${st.clearAt}), ` : "")
   + `yaw step up to ${st.yaw.toFixed(2)}°/5 cm (${st.yawAt}), ` + (st.dev ? `supports off the drawn course up to ${st.dev.toFixed(2)} m (${st.devAt}), ` : "") + `NaN ${st.nan}`;
 let failed = 0;
 const LIMIT = { depth: 0.01, yaw: 1.5 };
 for (const name of Object.keys(RUNS)) {
   if (OLD) console.log(`${name} before: ${fmt(drive(OLD, name, true))}`);
   const st = drive(NEW, name, false);
-  const ok = st.bad === 0 && st.folds === 0 && st.nan === 0 && st.yaw <= LIMIT.yaw;
+  const ok = st.bad === 0 && st.folds === 0 && st.nan === 0 && st.out === 0 && st.yaw <= LIMIT.yaw;
   if (!ok) failed++;
   console.log(`${ok ? "ok  " : "FAIL"} ${name} after:  ${fmt(st)}`);
 }

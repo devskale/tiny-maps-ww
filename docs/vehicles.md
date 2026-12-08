@@ -15,7 +15,7 @@ memory, check against photos before relying on it.
 | U-Bahn U11 / U2 "Silberpfeil" | U11: U1, U4, rarely U3; U2: U3 [4] | Married pairs 36.8 m, width 2.8 m [30]; 3 pairs per train | 6 doors per pair [6], so 3 per car | Separate windows | unverified | Third rail | Silver-grey; U2 repainted all grey [4] |
 | U6 T / T1 (Bombardier, T 1992-2000, T1 2008-2014) | U6 only [5] | 3-section low-floor unit, T 27.3 m, T1 26.8 m (conflict in [5]); width 2.65 m; height 3.4 m (T) / 3.65 m (T1) [5]; 4 units per train [5], so about 108 m | 1 double door per section, 3 per unit [5][6], both sides; end sections: door nearer the articulation, middle section: centred (drawing [9]) | Graphite band with separate windows (drawing [9]) | Grey front, large windscreen, LED destination display at top, red band across the lower front, headlights in a black band (drawing [9]); one full cab per unit, coupled cab-out [5] | Pantograph on the middle section, equipment boxes on the end sections (drawing [9]) | Light grey (T originally white) [5]; red doors, red line under the windows (drawing [9]) |
 | Tram Flexity Wien, type D (from 2018) | see line assignment | 5 modules, 33.8 m [10] (34 m [13]); width 2.38 m [10] (2.40 m [13]); height 3.40 m [10]; single-ended [10]; bogies under modules 1, 3, 5, modules 2 and 4 suspended (drawing [13]) | 6 double doors [10], right side only: 1 behind the cab, 2 in module 2, none in module 3, 2 in module 4, 1 at the rear end (drawing [13]) | Graphite-black over the full window height, thin white line between red and black (drawing and photo [13]) | Flatter, narrower nose than ULF [15]; black mask, large raked windscreen with destination display, red lower front, slim LED headlights in the lower corners (photo [13]) | White roof edge; boxes and round AC units; pantograph on the front module (drawing and photo [13]) | Red, graphite-black and white [15] |
-| Tram ULF A / A1 (1997-2015) | see line assignment | 5 car-body modules, 24.21 m; width 2.40 m; height 3.615 m [11]; wheels and vertical motors in 4 portals between the modules [11]; a portal every 5.63 m, the noses 3.66 m from the outer portals' middles (3660 + 3 x 5630 + 3660 = 24,210 mm), the portals about 1.1 m long (scaled from that drawing, +-5 cm, not dimensioned there) [34]; so the end modules 3.08 m and the middle ones 4.47 m in the model, with a 3 cm seal each side of a portal | 1 double door per module, 5 [11]; right side only (unverified) | Dark windows, graphite surround (model photo [14]) | Black rounded front, large windscreen, light grey cap (model photo [14]); Porsche Design [11] | Most auxiliaries on the roof [11]: light grey boxes; single-arm pantograph behind the cab (model photo [14]) | Red, grey-black and white like Flexity [15]; model photo [14]: graphite sides, red band low on the body, light grey portals and roof |
+| Tram ULF A / A1 (1997-2015) | see line assignment | 5 car-body modules, 24.21 m; width 2.40 m; height 3.615 m [11]; wheels and vertical motors in 4 portals between the modules [11]; a portal every 5.63 m, the noses 3.66 m from the outer portals' middles (3660 + 3 x 5630 + 3660 = 24,210 mm), the portals about 1.1 m long (scaled from that drawing, +-5 cm, not dimensioned there) [34]; in the model the portal a shell 1.3 m long over the modules' ends, which meet under it 0.66 m apart: the end modules 3.33 m and the middle ones 4.97 m | 1 double door per module, 5 [11]; right side only (unverified) | Dark windows, graphite surround (model photo [14]) | Black rounded front, large windscreen, light grey cap (model photo [14]); Porsche Design [11] | Most auxiliaries on the roof [11]: light grey boxes; single-arm pantograph behind the cab (model photo [14]) | Red, grey-black and white like Flexity [15]; model photo [14]: graphite sides, red band low on the body, light grey portals and roof |
 | Tram ULF B / B1 | see line assignment | 7 modules, 35.47 m, 6 portals [11]; 3660 + 5 x 5630 + 3660 = 35,470 mm [34]; rest as A | 7 double doors [11] | as A | as A | as A | as A |
 | Tram E2 + c5 (1978-1990) | up to 34 sets, Nov 2025: 6, 11, 25, 26, 27, 30, 71 [33] | High-floor six-axle articulated E2, single-ended [33], plus trailer c5; lengths unverified (about 19.5 m + 14.5 m) | unverified | unverified | unverified | unverified | Red with white band, grey roof (unverified) |
 | Badner Bahn TW 400 (2000-2010) | WLB [18] | 26.942 m, width 2.50 m, height 3.40 m [16]; based on U6 type T [16] | 2 double doors per side (T has 3) [16]; cabs at both ends [16] | unverified | unverified | Pantograph [16] | unverified |
@@ -66,7 +66,7 @@ and `sup`, its supports in metres from its back):
 
 | Type | What carries each part | In the model |
 |---|---|---|
-| ULF A / B | Modules hung on portals between them; each portal carries one pair of independent wheels and is steered radially; the bow and stern portals are pivoted, the end modules are carried at their portal only ("Je ein Modul ist an einem Portal aufgehängt, das nächste an diesem aufgesattelt", de.wikipedia "Ultra Low Floor") | Middle modules on the two portals at their ends (`two`, both supports at the joints); the portal turned by half the bend (radial on a steady curve), a rigid body 1.1 m long (the real one's, [34]) with a 3 cm seal to each module, the modules' ends drawn in to a shallow point in plan (below); end modules (`end`) turned from their portal as far as their neighbour on the other side is |
+| ULF A / B | Modules hung on portals between them; each portal carries one pair of independent wheels and is steered radially; the bow and stern portals are pivoted, the end modules are carried at their portal only ("Je ein Modul ist an einem Portal aufgehängt, das nächste an diesem aufgesattelt", de.wikipedia "Ultra Low Floor") | Portals on the track along the course's way at their middles (radial: half the bend on a steady curve), each module hung on a pivot at the end of the portal's shell at each of its ends (`placePortals`); end modules turned from their portal as far as their neighbour on the other side is; the modules' ends under the shells (below) |
 | Flexity Wien (D) | Five modules, bogies under 1, 3 and 5, 2 and 4 hung between them (drawing [13]); the bogies turn at most 2.5 degrees against their bodies (de.wikipedia "Straßenbahn Wien Type D (2017)"), so a bogie module points along the track at its bogie | 1, 3, 5 `one` (bogie at 3.2, 2.35 and 4.1 m from the module's back: estimated), 2 and 4 `hung` between the joints of their neighbours |
 | E2 + c5 | Six-axle articulated car after the Duewag type: front bogie, a shared (Jakobs) bogie under the joint, rear bogie (de.wikipedia "Straßenbahn Wien Type E"); the c5 a trailer on two bogies, coupled | A on its front bogie and the joint, B on the joint and its rear bogie; the c5 on its own two bogies, found from the coupler |
 | TW 500 (Flexity 2) | Bo'2'Bo', bogies under modules 1, 3, 5 [20] | As the Flexity Wien; two units coupled |
@@ -87,7 +87,7 @@ hairpin at a terminus, as line 18's at 16.3390, 48.1964) is left as it is: a veh
 The joints: 0.5 m between the Flexity's, the E2's and the Badner Bahn's modules (the modules shortened to keep their
 lengths), the ends there rounded in plan so that two modules clear each other up to the bend they must take (36 to 38
 degrees on a 14 m course), the bellows 1.48 m wide inside them (the Flexity's gangway opening is 1.44 m); the ULF's
-ends drawn in to a shallow point in plan for its portal (see below); the articulated bus 0.8 m with its ends rounded for 50 degrees. Every joint's bellows
+ends under its portals' shells (see below); the articulated bus 0.8 m with its ends rounded for 50 degrees. Every joint's bellows
 is drawn bent (CAR_VS): stretched on the outside of the bend, folded on the inside. Between coupled cars (the
 U-Bahn's gangways) the two ends do not meet in one point, as a coupler has a pivot at each car: the gangway is bent
 about the gap's middle and stands up to 0.36 m out of line with the car behind on the U-Bahn's tightest drawn curve
@@ -107,30 +107,45 @@ overlapped in 12,190 of 23,623 frames (up to 0.61 m deep) and its joints came up
 `scripts/articulation_shots.mjs` draws frame strips of the same curves (scripts/articulation.html).
 
 The ULF's portals (2026-12-08). The first pass made the portal a 0.36 m frame with 0.27 m of dark bellows each side,
-which looked nothing like the real one: its portals are wide light grey blocks the full height, flush with the
-modules, which close against them with only a narrow dark seal. Siemens' data sheet [34] dimensions the side views
-of both types: a portal every 5.63 m and the noses 3.66 m from the outer portals' middles (24.21 and 35.47 m, the
-total the table rounds to 24.2 and 35.5 m). The portal's own length is not dimensioned; scaled off the drawing
-(pixel rows across the portals' tops, 50.8 mm a pixel) it is 21 to 22 pixels, about 1.1 m. The model: the portal
-1.10 m long, 2.42 m wide (flush, 1 cm proud each side), light grey from 0.22 m to the roof (a photo of car
-15 on line 30: grey down to its rounded foot, only the dark of its wheels under it; before 0.35 m) and the motor box
-on its roof as before, its sides flat over 1.0 m (a face of 1.0 x 2.8 m: room for a panel of 1.0 x 2.7 m) and its ends drawn in 5 cm to a point in plan; a dark seal 3 cm long each side (a narrow plug close up, a
-bellows the full width in the plainer shapes further out, whose ends are square). The modules then: 5.63 - 1.16 =
-4.47 m between two portals, 3.66 - 0.58 = 3.08 m at the ends, the cab's nose 1.45 m long in plan (was 1.7) so that
-the first door (1.3 m) fits between it and the joint. A module turns against the radial portal by half the bend,
-about the portal's middle, 0.58 m from the module's end: a flat end would swing into the portal on the inside of the
-bend whatever its corners. Its end is drawn in to a point in plan instead (a wedge 0.27 m deep, painted as its sides,
-the window band graphite, the point's 8 cm face dark), sized so that its corners pass the portal's at 15.5 degrees
-(Wien's tightest curves on the smoothed courses bend two ULF modules by 29.4 degrees, 14.7 each against the
-portal). How the real ULF's module ends are shaped in plan was not found in a source; from the side the wedge reads
-as a rounded edge behind the seal. The test takes a portal's outline from everything between its seals, its ends
-included (before: 2 cm in from them, which with 3 cm seals would have left the portal's ends out). Checked: no
-overlap through all the curves, the seal's inner side at least 1.4 cm; the test fails with a portal 5 cm longer
-(0.8 cm deep, 17 frames) or a wedge sized for 12 degrees (4.7 cm, 380 frames). Not changed: the cab's own model
-(the driver's eye 1.75 m behind the nose, its back wall 0.8 m behind that), which is longer than the real cab (about
-1.5 m on the drawing [34]) and now reaches over the first door; it is drawn only in the driver's view, where the
-door is not seen. The modules' livery is as before: the photo shows a dark grey skirt under the red on the modules (and light grey
-over their windows), which the model does not draw (red to the foot, graphite over the windows); open.
+which looked nothing like the real one: its portals are wide light grey blocks the full height, and from outside the
+body line runs on through them with only a narrow dark seam. Siemens' data sheet [34] dimensions the side views of
+both types: a portal every 5.63 m and the noses 3.66 m from the outer portals' middles (24.21 and 35.47 m, the total
+the table rounds to 24.2 and 35.5 m). The portal's own length is not dimensioned; scaled off the drawing (pixel rows
+across the portals' tops, 50.8 mm a pixel) it is 21 to 22 pixels, about 1.1 m. A second pass the same day (a flush
+1.1 m portal, the modules' ends drawn in to a point in plan to clear its corners) still read as a grey box between
+the cars from the map's usual tilted view, with dark V-shaped gaps beside it: a module that turns about the
+portal's middle moves sideways at the portal's ends by up to 0.18 m in Wien's tightest curves, which no flush portal
+can hide.
+
+The model now: the portal is a shell over the modules' ends, like a collar. 1.30 m long (the real 1.1 plus about 10 cm
+over each module), 2.52 m wide (6 cm proud of the modules' sides), its roof 0.06 to 0.1 m over theirs with a larger
+rounded edge (0.32 m), light grey from 0.22 m to the roof (a photo of car 15 on line 30: grey down to its rounded
+foot, only the dark of its wheels under it), the motor box on its roof; its flat sides 1.3 x 2.8 m (room for a panel
+of 1.0 x 2.7 m). Its wheels stand on the track and it is steered along the course's way at its middle (radial: half
+the bend on a steady curve, close to it in a curve's transitions). Each module hangs from it on a pivot at the
+shell's end (0.65 m from its middle), its end 0.33 m from the portal's middle, under the shell: 5.63 - 0.66 = 4.97 m
+between two portals, 3.66 - 0.33 = 3.33 m at the ends, the cab's nose 1.45 m long in plan (was 1.7) so that the first
+door fits behind the shell. With the pivot at the shell's end a module's side crosses the end plane 1.2 / cos(turn)
+from the middle in any bend (1.240 m at 14.7 degrees, half the 29.4 of Wien's tightest curves on the smoothed
+courses), within the shell's 1.26, and its end swings round inside the shell (its corners rounded 12 cm in plan, so
+that two modules' ends pass each other there): from outside, straight or in the tightest curve, the body line stays
+closed. How the real ULF's modules are hung in plan was not found in a source ("Je ein Modul ist im Portalfahrwerk
+aufgehängt, wobei das andere an diesem aufgesattelt ist" [34]); the pivots at the shell's ends are the model's. The
+portal is drawn as an instance of its own from its pose in `articulate` (not bent by the shader).
+
+`placePortals`: the first portal where the nose ahead puts it, each next one found on the course so that the module
+between reaches from the one pivot to the other (chord length, as the other types' supports), the end modules
+mirrored about their portal's way. The test checks the ULF differently from the others: a module's end under a
+portal's shell must stay within the shell's sides (each end's last metre as slices of 10 cm, clipped to the shell's
+length, so a side sign's step is not bridged), the modules must not overlap each other, and their pivots must lie on
+their portal's. Through all the curves: nothing out, at least 1.9 cm to spare, no overlap; it fails with a shell 2 cm
+narrower (849 frames out), the pivots 10 cm in from the shell's ends (1,039) or the modules' ends 5 cm further in (19).
+The side sign and the roof boxes stand 0.75 to 0.8 m from a module's end, beyond the reach of the shell in a bend.
+Not changed: the cab's own model (the driver's eye 1.75 m behind the nose, its back wall 0.8 m behind that), which is
+longer than the real cab (about 1.5 m on the drawing [34]) and reaches over the first door; it is drawn only in the
+driver's view, where the door is not seen. The modules' livery is as before: the photo shows a dark grey skirt under
+the red on the modules (and light grey over their windows), which the model does not draw (red to the foot, graphite
+over the windows); open.
 
 ## Colours
 
@@ -406,14 +421,14 @@ door leaves slide open in the vertex shader by the doors' opening. Drawn straigh
 every metre of a curve): 4,418 triangles, 0.3 ms of JavaScript a frame. The room's lights are on day and night.
 The gap the exterior model leaves between two modules is closed by a gangway (`inside.gangway`): in the Flexity the
 bellows round the portals' 1.44 m opening, in the ULF the portal itself, a block the full width whose opening is given
-as a profile of half widths up its height. A family whose modules differ by their place (the ULF's end modules 3.08 m, its middle ones 4.47 m; five in an A,
+as a profile of half widths up its height. A family whose modules differ by their place (the ULF's end modules 3.33 m, its middle ones 4.97 m; five in an A,
 seven in a B) gives its modules as a function of the module's place and length, and its passenger eye from the module's back
 (`eye.fromBack`). `scripts/cabs.html?f=ulf&room` lays the modules out from `inside.sample`.
 
 ULF, measured as the Flexity (headless Chromium, software GL, 390 x 844 at two device pixels, riding a ULF B on line
 31): the cab 2,257 triangles, 0.15 ms of JavaScript a frame; a quiet ride of 5 s drew it from its cache in every frame;
 a drag of 240 pointer moves drew it straight once a frame (240 in 242 frames) and into the cache once after. The ULF B's
-room (seven modules, six portals) 6,474 triangles, 0.03 ms of JavaScript a frame (6,180 since its modules have their
+room (seven modules, six portals) 6,474 triangles, 0.03 ms of JavaScript a frame (6,740 since its modules have their
 real lengths, 2026-12-08).
 
 U-Bahn V and X (December 2026): in the driver's view of a V or an X above ground (the U1 north of the Danube, the U2 on

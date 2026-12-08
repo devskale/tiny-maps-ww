@@ -176,13 +176,13 @@ FAMILIES.ulf = {
   inside: {
     eye: { part: 1, fromBack: 0.36, right: 0.8, h: 1.42 },
     floor: 0.22, height: 2.3, wall: 1.1, win: [0.78, 2.05], aisle: 0.16, aisleR: 0.58,
-    // (the end modules 3.08 m, their door 0.95 m from the portal's end of them, the cab wall where the nose begins;
-    // the middle ones 4.47 m, as the exterior model's after Siemens' drawing)
-    modules: (k, n, L) => k === 0 ? { doors: [0.95], seatsL: [[0.2, L - 1.55]], front: L - 1.45, screen: 0.12 }
-      : k === n - 1 ? { doors: [L - 0.95], seatsL: [[0.15, L - 0.15]], seatsR: [[0.15, L - 1.7]], screen: L - 0.12 }
+    // (the end modules 3.33 m, their door 1.12 m from the portal's end of them, the cab wall where the nose begins;
+    // the middle ones 4.97 m, as the exterior model's after Siemens' drawing; their ends meet under the portals' shells)
+    modules: (k, n, L) => k === 0 ? { doors: [1.12], seatsL: [[0.2, L - 1.55]], front: L - 1.45, screen: 0.12 }
+      : k === n - 1 ? { doors: [L - 1.12], seatsL: [[0.15, L - 0.15]], seatsR: [[0.15, L - 1.85]], screen: L - 0.12 }
       : { doors: [L / 2], seatsL: [[0.15, L - 0.15]], seatsR: [[0.15, L / 2 - 0.72], [L / 2 + 0.72, L - 0.15]], screen: L - 0.12 },
     gangway: { profile: [[0, 0.46], [0.5, 0.46], [0.62, 0.62], [0.85, 0.76], [1.75, 0.78], [1.92, 0.68], [2.02, 0.5]], poles: [0.55, 2.0, 0.74] },
-    sample: { lengths: [3.08, 4.47, 4.47, 4.47, 4.47, 4.47, 3.08], gap: 1.16 },
+    sample: { lengths: [3.33, 4.97, 4.97, 4.97, 4.97, 4.97, 3.33], gap: 0.66 },
     c: { wall: "#DADBD8", ceil: "#E4E5E3", floor: "#3E4247", seat: "#B3121E", shell: "#C3C5C3", pole: "#E8C51A", door: "#C7C9CA", portal: "#C4C6C4", strap: "#E8C51A" },
   },
 };
@@ -1268,7 +1268,7 @@ export function buildRoom(F, parts, { uvOf }) {
       box(x - 0.04, x + 0.04, -fh, fh, fz, Hc, C("portal"), { occ: 0.5 });
     }
     // (the gangway behind it to the next module, over the gap the exterior model leaves (Flexity 0.5 m, the ULF's
-    // portal 1.16 m with its seals): floor, walls and ceiling across it, so the street does not show through the
+    // 0.66 m between its modules' ends): floor, walls and ceiling across it, so the street does not show through the
     // joint. A ULF's portal is a block the full width: its opening narrow over the wheel housings at the foot, wide at the
     // shoulders, rounded into the lintel (profile: [z, half width] from the floor up), its end faces out to the walls
     // with a dark rubber edge round the opening and a yellow pole at each side
