@@ -1757,6 +1757,9 @@ map.on("click", (e) => {
   if (pressRelease()) return;   // (the finger lifting after a long press, see the menu below)
   // (flying along, a tap or a drag on the map looks round: no destination, no card)
   if (flying) return;
+  // (navigating, a tap on the map does not touch the route: no new destination, no card (the cards are hidden then);
+  // a stop is added on purpose, by a long press and "Als Stopp hinzufügen")
+  if (nav.on) return;
   // (a click while the menu is open only closes it, see below: it must not also set a destination)
   if (!$("ctx").hidden) return;
   // (an aircraft's day open: a tap on one of its flights comes first, over the towns it passes, see dayHit)
@@ -3018,6 +3021,7 @@ function nearLoad() {
   return import(`./near.mjs?v=${V}`).then((m) => {
     m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, openNow, badge, css: `/near.css?v=${V}`,
       cats: () => CATS, feats: () => FEATS, here: () => player.pos, world: WORLD,
+      locate: () => locBtn.click(),
       // (Austria roughly, as loadCells reads it)
       austria: (p) => p[0] > 9.4 && p[0] < 17.3 && p[1] > 46.3 && p[1] < 49.1, phone: () => innerWidth <= 640, button: () => $("nearBtn"),
       busy: () => nav.on || !!riding || !!following || !!flying,
