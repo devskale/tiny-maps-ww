@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Publiskais domēns",
   "Nutzungsbedingungen": "Lietošanas noteikumi",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Lidostu skrejceļi un augstums visā pasaulē"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Lidostu skrejceļi un augstums visā pasaulē",
+  "Die Lautschrift der englischen Stimme": "Angļu balss fonētiskais pieraksts",
+  "Baut die Karten zum Mitnehmen": "Veido līdzi ņemamās kartes",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Runāti teikumi, no kuriem mācījās „Hey Maps“",
+  "Die Schrift der Namen auf der Karte": "Nosaukumu fonts kartē",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Gājēju un ratiņkrēslu maršruti un ātruma ierobežojumi"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

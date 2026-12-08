@@ -12623,14 +12623,12 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
    licence (site/quellen.mjs, the data in site/sources.mjs; Bogen "tiny vienna", page "Quellen"). The footer's button
    and ?quellen (the legal pages link to it) open it; where the panel cannot load, the old line of sources (#credit)
    opens instead. now() is what the map shows, as sources.mjs relevant() reads it ---------- */
-let sourcesMod = null;
 function sourcesLoad() {
   return import(`./quellen.mjs?v=${V}`).then((m) => {
     m.setup({ makeSheet, map, tr, locale: LOCALE, rtl: RTL, app: PHONE_APP, css: `/quellen.css?v=${V}`, button: () => $("creditToggle"),
       phone: () => innerWidth <= 640, world: () => WORLD, now: sourcesNow, links: sourcesLinks,
       national: () => import(`./miniatur.mjs?v=${V}`).then((p) => p.NATIONAL),
       screen: () => document.querySelector("#credit .vp-info")?.textContent || "" });
-    sourcesMod = m;
     return m;
   });
 }

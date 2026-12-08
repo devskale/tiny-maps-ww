@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "পাবলিক ডোমেইন",
   "Nutzungsbedingungen": "ব্যবহারের শর্তাবলি",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "সারা বিশ্বের বিমানবন্দরের রানওয়ে ও উচ্চতা"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "সারা বিশ্বের বিমানবন্দরের রানওয়ে ও উচ্চতা",
+  "Die Lautschrift der englischen Stimme": "ইংরেজি কণ্ঠের ধ্বনিগত বানান",
+  "Baut die Karten zum Mitnehmen": "সঙ্গে নেওয়ার মানচিত্র তৈরি করে",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "উচ্চারিত বাক্য, যা থেকে „Hey Maps“ শিখেছে",
+  "Die Schrift der Namen auf der Karte": "মানচিত্রে নামগুলোর ফন্ট",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "হাঁটা ও হুইলচেয়ারের রুট এবং গতিসীমা"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

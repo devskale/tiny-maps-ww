@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Jamoat mulki",
   "Nutzungsbedingungen": "Foydalanish shartlari",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Butun dunyodagi aeroportlarning uchish-qo‘nish yo‘laklari va balandligi"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Butun dunyodagi aeroportlarning uchish-qo‘nish yo‘laklari va balandligi",
+  "Die Lautschrift der englischen Stimme": "Inglizcha ovozning fonetik yozuvi",
+  "Baut die Karten zum Mitnehmen": "O‘zing bilan olib yuradigan xaritalarni yaratadi",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "„Hey Maps“ o‘rgangan og‘zaki gaplar",
+  "Die Schrift der Namen auf der Karte": "Xaritadagi nomlar shrifti",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Piyoda va nogironlar aravachasi yo‘nalishlari hamda tezlik cheklovlari"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

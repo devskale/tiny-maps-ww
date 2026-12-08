@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Kamu malı",
   "Nutzungsbedingungen": "Kullanım koşulları",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Dünyanın dört bir yanındaki havalimanlarının pistleri ve rakımları"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Dünyanın dört bir yanındaki havalimanlarının pistleri ve rakımları",
+  "Die Lautschrift der englischen Stimme": "İngilizce sesin fonetik yazımı",
+  "Baut die Karten zum Mitnehmen": "Yanında götüreceğin haritaları oluşturur",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "„Hey Maps“in öğrendiği konuşma cümleleri",
+  "Die Schrift der Namen auf der Karte": "Haritadaki adların yazı tipi",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Yürüyüş ve tekerlekli sandalye rotaları ile hız sınırları"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

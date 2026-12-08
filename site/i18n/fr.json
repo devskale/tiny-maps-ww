@@ -859,7 +859,12 @@
   "{group}: {n}": "{group} : {n}",
   "Gemeinfrei": "Domaine public",
   "Nutzungsbedingungen": "Conditions d'utilisation",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Pistes et altitudes des aéroports du monde entier"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Pistes et altitudes des aéroports du monde entier",
+  "Die Lautschrift der englischen Stimme": "La transcription phonétique de la voix anglaise",
+  "Baut die Karten zum Mitnehmen": "Construit les cartes à emporter",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Des phrases parlées dont « Hey Maps » a appris",
+  "Die Schrift der Namen auf der Karte": "La police des noms sur la carte",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Itinéraires à pied et en fauteuil roulant, et limitations de vitesse"
  },
  "cats": {
   "sehenswert": "À voir",

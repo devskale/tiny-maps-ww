@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "पब्लिक डोमेन",
   "Nutzungsbedingungen": "उपयोग की शर्तें",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "दुनिया भर के हवाई अड्डों के रनवे और ऊँचाई"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "दुनिया भर के हवाई अड्डों के रनवे और ऊँचाई",
+  "Die Lautschrift der englischen Stimme": "अंग्रेज़ी आवाज़ की ध्वन्यात्मक वर्तनी",
+  "Baut die Karten zum Mitnehmen": "साथ ले जाने वाले मानचित्र बनाता है",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "बोले गए वाक्य, जिनसे „Hey Maps“ ने सीखा",
+  "Die Schrift der Namen auf der Karte": "मानचित्र पर नामों का फ़ॉन्ट",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "पैदल और व्हीलचेयर मार्ग और गति सीमाएँ"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

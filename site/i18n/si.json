@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "පොදු වසම",
   "Nutzungsbedingungen": "භාවිත නියම",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "ලොව පුරා ගුවන් තොටුපළවල ධාවන පථ සහ උස"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "ලොව පුරා ගුවන් තොටුපළවල ධාවන පථ සහ උස",
+  "Die Lautschrift der englischen Stimme": "ඉංග්‍රීසි හඬේ ශබ්ද අක්ෂර වින්‍යාසය",
+  "Baut die Karten zum Mitnehmen": "රැගෙන යා හැකි සිතියම් සාදයි",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "„Hey Maps“ ඉගෙනගත් කථන වාක්‍ය",
+  "Die Schrift der Namen auf der Karte": "සිතියමේ නම්වල අකුරු මුහුණත",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "පයින් සහ රෝද පුටු මාර්ග සහ වේග සීමා"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

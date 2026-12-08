@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Fri af ophavsret",
   "Nutzungsbedingungen": "Brugsvilkår",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Landingsbaner og lufthavnes højder i hele verden"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Landingsbaner og lufthavnes højder i hele verden",
+  "Die Lautschrift der englischen Stimme": "Den engelske stemmes lydskrift",
+  "Baut die Karten zum Mitnehmen": "Bygger kortene, du kan tage med",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Talte sætninger, som „Hey Maps“ har lært af",
+  "Die Schrift der Namen auf der Karte": "Skrifttypen til navnene på kortet",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Gå- og kørestolsruter og hastighedsgrænser"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

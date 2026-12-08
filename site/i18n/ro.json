@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Domeniu public",
   "Nutzungsbedingungen": "Condiții de utilizare",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Piste și altitudini ale aeroporturilor din toată lumea"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Piste și altitudini ale aeroporturilor din toată lumea",
+  "Die Lautschrift der englischen Stimme": "Transcrierea fonetică a vocii în engleză",
+  "Baut die Karten zum Mitnehmen": "Construiește hărțile de luat cu tine",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Propoziții rostite din care a învățat „Hey Maps“",
+  "Die Schrift der Namen auf der Karte": "Fontul numelor de pe hartă",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Trasee pe jos și cu scaunul cu rotile și limite de viteză"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

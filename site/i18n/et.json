@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Avalik omand",
   "Nutzungsbedingungen": "Kasutustingimused",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Lennujaamade rajad ja kõrgused üle maailma"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Lennujaamade rajad ja kõrgused üle maailma",
+  "Die Lautschrift der englischen Stimme": "Ingliskeelse hääle häälduskiri",
+  "Baut die Karten zum Mitnehmen": "Ehitab kaasavõetavad kaardid",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Kõneldud laused, millest „Hey Maps“ õppis",
+  "Die Schrift der Namen auf der Karte": "Kaardi nimede kiri",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Jalgsi- ja ratastoolimarsruudid ning kiiruspiirangud"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

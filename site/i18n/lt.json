@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Viešasis domenas",
   "Nutzungsbedingungen": "Naudojimo sąlygos",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Oro uostų kilimo ir tūpimo takai bei aukščiai visame pasaulyje"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Oro uostų kilimo ir tūpimo takai bei aukščiai visame pasaulyje",
+  "Die Lautschrift der englischen Stimme": "Angliško balso fonetinė rašyba",
+  "Baut die Karten zum Mitnehmen": "Kuria žemėlapius, kuriuos pasiimi su savimi",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Ištarti sakiniai, iš kurių mokėsi „Hey Maps“",
+  "Die Schrift der Namen auf der Karte": "Pavadinimų šriftas žemėlapyje",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Pėsčiųjų ir neįgaliųjų vežimėlių maršrutai bei greičio ribojimai"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

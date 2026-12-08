@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "ملكية عامة",
   "Nutzungsbedingungen": "شروط الاستخدام",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "مدارج المطارات وارتفاعاتها في أنحاء العالم"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "مدارج المطارات وارتفاعاتها في أنحاء العالم",
+  "Die Lautschrift der englischen Stimme": "الكتابة الصوتية للصوت الإنجليزي",
+  "Baut die Karten zum Mitnehmen": "يبني الخرائط التي تأخذها معك",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "جمل منطوقة تعلّم منها „Hey Maps“",
+  "Die Schrift der Namen auf der Karte": "خط الأسماء على الخريطة",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "طرق المشي والكراسي المتحركة وحدود السرعة"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

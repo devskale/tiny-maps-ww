@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Pampublikong domain",
   "Nutzungsbedingungen": "Mga tuntunin ng paggamit",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Mga runway at taas ng mga paliparan sa buong mundo"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Mga runway at taas ng mga paliparan sa buong mundo",
+  "Die Lautschrift der englischen Stimme": "Ang ponetikong baybay ng boses sa Ingles",
+  "Baut die Karten zum Mitnehmen": "Bumubuo ng mga mapang madadala mo",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Mga binigkas na pangungusap na pinag-aralan ng „Hey Maps“",
+  "Die Schrift der Namen auf der Karte": "Ang font ng mga pangalan sa mapa",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Mga rutang lakad at pang-wheelchair at mga limitasyon ng bilis"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

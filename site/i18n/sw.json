@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Kikoa cha umma",
   "Nutzungsbedingungen": "Masharti ya matumizi",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Njia za kurukia na miinuko ya viwanja vya ndege duniani kote"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Njia za kurukia na miinuko ya viwanja vya ndege duniani kote",
+  "Die Lautschrift der englischen Stimme": "Tahajia ya kifonetiki ya sauti ya Kiingereza",
+  "Baut die Karten zum Mitnehmen": "Hujenga ramani za kubeba nawe",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Sentensi za kusemwa ambazo „Hey Maps“ ilijifunza kutoka kwazo",
+  "Die Schrift der Namen auf der Karte": "Fonti ya majina kwenye ramani",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Njia za kutembea na za viti vya magurudumu na vikomo vya kasi"
  },
  "cats": {
   "sehenswert": "Vivutio",

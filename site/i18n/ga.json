@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Fearann poiblí",
   "Nutzungsbedingungen": "Téarmaí úsáide",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Rúidbhealaí agus airde aerfort ar fud an domhain"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Rúidbhealaí agus airde aerfort ar fud an domhain",
+  "Die Lautschrift der englischen Stimme": "Litriú foghraíochta an ghutha Bhéarla",
+  "Baut die Karten zum Mitnehmen": "Tógann sé na léarscáileanna le tabhairt leat",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Abairtí labhartha ónar fhoghlaim „Hey Maps“",
+  "Die Schrift der Namen auf der Karte": "Cló na n-ainmneacha ar an léarscáil",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Bealaí siúil agus cathaoireacha rothaí agus teorainneacha luais"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

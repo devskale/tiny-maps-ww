@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}：{n}",
   "Gemeinfrei": "公有領域",
   "Nutzungsbedingungen": "使用條款",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "全球機場的跑道和海拔"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "全球機場的跑道和海拔",
+  "Die Lautschrift der englischen Stimme": "英語語音的音標拼寫",
+  "Baut die Karten zum Mitnehmen": "產生可隨身帶走的離線地圖",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "「Hey Maps」學習用的口語句子",
+  "Die Schrift der Namen auf der Karte": "地圖上名稱的字型",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "步行和輪椅路線以及速限"
  },
  "cats": {
   "sehenswert": "景點",

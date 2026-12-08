@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "퍼블릭 도메인",
   "Nutzungsbedingungen": "이용약관",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "전 세계 공항의 활주로와 고도"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "전 세계 공항의 활주로와 고도",
+  "Die Lautschrift der englischen Stimme": "영어 음성의 발음 표기",
+  "Baut die Karten zum Mitnehmen": "가지고 다닐 지도를 만듭니다",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "„Hey Maps“가 학습한 음성 문장",
+  "Die Schrift der Namen auf der Karte": "지도 위 이름의 글꼴",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "도보 및 휠체어 경로와 제한 속도"
  },
  "cats": {
   "sehenswert": "명소",

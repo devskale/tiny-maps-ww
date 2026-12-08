@@ -97,6 +97,9 @@ export const SOURCES = [
     what: "Bezirke, Baustellen und Baukörpermodell in Wien", lic: CC_BY, credit: WIEN, when: ["city:wien", "bkm"] },
   { id: "polygon", group: "karte", name: "polygon-clipping", icon: "pentagon", href: "https://github.com/mfogel/polygon-clipping",
     what: "Rechnet die Umrisse beim Größenvergleich", lic: MIT("polygon-clipping.txt"), credit: null, when: [] },
+  // (the maps to take along, site/offline.mjs, docs/offline.md: built with it the way OpenFreeMap builds its tiles)
+  { id: "planetiler", group: "karte", name: "Planetiler", icon: "grid-3x3", href: "https://github.com/onthegomap/planetiler",
+    what: "Baut die Karten zum Mitnehmen", lic: { name: "Apache-2.0", href: "https://github.com/onthegomap/planetiler/blob/main/LICENSE" }, credit: null, when: [] },
   // (Realistisch: the land's heights while flying along; in Austria from the country's own model)
   { id: "terrain", group: "karte", name: "Terrain Tiles (Mapzen, AWS Open Data)", short: "Terrain Tiles", icon: "mountain",
     href: "https://registry.opendata.aws/terrain-tiles/", what: "Die Höhen des Geländes beim Mitfliegen in Realistisch", lic: null,
@@ -117,6 +120,9 @@ export const SOURCES = [
   /* ---------- Routen ---------- */
   { id: "osrm", group: "routen", name: "FOSSGIS OSRM", icon: "route", href: "https://routing.openstreetmap.de/about.html",
     what: "Auto-, Rad- und Fußrouten", lic: ODBL, credit: null, when: ["route"] },
+  // (FOSSGIS's Valhalla server, valhalla1.openstreetmap.de, through worker.js /api/route: docs/api-relay.md)
+  { id: "valhalla", group: "routen", name: "FOSSGIS Valhalla", icon: "route", href: "https://github.com/valhalla/valhalla",
+    what: "Fuß- und Rollstuhlrouten und Tempolimits", lic: ODBL, credit: null, when: ["route"] },
   { id: "radar", group: "routen", name: "OpenStreetMap", icon: "radar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py",
     what: "Radarstandorte in Österreich", lic: ODBL, credit: null, when: ["radar"], only: "austria" },
 
@@ -193,6 +199,8 @@ export const SOURCES = [
     what: "Das Modell hinter beiden Stimmen", lic: APACHE("tiny-voca-LICENSE.txt"), credit: null, when: ["lang:de", "lang:en"] },
   { id: "cmudict", group: "stimme", name: "CMUdict", icon: "book-a", href: "https://github.com/cmusphinx/cmudict",
     what: "Die Aussprache der englischen Wörter", lic: { name: "BSD-2", href: "/licenses/cmudict-LICENSE.txt" }, credit: null, when: ["lang:en"] },
+  { id: "dizione", group: "stimme", name: "dizione", icon: "book-a", href: "https://github.com/n4ze3m/dizione",
+    what: "Die Lautschrift der englischen Stimme", lic: APACHE("tiny-voca-english-NOTICE.txt"), credit: null, when: ["lang:en"] },
   { id: "homographs", group: "stimme", name: "Homograph data", icon: "book-a", href: "/licenses/homograph-data-LICENSE.txt",
     what: "Gleich geschriebene englische Wörter richtig aussprechen", lic: APACHE("homograph-data-LICENSE.txt"), credit: null, when: [] },
   { id: "antalia", group: "stimme", name: "Antalia", icon: "audio-lines", href: "https://huggingface.co/ozgurguler/piper-tr-antalia-medium",
@@ -206,12 +214,18 @@ export const SOURCES = [
     what: "Die Spracheingabe in der Suche, auf deinem Gerät", lic: MIT("moonshine-LICENSE.txt"), credit: null, when: ["asr"] },
   { id: "onnx", group: "stimme", name: "ONNX Runtime Web", icon: "cpu", href: "https://onnxruntime.ai/",
     what: "Lässt Stimmen und Spracheingabe auf deinem Gerät laufen", lic: MIT("onnxruntime-web-LICENSE.txt"), credit: null, when: [] },
+  // (docs/wake-word.md: among the speech "Hey Maps" learnt not to react to)
+  { id: "minds14", group: "stimme", name: "MInDS-14 (PolyAI)", icon: "mic", href: "https://huggingface.co/datasets/PolyAI/minds14",
+    what: "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat", lic: CC_BY, credit: null, when: [] },
 
   /* ---------- Schriften und Icons ---------- */
   { id: "barlow", group: "schrift", name: "Barlow Condensed", icon: "type", href: "https://github.com/jpt/barlow",
     what: "Die Schrift der Karte", lic: { name: "OFL 1.1", href: "/licenses/barlow-OFL.txt" }, credit: null, when: [] },
   { id: "yellowtail", group: "schrift", name: "Yellowtail", icon: "pen-line", href: "https://fonts.google.com/specimen/Yellowtail",
     what: "Die Schrift der Bezirksnamen", lic: APACHE("yellowtail-LICENSE.txt"), credit: null, when: [] },
+  // (the names in the map tiles and the map's own labels: its glyphs come with the tiles from OpenFreeMap)
+  { id: "noto", group: "schrift", name: "Noto Sans", icon: "type", href: "https://notofonts.github.io/",
+    what: "Die Schrift der Namen auf der Karte", lic: { name: "OFL 1.1", href: "https://openfontlicense.org/open-font-license-official-text/" }, credit: null, when: [] },
   { id: "lucide", group: "schrift", name: "Lucide", icon: "shapes", href: "https://lucide.dev/",
     what: "Die Icons", lic: { name: "ISC", href: "/licenses/lucide.txt" }, credit: null, when: [] },
 
@@ -268,7 +282,7 @@ export const EN = {
   "Die Höhen des Geländes beim Mitfliegen in Realistisch": "The land's heights when flying along in Realistic",
   "Die Höhen in Österreich, im 10-m-Raster": "The heights in Austria, on a 10 m grid",
   "Adressen in Österreich, Koordinaten umgerechnet und ausgewählt": "Addresses in Austria, coordinates converted and selected",
-  "Ortssuche außerhalb Österreichs": "Place search outside Austria", "Adressen außerhalb Österreichs": "Addresses outside Austria",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Walking and wheelchair routes and speed limits", "Ortssuche außerhalb Österreichs": "Place search outside Austria", "Adressen außerhalb Österreichs": "Addresses outside Austria",
   "Radarstandorte in Österreich": "Speed cameras in Austria",
   "Abfahrten, Störungen und Öffi-Routen in Wien": "Departures, disruptions and transit routes in Vienna", "Freie Leihräder in Wien": "Free bikes in Vienna",
   "Öffis in Helsinki, live": "Live transit in Helsinki", "Öffis in Oslo, live": "Live transit in Oslo", "Öffis in London, live": "Live transit in London",
@@ -282,7 +296,9 @@ export const EN = {
   "Luftbilder des Landes, ganz nah": "The country's aerial photos, close up",
   "Die deutsche Stimme der Ansagen": "The German voice of the announcements", "Der Klangfilter der deutschen Stimme": "The German voice's sound filter",
   "Die englische Stimme der Ansagen": "The English voice of the announcements", "Das Modell hinter beiden Stimmen": "The model behind both voices",
-  "Die Aussprache der englischen Wörter": "How the English words are pronounced", "Gleich geschriebene englische Wörter richtig aussprechen": "Saying English words that are spelt alike the right way",
+  "Die Aussprache der englischen Wörter": "How the English words are pronounced", "Die Lautschrift der englischen Stimme": "The English voice's phonetic spelling",
+  "Baut die Karten zum Mitnehmen": "Builds the maps to take along", "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Spoken sentences “Hey Maps” learnt from",
+  "Die Schrift der Namen auf der Karte": "The typeface of the names on the map", "Gleich geschriebene englische Wörter richtig aussprechen": "Saying English words that are spelt alike the right way",
   "Die türkische Stimme": "The Turkish voice", "Die polnische Stimme": "The Polish voice", "Die Stimme für Kroatisch, Bosnisch und Serbisch": "The voice for Croatian, Bosnian and Serbian",
   "Die Spracheingabe in der Suche, auf deinem Gerät": "Voice input in the search, on your device", "Lässt Stimmen und Spracheingabe auf deinem Gerät laufen": "Runs the voices and voice input on your device",
   "Die Schrift der Karte": "The map's typeface", "Die Schrift der Bezirksnamen": "The typeface of the district names", "Die Icons": "The icons",

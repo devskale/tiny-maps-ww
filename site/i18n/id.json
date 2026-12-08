@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Domain publik",
   "Nutzungsbedingungen": "Ketentuan penggunaan",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Landasan pacu dan ketinggian bandara di seluruh dunia"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Landasan pacu dan ketinggian bandara di seluruh dunia",
+  "Die Lautschrift der englischen Stimme": "Ejaan fonetik suara bahasa Inggris",
+  "Baut die Karten zum Mitnehmen": "Membangun peta untuk dibawa",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Kalimat lisan tempat „Hey Maps“ belajar",
+  "Die Schrift der Namen auf der Karte": "Fon nama-nama di peta",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Rute jalan kaki dan kursi roda serta batas kecepatan"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

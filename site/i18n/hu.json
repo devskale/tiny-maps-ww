@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Közkincs",
   "Nutzungsbedingungen": "Felhasználási feltételek",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Repülőterek futópályái és magassága az egész világon"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Repülőterek futópályái és magassága az egész világon",
+  "Die Lautschrift der englischen Stimme": "Az angol hang fonetikus átirata",
+  "Baut die Karten zum Mitnehmen": "Elkészíti a magaddal vihető térképeket",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Beszélt mondatok, amelyekből a „Hey Maps“ tanult",
+  "Die Schrift der Namen auf der Karte": "A térkép neveinek betűtípusa",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Gyalogos és kerekesszékes útvonalak és sebességkorlátozások"
  },
  "cats": {
   "sehenswert": "Látnivalók",

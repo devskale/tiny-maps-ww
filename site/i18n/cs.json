@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Volné dílo",
   "Nutzungsbedingungen": "Podmínky užití",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Ranveje a nadmořské výšky letišť po celém světě"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Ranveje a nadmořské výšky letišť po celém světě",
+  "Die Lautschrift der englischen Stimme": "Fonetický přepis anglického hlasu",
+  "Baut die Karten zum Mitnehmen": "Sestavuje mapy s sebou",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Mluvené věty, ze kterých se „Hey Maps“ učil",
+  "Die Schrift der Namen auf der Karte": "Písmo názvů na mapě",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Pěší trasy a trasy pro vozíčkáře a rychlostní limity"
  },
  "cats": {
   "sehenswert": "Pamětihodnosti",

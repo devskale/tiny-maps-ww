@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Public domain",
   "Nutzungsbedingungen": "Käyttöehdot",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Lentokenttien kiitotiet ja korkeudet kaikkialla maailmassa"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Lentokenttien kiitotiet ja korkeudet kaikkialla maailmassa",
+  "Die Lautschrift der englischen Stimme": "Englanninkielisen äänen ääntämysmerkinnät",
+  "Baut die Karten zum Mitnehmen": "Rakentaa mukaan otettavat kartat",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Puhuttuja lauseita, joista „Hey Maps“ oppi",
+  "Die Schrift der Namen auf der Karte": "Kartan nimien kirjasin",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Kävely- ja pyörätuolireitit sekä nopeusrajoitukset"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

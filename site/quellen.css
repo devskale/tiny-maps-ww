@@ -38,14 +38,15 @@
 .src-thanks-row { display: flex; align-items: center; gap: 16px; }
 .src-danke { flex: none; margin: 0; font: 400 44px/1.15 var(--font-script); color: var(--fg); text-shadow: 2px 2px 0 var(--ink); }
 .src-built { flex: 1; min-width: 0; margin: 0; font: 400 15px/1.45 var(--font-read); text-wrap: pretty; }
-.src-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 4px; }
-.src-legend li { display: flex; justify-content: center; min-width: 0; }
+/* (five to a row; a language with longer names gets fewer to a row, each as wide as its longest word, never cut) */
+.src-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
+.src-legend li { flex: 1 0 calc(20% - 4px); min-width: min-content; display: flex; justify-content: center; }
 .src-legend li[hidden] { display: none; }
 .src-cell { width: 100%; min-width: 44px; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; }
 .src-cell-blip svg { display: block; width: 28px; height: 28px; }
 /* (the count slips under the name where both do not fit side by side: no name is cut or split) */
 .src-cell-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 4px; font: 600 13px/1.2 var(--font-ui); letter-spacing: .02em; }
-.src-cell-name { white-space: nowrap; }
+.src-cell-name { text-align: center; }
 .src-cell-n { color: var(--src-dim); font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .src-cell:hover { background: var(--src-hover); } }
 .src-cell:active { background: var(--src-press); }
@@ -132,6 +133,9 @@ body[data-text="xl"] .src { zoom: 1.3; --src-k: 1.3; }
 @media (max-width: 900px), (max-height: 500px) { .src { --src-left: var(--edge-l); } }
 /* a narrow panel (a small phone with the largest text): the blips step aside for the text, so no word has to break */
 .src-body { container: src / inline-size; }
+/* (and the thank-you's sentence goes under "Danke", not squeezed beside it) */
+.src-thanks { container: thanks / inline-size; }
+@container thanks (max-width: 300px) { .src-thanks-row { flex-direction: column; align-items: flex-start; gap: 4px; } }
 @container src (max-width: 300px) {
   .src-row { gap: 0; padding-inline: 10px; }
   .src-row > .src-blip { display: none; }
@@ -148,6 +152,8 @@ body[data-text="xl"] .src { zoom: 1.3; --src-k: 1.3; }
   .src-tab { min-height: 44px; }
   /* at half height the blips' legend goes, so more sources come into view */
   .src:not(.expanded) .src-legend { display: none; }
+  /* a card or the planner opened over it: the panel waits under them, out of the way, as "In der Nähe" does */
+  body:is(.card-open, .trip-open) .src { display: none; }
   body.sources-open:not(.card-open):not(.trip-open) :is(.foot, .where, .credit) { display: none; }
   body.sources-open:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls > :not(#mode):not(#findBtn):not(#nearBtn):not(#plan):not(#locate),
   body.sources-full:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls { display: none; }

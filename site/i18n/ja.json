@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}：{n}",
   "Gemeinfrei": "パブリックドメイン",
   "Nutzungsbedingungen": "利用規約",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "世界中の空港の滑走路と標高"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "世界中の空港の滑走路と標高",
+  "Die Lautschrift der englischen Stimme": "英語音声の発音表記",
+  "Baut die Karten zum Mitnehmen": "持ち歩けるオフライン地図を作成",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "「Hey Maps」が学習した話し言葉の文",
+  "Die Schrift der Namen auf der Karte": "地図上の名前の書体",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "徒歩と車いすのルート、制限速度"
  },
  "cats": {
   "sehenswert": "観光スポット",

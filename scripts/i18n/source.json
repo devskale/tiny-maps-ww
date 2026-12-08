@@ -894,7 +894,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Public domain",
   "Nutzungsbedingungen": "Terms of use",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Runways and airport heights all over the world"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Runways and airport heights all over the world",
+  "Die Lautschrift der englischen Stimme": "The English voice's phonetic spelling",
+  "Baut die Karten zum Mitnehmen": "Builds the maps to take along",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Spoken sentences “Hey Maps” learnt from",
+  "Die Schrift der Namen auf der Karte": "The typeface of the names on the map",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Walking and wheelchair routes and speed limits"
  },
  "cats": {
   "sehenswert": "Sights",

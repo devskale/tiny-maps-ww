@@ -859,7 +859,12 @@
   "{group}: {n}": "{group}: {n}",
   "Gemeinfrei": "Јавно власништво",
   "Nutzungsbedingungen": "Услови коришћења",
-  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Писте и висине аеродрома широм света"
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Писте и висине аеродрома широм света",
+  "Die Lautschrift der englischen Stimme": "Фонетски запис енглеског гласа",
+  "Baut die Karten zum Mitnehmen": "Прави карте за понети",
+  "Gesprochene Sätze, an denen „Hey Maps“ gelernt hat": "Изговорене реченице из којих је „Hey Maps“ учио",
+  "Die Schrift der Namen auf der Karte": "Фонт имена на карти",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Пешачке руте и руте за инвалидска колица и ограничења брзине"
  },
  "cats": {
   "sehenswert": "Знаменитости",
