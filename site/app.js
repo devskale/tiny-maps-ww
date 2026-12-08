@@ -12332,7 +12332,7 @@ const transitCredit = () => {
   const F = vehicles && vehOn() && vehCity && map.getZoom() >= 13 ? FEEDS[vehCity] : null;
   const rail = trains && trainsOn() && map.getZoom() >= 10 ? " " + trains.sources.map((s) => `${s.credit}, ${s.licence}.`).join(" ") : "";
   if (!F?.credit) return rail;
-  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL|dozvola/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.` + rail;
+  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL|Open Data Licence/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.` + rail;
 };
 $("photoBtn")?.addEventListener("click", async () => {
   if (photo) { photo.close(); return; }

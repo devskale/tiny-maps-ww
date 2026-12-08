@@ -30,10 +30,12 @@ allows any re-use, commercial too, and asks the re-user to:
 - mark "Any amendments, editing, redesign or changes" in the attribution;
 - not suggest an official endorsement.
 
-No key, no registration and no request limit are stated. So the map credits (the Quellen panel, `site/sources.mjs`
+No key, no registration and no request limit are stated. ZET's sentence names the author and the licence but is no
+attribution statement of its own, so the licence's default statement is used, word for word as in the DZS copy read
+(other copies word it slightly differently, "Open License"). The map credits (the Quellen panel, `site/sources.mjs`
 "zet", and the photo's corner from `site/data/feeds.json` "credit", the same words, checked by `scripts/pages.py`):
-"Zagrebački električni tramvaj d.o.o. (ZET), Otvorena dozvola, timetable of 2026-12-08, modified", linking ZET's page
-of the data sets and the licence. The date is the timetable's (the GTFS version used); a rebuild changes it in both
+"Zagrebački električni tramvaj d.o.o. (ZET). Contains public sector information licensed under the Open Data
+Licence. Timetable of 2026-12-08, modified", linking ZET's page of the data sets and the licence. The date is the timetable's (the GTFS version used); a rebuild changes it in both
 places. "Modified": cut to Zagreb, trips grouped by course, times smoothed (`scripts/transit.py`). Nothing says ZET
 endorses the map. The real time is never stored, only handed on as read.
 
@@ -52,8 +54,8 @@ come from `site/data/feeds.json` "serviceDays", used only when the feed itself g
 | Service | Days | How it was told |
 |---|---|---|
 | `0_20` | Monday to Friday | ZET's real time on Tuesday 8 Dec named only `0_20` trips, all 557 in the feed |
-| `0_22` | Saturday | its trips are the Saturday service's of the version before (7,818 of the same trip ids as `0_7`, which ran on Saturdays) |
-| `0_23` | Sunday | the same with the Sunday service (`0_8`, 5,417 alike) |
+| `0_22` | Saturday | its trips are the Saturday service's of the version before: 7,818 trip ids alike once the service part is left out (`0_22_X` and `0_7_X`), and `0_7` ran on Saturdays |
+| `0_23` | Sunday | the same with the Sunday service (`0_8`, 5,417 alike without the service part) |
 | `0_21`, `0_24`, `0_25`, `0_26`, `0_27` | none | weekday- (`0_21`, `0_24` to `0_26`) and Sunday-like (`0_27`) services of other days; their trip ids go into the real-time index only |
 
 This is inferred, not stated by ZET. Each service's trips' ids in the real-time index mean a trip is matched whichever
@@ -71,11 +73,14 @@ real-time index 2 MB (every service's trip ids).
 
 The map reads ZET's real time only through the train relay (`relay/rail.mjs` `RAW` "hr-zet", `GET /raw/hr-zet`):
 once every 30 s for every map together, and only while a map asked in the last minute and a half. ZET's server sends
-no CORS header, so no page could read it directly, and the map never tries (`site/rt.mjs`: a feed without `rt.url`;
-no relay or no answer is no reading, and the vehicles run by the timetable as when any source is down). Each trip in
-view whose vehicle has a position is drawn there (turned into how late it runs, as Helsinki's); any other trip with an
-update runs by its delay at its next stop; the rest by the timetable. Checked on 8 Dec at 17:38 against the built
-index: of 530 trip updates 528 named a trip of the index, of 333 positions 332.
+no CORS header (checked 8 Dec with an `Origin` header: none in the answer), so no page could read it directly, and
+the map never tries (`site/rt.mjs`: a feed without `rt.url`; no relay or no answer is no reading, and the vehicles run
+by the timetable as when any source is down). Each trip in view whose vehicle has a position is drawn there (turned
+into how late it runs, as Helsinki's); a position more than 60 m off the trip's course, and any trip with an update
+but no position, runs by its delay at its next stop; the rest by the timetable. Checked on 8 Dec against the built
+index: at 17:38 of 530 trip updates 528 named a trip of the index, of 333 positions 332; at 18:05 of 324 positions
+with a known trip half lay within 3 m of its course, nine in ten within 40 m, 30 more than 60 m off (those take the
+delay).
 
 ## The map
 

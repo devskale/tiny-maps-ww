@@ -336,8 +336,9 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
   live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered
   by TfL Open Data (OGL). Zagreb: timetable and real time by Zagrebački električni tramvaj d.o.o. (ZET)
   ([zet.hr](https://www.zet.hr/odredbe/datoteke-u-gtfs-formatu/669)), under the
-  [Open Licence of the Republic of Croatia](https://data.gov.hr/otvorena-dozvola) (Otvorena dozvola), the timetable of
-  2026-12-08, changed: cut down to Zagreb, its trips grouped by course ([docs/zagreb.md](docs/zagreb.md)). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
+  [Open Licence of the Republic of Croatia](https://data.gov.hr/otvorena-dozvola) (Otvorena dozvola): contains public
+  sector information licensed under the Open Data Licence; the timetable of 2026-12-08, changed: cut down to Zagreb,
+  its trips grouped by course ([docs/zagreb.md](docs/zagreb.md)). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
   ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
   simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap. Europe's other trains, each changed the

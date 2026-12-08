@@ -148,7 +148,7 @@ export const SOURCES = [
   // checked by scripts/pages.py. href: ZET's page of the data sets, as the licence asks)
   { id: "zet", group: "oeffis", name: "ZET", icon: "tram-front", href: "https://www.zet.hr/odredbe/datoteke-u-gtfs-formatu/669",
     what: "Öffis in Zagreb, live", lic: { name: "Otvorena dozvola", href: "https://data.gov.hr/otvorena-dozvola" },
-    credit: "Zagrebački električni tramvaj d.o.o. (ZET), Otvorena dozvola, timetable of 2026-12-08, modified", when: ["city:zagreb"] },
+    credit: "Zagrebački električni tramvaj d.o.o. (ZET). Contains public sector information licensed under the Open Data Licence. Timetable of 2026-12-08, modified", when: ["city:zagreb"] },
   // (the train timetables: one row per feed of trains.sources at runtime, RAIL_FALLBACK before; and this one, the
   // whole set's own licence and list)
   { id: "rail-set", group: "oeffis", name: "SOURCES.txt", icon: "file-text", href: "/data/rail-eu/SOURCES.txt",
