@@ -182,7 +182,9 @@ function around(apts, lat, lon, dLat, dLon) {
 }
 // the height of the ground under a reading (m; the map is flat): the field of the runway whose approach or roll
 // holds the aircraft, else the nearest airport's within 40 km (the relay's rule, over every airport the page knows:
-// the relay knows only its 46 and sends 0, sea level, elsewhere), else what the relay sent
+// the relay knows only its 46 and sends 0, sea level, elsewhere), its whole height from 25 km in and less and less
+// out to 40 km (no step there: a step of Denver's 1,655 m, blended in over two minutes, looked like a dive), else
+// what the relay sent
 export function groundAt(p, apts, lat, lon, relay) {
   const w = p.rw?.target ? p.rw.r.ap : null;
   if (w?.m != null && Math.abs(w.lat - lat) < 0.2 && Math.abs(w.lon - lon) < 0.3) return w.m;
@@ -193,7 +195,7 @@ export function groundAt(p, apts, lat, lon, relay) {
     const d = ((ap.lon - lon) * kx) ** 2 + ((ap.lat - lat) * 111320) ** 2;
     if (d < bd) { bd = d; best = ap; }
   }
-  return best ? best.m : relay || 0;
+  return best ? Math.round(best.m * smooth(40000, 25000, Math.sqrt(bd))) : relay || 0;
 }
 
 // a new aircraft's state
