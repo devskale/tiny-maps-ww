@@ -147,6 +147,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   English, Spanish, Japanese, Chinese, Vietnamese, Arabic and Filipino ([how](docs/voice-search.md)). In German and
   English the map asks back with its own voice when it helps, and listens for the answer without another tap: which of
   several places of one name, whether it heard you right, and on foot, by transit or by car after "navigiere zu ...".
+  The route planner's start and goal have the same microphone: say where from or where to and tap the row.
 - **An app on your home screen** for every city, starting full screen like a native app.
 - **Your places at hand.** Mark a place as home, work or a favourite; it stays on your device. Bike stations show
   how many bikes and e-bikes are there.
