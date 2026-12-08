@@ -18,7 +18,7 @@ const MODES = ["trams", "metro", "trains", "buses"];   // GTFS route types 0 to 
 const capitals = Object.entries(feeds).filter(([, f]) => f.page === "world").map(([slug, f]) => ({
   slug, name: f.name, mode: "capital", start: f.start, show: f.modes.includes(0) ? "tram" : "bus",
   kick: "Live " + f.modes.map((m) => MODES[m]).join(", ").replace(/, ([^,]*)$/, " and $1") }));
-const HIDE = ".legend,.controls,.radar,.where,.credit,.foot,.trip,.card,.city-mark{display:none!important}";
+const HIDE = ".legend,.controls,.radar,.where,.credit,.foot,.trip,.card{display:none!important}";
 for (const c of [...Object.values(cities), ...capitals].filter((x) => !process.env.ONLY || process.env.ONLY.split(",").includes(x.slug))) {
   if (c.mode === "capital") {
     if (!process.env.REUSE_SHOTS) await capital(c);
@@ -33,6 +33,9 @@ for (const c of [...Object.values(cities), ...capitals].filter((x) => !process.e
   await m.waitForFunction(() => document.querySelectorAll(".kind").length > 5, null, { timeout: 40000 }).catch(() => {});
   await m.addStyleTag({ content: HIDE });
   await m.waitForTimeout(9000);
+  // (the cities' markers are drawn into the map, not page elements: their layers hidden)
+  await m.evaluate(() => { const mp = window.__tv?.map; for (const id of mp?.getLayersOrder?.() || []) if (id.startsWith("cm-")) mp.setLayoutProperty(id, "visibility", "none"); });
+  await m.waitForTimeout(500);
   await m.screenshot({ path: `${out}/shot-${c.slug}.png` });
   await m.close();
   await text(c);

@@ -2050,12 +2050,6 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
         // 12 m/s; that logic's "to" alone also covers lining up and standing)
         roll: !!st.roll || (p.rw?.mode === "to" && (p.base.gs ?? 0) > 12), delay: GROUND?.delay?.(p, relayNow()) ?? 0 };
     },
-    // (where the drawn aircraft are on the screen, CSS px of the map's canvas: the page fades its HTML markers over them)
-    onScreen() {
-      if (!on || !drawn.length) return [];
-      const W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight;
-      return drawn.map((d) => [((d.sx + 1) / 2) * W, ((1 - d.sy) / 2) * H]);
-    },
     // (an aircraft's route over the map: { hex, trail (the relay's), to: { lat, lon } or null }; null takes it away)
     showRoute,
     // (where an aircraft is drawn right now, moved on from the last frame by the speed it is drawn with: for a camera

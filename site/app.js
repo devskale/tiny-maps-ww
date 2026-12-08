@@ -1390,6 +1390,10 @@ map.on("mousemove", (e) => {
     hoverRaf = 0;
     const point = hoverAt;
     clearTimeout(tipTimer);
+    // a city's marker (far out, drawn over the rest): its tag lights up, a click flies in
+    const town = cityTagAt(point);
+    cmHover(town);
+    if (town) { setHover(null); tip.hidden = true; map.getCanvas().style.cursor = "pointer"; return; }
     // a station dot of a tapped line: its name and the vehicle's time there
     const st = map.getLayer("veh-stops") && map.queryRenderedFeatures([[point.x - 8, point.y - 8], [point.x + 8, point.y + 8]], { layers: ["veh-stops"] })[0];
     if (st) {
@@ -1412,12 +1416,11 @@ map.on("mousemove", (e) => {
       if (f.properties.i === hoverI && !tip.hidden) { showTip(f, point); return; }
       tip.hidden = true;
       tipTimer = setTimeout(() => { if (!dragging && !map.isMoving()) { setHover(f); showTip(f, point); } }, 140);
-    // (a tram, bus or U-Bahn under the pointer: a click opens it, see vehicles.mjs pick. Not on the world page,
-    // whose own pointer rule for the city names sets it back on every move)
+    // (a tram, bus or U-Bahn under the pointer: a click opens it, see vehicles.mjs pick. Not on the world page)
     } else { map.getCanvas().style.cursor = onPlayer(point) ? "grab" : !WORLD && (vehicles?.pick?.(point) || trains?.veh.pick(point)) ? "pointer" : ""; setHover(null); tip.hidden = true; }
   });
 });
-map.on("mouseout", () => { setHover(null); tip.hidden = true; pointer = null; queueWhere(); });
+map.on("mouseout", () => { setHover(null); cmHover(null); tip.hidden = true; pointer = null; queueWhere(); });
 
 /* ---------- street graph and routes ---------- */
 const SPEED = [25, 19, 14, 12, 11, 9, 8, 4, 12]; // m/s by class, in the order of roads.json "classes"
@@ -1698,8 +1701,7 @@ async function updateRoute() {
   tripBusy(false);
 }
 // a click on a blip sets the waypoint there; a click anywhere else sets it on that spot
-// the world: a click on a city tag flies down into that city, like a game map zooming in
-const CITY_TAGS = ["w-haupt", "w-haupt-pin", "w-stadt", "w-stadt-pin"];
+// the world: a click on a city tag flies down into that city, like a game map zooming in (see cmGo)
 // where a tapped city lands: the map tiles carry their sights, cafés and shops only from zoom 14 (below it only the
 // stations), so the flight ends just past it, with the blips already there (see "pois-w")
 const CITY_LAND_Z = 14.1;
@@ -1749,13 +1751,7 @@ function flyToCity(at) {
   setTimeout(() => holdLandTiles(false), ms * 0.68);
   map.once("moveend", () => { clearTimeout(t); holdLandTiles(false); });
 }
-function cityTagAt(point) {
-  if (!WORLD) return null;
-  const layers = CITY_TAGS.filter((id) => map.getLayer(id));
-  if (!layers.length) return null;
-  return map.queryRenderedFeatures([[point.x - 6, point.y - 6], [point.x + 6, point.y + 6]], { layers })[0] || null;
-}
-map.on("mousemove", (e) => { if (WORLD) map.getCanvas().style.cursor = cityTagAt(e.point) ? "pointer" : ""; });
+// (the marker under the pointer: cityTagAt, with the city markers)
 // what the last press on the map was made with (mouse, touch, pen): a click event alone does not tell it in Safari
 let lastPointer = "";
 map.getCanvasContainer().addEventListener("pointerdown", (e) => { lastPointer = e.pointerType; }, true);
@@ -1772,7 +1768,9 @@ map.on("click", (e) => {
   if (dayHit(e.point)) return;
   const town = cityTagAt(e.point);
   if (town) {
-    flyToCity(town.geometry.coordinates);
+    // (an aircraft drawn over the marker is on top, so it comes first)
+    if (air?.hit(e.point)) { cardTapCam(); return; }
+    cmGo(town);
     return;
   }
   const f = blipAt(e.point, lastPointer === "touch");
@@ -1790,7 +1788,7 @@ map.on("click", (e) => {
   if (!f && landmarks?.hit(e.point)) { cardTapCam(); return; }
   if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
   else if (!$("card").hidden) closeCard();
-  else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
+  else if (nearCity(e.point)) cmGo(nearCity(e.point)); // a click just beside a city pin means the city
   // a tap with the finger on a free spot sets the destination there (a new tap moves it): on a phone there is no
   // right-click, and a long press is not what anyone tries first. A mouse click is for looking around, as before: a
   // destination only while the route planner waits for one (otherwise right-click). Far out never, only from city zoom
@@ -1806,17 +1804,6 @@ map.on("click", (e) => {
     }).catch(() => {});
   }
 });
-// the nearest city pin within reach of a click (44 px, 56 on touch screens)
-function nearCity(pt) {
-  const r = matchMedia("(pointer: coarse)").matches ? 56 : 44, box = map.getCanvas().getBoundingClientRect();
-  let best = null, bd = r;
-  for (const el of document.querySelectorAll(".city-mark:not([hidden])")) {
-    const b = el.getBoundingClientRect(); if (!b.width) continue;
-    const d = Math.hypot(b.left + b.width / 2 - box.left - pt.x, b.top + b.height / 2 - box.top - pt.y);
-    if (d < bd) { bd = d; best = el; }
-  }
-  return best;
-}
 // (Esc closes the card, then the planner: the sheets' own key, site/sheet.mjs. Left here: a route whose planner is
 // not on screen, as while navigating: Esc ends it, as before)
 addEventListener("keydown", (e) => {
@@ -3936,33 +3923,17 @@ async function maybeAircraft() {
 map.on("moveend", maybeAircraft);
 // (the aircraft fly above everything drawn on the ground: place blips, viewpoints and their names added after the aircraft
 // layer, a kind picked in the legend or a city's blips loading later, came on top of them; kept last whenever the layers
-// change)
+// change. Right under them the cities' markers (cmOrder), over everything else, so an aircraft flies over a city's pin)
 map.on("styledata", airOnTop);
 function airOnTop() {
-  if (!air || !map.getLayer("aircraft")) return;
+  if (airOnTop.busy) return;
   const order = map.getLayersOrder?.();
-  if (!order || order.at(-1) === "aircraft-badges") return;
-  try { map.moveLayer("aircraft"); if (map.getLayer("aircraft-badges")) map.moveLayer("aircraft-badges"); } catch {}
+  if (!order) return;
+  const want = [...cmOrder(), ...(air ? ["aircraft", "aircraft-badges"].filter((id) => map.getLayer(id)) : [])];
+  if (!want.length || want.every((id, i) => order[order.length - want.length + i] === id)) return;
+  airOnTop.busy = true;
+  try { for (const id of want) map.moveLayer(id); } catch {} finally { airOnTop.busy = false; }
 }
-// the cities' and capitals' markers are HTML laid over the map, so an aircraft flying under one was hidden by it: a
-// marker with an aircraft under its pin fades while one is there (looked at three times a second)
-setInterval(() => {
-  if (document.hidden) return;
-  const marks = document.querySelectorAll(".city-mark");
-  if (!marks.length) return;
-  const pts = air?.onScreen?.() || [], c = map.getCanvas().getBoundingClientRect();
-  for (const el of marks) {
-    let under = false;
-    if (pts.length) {
-      const pin = el.querySelector(".city-pin") || el, r = pin.getBoundingClientRect();
-      if (r.width) {
-        const x0 = r.left - c.left - 8, x1 = r.right - c.left + 8, y0 = r.top - c.top - 8, y1 = r.bottom - c.top + 8;
-        under = pts.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1);
-      }
-    }
-    if (el.classList.contains("air-under") !== under) el.classList.toggle("air-under", under);
-  }
-}, 330);
 // the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
 let standsOn = false;
 function maybeStands() {
@@ -8023,37 +7994,243 @@ locBtn.addEventListener("click", () => {
 });
 
 
-/* ---------- far out: the cities as big markers (every page, since every page shows all of Austria) ---------- */
-// (all of them, also those off the map just now: see toggle)
-const cityMarks = [];
-{
-  const marks = cityMarks;
-  for (const c of WORLD ? [] : Object.values(CITIES)) {
-    if (c.mode === "tiles" || c.mode === "world") continue;
-    const el = document.createElement("button");
-    el.type = "button"; el.className = "city-mark";
-    el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
-    el.querySelector(".city-name").textContent = c.name;
-    el.dataset.slug = c.slug;
-    if (c.slug === CITY.slug) el.dataset.here = "1";
-    // neighbours that sit close together get their names on different sides: St. Pölten left, Wien right, Eisenstadt below
-    const side = { stpoelten: "left", wien: "right", eisenstadt: "below", bregenz: "right", innsbruck: "below" }[c.slug];
-    if (side) el.dataset.side = side;
-    el.title = tr("{city} mit allen Details öffnen", { city: c.name });
-    // the map flies into the city on the same page
-    el.addEventListener("click", (e) => { e.stopPropagation(); enterCity(c); });
-    marks.push([el, new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(c.start).addTo(map)]);
+/* ---------- the cities' markers, drawn into the map ----------
+   Austria's cities far out (on the cities' pages), the world's capitals and big cities (every page) and the compared
+   countries' capitals: a pink pin with a dark name tag in the HUD's type. The map's own glyphs are only Noto Sans, so
+   each marker is a picture, drawn once the type is in, at the screen's pixels, and shown by symbol layers just under
+   the aircraft: an aircraft flies over a city's pin, the map's own collision keeps the markers apart (the more
+   important first), and the tiles' place names keep out from under them. A pointer over one shows its tag in the
+   route colour, a click flies in; the ones on the map are buttons in a list for the keyboard and screen readers (cmKeys).
+   (Until 2026-12 they were HTML laid over the map: they hid the aircraft under them, and the map moved every one of
+   them in every frame.) */
+// (state on the function, not a const: the map's events and the startup code reach it before or after this line)
+function cmS() {
+  return (cmS.s ??= {
+    src: { "cm-at": [], "cm-w": [], "cm-cmp": [] },   // the markers of each source, by the features' "i"
+    layers: new Set(), ready: null, hover: null, keys: null, keysKey: "", favs: {},
+    // (the style's load, waited for from the start: map.isStyleLoaded() is false again while tiles load, and "load"
+    // comes only once)
+    style: new Promise((ok) => (map.style?._loaded ? ok() : map.once("load", ok))),
+    g: document.createElement("canvas").getContext("2d"),
+    // (two device pixels on any sharp screen: the map draws at most two, see pixelRatio)
+    R: (devicePixelRatio || 1) > 1 ? 2 : 1,
+    phone: matchMedia("(max-width: 640px)"),
+  });
+}
+cmS();   // (made at once: its wait for the style's load listens before "load" fires)
+// the marker's measures, as the stylesheet had them (.city-mark, .city-pin, .city-name, the .minor ones and phones):
+// the pin with a white and an ink ring, the tag in bold condensed capitals, letter-spaced, 7 px over the pin (8 px
+// beside it). (On a phone a big city's name is larger than a capital's, 13 to 10 px, as it was)
+function cmLook(minor, phone) {
+  const small = phone || minor;
+  return { pin: small ? 11 : 16, ring: small ? 2 : 3, edge: small ? 1 : 1.5, font: minor ? 13 : phone ? 10 : 16,
+    pt: phone ? 2 : 3, px: phone ? 4 : 8, pb: phone ? 3 : 4, ls: phone ? 0.05 : 0.08 };
+}
+function cmFont(px) { return `700 ${px}px "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif`; }
+// (as text-transform: uppercase does it for the page's language)
+function cmUpper(s) { try { return s.toLocaleUpperCase(document.documentElement.lang || undefined); } catch { return s.toUpperCase(); } }
+// where the tag and the pin lie round the pin's middle, in CSS pixels, and the picture's box round both. The picture
+// hangs from the pin's outer edge (its bottom edge for a tag above, its right edge for a tag on the left ...), and
+// across that it is even round the pin: so the map puts the pin's middle on the city with one anchor and one offset
+// per side and pin size (a feature's own numbers cannot make an offset), and the tag's edges fall on whole pixels
+function cmGeom(name, minor, side, fav, phone) {
+  const L = cmLook(minor, phone), g = cmS().g, text = cmUpper(name), ft = fav ? fmt(fav) : "";
+  g.font = cmFont(L.font);
+  const tw = g.measureText(text).width + [...text].length * L.font * L.ls;
+  const fw = ft ? 6 + L.font + 3 + g.measureText(ft).width + ft.length * L.font * 0.02 : 0;
+  const bw = 2 * Math.ceil((2 * L.px + tw + fw) / 2), bh = L.pt + L.font + L.pb, h = L.pin / 2, R = Math.ceil(h + L.ring + L.edge);
+  const across = side === "left" || side === "right";
+  const bx = Math.round(side === "left" ? -h - 8 - bw : side === "right" ? h + 8 : -bw / 2);
+  const by = Math.round(side === "below" ? h + 7 : across ? -bh / 2 : -h - 7 - bh);
+  let x0, y0, W, H;
+  if (across) { H = 2 * Math.max(R, Math.ceil(bh / 2) + 1); y0 = -H / 2; x0 = side === "left" ? bx : -R; W = (side === "left" ? R : bx + bw) - x0; }
+  else { W = Math.max(bw, 2 * R); x0 = -W / 2; y0 = side === "below" ? -R : by; H = (side === "below" ? by + bh : R) - y0; }
+  return { L, text, ft, tw, bw, bh, bx, by, x0, y0, W, H, R };
+}
+// the anchor and offset for each side, by the pin's outer radius (13 px, 9 px for the small pins)
+const CM_ANCHOR = { above: "bottom", below: "top", left: "right", right: "left" };
+function cmOffset() {
+  const m = ["match", ["get", "o"]];
+  for (const R of [13, 9]) m.push(`above${R}`, ["literal", [0, R]], `below${R}`, ["literal", [0, -R]], `left${R}`, ["literal", [R, 0]], `right${R}`, ["literal", [-R, 0]]);
+  return [...m, ["literal", [0, 0]]];
+}
+// a picture's name says all it shows: cm/<p|d>/<minor>/<side>/<favourites>/<hover>/<name>
+function cmId(it, hover) { return `cm/${cmS().phone.matches ? "p" : "d"}/${it.minor ? 1 : 0}/${it.side || "above"}/${it.fav || 0}/${hover ? 1 : 0}/${it.name}`; }
+function cmText(g, text, x, y, ls) {
+  if ("letterSpacing" in g) { g.letterSpacing = `${ls}px`; g.fillText(text, x, y); g.letterSpacing = "0px"; return; }
+  for (const ch of text) { g.fillText(ch, x, y); x += g.measureText(ch).width + ls; }
+}
+function cmDraw(id) {
+  const [, p, minor, side, fav, hover, ...rest] = id.split("/");
+  const G = cmGeom(rest.join("/"), minor === "1", side, +fav, p === "p"), L = G.L, R = cmS().R;
+  const css = getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
+  const c = document.createElement("canvas"); c.width = G.W * R; c.height = G.H * R;
+  const g = c.getContext("2d");
+  g.scale(R, R); g.translate(-G.x0, -G.y0);
+  g.fillStyle = hover === "1" ? v("--route", "#FF3D8F") : v("--hud-solid", "rgb(9 15 26 / .94)");
+  g.fillRect(G.bx, G.by, G.bw, G.bh);
+  // the line box is the font size high (line-height 1), the letters set in it as the browser sets them
+  g.font = cmFont(L.font); g.fillStyle = v("--fg", "#F5F8FC"); g.textBaseline = "alphabetic";
+  const m = g.measureText(G.text), asc = m.fontBoundingBoxAscent ?? L.font * 0.8, desc = m.fontBoundingBoxDescent ?? L.font * 0.2;
+  const y = G.by + L.pt + (L.font - asc - desc) / 2 + asc;
+  cmText(g, G.text, G.bx + L.px, y, L.font * L.ls);
+  // the favourites in the city: a star and their count after the name (far out the pin covers their hearts)
+  if (G.ft) {
+    const x = G.bx + L.px + G.tw + 6, star = cmS().star;
+    if (star?.complete && star.naturalWidth) g.drawImage(star, x, G.by + L.pt, L.font, L.font);
+    cmText(g, G.ft, x + L.font + 3, y, L.font * 0.02);
   }
-  // gone as soon as the first blips (stations, sights) come in, so names and blips never share the screen
-  // (hidden, they leave the map: MapLibre moves every marker on the map in every frame, also a hidden one)
-  let shown = null;
-  const toggle = () => {
-    const show = map.getZoom() < LEVELS[0];
-    if (show === shown) return;
-    shown = show;
-    for (const [el, m] of marks) { el.hidden = !show; if (show) m.addTo(map); else m.remove(); }
-  };
-  map.on("zoom", toggle); toggle();
+  const ink = v("--ink", "#0A121E"), pin = (r, col) => { g.beginPath(); g.arc(0, 0, r, 0, 2 * Math.PI); g.fillStyle = col; g.fill(); };
+  pin(L.pin / 2 + L.ring + L.edge, ink); pin(L.pin / 2 + L.ring, "#fff"); pin(L.pin / 2, v("--route", "#FF3D8F"));
+  return g.getImageData(0, 0, c.width, c.height);
+}
+// the pictures are made when the map first asks for one (only the markers it shows), and so are the empty boxes
+// that keep the tiles' names off the country names and the compared countries' tags (ob-<w>-<h>, see frei)
+map.setMissingStyleImageResolver?.((id) => {
+  if (map.hasImage(id)) return;
+  const ob = /^ob-(\d+)-(\d+)$/.exec(id);
+  if (ob) map.addImage(id, { width: +ob[1], height: +ob[2], data: new Uint8Array(+ob[1] * +ob[2] * 4) });
+  else if (id.startsWith("cm/")) { try { map.addImage(id, cmDraw(id), { pixelRatio: cmS().R }); } catch (err) { console.warn("city marker", err); } }
+});
+// the type first (a picture drawn before it would keep the fallback's letters), and the star for the favourites
+function cmReady() {
+  const s = cmS();
+  return (s.ready ??= Promise.race([document.fonts?.load(cmFont(16), "WIENÖSTERREICH") ?? Promise.resolve(), new Promise((ok) => setTimeout(ok, 3000))])
+    .catch(() => {})
+    .then(() => new Promise((ok) => { s.star = Object.assign(new Image(), { onload: ok, onerror: ok, src: savedIcon("star") }); setTimeout(ok, 1500); }))
+    .then(() => s.style));
+}
+// a source's markers as features: the picture, and how it hangs from the pin (see cmGeom)
+function cmData(src, list) {
+  const s = cmS();
+  if (list) s.src[src] = list;
+  const feats = s.src[src].map((it, i) => {
+    const side = it.side || "above", G = cmGeom(it.name, it.minor, side, it.fav || 0, s.phone.matches);
+    it.box = [G.x0, G.y0, G.W, G.H]; it.a = CM_ANCHOR[side]; it.o = side + G.R;
+    return { type: "Feature", properties: { i, img: cmId(it, false), a: it.a, o: it.o, g: it.g ?? 0, r: it.rank ?? 0, c: it.c || "" }, geometry: { type: "Point", coordinates: it.at } };
+  });
+  const fc = { type: "FeatureCollection", features: feats };
+  if (map.getSource(src)) map.getSource(src).setData(fc); else map.addSource(src, { type: "geojson", data: fc });
+  cmSoon(600);
+}
+// the layers' order from the bottom: the world's (the least important lowest, so the most important is placed first),
+// Austria's, the compared capitals with the boxes of their countries' tags over them, the hovered one; then the aircraft
+function cmRank(id) { return id.startsWith("cm-w-") ? -Number(id.slice(5)) : { "cm-at": 1, "cm-cmp": 2, "cm-cmp-frei": 3, "cm-hover": 4 }[id] ?? 0; }
+function cmOrder() { return [...cmS().layers].filter((id) => map.getLayer(id)).sort((a, b) => cmRank(a) - cmRank(b)); }
+// (the air round a marker as the hand-made placing kept it: 2 px over the tag, 3 px beside it, 1.5 px under the pin's
+// ring; with more, at the globe view Paris gave way to Rome)
+function cmLayer(id, source, { overlap = false, ignore = false, pad = [2, 3, 1, 3], min, max, filter, paint, offset } = {}) {
+  // (none on the pictures of the map made for the underlay, scripts/underlay.mjs)
+  if (map.getLayer(id) || UNDERLAY_MODE) return;
+  map.addLayer({ id, type: "symbol", source, ...(min != null ? { minzoom: min } : {}), ...(max != null ? { maxzoom: max } : {}), ...(filter ? { filter } : {}),
+    layout: { "icon-image": ["get", "img"], "icon-anchor": ["get", "a"], "icon-offset": offset || cmOffset(), "icon-padding": pad,
+      "icon-allow-overlap": overlap, "icon-ignore-placement": ignore, "symbol-sort-key": ["get", "r"],
+      "icon-rotation-alignment": "viewport", "icon-pitch-alignment": "viewport" },
+    paint: paint || {} });
+  cmS().layers.add(id);
+  airOnTop();
+}
+// the layers a click or the pointer means (the compared capitals only show where they are)
+function cmHitLayers() { return cmOrder().filter((id) => id === "cm-at" || id.startsWith("cm-w-")); }
+// the markers the map shows just now (placed, not pushed out by a more important one)
+function cmPlaced(box) {
+  const layers = cmHitLayers(), s = cmS(), seen = new Set(), out = [];
+  if (!layers.length) return out;
+  for (const f of box ? map.queryRenderedFeatures(box, { layers }) : map.queryRenderedFeatures({ layers })) {
+    const k = f.source + "/" + f.properties.i;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const it = s.src[f.source]?.[f.properties.i];
+    if (it) out.push(it);
+  }
+  return out;
+}
+// the marker under a point (its tag or its pin; of several, the one whose pin is nearest)
+function cityTagAt(point) { return cmNearest(point, 3, Infinity); }
+// the nearest pin within reach of a click (44 px, 56 on touch screens): a click just beside a small pin means the city
+function nearCity(point) { const r = matchMedia("(pointer: coarse)").matches ? 56 : 44; return cmNearest(point, r, r); }
+function cmNearest(point, box, reach) {
+  let best = null, bd = reach;
+  for (const it of cmPlaced([[point.x - box, point.y - box], [point.x + box, point.y + box]])) {
+    const q = map.project(it.at), d = Math.hypot(q.x - point.x, q.y - point.y);
+    if (d <= bd) { bd = d; best = it; }
+  }
+  return best;
+}
+function cmGo(it) {
+  if (it.k === "at") enterCity(CITIES[it.slug]);
+  else flyToCity(it.at);
+}
+// the pointer's (or the keyboard's) marker: its tag in the route colour, over the others, and its title as the tip
+function cmHover(it) {
+  const s = cmS();
+  if (s.hover === it) return;
+  s.hover = it;
+  if (it) map.getCanvas().title = it.title || ""; else map.getCanvas().removeAttribute("title");
+  if (!map.getSource("cm-hover")) {
+    if (!it) return;
+    map.addSource("cm-hover", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    cmLayer("cm-hover", "cm-hover", { overlap: true, ignore: true, pad: 0 });
+  }
+  map.getSource("cm-hover").setData({ type: "FeatureCollection", features: it ? [{ type: "Feature", properties: { img: cmId(it, true), a: it.a, o: it.o, r: 0 }, geometry: { type: "Point", coordinates: it.at } }] : [] });
+}
+map.on("movestart", () => { if (!cmS().keys?.contains(document.activeElement)) cmHover(null); });
+// the keyboard's way to the markers: the ones on the map as buttons, hidden from sight, in the map's own place in the
+// tab order (where the HTML markers were); a focused one shows its tag in the route colour. Built again when the map
+// rests, never while the focus is in it
+function cmKeys() {
+  const s = cmS();
+  if (!s.keys) {
+    s.keys = document.createElement("div"); s.keys.className = "sr-only";
+    map.getCanvasContainer().append(s.keys);
+  }
+  if (s.keys.contains(document.activeElement)) return;
+  const list = cmPlaced();
+  const key = list.map((it) => it.k + it.name + (it.fav || "")).join("|");
+  if (key === s.keysKey) return;
+  s.keysKey = key;
+  s.keys.replaceChildren(...list.map((it) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = it.fav ? `${it.name}, ${tr("Favoriten")} ${fmt(it.fav)}` : it.name; if (it.title) b.title = it.title;
+    // (the focus goes to the map, which flies in: the list is built again for where it lands)
+    b.addEventListener("click", () => { map.getCanvas().focus({ preventScroll: true }); cmGo(it); });
+    b.addEventListener("focus", () => cmHover(it));
+    b.addEventListener("blur", () => cmHover(null));
+    return b;
+  }));
+}
+// the screen boxes of the markers shown, which the country names keep out of (LABEL_BOXES), with a little air
+function cmLabels() {
+  const boxes = cmPlaced().map((it) => { const q = map.project(it.at), [x0, y0, w, h] = it.box;
+    return [q.x + x0 - 4, q.y + y0 - 4, q.x + x0 + w + 4, q.y + y0 + h + 4]; });
+  LABEL_BOXES.length = 0; LABEL_BOXES.push(...boxes);
+  document.dispatchEvent(new Event("labels"));
+}
+// both looked at again once the map has moved and placed its symbols, and after new markers or an island (not on
+// "idle": with aircraft on the map that comes with nearly every frame); while tiles still load, a little later
+function cmSoon(ms = 400, tries = 5) {
+  clearTimeout(cmSoon.t);
+  cmSoon.t = setTimeout(() => { if (!map.areTilesLoaded() && tries > 0) { cmSoon(400, tries - 1); return; } cmLabels(); cmKeys(); }, ms);
+}
+map.on("moveend", () => cmSoon());
+// a phone turned past 640 px wide (or a window made narrow): the smaller markers
+cmS().phone.addEventListener?.("change", () => { for (const src of ["cm-at", "cm-w", "cm-cmp"]) if (map.getSource(src)) cmData(src); });
+
+/* ---------- far out: the cities as big markers (the cities' pages, which reach all of Austria) ---------- */
+// (in the map, see cmS; up to the zoom where the first blips come in, so names and blips never share the screen)
+if (!WORLD) cmReady().then(cmAtData);
+function cmAtData() {
+  const list = [];
+  for (const c of Object.values(CITIES)) {
+    if (c.mode === "tiles" || c.mode === "world") continue;
+    // neighbours that sit close together get their names on different sides: St. Pölten left, Wien right, Eisenstadt below
+    const side = { stpoelten: "left", wien: "right", eisenstadt: "below", bregenz: "right", innsbruck: "below" }[c.slug] || "above";
+    // (a click flies into the city on the same page, see cmGo)
+    list.push({ k: "at", slug: c.slug, name: c.name, at: c.start, side, fav: cmS().favs[c.slug] || 0, title: tr("{city} mit allen Details öffnen", { city: c.name }) });
+  }
+  cmData("cm-at", list);
+  // (always shown; the world's markers keep clear of them)
+  cmLayer("cm-at", "cm-at", { overlap: true, max: LEVELS[0] });
 }
 
 /* ---------- one address for Austria and its cities: into a city without a page change ----------
@@ -8086,7 +8263,6 @@ function showPlace(c) {
     }
     applyFilters();
   }
-  for (const [el] of cityMarks) el.dataset.here = el.dataset.slug === c.slug ? "1" : "";
   // (all of Austria is /oesterreich since the world became "/": with "/" here, a city page zoomed out wrote the world's
   // address over the Austria view, and anything that reloaded it, or shared it, showed something else)
   history.replaceState(history.state, "", (TEST_PAGE ? "/pwa-test" : all ? "/oesterreich" : `/${c.slug}`) + location.search + location.hash);
@@ -8647,22 +8823,21 @@ async function setupFavs() {
     "symbol-height-offset": ["coalesce", ["get", "h"], 0] },
     paint: { "text-color": "#FFFFFF", "text-halo-color": C.ink, "text-halo-width": 1.5 } }, map.getLayer("player-shadow") ? "player-shadow" : undefined);
 }
-// far out the cities are pins over the map (see cityMarks), drawn over a heart in the middle of town: the hearts in
-// a city show as a count on its name
+// far out the cities are pins over the map (see cmAtData), drawn over a heart in the middle of town: the hearts in
+// a city show as a star and a count on its name (drawn into its picture, see cmDraw)
 function favCityCounts() {
-  const l = favsOn() ? savedList() : [];
-  for (const [el] of cityMarks) {
-    const c = CITIES[el.dataset.slug], name = el.querySelector(".city-name"), b = c?.bounds;
-    const n = b ? l.filter((x) => x.pos[0] > b[0][0] && x.pos[0] < b[1][0] && x.pos[1] > b[0][1] && x.pos[1] < b[1][1]).length : 0;
-    let tag = name.querySelector(".city-fav");
-    if (!n) { tag?.remove(); continue; }
-    if (!tag) {
-      tag = Object.assign(document.createElement("span"), { className: "city-fav" });
-      tag.append(Object.assign(document.createElement("img"), { src: savedIcon("star"), alt: tr("Favoriten") }), document.createElement("b"));
-      name.append(tag);
-    }
-    tag.querySelector("b").textContent = fmt(n);
+  if (WORLD) return;
+  const l = favsOn() ? savedList() : [], favs = {};
+  for (const c of Object.values(CITIES)) {
+    const b = c.bounds;
+    if (c.mode || !b) continue;
+    const n = l.filter((x) => x.pos[0] > b[0][0] && x.pos[0] < b[1][0] && x.pos[1] > b[0][1] && x.pos[1] < b[1][1]).length;
+    if (n) favs[c.slug] = n;
   }
+  const s = cmS();
+  if (JSON.stringify(favs) === JSON.stringify(s.favs)) return;
+  s.favs = favs;
+  if (map.getSource("cm-at")) cmAtData();
 }
 favCityCounts();
 function favsChanged() {
@@ -12900,17 +13075,6 @@ if (WORLD) {
     render(); await apply(true, true);
   };
   let cmpTags = [], baseMinZoom = null, cityList = null;
-  // a capital whose tag would run into a country's name stays hidden until zooming in makes room
-  const meet = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  function declutter() {
-    const els = cmpTags.map((m) => m.getElement()), names = els.filter((e) => e.classList.contains("cmp-tag")).map((e) => e.getBoundingClientRect());
-    for (const e of els) if (e.classList.contains("cmp-city")) {
-      const r = [e.getBoundingClientRect(), e.querySelector(".city-name").getBoundingClientRect()];
-      e.style.visibility = names.some((n) => r.some((x) => meet(n, x))) ? "hidden" : "";
-    }
-  }
-  let declutterRaf = 0;
-  map.on("move", () => { if (COMPARE.on && !declutterRaf) declutterRaf = requestAnimationFrame(() => { declutterRaf = 0; declutter(); }); });
   // Size comparison, flat on the open sea: each country drawn equal-area around its own middle (Lambert azimuthal),
   // laid side by side, and put on the map so that the flat Mercator view shows them without distortion
   // (x becomes longitude, y the Mercator latitude of the same distance). Areas stay exact, shapes as on a globe.
@@ -12961,6 +13125,7 @@ if (WORLD) {
     if (COMPARE.on) p.set("vgl", "1"); else p.delete("vgl");
     for (const m of cmpTags) m.remove();
     cmpTags = [];
+    cmCmp([], []);
     writeHash(p);
     ensureLayers();
     // the poles beyond the tiles take the background colour: sea around an island, land when Antarctica is part of it
@@ -13002,10 +13167,8 @@ if (WORLD) {
     map.getSource("w-mask").setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: COMPARE.on ? [world] : [world, ...holes] } });
     map.getSource("w-insel").setData({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: union } });
     const lines = merged;
-    // city tags and pins only on the island
-    // (moved countries carry no cities: the ones under them belong to somewhere else)
+    // (the cities' markers only on the island, and none on moved countries: the island event, see cmWFilter)
     const inside = COMPARE.on ? ["<", ["zoom"], 0] : ["within", { type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates: merged.map((r) => [r]) } }];
-    for (const id of ["w-haupt-pin", "w-haupt", "w-stadt", "w-stadt-pin"]) if (map.getLayer(id)) { map.setFilter(id, ["all", BASE_FILTER[id], inside]); map.moveLayer(id); }
     // and the place the readout names (updateWhere): one on the island, not one under the sea around it
     ISLAND_RINGS = COMPARE.on ? null : merged.map((r) => ({ r, b: r.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]) }));
     // the tiles' place names: under the sea, which covers the ones off the island (a filter to the island's outline,
@@ -13031,19 +13194,16 @@ if (WORLD) {
     map.getSource("w-glow").setData(placed ? { type: "FeatureCollection", features: placed.sets.map((rs, k) => ({ type: "Feature", properties: { c1: mixHex(GLOW_HUES[k % 6], 0.5), c2: mixHex(GLOW_HUES[k % 6], 0.3), c3: mixHex(GLOW_HUES[k % 6], 0.14) }, geometry: { type: "MultiLineString", coordinates: rs.map(despike) } })) } : emptyFC);
     // every compared country with its capital, put through the same mapping as its coast
     const capitals = placed ? await (cityList ??= fetchWorld("staedte.json", "cities")).catch(() => []) : [];
-    if (placed) for (const t of placed.tags) for (const c of capitals.filter((x) => x.cap && x.c === t.c.id)) {
-      const el = document.createElement("div"); el.className = "city-mark cmp-city";
-      el.innerHTML = '<span class="city-pin"></span><span class="city-name"></span>';
-      el.querySelector(".city-name").textContent = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en;
-      cmpTags.push(new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(t.put(c.at)).addTo(map));
-    }
-    if (placed) requestAnimationFrame(declutter);
+    const cmpCaps = [];
+    if (placed) for (const t of placed.tags) for (const c of capitals.filter((x) => x.cap && x.c === t.c.id))
+      cmpCaps.push({ k: "cmp", name: LANG === "de" ? c.de : c.n?.[LANG] ?? c.en, at: t.put(c.at) });
     if (placed) cmpTags.push(...placed.tags.map(({ c, at, km2 }) => {
       const el = document.createElement("div"); el.className = "map-county cmp-tag";
       el.append(Object.assign(document.createElement("span"), { textContent: label(c) }),
         Object.assign(document.createElement("small"), { textContent: `${km2.toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} km²` }));
       return new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(at).addTo(map);
     }));
+    if (placed) cmCmp(cmpCaps, cmpTags);
     map.getSource("w-coast").setData({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: lines } });
     // the comparison always fits the screen, also after a reload or on another screen: its layout is fixed anyway
     if (placed && !noFit) {
@@ -13120,66 +13280,74 @@ if (WORLD) {
 /* ---------- the world: capitals and big cities as the same markers as Austria's Landeshauptstädte ----------
    pin and dark name tag, shown by importance and only where they do not cover each other; a click flies in. */
 // (on every page, not only the world's: a city page zoomed far out showed Austria's capitals alone. There Austria's own
-// come from the city pages' markers, cityMarks, so only the rest of the world is added)
+// come from the city pages' markers, cmAtData, so only the rest of the world is added)
+// Each from its own zoom on (every capital from the globe view on), up to the one where the tiles' names take over
+// (in Austria the blips'). In the map (see cmS): layers by importance, the capitals' first, so where it is tight the
+// map places the more important first, as the hand-made placing before it did; its own collision keeps them apart,
+// and the far side of the globe is never shown (now up to the horizon, where the hand-made one stopped about 70
+// degrees from the middle of the view)
 {
-  const marks = [];
-  const add = (c) => {
-    const el = document.createElement("button");
-    el.type = "button"; el.className = "city-mark" + (c.cap ? "" : " minor");
-    el.innerHTML = `<span class="city-pin"></span><span class="city-name"></span>`;
-    el.querySelector(".city-name").textContent = c.name;
-    el.title = c.name;
-    el.addEventListener("click", (e) => { e.stopPropagation(); flyToCity(c.at); });
-    // not on the map yet: place() puts each pin on only when it can be seen
-    marks.push({ el, c, m: new maplibregl.Marker({ element: el, anchor: "center", opacityWhenCovered: "0" }).setLngLat(c.at) });
-  };
-  fetchWorld("staedte.json", "cities").then((list) => {
-    const seen = new Set();
-    // every capital from the globe view on; how important it is (c.z) only decides who gets the space when it is tight
-    for (const c of list) { if (!WORLD && c.c === "AUT") continue; const name = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en; seen.add(name); add({ ...c, name, rank: c.z, z: c.cap ? 1.5 : c.z }); }
+  fetchWorld("staedte.json", "cities").then(async (list) => {
+    await cmReady();
+    const out = [], seen = new Set();
+    for (const c of list) {
+      if (!WORLD && c.c === "AUT") continue;
+      const name = LANG === "de" ? c.de : c.n?.[LANG] ?? c.en;
+      seen.add(name);
+      out.push({ k: "w", name, title: name, at: c.at, c: c.c, minor: !c.cap, rank: c.z, z: c.cap ? 1.5 : c.z });
+    }
     // Austria's Landeshauptstädte too
     // (Austria's state capitals not in the list of the world's cities: as the other countries' big cities, small and
     // only once the map is close enough, not as national capitals over all of Europe; Wien is the country's capital
     // and comes with the list)
-    if (WORLD) for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) add({ name: c.name, at: c.start, c: "AUT", cap: 0, z: 6.5 });
-    place();
-  });
-  const rad = Math.PI / 180;
-  const facing = (ll, c) => Math.sin(ll[1] * rad) * Math.sin(c.lat * rad) + Math.cos(ll[1] * rad) * Math.cos(c.lat * rad) * Math.cos((ll[0] - c.lng) * rad) > 0.35;
-  function place() {
-    const z = map.getZoom(), c = map.getCenter(), taken = [];
-    const order = marks.slice().sort((a2, b2) => b2.c.cap - a2.c.cap || (a2.c.rank ?? a2.c.z) - (b2.c.rank ?? b2.c.z));
-    const cv = map.getCanvas();
-    for (const k of order) {
-      // the far side of the earth is never shown: the globe would project it through itself
-      // in Austria the name gives way when our blips come in (as on maps.nenaj.at), elsewhere when the tiles' do
-      let show = z >= k.c.z && z < (k.c.c === "AUT" ? LEVELS[0] : 11) && (!ISLAND.size || (!COMPARE.on && ISLAND.has(k.c.c))) && facing(k.c.at, c);
-      const q0 = show ? map.project(k.c.at) : null;
-      if (show && (q0.x < -60 || q0.y < -60 || q0.x > cv.clientWidth + 60 || q0.y > cv.clientHeight + 60)) show = false;
-      // what cannot show leaves the map, so MapLibre does not move it on every frame; it comes back when it can
-      if (!show) { if (k.el.isConnected) k.m.remove(); continue; }
-      if (!k.el.isConnected) k.m.addTo(map);
-      // covered by the earth (MapLibre sets those markers to opacity 0): no show, no space taken
-      if (k.el.style.opacity === "0") show = false;
-      if (show) {
-        // the name tag above and the pin below it, with a little air around both
-        const q = map.project(k.c.at), w = textWidth(k.c.name.toUpperCase(), k.c.cap ? 16 : 13, 0.08) + 22;
-        const box = [Math.min(q.x - w / 2, q.x - 14), q.y - (k.c.cap ? 40 : 34), Math.max(q.x + w / 2, q.x + 14), q.y + 14];
-        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) show = false;
-        else taken.push(box);
-      }
-      k.el.hidden = !show;
-    }
-    LABEL_BOXES.length = 0; LABEL_BOXES.push(...taken);
-    document.dispatchEvent(new Event("labels"));
-  }
-  // while the camera moves: placed again at most every 120 ms (not only when it stops), and once more at the end
+    if (WORLD) for (const c of Object.values(CITIES)) if (!c.mode && !seen.has(c.name)) out.push({ k: "w", name: c.name, title: c.name, at: c.start, c: "AUT", minor: true, rank: 6.5, z: 6.5 });
+    // in the order they get the space where it is tight: the capitals first, then by importance, then as listed; a new
+    // layer for each step of importance and wherever the zooms they show at change (Austria's own give way to our
+    // blips, at LEVELS[0]). (The map places a layer's markers tile by tile, so within one layer a less important
+    // capital in one tile could take the place of a more important one in the next: at the globe view Dublin and
+    // Prague over London and Paris)
+    out.forEach((it, n) => { it.n = n; });
+    out.sort((a, b) => a.minor - b.minor || a.rank - b.rank || a.n - b.n);
+    const ranges = [];
+    out.forEach((it, n) => { const r = `${it.z}|${it.c === "AUT" ? LEVELS[0] : 11}|${it.rank}`; if (r !== ranges.at(-1)) ranges.push(r); it.g = ranges.length - 1; it.rank = n; });
+    cmData("cm-w", out);
+    cmS().wRanges = ranges.length;
+    ranges.forEach((r, g) => { const [z, max] = r.split("|").map(Number); cmLayer(`cm-w-${g}`, "cm-w", { min: z, max, filter: cmWFilter(g) }); });
+  }).catch(() => {});
+  // with an island picked only its own country's, comparing none (the ground under a moved country belongs to somewhere else)
+  document.addEventListener("island", () => { for (let g = 0; g < (cmS().wRanges || 0); g++) if (map.getLayer(`cm-w-${g}`)) map.setFilter(`cm-w-${g}`, cmWFilter(g)); cmSoon(600); });
+  // the country names keep out of the markers' boxes (LABEL_BOXES): while the camera moves at most every 120 ms
+  // (flying or riding along, a vehicle followed, every 700 ms), and once more when it rests (see cmLabels)
   let last = 0, pend = 0;
-  // (flying or riding along, a vehicle followed, the camera moves with every frame: then every 700 ms)
-  map.on("move", () => { const now = performance.now(), gap = camLed() ? 700 : 120; if (now - last > gap) { last = now; place(); } else { clearTimeout(pend); pend = setTimeout(place, gap + 10); } });
-  // (then every frame ends a move too: the throttled placing on "move" alone)
-  map.on("moveend", () => { if (!camLed()) place(); });
-  document.addEventListener("island", place);
+  if (WORLD) map.on("move", () => { const now = performance.now(), gap = camLed() ? 700 : 120; if (now - last > gap) { last = now; cmLabels(); } else { clearTimeout(pend); pend = setTimeout(cmLabels, gap + 10); } });
+}
+function cmWFilter(g) {
+  const own = ["==", ["get", "g"], g];
+  if (!ISLAND.size) return own;
+  if (COMPARE.on) return ["==", ["get", "g"], -1];
+  return ["all", own, ["in", ["get", "c"], ["literal", [...ISLAND]]]];
+}
+// the compared countries' capitals, each where its country lies in the row, and the boxes of the countries' tags (HTML,
+// .cmp-tag) placed before them: a capital whose tag would run into a country's name stays hidden until zooming in
+// makes room
+let cmCmpTok = 0;
+function cmCmp(list, tags) {
+  const tok = ++cmCmpTok;
+  if (!list.length && !map.getSource("cm-cmp")) return;
+  cmReady().then(() => requestAnimationFrame(() => {
+    if (tok !== cmCmpTok) return;
+    const frei = tags.map((m) => {
+      const r = m.getElement().getBoundingClientRect(), w = 2 * Math.ceil(r.width / 2), h = Math.ceil(r.height);
+      // (the tag's own box: it stands 10 px over its point, see the marker's offset)
+      return { type: "Feature", properties: { img: `ob-${w}-${h}`, a: "bottom", o: "", r: 0 }, geometry: { type: "Point", coordinates: m.getLngLat().toArray() } };
+    });
+    const fc = { type: "FeatureCollection", features: frei };
+    if (map.getSource("cm-cmp-frei")) map.getSource("cm-cmp-frei").setData(fc); else map.addSource("cm-cmp-frei", { type: "geojson", data: fc });
+    cmData("cm-cmp", list);
+    // (only where tag and marker really meet, as before: no air round either)
+    cmLayer("cm-cmp", "cm-cmp", { pad: 0 });
+    cmLayer("cm-cmp-frei", "cm-cmp-frei", { overlap: true, pad: 0, offset: ["literal", [0, -10]], paint: { "icon-opacity": 0 } });
+  }));
 }
 
 /* ---------- the world: the smaller places from the map tiles' own names, more of them the closer you come ----------
@@ -13187,8 +13355,9 @@ if (WORLD) {
    from 8, villages from 11 (a phone, showing less ground, half a step earlier), until the blips take over at 15.
    Where names would crowd, the bigger kind wins, within a kind the capital, then the tiles' rank (the most people
    nearby); every name keeps a margin of free space round it, so a dense region thins out and an empty one still
-   reads. The tags and country names are page elements the map cannot see: their boxes go to the map as invisible
-   stand-ins, so no name from the tiles is set under them. No data of our own, nothing more to download. */
+   reads. The city tags are in the map and placed first (cmS); the country names are page elements the map cannot
+   see: their boxes go to the map as invisible stand-ins, so no name from the tiles is set under them. No data of our
+   own, nothing more to download. */
 const ORT_LAYERS = ["w-ort-frei", "w-ort-stadt-p", "w-ort-stadt", "w-ort-markt", "w-ort-dorf", "w-ort-dorf-fern"];
 // (the towns and villages by name: on the world map, on all of Austria (maps.nenaj.at) and on the cities' own pages,
 // which since one map reaches all of Austria show the towns around the city too (the city's own name stays its tag).
@@ -13222,8 +13391,8 @@ Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", 
   // a small white dot with a dark ring marks a regional city while the map is still too coarse to show it
   map.addImage("w-punkt", (() => { const c = document.createElement("canvas"); c.width = c.height = 14; const g = c.getContext("2d");
     g.beginPath(); g.arc(7, 7, 5, 0, 7); g.fillStyle = "#F5F8FC"; g.fill(); g.lineWidth = 2.4; g.strokeStyle = "#0A121E"; g.stroke(); return g.getImageData(0, 0, 14, 14); })(), { pixelRatio: 2 });
-  // the stand-ins: one empty box per tag and country name on screen, placed first and never drawn
-  map.on("styleimagemissing", (e) => { const m = /^ob-(\d+)-(\d+)$/.exec(e.id); if (m) map.addImage(e.id, { width: +m[1], height: +m[2], data: new Uint8Array(+m[1] * +m[2] * 4) }); });
+  // the stand-ins: one empty box per country name on screen, placed first and never drawn (made when the map asks
+  // for one, see the city markers' setMissingStyleImageResolver)
   map.addSource("w-frei", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const layers = [
     { id: "w-ort-frei", source: "w-frei", layout: { "icon-image": ["get", "img"], "icon-offset": ["get", "off"], "icon-allow-overlap": true, "icon-padding": 0 },
@@ -13275,16 +13444,15 @@ Promise.all([new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", 
     map.on("sourcedata", (e) => { if (e.sourceId === "omt" && e.isSourceLoaded) { clearTimeout(t); t = setTimeout(sweep, 120); } });
     map.on("moveend", () => { clearTimeout(t); t = setTimeout(sweep, 120); });
   }
-  // the stand-ins follow what the tags and country names show; the map only hears of it when that changes
+  // the stand-ins follow what the country names show; the map only hears of it when that changes
   let last = "";
   const frei = () => {
     const at = map.getCanvas().getBoundingClientRect(), feats = [], keys = [];
-    for (const el of document.querySelectorAll(".city-mark, .map-county")) {
-      if (!el.isConnected || el.hidden || el.style.opacity === "0" || el.classList.contains("cmp-city") || el.classList.contains("cmp-tag")) continue;
+    for (const el of document.querySelectorAll(".map-county")) {
+      if (!el.isConnected || el.hidden || el.style.opacity === "0" || el.classList.contains("cmp-tag")) continue;
       const a = el.getBoundingClientRect(); if (!a.width) continue;
-      const n = el.querySelector(".city-name")?.getBoundingClientRect();
-      const b = n ? { l: Math.min(a.left, n.left), r: Math.max(a.right, n.right), t: Math.min(a.top, n.top), b: Math.max(a.bottom, n.bottom) } : { l: a.left, r: a.right, t: a.top, b: a.bottom };
-      // anchored at the pin (or the name's middle), the box's own middle as offset: both stay put while zooming
+      const b = { l: a.left, r: a.right, t: a.top, b: a.bottom };
+      // anchored at the name's middle, the box's own middle as offset: both stay put while zooming
       const x = a.left + a.width / 2 - at.left, y = a.top + a.height / 2 - at.top;
       // (with 8 px of air all round, so a name does not touch a pin)
       const w = Math.ceil((b.r - b.l + 16) / 4) * 4, h = Math.ceil((b.b - b.t + 16) / 4) * 4;
