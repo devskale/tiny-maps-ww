@@ -8107,16 +8107,28 @@ if (WORLD) {
 
 /* ---------- the phone keyboard: browsers lay it over the page instead of shrinking it, so the route planner's fields
    would sit under it. The keyboard's height goes into --kb (0 without one), the planner stands on top of it ---------- */
-if (window.visualViewport) {
-  const vv = visualViewport, root = document.documentElement;
+/* (the iOS app reports the keyboard's height over its view itself, bridge.js: html data-kb-h. Either way the page takes
+   what covers its layout viewport: the visual viewport's shortfall, or the app's height less what the layout viewport
+   itself already gave up to the keyboard, whichever is more. --kb-top: how far the browser panned the page to show a
+   field, the room above the planner is that much less. "kbchange" on document tells the sheets, site/sheet.mjs) */
+{
+  const vv = window.visualViewport, root = document.documentElement;
+  let full = innerHeight, last = "";
   const fit = () => {
-    if (root.dataset.kbNative) return;   // (the iOS app reports the keyboard itself: bridge.js)
-    const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-    const up = kb > 80;
+    const app = root.dataset.kbNative ? Math.max(0, Number(root.dataset.kbH) || 0) : null;
+    const seen = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    const kb = Math.max(seen, app == null ? 0 : Math.round(app - Math.max(0, full - innerHeight)));
+    const up = kb > 80, top = up && vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    if (!up && (app == null || app === 0)) full = innerHeight;
     root.style.setProperty("--kb", (up ? kb : 0) + "px");
+    root.style.setProperty("--kb-top", top + "px");
     document.body.classList.toggle("kb-up", up);
+    const now = `${up ? kb : 0}/${top}`;
+    if (now !== last) { last = now; document.dispatchEvent(new Event("kbchange")); }
   };
-  vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+  vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
+  addEventListener("tinymaps-kb", fit);
+  if (root.dataset.kbNative) fit();
 }
 /* ---------- phone sheets: site/sheet.mjs moves them (docs/sheets.md; Bogen "tiny vienna", page "Karten-System") ---------- */
 const cardSheet = makeSheet($("card"), {
@@ -9642,6 +9654,17 @@ function voiceSearch() {
       modes: () => [...modeBox.querySelectorAll("[data-mode]")].filter((b) => !b.hidden).map((b) => b.dataset.mode) };
     o.makeSheet = makeSheet;
     const api = m.setup(o);
+    // the route planner's start and goal (Bogen "Spracheingabe", "Routenplaner"): the same recogniser, its panel under
+    // the two fields, what was heard as the field's list; a row tapped sets that end of the route as a typed suggestion
+    // does (choose). No spoken follow-up there: the mode and the end are chosen already
+    api.turns = {};
+    for (const field of ["start", "goal"]) {
+      const input = $(field + "Input");
+      api.turns[field] = api.add({ name: field, mic: $(field + "Mic"), input, find: $("trip"), anchor: $("goalInput").closest(".end"), list: $("suggest"),
+        onStart: () => hideSuggest(),
+        show: (items, note) => { showSuggest(field, items, ""); const ul = $("suggest"); ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: note })); ul.hidden = false; suggestAria(); },
+        typed: (text) => { input.dataset.voice = "1"; input.value = text; suggestWhileTyping(input, field); } }).turn;
+    }
     vsLoaded = true;
     return { m, o, api };
   }).catch((err) => { vsLoad = null; throw err; });
@@ -9650,6 +9673,12 @@ if (asrModel()) {
   $("findMic").hidden = false;
   // (before its code is there, the first tap loads it and starts; afterwards the voice search answers the taps itself)
   $("findMic").addEventListener("click", () => { if (!vsLoaded) voiceSearch().then(({ api }) => api.turn()).catch(() => {}); });
+  for (const field of ["start", "goal"]) {
+    $(field + "Mic").hidden = false;
+    $(field + "Mic").addEventListener("click", () => { if (!vsLoaded) voiceSearch().then(({ api }) => api.turns[field]()).catch(() => {}); });
+  }
+  // (the planner opened: its code ready before a microphone is tapped, as for the search)
+  new MutationObserver(() => { if (!$("trip").hidden) voiceSearch().catch(() => {}); }).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
   if (new URLSearchParams(location.search).has("asrtest")) {
     const go = () => setTimeout(() => { openFind(); voiceSearch().then(({ m, o, api }) => m.test(o, api)).catch((err) => console.warn("asrtest", err)); }, 500);
     if (document.readyState === "complete") go(); else addEventListener("load", go);

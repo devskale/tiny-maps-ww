@@ -278,9 +278,11 @@
   // measures it from the visual viewport in a browser, and leaves that to the app here: html data-kb-native)
   answers.keyboard = ({ h }) => {
     const root = document.documentElement, up = h > 80;
-    root.dataset.kbNative = "1";
+    root.dataset.kbNative = "1"; root.dataset.kbH = String(Math.max(0, Math.round(h)));
     root.style.setProperty("--kb", (up ? Math.round(h) : 0) + "px");
     document.body?.classList.toggle("kb-up", up);
+    // (the page takes it from there once it runs: less what the layout viewport itself gave up, app.js)
+    window.dispatchEvent(new Event("tinymaps-kb"));
     kbLog(h);
   };
   // (what the page measures once the keyboard has come or gone, into the phone's log as "tiny maps page kb: ...": the
@@ -294,7 +296,7 @@
         const box = (el) => { if (!el || el.hidden) return "-"; const r = el.getBoundingClientRect(); return `${Math.round(r.top)}..${Math.round(r.bottom)}`; };
         const cs = trip && getComputedStyle(trip);
         const v = [...document.scripts].map((s) => s.src).find((s) => /app\.js\?v=/.test(s))?.split("v=")[1] || "?";
-        post({ op: "log", level: "kb", text: `h ${h}, --kb ${root.style.getPropertyValue("--kb")}, inner ${innerWidth}x${innerHeight}, vv ${vv ? `${Math.round(vv.height)} top ${Math.round(vv.offsetTop)}` : "-"}`
+        post({ op: "log", level: "kb", text: `h ${h}, --kb ${root.style.getPropertyValue("--kb")} top ${root.style.getPropertyValue("--kb-top") || "-"}, inner ${innerWidth}x${innerHeight}, vv ${vv ? `${Math.round(vv.height)} top ${Math.round(vv.offsetTop)}` : "-"}`
           + `, trip ${box(trip)} ${trip ? `[${trip.className}] bottom ${cs.bottom} max ${cs.maxHeight} style "${trip.getAttribute("style") || ""}" scroll ${Math.round(trip.scrollTop)}` : ""}`
           + `, focus ${f?.id || f?.tagName || "-"} ${box(f?.id ? f : null)}, suggest ${box(document.getElementById("suggest"))}, v ${v}` });
       } catch { /* a log line only */ }

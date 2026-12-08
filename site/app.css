@@ -738,6 +738,11 @@ noscript .notice { z-index: 9; }
   /* (with the keyboard up the planner sits on top of it: --kb is the keyboard's height, from visualViewport in app.js) */
   .trip { z-index: 4; max-height: min(60%, calc(100% - var(--kb, 0px) - 64px)); padding-bottom: env(safe-area-inset-bottom, 0px); bottom: var(--kb, 0px); }
   body.kb-up .trip { padding-bottom: 0; }
+  /* (half or pulled up alike: never taller than the room between the status bar and the keyboard, so its fields stay
+     on screen; --kb-top: how far the browser panned the page to show a field. The suggestions, the voice search's
+     panel and its heard list fit in that room above the planner's own scrolling rows) */
+  body.kb-up .trip, body.kb-up .trip.expanded { max-height: calc(100% - var(--kb, 0px) - var(--kb-top, 0px) - max(64px, env(safe-area-inset-top, 0px) + 12px)); }
+  body.kb-up .trip .suggest { max-height: max(132px, calc(100dvh - var(--kb, 0px) - var(--kb-top, 0px) - max(64px, env(safe-area-inset-top, 0px) + 12px) - 150px)); }
   .trip { width: auto; }
   /* the sheet's own close button sits by the bar on top; the x at the goal field is not needed beside it */
   .trip::before { margin: 10px auto 16px; }

@@ -159,14 +159,22 @@ export function makeSheet(el, opts = {}) {
   };
   // a field in the sheet gets the keyboard: it is brought into view inside the sheet's own scrolling part (the page
   // itself never scrolls; the sheet stands on the keyboard by --kb, sheet.css)
+  // (a sheet that scrolls as a whole, the route planner on a phone, is that scrolling part itself)
+  s.reveal = (f) => {
+    if (!sheetPhone.matches || el.hidden || !f?.matches?.("input, textarea") || !el.contains(f)) return;
+    const box = f.closest(scrollSel) || (el.scrollHeight > el.clientHeight + 4 ? el : null);
+    if (!box) return;
+    const a = f.getBoundingClientRect(), b = box.getBoundingClientRect(), k = s.k();
+    if (a.bottom > b.bottom - 8) box.scrollTop += (a.bottom - b.bottom + 8) / k; else if (a.top < b.top + 8) box.scrollTop -= (b.top + 8 - a.top) / k;
+  };
   el.addEventListener("focusin", (e) => {
-    const f = e.target, box = f.matches?.("input, textarea") && sheetPhone.matches ? f.closest(scrollSel) : null;
-    if (box) setTimeout(() => {
-      if (document.activeElement !== f) return;
-      const a = f.getBoundingClientRect(), b = box.getBoundingClientRect(), k = s.k();
-      if (a.bottom > b.bottom - 8) box.scrollTop += (a.bottom - b.bottom + 8) / k; else if (a.top < b.top + 8) box.scrollTop -= (b.top + 8 - a.top) / k;
-    }, 350);
+    const f = e.target;
+    if (f.matches?.("input, textarea") && sheetPhone.matches) setTimeout(() => { if (document.activeElement === f) s.reveal(f); }, 350);
   });
+  // the keyboard came, went or changed its height (app.js, "kbchange"): the sheet takes its new room at once, without
+  // a glide (s.resized below), and the field with the focus stays in view
+  s.kb = document.documentElement.style.getPropertyValue("--kb");
+  document.addEventListener("kbchange", () => requestAnimationFrame(() => s.reveal(document.activeElement)));
   // a change of state from code or a tap
   s.go = (target) => {
     if (target === "closed") { s.leaving(); s.close(); return; }
@@ -212,6 +220,10 @@ export function makeSheet(el, opts = {}) {
   // content that went: it glides down by that (s.shrink)
   s.resized = () => {
     const h = el.offsetHeight, dh = h - s.lastH;
+    // (the keyboard: the sheet stands on it at once, at its new height; a glide would put its foot under the keyboard
+    // for a moment, or its head above the screen)
+    const kb = document.documentElement.style.getPropertyValue("--kb");
+    if (kb !== s.kb) { s.kb = kb; if (!s.busy && !s.dragging) { if (s.anims.length || el.style.translate) s.grab(); el.style.translate = ""; s.lastH = h; } return; }
     if (s.fixed || el.hidden || !h || s.busy || s.dragging || !sheetPhone.matches || sheetStill.matches || !el.animate || Math.abs(dh) <= 2 || !s.lastH) { if (!s.busy && !s.dragging) s.lastH = h; return; }
     if (dh < 0) { const h0 = s.lastH, off = s.grab(); s.shrink(off, h0, -dh); return; }
     s.lastH = h;
