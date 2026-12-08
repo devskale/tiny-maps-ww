@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Viwango vya maji ya mito nchini Austria",
   "Feiertage für die Fahrpläne": "Sikukuu kwa ratiba",
   "Am Handy weiterschauen": "Endelea kwenye simu",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Changanua kwa kamera, ramani inafunguka mahali pale pale."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Changanua kwa kamera, ramani inafunguka mahali pale pale.",
+  "Schließt um {time}": "Hufunga saa {time}",
+  "Öffnet um {time}": "Hufunguliwa saa {time}"
  },
  "cats": {
   "sehenswert": "Vivutio",

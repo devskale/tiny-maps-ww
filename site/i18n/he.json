@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "מפלסי נהרות באוסטריה",
   "Feiertage für die Fahrpläne": "חגים ללוחות הזמנים",
   "Am Handy weiterschauen": "להמשיך בטלפון",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "סרקו במצלמה, והמפה תיפתח באותו מקום."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "סרקו במצלמה, והמפה תיפתח באותו מקום.",
+  "Schließt um {time}": "נסגר ב-{time}",
+  "Öffnet um {time}": "נפתח ב-{time}"
  },
  "cats": {
   "sehenswert": "אתרים",

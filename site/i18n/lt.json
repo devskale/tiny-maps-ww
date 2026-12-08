@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Upių vandens lygiai Austrijoje",
   "Feiertage für die Fahrpläne": "Šventės tvarkaraščiams",
   "Am Handy weiterschauen": "Tęsk telefone",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Nuskenuok kamera, žemėlapis atsidarys toje pačioje vietoje."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Nuskenuok kamera, žemėlapis atsidarys toje pačioje vietoje.",
+  "Schließt um {time}": "Užsidaro {time}",
+  "Öffnet um {time}": "Atsidaro {time}"
  },
  "cats": {
   "sehenswert": "Lankytinos vietos",

@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Antas ng tubig sa mga ilog ng Austria",
   "Feiertage für die Fahrpläne": "Mga pista opisyal para sa mga iskedyul",
   "Am Handy weiterschauen": "Ituloy sa phone",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "I-scan gamit ang camera, bubukas ang mapa sa parehong lugar."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "I-scan gamit ang camera, bubukas ang mapa sa parehong lugar.",
+  "Schließt um {time}": "Magsasara nang {time}",
+  "Öffnet um {time}": "Magbubukas nang {time}"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

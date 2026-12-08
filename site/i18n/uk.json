@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Рівні річок Австрії",
   "Feiertage für die Fahrpläne": "Свята для розкладів",
   "Am Handy weiterschauen": "Продовжити на телефоні",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Відскануй камерою, і мапа відкриється на тому самому місці."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Відскануй камерою, і мапа відкриється на тому самому місці.",
+  "Schließt um {time}": "Зачиняється о {time}",
+  "Öffnet um {time}": "Відчиняється о {time}"
  },
  "cats": {
   "sehenswert": "Пам’ятки",

@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Στάθμες ποταμών στην Αυστρία",
   "Feiertage für die Fahrpläne": "Αργίες για τα δρομολόγια",
   "Am Handy weiterschauen": "Συνέχισε στο κινητό",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Σάρωσε με την κάμερα και ο χάρτης ανοίγει στο ίδιο σημείο."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Σάρωσε με την κάμερα και ο χάρτης ανοίγει στο ίδιο σημείο.",
+  "Schließt um {time}": "Κλείνει στις {time}",
+  "Öffnet um {time}": "Ανοίγει στις {time}"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

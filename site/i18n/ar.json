@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "مناسيب الأنهار في النمسا",
   "Feiertage für die Fahrpläne": "العطلات الرسمية للجداول الزمنية",
   "Am Handy weiterschauen": "تابِع على هاتفك",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "امسح بالكاميرا، فتُفتح الخريطة في المكان نفسه."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "امسح بالكاميرا، فتُفتح الخريطة في المكان نفسه.",
+  "Schließt um {time}": "يُغلق الساعة {time}",
+  "Öffnet um {time}": "يفتح الساعة {time}"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

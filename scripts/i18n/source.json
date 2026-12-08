@@ -935,7 +935,9 @@
   "Pegelstände an Österreichs Flüssen": "River levels in Austria",
   "Feiertage für die Fahrpläne": "Public holidays for the timetables",
   "Am Handy weiterschauen": "Continue on your phone",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan with the camera, the map opens at the same spot."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan with the camera, the map opens at the same spot.",
+  "Schließt um {time}": "Closes at {time}",
+  "Öffnet um {time}": "Opens at {time}"
  },
  "cats": {
   "sehenswert": "Sights",

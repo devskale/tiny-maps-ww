@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "オーストリアの河川水位",
   "Feiertage für die Fahrpläne": "時刻表のための祝日",
   "Am Handy weiterschauen": "スマホで続きを見る",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "カメラで読み取ると、同じ場所で地図が開きます。"
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "カメラで読み取ると、同じ場所で地図が開きます。",
+  "Schließt um {time}": "{time}に閉店",
+  "Öffnet um {time}": "{time}に開店"
  },
  "cats": {
   "sehenswert": "観光スポット",

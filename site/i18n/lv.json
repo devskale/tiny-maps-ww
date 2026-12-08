@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Upju ūdens līmeņi Austrijā",
   "Feiertage für die Fahrpläne": "Svētku dienas sarakstiem",
   "Am Handy weiterschauen": "Turpini telefonā",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Noskenē ar kameru, karte atvērsies tajā pašā vietā."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Noskenē ar kameru, karte atvērsies tajā pašā vietā.",
+  "Schließt um {time}": "Slēdz {time}",
+  "Öffnet um {time}": "Atver {time}"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "ऑस्ट्रिया की नदियों का जलस्तर",
   "Feiertage für die Fahrpläne": "समय-सारिणी के लिए सार्वजनिक छुट्टियाँ",
   "Am Handy weiterschauen": "फ़ोन पर आगे देखें",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "कैमरे से स्कैन करें, मैप उसी जगह खुलेगा।"
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "कैमरे से स्कैन करें, मैप उसी जगह खुलेगा।",
+  "Schließt um {time}": "{time} बजे बंद होगा",
+  "Öffnet um {time}": "{time} बजे खुलेगा"
  },
  "cats": {
   "sehenswert": "दर्शनीय स्थल",

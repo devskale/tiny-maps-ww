@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Jokien vedenkorkeudet Itävallassa",
   "Feiertage für die Fahrpläne": "Pyhäpäivät aikatauluja varten",
   "Am Handy weiterschauen": "Jatka puhelimella",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skannaa kameralla, kartta aukeaa samasta kohdasta."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skannaa kameralla, kartta aukeaa samasta kohdasta.",
+  "Schließt um {time}": "Sulkeutuu klo {time}",
+  "Öffnet um {time}": "Aukeaa klo {time}"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

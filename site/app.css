@@ -307,6 +307,7 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-status { margin: 10px 0 0; font: 700 16px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .card-status[data-open="true"] { color: #7CE6A2; }
 .card-status[data-open="false"] { color: #FF8A8A; }
+.card-status[data-open="soon"] { color: #FFC861; }
 .card-hours { margin-top: 6px; font: 500 16px/1.35 var(--font-ui); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 /* the week as a small table: days left, times right, today brighter */
 .card-hours:has(.h-days) { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 2px; }

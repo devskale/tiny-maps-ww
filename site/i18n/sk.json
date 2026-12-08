@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Stavy riek v Rakúsku",
   "Feiertage für die Fahrpläne": "Sviatky pre cestovné poriadky",
   "Am Handy weiterschauen": "Pokračuj v telefóne",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Naskenuj fotoaparátom, mapa sa otvorí na tom istom mieste."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Naskenuj fotoaparátom, mapa sa otvorí na tom istom mieste.",
+  "Schließt um {time}": "Zatvára o {time}",
+  "Öffnet um {time}": "Otvára o {time}"
  },
  "cats": {
   "sehenswert": "Pamätihodnosti",

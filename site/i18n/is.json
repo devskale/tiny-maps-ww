@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Vatnshæð áa í Austurríki",
   "Feiertage für die Fahrpläne": "Frídagar fyrir tímaáætlanir",
   "Am Handy weiterschauen": "Haltu áfram í símanum",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skannaðu með myndavélinni, kortið opnast á sama stað."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skannaðu með myndavélinni, kortið opnast á sama stað.",
+  "Schließt um {time}": "Lokar kl. {time}",
+  "Öffnet um {time}": "Opnar kl. {time}"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

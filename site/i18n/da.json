@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Vandstand i Østrigs floder",
   "Feiertage für die Fahrpläne": "Helligdage til køreplanerne",
   "Am Handy weiterschauen": "Fortsæt på telefonen",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan med kameraet, så åbner kortet samme sted."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan med kameraet, så åbner kortet samme sted.",
+  "Schließt um {time}": "Lukker kl. {time}",
+  "Öffnet um {time}": "Åbner kl. {time}"
  },
  "cats": {
   "sehenswert": "Seværdigheder",

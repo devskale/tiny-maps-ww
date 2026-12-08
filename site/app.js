@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261208234550";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208234550";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208234550";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208234550";
-const V = "20261208234550"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261208234643";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208234643";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208234643";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208234643";
+const V = "20261208234643"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "9cae75ae9072";
@@ -2760,6 +2760,25 @@ function openNow(spec) {
   if (!WORLD && week.ph && holidayToday()) return week.ph.some(([a, e]) => min >= a && min < e) || week[yday].some(([, e]) => e > 1440 && min < e - 1440);
   return week[day].some(([a, e]) => min >= a && min < e) || week[yday].some(([, e]) => e > 1440 && min < e - 1440);
 }
+// within the next hour: closing ("closes", while open) or opening ("opens", while closed), with the time as the card
+// says it; null otherwise. A span that runs straight on into the next (24/7, a night that goes on after midnight) does not close
+function openSoon(spec, within = 60) {
+  const week = parseWeek(spec);
+  if (!week) return null;
+  const { day, min } = viennaNow(), yday = (day + 6) % 7, tday = (day + 1) % 7;
+  const today = !WORLD && week.ph && holidayToday() ? week.ph : week[day];
+  // (every span as minutes from today's midnight: yesterday's that run past midnight, today's, tomorrow's)
+  const spans = [...week[yday].filter(([, e]) => e > 1440).map(([a, e]) => [a - 1440, e - 1440]), ...today, ...week[tday].map(([a, e]) => [a + 1440, e + 1440])];
+  const cur = spans.find(([a, e]) => min >= a && min < e);
+  if (cur) {
+    let end = cur[1];
+    // (spans that meet run on: the end is where the last of them stops)
+    for (let next; (next = spans.find(([a]) => a === end)); ) end = next[1];
+    return end - min <= within ? { kind: "closes", at: fmtMin(((end % 1440) + 1440) % 1440 || (end > 0 ? 1440 : 0)) } : null;
+  }
+  const start = spans.map(([a]) => a).filter((a) => a > min).sort((x, y) => x - y)[0];
+  return start != null && start - min <= within ? { kind: "opens", at: fmtMin(((start % 1440) + 1440) % 1440) } : null;
+}
 // the week as rows for the card: days with the same hours together ("Mon–Thu", "14:00–01:00"), day names in the
 // page's language, today marked; closed days get a dash
 const fmtMin = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`.replace(/^00:00$/, m >= 1440 ? "24:00" : "00:00");
@@ -2901,7 +2920,12 @@ async function openCard(f) {
   if (diva) showDepartures(diva, cardPlace, f.properties.k);
   if (hours) {
     const open = openNow(hours);
-    if (open !== null) { $("cardStatus").hidden = false; $("cardStatus").textContent = tr(open ? "Jetzt offen" : "Jetzt geschlossen"); $("cardStatus").dataset.open = String(open); }
+    if (open !== null) {
+      const soon = openSoon(hours);
+      $("cardStatus").hidden = false;
+      $("cardStatus").textContent = soon ? tr(soon.kind === "closes" ? "Schließt um {time}" : "Öffnet um {time}", { time: soon.at }) : tr(open ? "Jetzt offen" : "Jetzt geschlossen");
+      $("cardStatus").dataset.open = soon ? "soon" : String(open);
+    }
     $("cardHours").hidden = false;
     const rows = hoursRows(hours);
     if (rows) $("cardHours").replaceChildren(...rows.flatMap((r) => [
@@ -3098,7 +3122,7 @@ function charging() {
 let nearMod = null;
 function nearLoad() {
   return import(`./near.mjs?v=${V}`).then((m) => {
-    m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, openNow, badge, css: `/near.css?v=${V}`,
+    m.setup({ makeSheet, map, tr, locale: LOCALE, fmtDist, openNow, openSoon, badge, css: `/near.css?v=${V}`,
       cats: () => CATS, feats: () => FEATS, here: () => player.pos, world: WORLD,
       locate: () => locBtn.click(),
       // (Austria roughly, as loadCells reads it)

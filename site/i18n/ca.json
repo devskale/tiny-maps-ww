@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Nivells dels rius a Àustria",
   "Feiertage für die Fahrpläne": "Festius per als horaris",
   "Am Handy weiterschauen": "Continua al mòbil",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Escaneja amb la càmera i el mapa s'obre al mateix lloc."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Escaneja amb la càmera i el mapa s'obre al mateix lloc.",
+  "Schließt um {time}": "Tanca a les {time}",
+  "Öffnet um {time}": "Obre a les {time}"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

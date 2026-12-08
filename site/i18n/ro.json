@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Nivelul râurilor din Austria",
   "Feiertage für die Fahrpläne": "Sărbători pentru orare",
   "Am Handy weiterschauen": "Continuă pe telefon",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scanează cu camera, harta se deschide în același loc."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scanează cu camera, harta se deschide în același loc.",
+  "Schließt um {time}": "Se închide la {time}",
+  "Öffnet um {time}": "Se deschide la {time}"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

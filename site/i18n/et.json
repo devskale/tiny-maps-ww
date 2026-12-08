@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Jõgede veetasemed Austrias",
   "Feiertage für die Fahrpläne": "Riigipühad sõiduplaanide jaoks",
   "Am Handy weiterschauen": "Jätka telefonis",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skanni kaameraga, kaart avaneb samas kohas."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skanni kaameraga, kaart avaneb samas kohas.",
+  "Schließt um {time}": "Sulgub kell {time}",
+  "Öffnet um {time}": "Avatakse kell {time}"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

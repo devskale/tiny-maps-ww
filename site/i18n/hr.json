@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Vodostaji u Austriji",
   "Feiertage für die Fahrpläne": "Blagdani za vozne redove",
   "Am Handy weiterschauen": "Nastavi na mobitelu",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skeniraj kamerom, karta se otvara na istom mjestu."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skeniraj kamerom, karta se otvara na istom mjestu.",
+  "Schließt um {time}": "Zatvara u {time}",
+  "Öffnet um {time}": "Otvara u {time}"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

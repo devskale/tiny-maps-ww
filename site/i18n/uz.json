@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Avstriya daryolarining suv sathi",
   "Feiertage für die Fahrpläne": "Jadvallar uchun bayram kunlari",
   "Am Handy weiterschauen": "Telefonda davom eting",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Kamera bilan skanerlang, xarita o‘sha joyda ochiladi."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Kamera bilan skanerlang, xarita o‘sha joyda ochiladi.",
+  "Schließt um {time}": "{time} da yopiladi",
+  "Öffnet um {time}": "{time} da ochiladi"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Tinggi muka air sungai di Austria",
   "Feiertage für die Fahrpläne": "Hari libur untuk jadwal",
   "Am Handy weiterschauen": "Lanjutkan di ponsel",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Pindai dengan kamera, peta terbuka di tempat yang sama."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Pindai dengan kamera, peta terbuka di tempat yang sama.",
+  "Schließt um {time}": "Tutup pukul {time}",
+  "Öffnet um {time}": "Buka pukul {time}"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

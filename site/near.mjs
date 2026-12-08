@@ -268,7 +268,9 @@ function render(groups) {
       const [hours, , , , , wheel, lines, diva, buses] = det;
       const bits = [];
       const open = hours ? C.openNow(hours) : null;
-      if (open !== null) bits.push([C.tr(open ? "Jetzt offen" : "Jetzt geschlossen"), open ? "is-open" : "is-closed"]);
+      const soon = open !== null && C.openSoon ? C.openSoon(hours) : null;
+      if (soon) bits.push([C.tr(soon.kind === "closes" ? "Schließt um {time}" : "Öffnet um {time}", { time: soon.at }), "is-soon"]);
+      else if (open !== null) bits.push([C.tr(open ? "Jetzt offen" : "Jetzt geschlossen"), open ? "is-open" : "is-closed"]);
       if (WHEEL[wheel]) bits.push([C.tr(WHEEL[wheel]), ""]);
       const names = [lines, buses].filter(Boolean).join(" ").split(" ").filter(Boolean);
       if (names.length) bits.unshift([[...new Set(names)].join(", "), ""]);

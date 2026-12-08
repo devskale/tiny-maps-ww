@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Stany rzek w Austrii",
   "Feiertage für die Fahrpläne": "Święta dla rozkładów jazdy",
   "Am Handy weiterschauen": "Kontynuuj na telefonie",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Zeskanuj aparatem, mapa otworzy się w tym samym miejscu."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Zeskanuj aparatem, mapa otworzy się w tym samym miejscu.",
+  "Schließt um {time}": "Zamyka o {time}",
+  "Öffnet um {time}": "Otwiera o {time}"
  },
  "cats": {
   "sehenswert": "Atrakcje",

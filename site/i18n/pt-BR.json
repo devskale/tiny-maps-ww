@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Níveis dos rios na Áustria",
   "Feiertage für die Fahrpläne": "Feriados para os horários",
   "Am Handy weiterschauen": "Continue no celular",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Escaneie com a câmera, o mapa abre no mesmo lugar."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Escaneie com a câmera, o mapa abre no mesmo lugar.",
+  "Schließt um {time}": "Fecha às {time}",
+  "Öffnet um {time}": "Abre às {time}"
  },
  "cats": {
   "sehenswert": "Pontos turísticos",

@@ -101,6 +101,7 @@ its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
 - The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
+- Places say "Closes at 18:00" within the last hour before they close and "Opens at 9:00" within the hour before they open, in their card and in "In der Nähe"
 - On a phone the route planner folds down to its row of ways and time (swipe down), so the whole route shows on the map; a tap unfolds it
 - The share menu on a computer: the QR code without a coloured frame, under the link, with what it is for ("Continue on your phone"), and a Share button where the browser has one
 - A vehicle's card: the line of stops no longer shows its dots through the buttons at the foot

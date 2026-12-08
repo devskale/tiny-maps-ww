@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Leibhéil abhann san Ostair",
   "Feiertage für die Fahrpläne": "Laethanta saoire poiblí do na hamchláir",
   "Am Handy weiterschauen": "Lean ar aghaidh ar do ghuthán",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scanáil leis an gceamara, osclaíonn an léarscáil ag an áit chéanna."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scanáil leis an gceamara, osclaíonn an léarscáil ag an áit chéanna.",
+  "Schließt um {time}": "Dúnann ag {time}",
+  "Öffnet um {time}": "Osclaíonn ag {time}"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

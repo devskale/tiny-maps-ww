@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Waterstanden in Oostenrijk",
   "Feiertage für die Fahrpläne": "Feestdagen voor de dienstregelingen",
   "Am Handy weiterschauen": "Verder op je telefoon",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan met de camera, de kaart opent op dezelfde plek."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan met de camera, de kaart opent op dezelfde plek.",
+  "Schließt um {time}": "Sluit om {time}",
+  "Öffnet um {time}": "Opent om {time}"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

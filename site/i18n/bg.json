@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Нива на реките в Австрия",
   "Feiertage für die Fahrpläne": "Празници за разписанията",
   "Am Handy weiterschauen": "Продължи на телефона",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Сканирай с камерата и картата се отваря на същото място."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Сканирай с камерата и картата се отваря на същото място.",
+  "Schließt um {time}": "Затваря в {time}",
+  "Öffnet um {time}": "Отваря в {time}"
  },
  "cats": {
   "sehenswert": "Забележителности",

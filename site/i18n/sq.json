@@ -900,7 +900,9 @@
   "Pegelstände an Österreichs Flüssen": "Nivelet e lumenjve në Austri",
   "Feiertage für die Fahrpläne": "Festat zyrtare për oraret",
   "Am Handy weiterschauen": "Vazhdo në telefon",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skano me kamerë, harta hapet në të njëjtin vend."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skano me kamerë, harta hapet në të njëjtin vend.",
+  "Schließt um {time}": "Mbyllet në {time}",
+  "Öffnet um {time}": "Hapet në {time}"
  },
  "cats": {
   "sehenswert": "Pamje turistike",
