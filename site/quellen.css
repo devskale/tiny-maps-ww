@@ -120,8 +120,6 @@
 .src-fix-note { margin: 0; font: 400 15px/1.4 var(--font-read); color: var(--src-dim); }
 .src-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .src-links a { display: inline-flex; align-items: center; min-height: 44px; font: 400 15px/1.3 var(--font-read); color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
-.src-vp { margin: 0; font: 400 12px/1.4 var(--font-read); color: var(--src-dim); }
-.src-vp:empty { display: none; }
 
 /* the footer's button stays in the action colour while the panel is open */
 .sources-open #creditToggle { background: var(--route); }

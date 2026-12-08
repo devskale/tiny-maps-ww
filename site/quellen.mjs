@@ -123,8 +123,7 @@ function build() {
   nav.append(linkOut("", "https://github.com/marselnenaj/tiny-maps/tree/main/site/licenses", t("Lizenztexte")));
   // (the legal pages and the rest as the footer and the old line have them: a copy without legal pages has none here)
   for (const a of C.links()) nav.append(a);
-  const vp = el("p", "src-vp"); vp.id = "srcVp";
-  end.append(fix, say, nav, vp);
+  end.append(fix, say, nav);
 
   body.append(thanks, tabs, nowPanel, allPanel, end);
   sheet.append(head, body);
@@ -195,8 +194,6 @@ function render() {
     tabs.querySelector('[data-tab="now"] .src-tab-n').textContent = count(here.length);
     keep(nowPanel, () => renderNow(here, ctx));
   }
-  const vp = C.screen?.();
-  document.getElementById("srcVp").textContent = vp || "";
 }
 const count = (n) => n.toLocaleString(C.locale);
 // a part of the panel made anew where it stands: the scroll stays, and the focus on the same row or button
