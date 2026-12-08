@@ -24,6 +24,28 @@ one opens its card.
 - `site/app.js` starts it in Wien, leaves the models' buildings out of the tiles' houses (`houseFilter`) and of the
   building model's parts (`bkmUpdate`), and opens a card on a tap.
 
+## In the map's looks (2026-12-08)
+
+- **Game look**: as built, tilted and from straight above, with and without the detailed buildings.
+- **Miniatur and Realistisch** (the photo looks) give their houses plaster walls and a roof lid in a key colour (red
+  and blue equal, green the height) that their roof pass replaces with the photo straight under it. The models do the
+  same: their roofs facing up (slate, copper, tiles, the glass roofs) are drawn in that key while the look's pass runs
+  (`keyed` of each look: Miniatur from zoom 13.6 with lids on the screen; Realistisch also not in the cab, beside a
+  vehicle, flying along or saving power), so the Parlament, the Rathaus and the Hofburg wear their real roofs; the
+  walls keep their stone, a little warmer toward the looks' plaster. That warmth matters at the roofs' edges: a pixel
+  mixed from roof and wall in the smoothed edges has red and blue apart, so the pass draws it as a dark eave (as on
+  its houses) instead of reading it as a roof far higher and painting it with the photo of somewhere else (with the
+  neutral stone these edges were dotted red and green). While the pass does not run, the roofs have their own
+  colours. The layer sits under the look's roof pass and its lens (`beforeId`, checked as the style changes), and
+  back before the vehicles in the game look.
+- **Realistisch's hour**: the colours darken and turn a little blue toward the night as its houses do (`lit`).
+- **From straight above** (tilt 8 degrees or less) the photo looks show the photo, which has the real roofs; the
+  models are not drawn there. The blocks they stand in for stay hidden (the photo lies under them, and switching the
+  houses' filter at every tilt would make the map work through every tile again). A tap on the building still opens
+  its card.
+- **The land's height** (Realistisch flying along): the model stands on it as the houses do (lifted by
+  `queryTerrainElevation` at its anchor).
+
 A new landmark (Stephansdom, Riesenrad, Karlskirche, the Landtage in the Landeshauptstädte) is one more function and
 one more entry in `LANDMARKS` in `scripts/landmark_models.py`: the layer and the map need nothing new.
 

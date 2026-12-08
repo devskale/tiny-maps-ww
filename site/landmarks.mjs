@@ -21,7 +21,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 uniform vec3 u_pal[16]; uniform vec3 u_light; uniform float u_sign;
-uniform vec4 u_win; uniform vec4 u_rows[2];
+uniform vec4 u_win; uniform vec4 u_rows[2]; uniform float u_key; uniform vec3 u_tint;
 in vec3 v_p; flat in int v_mat; out vec4 o;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float pane(float x, float z, float z0, float z1, float hw, float style, float wu, float wz) {
@@ -38,6 +38,15 @@ void main() {
   vec3 N = u_sign * normalize(cross(dFdx(v_p), dFdy(v_p)));
   vec3 c = u_pal[v_mat];
   bool wall = abs(N.z) < 0.3;
+  // the photo looks (Miniatur, Realistisch from above): a roof (slate, copper, tiles, the glass roofs) facing up in the
+  // looks' key, red and blue equal, green its height (as their houses' lids: 0.3 + 0.0015 a metre, MapLibre's 0.03
+  // ambient added), so their roof pass gives it the photo's roof straight under it; a little darker turned from the
+  // light, which the pass keeps as shade
+  if (u_key > 0.5 && N.z > 0.3 && (v_mat == 2 || v_mat == 3 || v_mat == 4 || v_mat == 13)) {
+    float s = mix(0.82, 1.0, clamp(dot(N, u_light) / 1.4, 0.0, 1.0));
+    o = vec4(vec3(0.93, 0.33 + 0.0015 * clamp(v_p.z, 0.0, 300.0), 0.93) * s, 1.0);
+    return;
+  }
   if (v_mat == 1 && wall) {
     vec2 t = normalize(vec2(-N.y, N.x));
     float u = dot(v_p.xy, t), z = v_p.z, bay = u_win.x, hw = u_win.y * 0.5;
@@ -64,10 +73,15 @@ void main() {
   // (the shaded side a little lighter than the map's: light stone would turn muddy at its half)
   d = mix(0.6, max(1.5 - cv, 1.0), d);
   if (wall) d *= mix(0.84, 0.96, clamp(v_p.z / 40.0, 0.0, 1.0));
-  o = vec4(clamp((c + 0.03) * d, 0.0, 1.0), 1.0);
+  // (u_tint: Realistisch's colours at this hour, darker and a little bluer toward the night, as its houses)
+  o = vec4(clamp((c + 0.03) * d * u_tint, 0.0, 1.0), 1.0);
 }`;
 
-export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady, onTap, tiles }) {
+// style(): how the map's look wants them this frame: { photo } a photo look, { key } their roofs in its key colour, { lit } the
+// colours' brightness (Realistisch at dusk and night), { draw: false } not drawn (the photo looks from straight above:
+// the photo shows the real roofs). beforeId(): the layer to sit under (the looks' roof pass when one is on), checked as
+// the style changes
+export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady, onTap, tiles, style = () => ({}) }) {
   const items = [];          // the index's entries, each with its model once loaded
   let gl = null, prog = null, on = true, frameM = null;
   const R = Math.PI / 180;
@@ -93,8 +107,9 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       if (!r.ok) throw new Error(r.status);
       e.model = parse(await r.arrayBuffer());
       e.state = 2;
-      // its footprint in Mercator, for taps
-      e.ring = e.cut[0].map(([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], 0); return [m.x, m.y]; });
+      // its footprint in Mercator, for taps (every part of it: the Parlament's chamber blocks and ramps are rings of
+      // their own beside the main one)
+      e.rings = e.cut.map((r) => r.map(([lon, lat]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([lon, lat], 0); return [m.x, m.y]; }));
       const a = maplibregl.MercatorCoordinate.fromLngLat(e.at, 0);
       e.mx = a.x; e.my = a.y; e.mm = a.meterInMercatorCoordinateUnits();
       e.pal = new Float32Array(e.pal.flatMap((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)));
@@ -178,7 +193,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
       prog = { p, a_pos: gl.getAttribLocation(p, "a_pos"), a_mat: gl.getAttribLocation(p, "a_mat") };
-      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows"]) prog[u] = gl.getUniformLocation(p, u);
+      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint"]) prog[u] = gl.getUniformLocation(p, u);
     },
     onRemove() {
       for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
@@ -191,7 +206,10 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       const show = items.filter((e) => e.state === 2 && inView(e, 0.1));
       if (!show.length) return;
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
+      // (kept also when not drawn: a tap on the building still opens its card)
       frameM = Float64Array.from(M);
+      const st = style() || {};
+      if (st.draw === false) return;
       gl.useProgram(prog.p);
       // (the map may leave culling, stencil or blending on from its own layers)
       gl.bindVertexArray(null);
@@ -203,11 +221,19 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       const lx = 1.4 * Math.cos(az) * Math.sin(pol), ly = 1.4 * Math.sin(az) * Math.sin(pol), lz = 1.4 * Math.cos(pol);
       gl.uniform3f(prog.u_light, Math.cos(b) * lx - Math.sin(b) * ly, -(Math.sin(b) * lx + Math.cos(b) * ly), lz);
       gl.uniform1f(prog.u_sign, SIGN);
+      gl.uniform1f(prog.u_key, st.key ? 1 : 0);
+      // (the photo looks: the stone a little warmer, toward their plaster; then a pixel on a roof's edge, mixed with the
+      // wall in the smoothed edges, has red and blue apart and their roof pass gives it a dark eave, as their houses'
+      // lids, instead of taking it for a roof far higher and painting it with the photo of somewhere else)
+      const lit = st.lit ?? 1, w = st.photo ? [1, 0.97, 0.85] : [1, 1, 1];
+      gl.uniform3f(prog.u_tint, w[0] * (lit < 1 ? lit * 0.96 : 1), w[1] * (lit < 1 ? lit : 1), w[2] * (lit < 1 ? lit * 1.06 : 1));
+      const terrain = !!map.getTerrain?.();
       for (const e of show) {
         e.gFar ||= upload(e.model.far);
-        // each model's anchor folded into the matrix in double precision: its corners stay small numbers
-        const m = new Float64Array(M);
-        for (let i = 0; i < 4; i++) m[12 + i] = M[i] * e.mx + M[4 + i] * e.my + M[12 + i];
+        // each model's anchor folded into the matrix in double precision: its corners stay small numbers (and with the
+        // land's height on, Realistisch flying along, the model stands on the land as the houses do)
+        const m = new Float64Array(M), up = terrain ? (map.queryTerrainElevation?.(e.at) || 0) * e.mm : 0;
+        for (let i = 0; i < 4; i++) m[12 + i] = M[i] * e.mx + M[4 + i] * e.my + M[8 + i] * up + M[12 + i];
         gl.uniformMatrix4fv(prog.u_matrix, false, new Float32Array(m));
         gl.uniform1f(prog.u_m, e.mm); gl.uniform1f(prog.u_q, e.model.q);
         gl.uniform3fv(prog.u_pal, e.pal); gl.uniform4fv(prog.u_win, e.winU); gl.uniform4fv(prog.u_rows, e.rowsU);
@@ -221,6 +247,14 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
   const SIGN = 1;
   function draw(m) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); }
   map.addLayer(layer, beforeId?.());
+  // under the looks' roof pass while one is on (their key needs it), back where it was without: checked as the style
+  // changes (a move is one more styledata, then nothing to do)
+  function place() {
+    if (!map.getLayer("landmarks")) return;
+    const want = beforeId?.(), o = map.getLayersOrder(), i = o.indexOf("landmarks");
+    if (want && o[i + 1] !== want && map.getLayer(want)) map.moveLayer("landmarks", want);
+  }
+  map.on("styledata", place);
 
   // a tap on a model: its footprint, at the ground and at half and full height, as drawn in the last frame
   function project(x, y, zm) {
@@ -234,8 +268,8 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     if (!frameM) return false;
     for (const e of items) {
       if (e.state !== 2 || !inView(e, 0)) continue;
-      for (const f of [0, 0.5, 1]) {
-        const ring = e.ring.map(([x, y]) => project(x, y, f * e.h * e.mm));
+      for (const r of e.rings) for (const f of [0, 0.5, 1]) {
+        const ring = r.map(([x, y]) => project(x, y, f * e.h * e.mm));
         if (ring.some((p) => !p)) continue;
         if (inRing([pt.x, pt.y], ring)) { onTap?.(e); return true; }
       }
@@ -259,7 +293,8 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       return false;
     },
     show(v) { on = v; map.triggerRepaint(); },
-    remove() { map.off("moveend", look); map.off("idle", scan); if (map.getLayer("landmarks")) map.removeLayer("landmarks"); },
+    remove() { map.off("moveend", look); map.off("idle", scan); map.off("styledata", place); if (map.getLayer("landmarks")) map.removeLayer("landmarks"); },
+    place,
   };
 }
 

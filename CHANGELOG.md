@@ -34,6 +34,10 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
 - Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
+- Landmarks in 3D in Vienna: the Parlament (its portico open between the columns, the ramps, the Athene fountain,
+  the statues and flags), the Rathaus with its tower, the Hofburg and the Bundeskanzleramt are drawn as models of
+  their own instead of plain blocks, built from the city's building model and OpenStreetMap. A tap opens their card.
+  In Miniatur and Realistisch their roofs wear the aerial photo as the houses' do, at Realistisch's light of the hour
 
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two

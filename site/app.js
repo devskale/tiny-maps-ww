@@ -676,7 +676,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   if (at) p.set("map", at);
   writeHash(p);
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, deepInAustria, camAllowedHere, get boden() { return boden; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, deepInAustria, camAllowedHere, get boden() { return boden; }, get landmarks() { return landmarks; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; },
   // (riding along: the trip ridden and since when its vehicle is not found, see startRide)
   get ride() { return riding ? { key: riding.key, lostAt: riding.lostAt || 0, k: riding.k } : null; } };
@@ -11991,6 +11991,8 @@ async function applyLook() {
     const K = LOOKS[now];
     if (K.on) { K.enter?.(K.on); K.on.set(true); }
     miniCredits(); setBuildings();
+    // (the landmarks' models under the look's roof pass, or back where they were)
+    landmarks?.place();
     // (Realistisch brings the streets and facades close up with it, and takes them along when it goes)
     if (!bodenOn()) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
   };
@@ -12201,8 +12203,11 @@ function maybeLandmarks() {
   import(`./landmarks.mjs?v=${V}`).then((m) => {
     landmarks = m.startLandmarks(map, maplibregl, {
       index: `/data/wien/landmarks.json?v=${DV}`, file: (id) => `/data/wien/landmarks/${id}.bin?v=${DV}`,
-      // (with the vehicles' models: before them, both tested against the houses' depth)
-      beforeId: () => (map.getLayer("vehicles") ? "vehicles" : map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id),
+      // (with the vehicles' models: before them, both tested against the houses' depth; in Miniatur and Realistisch
+      // under their roof pass, which gives the models' roofs the photo, and their lens)
+      beforeId: () => (map.getLayer("mini-roof") ? "mini-roof" : map.getLayer("real-roof") ? "real-roof" : map.getLayer("vehicles") ? "vehicles" : map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id),
+      // the look's treatment (see landmarkStyle)
+      style: landmarkStyle,
       // a model ready: the tiles' houses and the building model's parts it stands in for step aside
       // (a model just loaded; without one, only more of the tiles' houses found under the models)
       onReady: (lm) => { if (map.getLayer("haus-3d") && !bkmActive) map.setFilter("haus-3d", houseFilter()); if (lm) { bkmShown = ""; bkmUpdate(); } },
@@ -12212,6 +12217,15 @@ function maybeLandmarks() {
   }).catch(() => {}).finally(() => { lmLoading = false; });
 }
 onViewIdle(maybeLandmarks);
+// how the map's look wants the models drawn: in the game look as built; in Miniatur and Realistisch the walls in their
+// stone and the roofs wearing the photo while the look's roof pass runs (else plain), at Realistisch's light of the
+// hour; from straight above in those looks not at all, as the photo shows the real roofs there (the blocks they stand
+// in for stay hidden: the photo is under them)
+function landmarkStyle() {
+  const L = lookNow();
+  if (!L) return {};
+  return { photo: true, draw: map.getPitch() > 8, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1 };
+}
 // a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named
 // after it), else its name and address
 function landmarkCard(lm) {

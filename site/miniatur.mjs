@@ -939,6 +939,9 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // (on again while on: its passes are put back where a lost WebGL context took them, see add)
     set(v) { if (v === on && !(v && !map.getLayer("mini-paint"))) return; on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return on; },
+    // whether the roof pass gives key-coloured pixels the photo's roof in this frame (a model of its own, as the
+    // landmarks' in site/landmarks.mjs, draws its roofs in the key then)
+    get keyed() { return on && roofsOn(); },
     // whether a place has sharp photos (Austria's or one of NATIONAL's): close up there the look stays (app.js). Before
     // its border is loaded, a region's box answers, and the border is asked for
     sharp(lng, lat) {

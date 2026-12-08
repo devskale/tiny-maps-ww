@@ -578,6 +578,10 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     // (on again while on: what a lost WebGL context took is put back, see add)
     set(v) { if (v === state.on && !(v && !map.getLayer("real-ortho"))) return; state.on = v; if (v) add(); else remove(); map.triggerRepaint(); },
     get on() { return state.on; },
+    // whether the roof pass gives key-coloured pixels the photo's roof in this frame (see Miniatur's), and the drawn
+    // colours' brightness at this hour (1 by day, down to 0.25 at night: tone)
+    get keyed() { return state.on && keyed() && map.getZoom() >= 13.6 && Object.keys(HOUSES).some((id) => shown(capOf(id))); },
+    get lit() { return state.lit; },
     national: [],
     // which view the camera is in: "ego" (a driver's cab or the vehicle's front), "side", or none; and whether it
     // flies along with an aircraft (false, "chase", "cockpit"): the sky's haze, the photos' layers and the terrain follow
