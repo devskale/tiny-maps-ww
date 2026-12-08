@@ -29,3 +29,5 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%23AEBBCD' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .neu-sheet .legal-ask-acts .legal-ask-yes { flex-basis: 100%; }
 .neu-nb { white-space: nowrap; }
+/* (Korean keeps its words whole, as the explored sheet does; Chinese, Japanese and Thai break between characters as usual) */
+.neu-sheet:lang(ko), .neu-pill:lang(ko), #rowNeu:lang(ko), #noteNeu:lang(ko), #rowWhatsNew:lang(ko) { word-break: keep-all; }
