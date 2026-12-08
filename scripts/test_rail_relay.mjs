@@ -335,6 +335,31 @@ relay.close();
   check("only the evening (18:00 to midnight UTC): every minute, the budget not needed in full", [evening.n >= 355 && evening.n <= 361, evening.minGap, Math.max(...evening.gaps)], [true, 60000, 60000]);
   const failing = await sim(() => true, { fail: true });
   check("Transitous failing all day: still never more than 700, never within a minute", [failing.n <= 700, failing.minGap >= 60000], [true, true]);
+  // (restarts: the count is in memory; a relay started in the middle of a day counts that day's share as spent. Looked
+  // at from 00:00, from 12:00 and from 20:00, restarted at 06:00, 15:00, 20:00 and 23:00: never over 700 that day)
+  const restarts = async (from, at) => {
+    const start = Date.UTC(2026, 11, 10);
+    let t = start, n = 0, raw = null;
+    const mk = () => createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => t, tick: 1e9, quiet: true, fetch: async () => { n++; return new Response("[]"); } });
+    raw = mk();
+    for (; t < start + 86400000; t += 5000) {
+      if (at.some((h) => t === start + h * 3600000)) { raw.close(); raw = mk(); }
+      const S = raw._raws["de-krefeld"];
+      if (t - start >= from * 3600000) S.wanted = t;
+      raw._step();
+      if (S.pending) await S.pending;
+    }
+    raw.close();
+    return n;
+  };
+  const rs = [];
+  for (const from of [0, 12, 20]) rs.push(await restarts(from, [6, 15, 20, 23]));
+  check("restarted four times in a day (looked at from 00:00, 12:00, 20:00): never over 700", rs.map((n) => n <= 700), [true, true, true]);
+  { let t = Date.UTC(2026, 11, 10, 12); const r = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => t, tick: 1e9, quiet: true, fetch: async () => new Response("[]") });
+    r._step(); check("started at 12:00 UTC: half the day's budget counted as spent", r._raws["de-krefeld"].used, 350); r.close(); }
+  { const r = createRailRelay({ origins: "", sources: "fi", tick: 1e9, quiet: true, budgeted: false, fetch: async () => { throw new Error("must not be asked"); } });
+    const res = await r.handle(new Request("http://x/raw/de-krefeld"), { remoteAddr: { hostname: "10.9.5.1" } });
+    check("a relay without the budgeted feeds (the app on one's own computer): Krefeld unknown (404), Zagreb kept", [res.status, !!r._raws["hr-zet"]], [404, true]); await res.body?.cancel(); r.close(); }
   check("the pause: a minute while the budget allows, the rest of the day shared out when tight, the next day when spent",
     [budgetGap(60000, 700, 1, Date.UTC(2026, 11, 9, 20)), Math.round(budgetGap(60000, 700, 1, Date.UTC(2026, 11, 9))), budgetGap(60000, 700, 700, Date.UTC(2026, 11, 9, 23, 30))],
     [60000, Math.round(86400000 / 699), 1800000]);
@@ -382,6 +407,19 @@ relay.close();
     live.out, [{ key: 1, ki: 2, sec: 150 }, { key: 2, ki: 2, sec: 600 }, { key: 3, plan: true }]);
   const lone = await (async () => { globalThis.fetch = async () => new Response(JSON.stringify([reading[1]])); try { return await rtFeedFor(F("https://rail.example/raw/de-krefeld"), T, { p: [], sid: [] })(asked.slice(0, 1), {}); } finally { globalThis.fetch = own; } })();
   check("Krefeld page: only the other way's stretch in the reading, trip 1 not given its delay", lone, [{ key: 1, plan: true }]);
+  // (a trip six minutes late: by the timetable at its fifth stop, really between its second and third; the reading has
+  // its stretch behind, run now, and the one after; it is found there, its delay the one at the stop it reaches next)
+  {
+    const T2 = { stops: [0, 1, 2, 3, 4, 5].map((i) => ["S" + i, 6.56 + i * 0.005, 51.33]), patterns: [{ s: [0, 1, 2, 3, 4, 5], o: [0, 120, 240, 360, 480, 600] }] };
+    const now = Math.floor(Date.now() / 1000), ds = now - 40000, st = 40000 - 500;
+    const seg2 = (a, b, late) => ({ trips: [{ displayName: "043" }], mode: "TRAM", realTime: true, from: { lat: 51.33, lon: T2.stops[a][1] }, to: { lat: 51.33, lon: T2.stops[b][1] },
+      scheduledDeparture: iso(ds + st + 120 * a), departure: iso(ds + st + 120 * a + late), scheduledArrival: iso(ds + st + 120 * b), arrival: iso(ds + st + 120 * b + late) });
+    globalThis.fetch = async () => new Response(JSON.stringify([seg2(0, 1, 330), seg2(1, 2, 360), seg2(2, 3, 360)]));
+    try {
+      const got = await rtFeedFor(F("https://rail.example/raw/de-krefeld"), T2, { p: [], sid: [] })([{ key: 9, pi: 0, k: 4, start: st, dayStart: ds, line: "43" }], {});
+      check("Krefeld page: a trip six minutes late found three stops behind its timetable, its delay at the stop it reaches next", got, [{ key: 9, ki: 2, sec: 360 }]);
+    } finally { globalThis.fetch = own; }
+  }
   const down = await run("https://rail.example/raw/de-krefeld", () => Promise.reject(new TypeError("unreachable")));
   check("Krefeld page: the relay out of reach, no reading (not yet the timetable for good)", [down.out, down.none], [null, false]);
   const old = await run("https://rail.example/raw/de-krefeld", () => new Response("not here", { status: 404 }));

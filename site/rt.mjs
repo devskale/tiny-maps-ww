@@ -183,12 +183,14 @@ export function feedFor(F, T, idx, version = "") {
 // minute or two while someone looks). A reading lists every stretch a trip runs between two stops from a minute ago to
 // four minutes ahead: its line, the two stops' places, their timetable and their expected times, and whether those are
 // real time. Transitous's trips are DELFI's, the map's timetable is gtfs.de's (from DELFI's too, but under other ids):
-// a trip in view is the one of its line (spaces and leading zeros left out: "041" is "41", "NE 2" "NE2") whose
-// stretch leaves one of its stops (within 200 m) at its time there (within 90 s) and reaches the next one of its stops
-// likewise, so a trip the other way at the same stop is never taken for it. Its delay is the expected time at that stop minus the timetable's there, at the first stop ahead that has one,
-// else the last behind. A trip without real time in the reading (Transitous's own timetable only, or none) is answered
-// as by the timetable ({plan: true}: drawn by it, not marked live). No relay, one without Krefeld (404) or a budget
-// spent for the day: no reading, the timetable's vehicles at once (feed.none), asked again after ten minutes
+// a trip in view is the one of its line (spaces and leading zeros left out: "041" is "41", "NE 2" "NE2") whose stretch
+// leaves one of its stops (within 200 m) at its time there (within 90 s) and reaches the next one of its stops
+// likewise, so a trip the other way at the same stop is never taken for it. Anywhere on its course: a trip far behind
+// its timetable is found where it really runs. Its delay is the expected arrival minus Transitous's timetable at the
+// next stop of the stretch it runs on now (else of the last one it ran). A trip without real time in the reading
+// (Transitous's own timetable only, or none) is answered as by the timetable ({plan: true}: drawn by it, not marked
+// live). No relay, one without Krefeld (404) or a budget spent for the day: no reading, the timetable's vehicles at
+// once (feed.none), asked again after ten minutes
 function transitousFeed(F, T) {
   const rt = F.rt, norm = (s) => String(s ?? "").replace(/\s+/g, "").toUpperCase().replace(/^0+(?=[0-9A-Z])/, "");
   let byLine = new Map(), at = 0, pending = null, closed = false;
@@ -219,25 +221,25 @@ function transitousFeed(F, T) {
       pending ||= read().finally(() => { pending = null; });
       try { await pending; } catch { if (Date.now() - at > 300000) return null; }
     }
-    const out = [];
+    const out = [], now = Date.now() / 1000;
     let matched = 0;
     for (const a of asked) {
       const q = T.patterns[a.pi], rows = byLine.get(norm(a.line));
-      let ahead = null, behind = null;
+      let late = null;
       if (rows && q) {
         const kx = 111320 * Math.cos(((T.stops[q.s[0]]?.[2] || 51) * Math.PI) / 180);
         const near = (st, x, y) => Math.hypot((st[1] - x) * kx, (st[2] - y) * 110540) <= 200;
-        for (let ki = Math.max(0, a.k - 1); ki < q.s.length - 1 && ki <= a.k + 8; ki++) {
+        // (the whole course, not only around where the timetable has it: a trip ten minutes late is stops behind.
+        // The stretch it runs on now (expected to arrive after now), else the last one it ran; its delay at the stop it
+        // reaches next, as Transitous gives it: expected minus its own timetable there)
+        for (let ki = 0; ki < q.s.length - 1; ki++) {
           const s0 = T.stops[q.s[ki]], s1 = T.stops[q.s[ki + 1]], t0 = a.dayStart + a.start + q.o[ki], t1 = a.dayStart + a.start + q.o[ki + 1];
           const r = rows.find((r) => Math.abs(r[2] - t0) <= 90 && Math.abs(r[6] - t1) <= 90 && near(s0, r[0], r[1]) && near(s1, r[4], r[5]));
           if (!r) continue;
-          // (the delay as Transitous gives it at the stop: expected minus its own timetable there)
-          const hit = r[3] - r[2], hitTo = r[7] - r[6];
-          if (ki + 1 > a.k) { ahead = ki >= a.k + 1 ? { ki, sec: hit } : { ki: ki + 1, sec: hitTo }; break; }
-          behind = { ki: ki + 1, sec: hitTo };
+          late = { ki: ki + 1, sec: r[7] - r[6] };
+          if (r[7] >= now) break;
         }
       }
-      const late = ahead || behind;
       if (late) { matched++; out.push({ key: a.key, ...late }); } else out.push({ key: a.key, plan: true });
     }
     // (many stretches with real time of the lines in view, and not one of them a trip in view: the timetable no longer
