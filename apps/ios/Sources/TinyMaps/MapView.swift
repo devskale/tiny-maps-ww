@@ -55,6 +55,14 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         }
         guard h != keyboardHeight else { return }
         keyboardHeight = h
+        // (one line per change in the phone's log: what the page is told and what it was measured from)
+        if let frame, let window = webView.window {
+            let mine = webView.convert(webView.bounds, to: window), s = webView.safeAreaInsets
+            tmLog("tiny maps keyboard: h %d, keyboard %@, web view %@, window %@, safe area top %.0f bottom %.0f", h,
+                  NSCoder.string(for: frame), NSCoder.string(for: mine), NSCoder.string(for: window.bounds), s.top, s.bottom)
+        } else {
+            tmLog("tiny maps keyboard: h %d (hidden)", h)
+        }
         bridge.send(["kind": "keyboard", "h": h])
         AccessoryFree.apply(to: webView)
     }
@@ -181,6 +189,8 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
             self.webView.reload()
         }
         updates.note = { [weak self] text in self?.notice(text) }
+        // (the look for an update: each time the app comes to the front, TinyMapsApp; this one in case the first
+        // active phase came before this view)
         Task { try? await Task.sleep(for: .seconds(10)); updates.check() }
     }
 
@@ -337,7 +347,6 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         if webView.url != nil { webView.reload() } else { webView.load(URLRequest(url: Self.start)) }
     }
 }
-#endif
 
 /// WebKit puts a bar with arrows and "Done" over the keyboard of a web page's field (its content view's
 /// inputAccessoryView). The content view gets a subclass of its own class once, whose inputAccessoryView is nil
@@ -361,3 +370,4 @@ enum AccessoryFree {
         if let sub { object_setClass(content, sub) }
     }
 }
+#endif

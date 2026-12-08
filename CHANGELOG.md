@@ -19,12 +19,36 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 on.
+Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, and small
+fixes. Releases from v1.0.67 on.
 
 **Maps**
+- Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
+  bike or by car (squares of about 30 metres, never the route or the times) and, behind a new button, lays a dark
+  veil over the rest. A panel shows the district in the middle of the map with its share of streets walked, the next
+  milestone, every district of the nine cities by its share with your first and last day there, and the kilometres by
+  foot, bike and car
+- Entdeckt records from the positions the map already has (your location shown, a navigation) and never turns the
+  GPS on by itself; "Record on the move" adds a battery-light recording of its own that pauses while you stand still
+- Entdeckt stays on your device only: save it as a file, load it on another device, or delete everything in the
+  settings. A picture to share shows the city's districts lit by their share, with the area around home left dark
 - Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
+
+**Aircraft**
+- Landings come down onto the runway at about 2,800 more airports with scheduled service all over the world, not only
+  at the 46 the map knew: elsewhere an aircraft was drawn its airport's height too high (389 m at Stuttgart, 1,655 m
+  at Denver) and passed over the runway in the air; now it crosses the threshold at 15 m, touches down and rolls out,
+  and the gear, the cockpit's approach display and its map know the runway there too. At about 370 more, whose
+  runways are not in the data, aircraft at least come down to their airport's height
+- Those airports' runways are drawn on the map, with their centreline close up and their lights at dusk
+
+**Everywhere**
+- "Sources" in the footer opens a panel of its own (a sheet on a phone): a thank-you with every group of sources and
+  how many there are, then the sources behind what is on the map now (by place, map style, zoom, the layers that are
+  on and the language), and all of them by group. Each source says what it gives the map, with the credit its licence
+  asks for word for word and a link to its licence; "Improve the map" and the legal links at the end
 
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
@@ -32,7 +56,18 @@ Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 o
   the view is drawn at the map's full resolution while the phone keeps up; Sparsam and the heat protection on
   Automatisch still save power
 
+**Route planner**
+- Start and goal take voice input: a microphone in each field, in the languages that have a speech model, with the
+  same short list of what was heard as in the search; a tap on a row sets that end of the route. Nothing heard, or
+  another field's microphone, leaves the field as it was
+- The route planner's microphone asks for a place or an address while it listens, not for a flight
+
 **Fixes**
+- A tap on the map during a navigation no longer sets a new destination
+- The speed camera question says only what the map does (announcements in Austria only), no statements about the law
+- "In der Nähe" has a location button: one tap finds you and the list shows what is around you
+- A place picked in "In der Nähe" comes to the middle of the map, and the place whose card is open is marked with a
+  pink ring, its blip drawn on top a little larger (also where other blips would have hidden it)
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
   the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam
   round the coasts any more (the map's water only close up, the game look's shallow-water band off)
@@ -43,6 +78,21 @@ Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 o
   flashing, so a sky full of aircraft over a country is no longer a field of blinks
 - On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
   buttons on the right
+- On a phone the route planner stays above the keyboard: pulled up, its fields no longer slid above the top of the
+  screen while typing, it no longer dipped under the keyboard for a moment as the keyboard came, and with a larger
+  text size it stands right on the keyboard instead of leaving a gap
+- iOS app: tapping the microphone a second time no longer closes the app. Each listening turn now gets its own
+  recognisers from Apple's speech recognition (the second turn took over the first turn's, which iOS stops the app
+  for), the app takes the page's start, stop and end messages one at a time, and taps closer than 0.3 s count once
+- iOS app: a new version of the map reaches the app within minutes instead of hours. The app looks each time it
+  comes to the front (at most every 3 minutes, before at most every 6 hours, also across reinstalls) and switches
+  over when it goes to the background; a map that is slow to start after the switch gets a second chance instead of
+  that version being refused for good; a new install of the app no longer mixes in an update fetched for the one
+  before; and a development build counts as old as the newest main commit it holds, so it no longer holds back
+  later deploys
+- iOS app: updates of the map could not be fetched at all: the website answered the app's own pages with a
+  redirect and nothing in it. They are now published as plain files named by their content, which the website hands
+  out as they are, and the app follows no redirect for them
 
 ## 2026-12-07
 

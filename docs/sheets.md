@@ -27,9 +27,16 @@ On a phone (up to 640 px wide):
   marked `data-dims` go to 45 % and a `.sheet-spin` turns, `aria-busy` is set. When the new content stands, the lock
   goes and the sheet makes one glide to its height. Never hide the old content first and show the new one later:
   that is the sheet closing and opening.
-- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from the iOS app (apps/ios bridge.js,
-  `html[data-kb-native]`) or from `visualViewport` in app.js. A field that gets the focus is scrolled into view
-  inside the sheet's body. The page itself never scrolls.
+- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from app.js: the visual viewport's shortfall
+  (Safari, the home-screen app, Android Chrome), or in the iOS app its reported height (apps/ios bridge.js,
+  `html[data-kb-native]`, `data-kb-h`) less what the layout viewport itself gave up, whichever is more; `--kb-top` is
+  how far the browser panned the page to show a field. A zoomed sheet (the settings' larger text, `--tz`) divides
+  these by its zoom. When the keyboard comes, goes or changes height (`kbchange` on document) a sheet takes its new
+  room at once, without a glide (a glide put its foot under the keyboard for a moment), and the field with the focus
+  is scrolled into view inside the sheet's body, or inside the sheet when it scrolls as a whole (the planner). The
+  planner's height with the keyboard up, half or full, is the room between the status bar and the keyboard: its
+  fields, suggestions and the voice panel stay on screen (`test_sheets.mjs`, "trip-keyboard"). The page itself
+  never scrolls.
 
 On a computer the same parts are a floating panel without stops. A panel with `drag: true` can be moved by its head
 and stays inside the window until it closes. (The place's card has its own, older moving and remembers its place.)
@@ -105,6 +112,7 @@ are loaded later (report, charging, voice search, "In der Nähe") get `makeSheet
 | Speed camera announcements question (`#camAsk`) | top | one | swipe, Esc, back (= Abbrechen: the switch stays off), its buttons | once per device, the first time the announcements are switched on; "Einschalten" writes `tv-blitzer-ok` |
 | Charging lists (`#chargeSheet`, `#chargeOnly`, charging.mjs) | base, rank 2 | one | swipe, X, Esc, back | |
 | In der Nähe (`#near`, near.mjs) | base | half, full | swipe, X, Esc, back | the map as a list; on a phone out of the way while a card opened from it lies over it, the buttons it would cover hidden; on a computer beside the buttons where the settings sit, moved by its head; Esc on the card returns the focus to the row |
+| Quellen, Sources (`#sources`, quellen.mjs) | base | half, full | swipe, X, Esc, back; on a computer a click outside | the footer's "Quellen" and `?quellen` open it at half; beside the legend on a computer; the blips' legend only at full; the buttons it would cover hidden on a phone, as "In der Nähe"; Bogen page "Quellen" |
 | Voice search download question (`.vs-sheet`, voice-search.mjs) | top, its own scrim | one | swipe, Esc, back (= no), its buttons | built for one question, `forget()` after |
 | Impressum, Datenschutz, Legal notice, Privacy (`#legal`, legal-sheet.mjs) | top | one | swipe, X, Esc, back, tap outside | the page fetched and rebuilt; the address shows its path on the website (`address`), not in the apps; its pages switch in the same step |
 
@@ -136,8 +144,11 @@ document not scrolling, `env(safe-area-inset-bottom)`. Nothing in the app has to
 side should know and check on a device (a desktop browser cannot show these):
 
 - **The keyboard.** Every sheet stands on `bottom: var(--kb)`; a sheet with a text field (the planner, "Stimmt etwas
-  nicht?") sizes itself against it. Set `--kb` and `body.kb-up` together, when the keyboard starts to move; a new
-  height while it is up (the suggestions bar) only needs `--kb` set again.
+  nicht?") sizes itself against it. Set `--kb`, `body.kb-up` and `html[data-kb-h]` (the height over the web view) together,
+  when the keyboard starts to move, then send `tinymaps-kb` on window: the page takes it from there (app.js, less what
+  its layout viewport gave up, never less than the visual viewport's shortfall) and tells its sheets (`kbchange`). A
+  new height while it is up (the suggestions bar) is sent the same way. An app without `data-kb-h` (before
+  2026-12-08) keeps setting `--kb` alone, and the page leaves that value as it is.
 - **Back.** A sheet now makes one step in the web view's history while it is open. A back swipe or a back button that
   calls the web view's `goBack` closes the sheet on top and stays on the page. A shell that handles back itself
   should ask `canGoBack` first.

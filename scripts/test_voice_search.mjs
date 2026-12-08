@@ -4,6 +4,10 @@
 // tap. Each case says what it must give: a list with a row, text in the field, "nothing heard" (silence and street
 // noise), or never a place ("noplace": other voices talking nearby may be heard as words). Also: a misspelt street typed, a blocked microphone, the device's own sample rate (the
 // resampler), a language without a model (no button), Chinese (text passed on).
+// Rapid taps on the microphone in the iOS app (first, and alone with RAPID_ONLY=1): a stand-in for the app (bridge.js
+// with a fake native side, slow as the phone is) checks that the page never starts the microphone or Apple's
+// recogniser twice at once, never stops what has not started, ends every recogniser turn it began, and that a turn
+// right after an unheard one and after the storm of taps still hears.
 // The spoken follow-up (site/voice-dialog.mjs) too: the map's voice is put on the device first (it is never downloaded
 // for the dialog), each case's later recordings ("turns") answer the map's questions in order, and a case without them
 // answers with silence (the dialog then ends by itself, with the list as before). A case may expect what the dialog
@@ -15,8 +19,8 @@
 import fs from "node:fs";
 import { launch } from "./browser.mjs";
 const [pw, base, casesFile] = process.argv.slice(2);
-if (!pw || !base || !casesFile) { console.error("usage: node scripts/test_voice_search.mjs <playwright-core index.mjs> <base url> <cases.json>"); process.exit(2); }
-const cases = JSON.parse(fs.readFileSync(casesFile));
+if (!pw || !base || (!casesFile && !process.env.RAPID_ONLY)) { console.error("usage: node scripts/test_voice_search.mjs <playwright-core index.mjs> <base url> <cases.json>"); process.exit(2); }
+const cases = casesFile ? JSON.parse(fs.readFileSync(casesFile)) : [];
 const { chromium } = await import(pw);
 const b = await launch(chromium, [Number(new URL(base).port)]);
 const errs = [], step = (s) => console.log(new Date().toISOString().slice(11, 19), s);
@@ -49,6 +53,117 @@ const watch = (page, tag) => {
   page.on("response", (r) => { if (r.status() === 404 && !/\/data\/(at\/a|rail-eu)\//.test(r.url())) errs.push(`${tag} 404 ` + r.url()); if (r.status() >= 500) console.log(`(${tag} ${r.status()} ${r.url().slice(0, 160)})`); });
 };
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.map === "ready" || document.documentElement.dataset.map === "failed", null, { timeout: 90000 });
+
+// 0. rapid taps on the microphone in the iOS app
+{
+  const bridge = fs.readFileSync(new URL("../apps/ios/Sources/TinyMaps/bridge.js", import.meta.url), "utf8");
+  const actx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });
+  // (no secure context on tinymaps://app: no getUserMedia, the app records)
+  await actx.addInitScript(() => {
+    try { delete Navigator.prototype.mediaDevices; } catch {}
+    Object.defineProperty(Navigator.prototype, "mediaDevices", { configurable: true, get: () => undefined });
+  });
+  await actx.addInitScript(() => {
+    const st = (window.__app = { sent: [], bad: [], mic: "off", speech: false, turns: 0, results: 0 });
+    const answer = (m) => window.__tinymaps.answer(m);
+    let feed = 0, pending = 0;
+    // 0.4 s of quiet, 0.8 s of a tone loud enough to count as speech, then quiet, in 64 ms blocks at 16 kHz
+    const block = (i) => { const b = new Float32Array(1024); const t0 = i * 1024; for (let k = 0; k < 1024; k++) { const n = t0 + k; b[k] = n > 6400 && n < 19200 ? 0.2 * Math.sin(n * 0.12) : 0.0005 * Math.sin(n * 0.7); } return btoa(String.fromCharCode(...new Uint8Array(b.buffer))); };
+    window.webkit = { messageHandlers: { tinymaps: { postMessage(m) {
+      st.sent.push(m.op);
+      if (m.op === "mic.start") {
+        if (st.mic !== "off") st.bad.push(`mic.start while the microphone is ${st.mic}`);
+        st.mic = "starting";
+        // (the phone takes a while: the permission, the audio session, the engine)
+        pending = setTimeout(() => {
+          st.mic = "on";
+          answer({ kind: "mic.started" });
+          let i = 0;
+          feed = setInterval(() => answer({ kind: "mic.data", pcm: block(i++) }), 64);
+        }, 120 + Math.random() * 150);
+      }
+      if (m.op === "mic.stop") {
+        if (st.mic === "starting") st.bad.push("mic.stop before mic.started");
+        clearTimeout(pending); clearInterval(feed); st.mic = "off";
+      }
+      if (m.op === "speech.check") setTimeout(() => answer({ kind: "speech.status", ok: true }), 30);
+      if (m.op === "speech.prepare") setTimeout(() => answer({ kind: "speech.ready", ok: true }), 40 + Math.random() * 80);
+      if (m.op === "speech.begin") { if (st.speech) st.bad.push("speech.begin while a turn runs"); st.speech = true; st.turns++; }
+      if (m.op === "speech.cancel") st.speech = false;
+      if (m.op === "speech.finish") {
+        if (!st.speech) st.bad.push("speech.finish without a turn");
+        st.speech = false;
+        setTimeout(() => { st.results++; answer({ kind: "speech.result", nbest: ["Stephansplatz", "Stefansplatz"], conf: [-0.1] }); }, 200 + Math.random() * 200);
+      }
+    } } } };
+  });
+  await actx.addInitScript(bridge);
+  const ap = await actx.newPage(); watch(ap, "rapid");
+  await ap.goto(`${base}/wien?test=1#map=15/48.20850/16.37250/0/0`, { waitUntil: "load" }); await ready(ap);
+  await ap.click("#findBtn");
+  await ap.waitForSelector("#findMic:not([hidden])", { timeout: 15000 });
+  const heardAfter = (n) => ap.waitForFunction((n) => window.__app.results > n && !window.__app.speech && window.__app.mic === "off"
+    && /Stephansplatz/.test(document.getElementById("findInput").value + " " + [...document.querySelectorAll("#findList li")].map((l) => l.textContent).join(" ")), n, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+  const idle = () => ap.waitForFunction(() => window.__app.mic === "off" && !document.querySelector(".vs-mic.is-live"), null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+  // a turn ended at once by a second tap (nothing heard), then one more turn right after it: the second turn in a
+  // row was the one that stopped the app
+  await ap.click("#findMic");
+  await ap.waitForFunction(() => window.__app.mic === "on", null, { timeout: 15000 }).catch(() => {});
+  await ap.waitForTimeout(350);
+  await ap.click("#findMic");
+  await idle();
+  await ap.waitForTimeout(400);
+  await ap.evaluate(() => { document.getElementById("findInput").value = ""; });
+  let n0 = await ap.evaluate(() => window.__app.results);
+  await ap.click("#findMic");
+  const second = await heardAfter(n0);
+  if (!second) errs.push("rapid: the turn after an unheard one heard nothing");
+  await idle();
+  // the storm: 24 taps 20 to 400 ms apart, as fast as a finger goes and slower, at every step of a turn
+  await ap.evaluate(async () => {
+    const mic = document.getElementById("findMic");
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 24; i++) { mic.click(); await new Promise((r) => setTimeout(r, 20 + rnd() * 380)); }
+  });
+  const settled = await idle();
+  await ap.waitForTimeout(1500);
+  await idle();
+  const st = await ap.evaluate(() => ({ ...window.__app, live: !!document.querySelector(".vs-mic.is-live") }));
+  const count = (op) => st.sent.filter((o) => o === op).length;
+  step(`rapid: ${count("mic.start")} starts, ${count("mic.stop")} stops, ${st.turns} recogniser turns, ${count("speech.finish")} finished, ${count("speech.cancel")} cancelled`);
+  if (!settled || st.mic !== "off" || st.live) errs.push("rapid: the microphone did not come to rest: " + JSON.stringify({ mic: st.mic, live: st.live }));
+  if (st.speech) errs.push("rapid: a recogniser turn was left running");
+  if (st.bad.length) errs.push("rapid: " + [...new Set(st.bad)].join(" | "));
+  if (count("mic.start") !== count("mic.stop")) errs.push(`rapid: ${count("mic.start")} starts but ${count("mic.stop")} stops`);
+  // and after all that, one plain turn still hears
+  await ap.evaluate(() => { document.getElementById("findInput").value = ""; });
+  await ap.waitForTimeout(400);
+  n0 = await ap.evaluate(() => window.__app.results);
+  await ap.click("#findMic");
+  const after = await heardAfter(n0);
+  if (!after) errs.push("rapid: no turn heard after the taps");
+  step(`rapid: second turn in a row ${second ? "heard" : "FAILED"}, after the taps ${after ? "heard" : "FAILED"}, problems ${st.bad.length}`);
+  // bridge.js: a start stopped, or replaced by another start, before the app answered settles at once (the wake word
+  // stops the microphone that way; the app drops such a start without an answer)
+  await idle();
+  const settle = await ap.evaluate(async () => {
+    const m = window.__tinymaps.mic, how = (p) => Promise.race([p.then(() => "started", (e) => e.name), new Promise((r) => setTimeout(() => r("waiting"), 1500))]);
+    const a = m.start(() => {}); m.stop();
+    const b = m.start(() => {}), c = m.start(() => {});
+    const out = [await how(a), await how(b), await how(c)];
+    m.stop();
+    return { out, sent: window.__app.sent.slice(-6) };
+  });
+  if (settle.out.join() !== "AbortError,AbortError,started") errs.push("rapid: a stopped or replaced start of the app's microphone: " + settle.out.join() + " (sent " + settle.sent.join() + ")");
+  step(`rapid: stopped start ${settle.out[0]}, replaced start ${settle.out[1]}, the start after it ${settle.out[2]}`);
+  await actx.close();
+  if (process.env.RAPID_ONLY) {
+    await b.close();
+    if (errs.length) { console.log("FAILED\n" + errs.join("\n")); process.exit(1); }
+    console.log("ok");
+    process.exit(0);
+  }
+}
 
 // 1. a fresh visit with the service worker: the question, the download, the cache
 const page = await ctx.newPage(); watch(page, "main");
@@ -169,6 +284,74 @@ for (const c of cases) {
   const name = [c.wav, ...(c.turns || [])].map((f) => f.split("/").pop()).join(" + ");
   if (!ok) errs.push(`case ${name}: want ${c.want}${c.row ? " " + c.row : ""}${c.expect ? " " + JSON.stringify(c.expect) : ""}, got ${JSON.stringify(r)}`);
   step(`${ok ? "ok  " : "BAD "} ${name} (${key}): ${r.got} ${JSON.stringify(r.rows || r.field || r.msg || "").slice(0, 140)}${r.talk ? " | asked " + JSON.stringify(r.talk.asked) + ", " + r.talk.outcome + (r.talk.card ? ", card " + r.talk.card + " (" + r.talk.cardKind + ")" : "") + (r.talk.goal ? ", route to " + r.talk.goal + " " + r.talk.mode : "") : ""} ${r.ms} ms`);
+}
+
+// 2b. the route planner's start and goal: the same recogniser, the heard list under the fields, a row sets that end;
+// nothing heard, another field's microphone and a blocked microphone leave the field as it was
+{
+  const pg = page, F = (sel) => pg.evaluate((sel) => document.querySelector(sel)?.value ?? null, sel);
+  if (await pg.isVisible("#find")) await pg.click("#findClose");
+  await pg.evaluate(() => document.getElementById("plan").click());
+  await pg.waitForSelector("#trip:not([hidden]) #goalMic:not([hidden])", { timeout: 15000 }).catch(() => errs.push("planner: no microphone at the goal"));
+  await pg.waitForSelector(".ends .vs-panel", { state: "attached", timeout: 15000 }).catch(() => errs.push("planner: no voice panel under the fields"));
+  const heard = async (mic, wav) => {
+    clips = [fs.readFileSync(wav)];
+    await pg.evaluate(() => { window.__micN = -1; });
+    await pg.click(mic);
+    await pg.waitForFunction(() => { const p = document.querySelector(".ends .vs-panel"), l = document.getElementById("suggest");
+      return (!l.hidden && l.querySelector(".vs-heard")) || (p && !p.hidden && /is-(info|error)/.test(p.className)); }, null, { timeout: 40000 }).catch(() => {});
+    await pg.waitForTimeout(300);
+    return pg.evaluate(() => ({ rows: document.getElementById("suggest").hidden ? [] : [...document.querySelectorAll("#suggest .s-name")].map((e) => e.textContent),
+      note: document.querySelector("#suggest .vs-heard")?.textContent || "", panel: document.querySelector(".ends .vs-panel")?.hidden ? "" : document.querySelector(".ends .vs-panel")?.textContent || "",
+      search: !document.querySelector("#find .vs-panel")?.hidden }));
+  };
+  const pick = async (re) => {
+    const i = await pg.evaluate((re) => [...document.querySelectorAll("#suggest .s-name")].findIndex((e) => new RegExp(re).test(e.textContent)), re);
+    if (i < 0) return false;
+    await pg.locator("#suggest button[role=option]").nth(i).click();
+    await pg.waitForTimeout(600);
+    return true;
+  };
+  // the goal: "Schwedenplatz", tapped in the heard list
+  let r = await heard("#goalMic", "/mnt/linux-data/tiny-maps-asr/audio/set/d01-de-f.wav");
+  if (!r.note || !r.rows.some((x) => /^Schwedenplatz/.test(x)) || r.search) errs.push("planner goal: " + JSON.stringify(r));
+  else if (!(await pick("^Schwedenplatz"))) errs.push("planner goal: no row to tap");
+  const goal = await F("#goalInput");
+  if (!/Schwedenplatz/.test(goal || "") || !(await pg.evaluate(() => document.getElementById("suggest").hidden))) errs.push("planner goal not set: " + goal);
+  step(`planner goal: heard ${JSON.stringify(r.note)}, rows ${JSON.stringify(r.rows.slice(0, 3))}, goal now "${goal}"`);
+  // the start: nothing heard, the field as it was
+  await pg.evaluate(() => { document.getElementById("startInput").value = "Karlsplatz"; });
+  r = await heard("#startMic", "/mnt/linux-data/tiny-maps-asr/audio/heldout/neg00-silence.wav");
+  const kept = await F("#startInput");
+  if (kept !== "Karlsplatz" || !/Nichts gehört/.test(r.panel)) errs.push("planner start, nothing heard: " + JSON.stringify({ kept, ...r }));
+  step(`planner start, silence: "${r.panel.slice(0, 40)}", field "${kept}"`);
+  // the start: "Billa in der Nähe", a row of the list sets the start
+  r = await heard("#startMic", "/mnt/linux-data/tiny-maps-asr/audio/set/d26-de-f.wav");
+  if (!r.rows.some((x) => /Billa/.test(x)) || !(await pick("Billa"))) errs.push("planner start: " + JSON.stringify(r));
+  const start = await F("#startInput");
+  if (!/Billa/.test(start || "")) errs.push("planner start not set: " + start);
+  step(`planner start: rows ${JSON.stringify(r.rows.slice(0, 2))}, start now "${start}"`);
+  // the other field's microphone while one listens: the first ends, its field as it was
+  clips = [fs.readFileSync("/mnt/linux-data/tiny-maps-asr/audio/heldout/neg00-silence.wav")];
+  await pg.evaluate(() => { window.__micN = -1; });
+  await pg.click("#goalMic");
+  await pg.waitForFunction(() => document.getElementById("goalMic").classList.contains("is-live"), null, { timeout: 15000 }).catch(() => {});
+  await pg.click("#startMic");
+  await pg.waitForTimeout(800);
+  const after = await pg.evaluate(() => ({ goal: document.getElementById("goalInput").value, live: document.querySelector(".vs-mic.is-live")?.id || "", panel: !document.querySelector(".ends .vs-panel").hidden }));
+  if (!/Schwedenplatz/.test(after.goal) || after.live) errs.push("planner: a second microphone did not end the first: " + JSON.stringify(after));
+  step("planner, second microphone: " + JSON.stringify(after));
+  // a blocked microphone: said under the fields, the button crossed out, the goal as it was
+  deny = true;
+  await pg.click("#goalMic");
+  await pg.waitForSelector(".ends .vs-panel.is-error", { timeout: 15000 }).catch(() => {});
+  const blk = await pg.evaluate(() => ({ off: document.getElementById("goalMic").classList.contains("is-off"), goal: document.getElementById("goalInput").value, msg: document.querySelector(".ends .vs-panel")?.textContent || "" }));
+  if (!blk.off || !/Schwedenplatz/.test(blk.goal) || !/gesperrt/.test(blk.msg)) errs.push("planner, blocked microphone: " + JSON.stringify(blk));
+  step("planner, blocked: " + JSON.stringify(blk).slice(0, 160));
+  deny = false;
+  await pg.screenshot({ path: (process.env.SHOT || "/tmp/voice-search.png").replace(/\.png$/, "-planner.png") }).catch(() => {});
+  await pg.evaluate(() => document.getElementById("tripClose").click());
+  await pg.waitForTimeout(600);
 }
 
 // 3. a blocked microphone: a message, the button crossed out, the field as before

@@ -144,11 +144,14 @@ def main():
     if legal:
         for f in LEGAL:
             shutil.copy2(os.path.join(args.legal, f), os.path.join(www, f))
-    # (a bundle from a checkout is as new as its commit, not as the moment it was built: every deploy after that
-    # commit is then newer, and the app takes it over the air; see scripts/stamp.py)
+    # (a bundle from a checkout is as new as the newest commit of main it holds, not as the moment it was built, nor
+    # as a branch's own later commits: deploys are made from main, and every deploy after that commit of main is newer,
+    # so the app takes it over the air. A development build from a branch made at 02:17 that lacks main's commits of
+    # 01:56 would otherwise count as newer than a deploy of 02:05 with them, and keep its older map. See scripts/stamp.py)
     env = dict(os.environ)
     if not args.stamped:
-        made_at = subprocess.run(["git", "-C", REPO, "log", "-1", "--format=%cd", "--date=format-local:%Y%m%d%H%M%S"],
+        base = subprocess.run(["git", "-C", REPO, "merge-base", "HEAD", "main"], capture_output=True, text=True).stdout.strip()
+        made_at = subprocess.run(["git", "-C", REPO, "log", "-1", "--format=%cd", "--date=format-local:%Y%m%d%H%M%S", base or "HEAD"],
                                  capture_output=True, text=True).stdout.strip()
         if re.fullmatch(r"\d{14}", made_at):
             env["STAMP"] = made_at

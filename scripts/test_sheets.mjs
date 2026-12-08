@@ -66,10 +66,12 @@ const tap = async (cdp, x, y) => {
   await sleep(60);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 };
-// the keyboard as the iOS app reports it (apps/ios bridge.js): its height in --kb, body.kb-up
+// the keyboard as the iOS app reports it (apps/ios bridge.js): its height in --kb and data-kb-h, body.kb-up, then
+// the page's own measure (app.js) takes it from there
 const keyboard = (page, px) => page.evaluate((px) => {
   const root = document.documentElement;
-  root.dataset.kbNative = "1"; root.style.setProperty("--kb", px + "px"); document.body.classList.toggle("kb-up", px > 80);
+  root.dataset.kbNative = "1"; root.dataset.kbH = String(px); root.style.setProperty("--kb", px + "px"); document.body.classList.toggle("kb-up", px > 80);
+  window.dispatchEvent(new Event("tinymaps-kb"));
 }, px);
 // the sheet's top while something happens: every frame for ms (never hidden, never lower than before and after)
 const watch = (page, sel, ms, act) => page.evaluate(async ({ sel, ms, act }) => {
@@ -333,6 +335,132 @@ await run("trip", async () => {
   ok(near(s.bottom, H), "keyboard down: on the bottom edge again", JSON.stringify(s));
   await finger(cdp, W / 2, s.top + 6, s.top + 126, { ms: 30, hold: 0, steps: 3 });
   ok((await rest(page, "#trip")).hidden, "a flick down from half: closed");
+  await ctx.close();
+});
+
+/* ---------- phone: the planner on the keyboard, in every state (half, pulled up, typing with its suggestions, the
+   voice search's panel and heard list, a larger text size): its top on the screen, its bottom on the keyboard, the
+   field with the focus and the first rows under it between the two, also while the keyboard comes ---------- */
+await run("trip-keyboard", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test&planner#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi");
+  await page.waitForSelector("#tripOptions .opt", { timeout: 30000 });
+  await sleep(800);
+  const KB = 336;
+  // where things are: the planner, the field with the focus, the first rows of its list, the voice panel
+  const look = () => page.evaluate(() => {
+    const r = (el) => { if (!el || el.hidden || !el.offsetParent) return null; const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom) }; };
+    const trip = document.getElementById("trip"), f = document.activeElement?.matches?.("input") ? document.activeElement : null;
+    const rows = [...document.querySelectorAll("#suggest > li")].slice(0, 3).map(r).filter(Boolean);
+    return { trip: r(trip), field: r(f), rows, panel: r(document.querySelector(".ends .vs-panel")), cls: trip.className, kb: parseFloat(document.documentElement.style.getPropertyValue("--kb")) || 0 };
+  });
+  const fits = (k, what, { rows = 0, panel = false } = {}) => {
+    const t = k.trip, lim = H - k.kb;
+    const inside = (b) => b && b.top >= t.top - 1 && b.bottom <= Math.min(t.bottom, lim) + 1;
+    ok(t && t.top >= 0 && t.bottom <= lim + 1 && t.bottom >= lim - 3 && (!k.field || inside(k.field)) && k.rows.length >= rows && k.rows.slice(0, rows).every(inside) && (!panel || inside(k.panel)),
+      what, JSON.stringify(k));
+  };
+  // the keyboard coming: in every frame the planner's bottom stays on or above the keyboard's top, its top on screen
+  const arrive = (px) => page.evaluate(async (px) => {
+    const el = document.getElementById("trip"), out = [], root = document.documentElement;
+    root.dataset.kbNative = "1"; root.dataset.kbH = String(px); root.style.setProperty("--kb", px + "px"); document.body.classList.toggle("kb-up", px > 80);
+    window.dispatchEvent(new Event("tinymaps-kb"));
+    const t0 = performance.now();
+    await new Promise((done) => { const f = () => { const b = el.getBoundingClientRect(); out.push([Math.round(b.top), Math.round(b.bottom)]); if (performance.now() - t0 < 900) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+    return { worstBottom: Math.max(...out.map((x) => x[1])), worstTop: Math.min(...out.map((x) => x[0])), n: out.length };
+  }, px);
+  for (const st of ["half", "full"]) {
+    await page.evaluate((st) => { document.activeElement?.blur?.(); document.getElementById("trip")._sheet.go(st); }, st);
+    await keyboard(page, 0);
+    await rest(page, "#trip");
+    await page.evaluate(() => document.getElementById("goalInput").focus());
+    const a = await arrive(KB);
+    ok(a.worstBottom <= H - KB + 1 && a.worstTop >= 0, `${st}: while the keyboard comes the planner never reaches under it or above the screen`, JSON.stringify(a));
+    await rest(page, "#trip");
+    await shot(page, `trip-kb-${st}`);
+    fits(await look(), `${st}: the planner stands on the keyboard, the goal field inside`);
+    // typing: the suggestions under the field, above the keyboard
+    await page.fill("#goalInput", "Kärntner");
+    await page.waitForFunction(() => !document.getElementById("suggest").hidden && document.querySelectorAll("#suggest button[role=option]").length >= 2, null, { timeout: 15000 }).catch(() => {});
+    await sleep(400); await rest(page, "#trip");
+    await shot(page, `trip-kb-${st}-typing`);
+    fits(await look(), `${st}: typing, the field and the first two suggestions above the keyboard`, { rows: 2 });
+    // the voice search's panel (listening) under the fields, then its heard list, as the planner's microphone draws them
+    await page.waitForSelector(".ends .vs-panel", { state: "attached", timeout: 15000 });
+    await page.evaluate(() => {
+      const p = document.querySelector(".ends .vs-panel"); p.hidden = false; p.className = "vs-panel"; p.querySelector(".vs-meter").hidden = false;
+      const [a, b] = [p.querySelector(".vs-title"), p.querySelector(".vs-note")];
+      a.hidden = b.hidden = false; a.textContent = "Sag einen Ort, eine Adresse oder einen Flug"; b.textContent = "Hört auf, sobald du still bist. Alles bleibt auf diesem Handy.";
+      document.getElementById("suggest").hidden = true;
+    });
+    await sleep(300); await rest(page, "#trip");
+    await shot(page, `trip-kb-${st}-listening`);
+    fits(await look(), `${st}: the voice panel under the fields, above the keyboard`, { panel: true });
+    await page.evaluate(() => {
+      document.querySelector(".ends .vs-panel").hidden = true;
+      const ul = document.getElementById("suggest"); ul.hidden = false; ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: "Gehört: „Kärntner Straße“. Tippe auf den richtigen Ort." }));
+    });
+    await sleep(300); await rest(page, "#trip");
+    await shot(page, `trip-kb-${st}-heard`);
+    fits(await look(), `${st}: the heard list, its note and first row above the keyboard`, { rows: 2 });
+    await page.evaluate(() => { document.querySelector("#suggest .vs-heard")?.remove(); document.getElementById("suggest").hidden = true; document.getElementById("goalInput").value = ""; });
+  }
+  // a larger text size (the settings' L and XL zoom the planner)
+  for (const size of ["l", "xl"]) {
+    await page.evaluate((size) => { document.body.dataset.text = size; document.getElementById("trip")._sheet.go("half"); document.getElementById("goalInput").focus(); }, size);
+    await keyboard(page, KB);
+    await sleep(500); await rest(page, "#trip");
+    await shot(page, `trip-kb-text-${size}`);
+    fits(await look(), `text size ${size.toUpperCase()}: on the keyboard, the field inside`);
+  }
+  await page.evaluate(() => { delete document.body.dataset.text; document.activeElement?.blur(); });
+  await keyboard(page, 0);
+  const s = await rest(page, "#trip");
+  ok(near(s.bottom, H), "keyboard gone: on the bottom edge again", JSON.stringify(s));
+  // an app from before data-kb-h (it sets --kb alone): the page's own measure leaves its value as it is
+  const old = await page.evaluate(async () => {
+    const root = document.documentElement;
+    delete root.dataset.kbH; root.dataset.kbNative = "1"; root.style.setProperty("--kb", "300px"); document.body.classList.add("kb-up");
+    visualViewport.dispatchEvent(new Event("resize"));
+    await new Promise((r) => setTimeout(r, 100));
+    const kb = root.style.getPropertyValue("--kb");
+    root.style.setProperty("--kb", "0px"); document.body.classList.remove("kb-up");
+    return kb;
+  });
+  ok(old === "300px", "an older app's keyboard height stands", old);
+  await ctx.close();
+});
+
+/* ---------- phone: the planner on the keyboard in a browser (Safari, the home-screen app, Android Chrome): no app, the
+   visual viewport's shortfall is the keyboard, and a page panned to show the field (offsetTop) leaves less room ---------- */
+await run("trip-keyboard-browser", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test&planner#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi");
+  await page.waitForSelector("#tripOptions .opt", { timeout: 30000 });
+  await sleep(800);
+  // the visual viewport as a browser reports it with a keyboard of kb px up and the page panned by top px
+  const vv = (kb, top) => page.evaluate(([kb, top]) => {
+    Object.defineProperty(visualViewport, "height", { configurable: true, get: () => innerHeight - kb });
+    Object.defineProperty(visualViewport, "offsetTop", { configurable: true, get: () => top });
+    visualViewport.dispatchEvent(new Event("resize"));
+  }, [kb, top]);
+  const state = () => page.evaluate(() => ({ kb: document.documentElement.style.getPropertyValue("--kb"), top: document.documentElement.style.getPropertyValue("--kb-top"), up: document.body.classList.contains("kb-up") }));
+  for (const st of ["half", "full"]) {
+    await page.evaluate((st) => { document.getElementById("trip")._sheet.go(st); document.getElementById("goalInput").focus(); }, st);
+    await vv(336, 0);
+    await sleep(400);
+    let k = await state(), t = await rest(page, "#trip");
+    await shot(page, `trip-vv-${st}`);
+    ok(k.kb === "336px" && k.top === "0px" && k.up && near(t.bottom, H - 336) && t.top >= 0, `${st}, browser keyboard: --kb from the visual viewport, the planner on it`, JSON.stringify([k, t]));
+    // (Safari panned the page 40 px to show the field: the keyboard covers 296 px of the page, 40 px less room above)
+    await vv(336, 40);
+    await sleep(400);
+    k = await state(); t = await rest(page, "#trip");
+    ok(k.kb === "296px" && k.top === "40px" && near(t.bottom, H - 296) && t.top >= 40, `${st}, page panned by 40 px: the planner's top inside what is seen`, JSON.stringify([k, t]));
+    await vv(0, 0);
+    await page.evaluate(() => document.activeElement?.blur());
+    await sleep(400);
+    k = await state(); t = await rest(page, "#trip");
+    ok(k.kb === "0px" && !k.up && near(t.bottom, H), `${st}, keyboard gone: on the bottom edge`, JSON.stringify([k, t]));
+  }
   await ctx.close();
 });
 
