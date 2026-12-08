@@ -45,6 +45,23 @@ Design: Bogen, file "tiny vienna", page "Spracheingabe" (every state, and a writ
    In the browser test 20 clips without speech (silence, street, babble of other voices, at -40 to -15 dBFS) are played
    through the page; see scripts/test_voice_search.mjs.
 
+## In the route planner
+
+Start and goal have a microphone each, at the right of the field (Bogen "Spracheingabe", "Routenplaner"): one per
+field rather than one for the field with the focus, because a tap on it closes the keyboard and the button itself
+says which end is meant. It is the same voice search: `setup()` in `site/voice-search.mjs` holds one recogniser (the
+worker and its model, or the phone's own), the download question, the listening and the matching; each field is a
+target added with `add()` (app.js `voiceSearch()`), with its own button, its list and its panel (the planner's two
+fields share theirs, under the goal field). What was heard shows as the field's list, "Heard: ..." over the rows,
+and a row tapped goes through the planner's own `choose()`: the start or the goal set as a typed suggestion would.
+Words without a place go into the field as typed. Nothing heard, a sentence, an error, a blocked microphone or another
+field's microphone tapped while one listens (it ends that one) leave the field as it was ("Mein Standort", the goal's
+name). The code is loaded when the planner opens, so Safari starts the sound within the tap.
+
+The spoken follow-up below stays in the search: in the planner the end and the mode are chosen already, the list is
+enough there. `scripts/test_voice_search.mjs` plays recordings into the planner too (goal, start, silence, a second
+microphone, a blocked one).
+
 ## Asking back (German and English)
 
 Where the map has a voice for the language (German and English: `HAS_VOICE` in `site/i18n.js` and a speech model),

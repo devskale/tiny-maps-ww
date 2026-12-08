@@ -41,6 +41,11 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
   the view is drawn at the map's full resolution while the phone keeps up; Sparsam and the heat protection on
   Automatisch still save power
 
+**Route planner**
+- Start and goal take voice input: a microphone in each field, in the languages that have a speech model, with the
+  same short list of what was heard as in the search; a tap on a row sets that end of the route. Nothing heard, or
+  another field's microphone, leaves the field as it was
+
 **Fixes**
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
   the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam
@@ -50,6 +55,9 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
   flashing, so a sky full of aircraft over a country is no longer a field of blinks
 - On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
   buttons on the right
+- On a phone the route planner stays above the keyboard: pulled up, its fields no longer slid above the top of the
+  screen while typing, it no longer dipped under the keyboard for a moment as the keyboard came, and with a larger
+  text size it stands right on the keyboard instead of leaving a gap
 
 ## 2026-12-07
 
