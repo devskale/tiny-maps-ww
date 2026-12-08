@@ -644,7 +644,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const g of got) {
       const a = byKey.get(g.key);
       if (!a) continue;
-      if (g.at) { const r = fromPoint(a, g.at, g.ts); if (r) setLate(a.key, r.sec, r.ki, true); }
+      // (a position off the trip's course, more than 60 m from it: its delay instead, where the reading has one too)
+      const r = g.at ? fromPoint(a, g.at, g.ts) : null;
+      if (r) setLate(a.key, r.sec, r.ki, true);
       else if (Number.isFinite(g.sec) && g.ki != null) setLate(a.key, g.sec, g.ki, false);
     }
     for (const [k, v] of lateness) if (v.at < Date.now() - 1800000 && !byKey.has(k)) lateness.delete(k);

@@ -110,14 +110,15 @@ relay.close();
 // position drawn there, one with only a delay by its delay; the relay unreachable or without Zagreb: no reading (the
 // timetable's vehicles), ZET not asked
 {
-  const T = { patterns: [{ o: [0, 60, 120] }, { o: [0, 60, 120] }] };
-  const idx = { sid: ["1_1", "1_2", "1_3"], pre: "0_2", p: [{ s: [0, 1, 2], t: [36000], i: ["0_100_1_10001"] }, { s: [0, 1, 2], t: [37000, 0], i: ["0_100_1_10002", "1_100_1_10002"] }] };
+  const T = { patterns: [{ o: [0, 60, 120] }, { o: [0, 60, 120] }, { o: [0, 60, 120] }] };
+  const idx = { sid: ["1_1", "1_2", "1_3"], pre: "0_2", p: [{ s: [0, 1, 2], t: [36000], i: ["0_100_1_10001"] }, { s: [0, 1, 2], t: [37000, 0], i: ["0_100_1_10002", "1_100_1_10002"] }, { s: [0, 1, 2], t: [38000], i: ["0_100_1_10003"] }] };
   const F = (relayUrl) => ({ tz: "Europe/Zagreb", rt: { kind: "gtfsrt", relay: "/raw/hr-zet", relayUrl, every: 30 } });
   const dayStart = 1765065600, stamp = dayStart + 36100;
   const zet = new Uint8Array([...lenf(1, [...strf(1, "2.0"), ...varf(3, stamp)]),
     ...posTrip("0_20_100_1_10001", "242", 15.95, 45.82),
-    ...tripUpdate("0_21_100_1_10002", [["1_2", 120], ["1_3", 150]])]);
-  const asked = [{ key: 1, pi: 0, k: 0, start: 36000, dayStart, line: "1" }, { key: 2, pi: 1, k: 0, start: 37000, dayStart, line: "1" }];
+    ...tripUpdate("0_21_100_1_10002", [["1_2", 120], ["1_3", 150]]),
+    ...posTrip("0_20_100_1_10003", "243", 15.96, 45.81), ...tripUpdate("0_20_100_1_10003", [["1_2", 60]])]);
+  const asked = [{ key: 1, pi: 0, k: 0, start: 36000, dayStart, line: "1" }, { key: 2, pi: 1, k: 0, start: 37000, dayStart, line: "1" }, { key: 3, pi: 2, k: 0, start: 38000, dayStart, line: "1" }];
   const own = globalThis.fetch, OrigWorker = globalThis.Worker;
   globalThis.Worker = undefined;   // (decoded on the page's own thread here)
   const run = async (relay, answer) => {
@@ -127,8 +128,8 @@ relay.close();
   };
   const live = await run("https://rail.example/raw/hr-zet", () => new Response(zet));
   check("Zagreb page: one question to the relay, ZET not asked", live.got, ["https://rail.example/raw/hr-zet"]);
-  check("Zagreb page: the first trip where its tram is, the second (another service's id) 120 s late at its next stop",
-    live.out.map((x) => (x.at ? [x.key, +x.at[0].toFixed(2), +x.at[1].toFixed(2), x.ts] : [x.key, x.ki, x.sec])), [[1, 15.95, 45.82, stamp], [2, 1, 120]]);
+  check("Zagreb page: the first trip where its tram is, the second (another service's id) 120 s late at its next stop, the third both (its delay for a point off its course)",
+    live.out.map((x) => (x.at ? [x.key, +x.at[0].toFixed(2), +x.at[1].toFixed(2), x.ts, x.ki ?? null, x.sec ?? null] : [x.key, x.ki, x.sec])), [[1, 15.95, 45.82, stamp, null, null], [2, 1, 120], [3, 15.96, 45.81, stamp, 1, 60]]);
   const down = await run("https://rail.example/raw/hr-zet", () => Promise.reject(new TypeError("unreachable")));
   check("Zagreb page: the relay unreachable, nothing else asked, no reading", [down.got.length, down.out], [1, null]);
   const none = await run(undefined, () => new Response(zet));

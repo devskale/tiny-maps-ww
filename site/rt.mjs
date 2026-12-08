@@ -225,12 +225,17 @@ function tripUpdatesFeed(F, gids, trips, version) {
     for (const a of asked) {
       const x = trips[a.pi]?.get(a.start);
       const pos = x && posById.size ? x.ids.map((id) => posById.get(id)).find(Boolean) : null;
-      if (pos) { out.push({ key: a.key, at: [pos[0], pos[1]], ts: pos[2] }); continue; }
       const stops = x && x.ids.map((id) => byId.get(id)).find(Boolean);
-      if (!stops) continue;
       // how late at the next stop it reaches (the reading lists every stop of the trip, also those behind it)
-      const delay = new Map(stops), gs = gids[a.pi];
-      for (let ki = Math.min(a.k + 1, gs.length - 1); ki < gs.length; ki++) if (delay.has(gs[ki])) { out.push({ key: a.key, ki, sec: delay.get(gs[ki]) }); break; }
+      let late = null;
+      if (stops) {
+        const delay = new Map(stops), gs = gids[a.pi];
+        for (let ki = Math.min(a.k + 1, gs.length - 1); ki < gs.length; ki++) if (delay.has(gs[ki])) { late = { ki, sec: delay.get(gs[ki]) }; break; }
+      }
+      // (a position comes with the delay where there is one: a point the map cannot place on the trip's course, some
+      // one in ten of ZET's are over 60 m off it, falls back to the delay, see vehicles.mjs fromFeed)
+      if (pos) out.push({ key: a.key, at: [pos[0], pos[1]], ts: pos[2], ...(late || {}) });
+      else if (late) out.push({ key: a.key, ...late });
     }
     return unmatched(asked, out, byId.size + posById.size > 50) ? null : out;
   };
