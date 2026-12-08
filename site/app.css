@@ -198,6 +198,10 @@ html[data-city="welt"] .top-tint { background: #110B2B; } /* the world: the nigh
 html[data-bar="clear"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
   background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
 html[data-bar="clear"][data-map="ready"] .top-tint { opacity: 1; }
+/* (the window iOS lays out short by --bar-gap, see boot.js: the page and the map reach down to the screen's edge; behind
+   the clock the HUD's dark, never the sea blue, as in the iPhone app) */
+html[data-bar="clear"], html[data-bar="clear"] body { background: #0A121E; }
+html[data-bar="clear"] body, html[data-bar="clear"] #app { bottom: auto; height: calc(100% + var(--bar-gap, 0px)); }
 /* the same veil in the phone apps, where the page always runs up under the clock (the iOS app draws the clock in white) */
 html[data-app="phone"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
   background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }

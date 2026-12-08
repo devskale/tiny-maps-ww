@@ -39,6 +39,18 @@ const TIP = (() => {
 { const el = document.documentElement;
   try { if (el.dataset.bar) sessionStorage.setItem("tv-bar", el.dataset.bar);
     else if (sessionStorage.getItem("tv-bar") === "clear" && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) el.dataset.bar = "clear"; } catch {} }
+// the see-through bar's iOS bug: the app's window is laid out short by the status bar's height and leaves a band at the
+// bottom. Measured, not assumed: in the home-screen app the screen's height in this orientation less the window's is
+// --bar-gap, and the page reaches that much further down (app.css). 0 where iOS has it right, in a browser tab and
+// with the keyboard up (the window is short then for its own reason)
+{ const el = document.documentElement;
+  const gap = () => {
+    if (el.dataset.bar !== "clear" || !(navigator.standalone || matchMedia("(display-mode: standalone)").matches)) return;
+    const land = matchMedia("(orientation: landscape)").matches, full = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    const g = full - innerHeight, kb = window.visualViewport && innerHeight - visualViewport.height > 80;
+    el.style.setProperty("--bar-gap", (g > 0 && g <= 80 && !kb ? g : 0) + "px");
+  };
+  gap(); addEventListener("resize", gap); addEventListener("orientationchange", () => setTimeout(gap, 300)); }
 // after the keyboard closes iOS can leave the whole page scrolled up: put it back
 const unshift = () => { if (!(document.activeElement instanceof HTMLInputElement)) { scrollTo(0, 0); document.body.scrollTop = 0; } };
 addEventListener("focusout", () => setTimeout(unshift, 60));
@@ -46,8 +58,8 @@ window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 60))
 window.visualViewport?.addEventListener("scroll", () => setTimeout(unshift, 60));
 // Safari: a pinch on the panels would zoom the whole page (the map handles its own pinch on its canvas)
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-const V = "20261206015553";
-const DV = "5f2e385c5e6c";
+const V = "20261208193307";
+const DV = "8a1e44e66a58";
 // any other language: the same tip and the city name once its small language file is here
 if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || KEPT_LANG || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
   import(`/i18n.js?v=${V}`).then((m) => {

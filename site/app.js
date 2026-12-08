@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261208193220";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208193220";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208193220";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208193220";
-const V = "20261208193220"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261208193307";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208193307";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208193307";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208193307";
+const V = "20261208193307"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "8a1e44e66a58";
@@ -12964,7 +12964,13 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
         `lvh ${h("100lvh")} dvh ${h("100dvh")} svh ${h("100svh")}, standalone ${navigator.standalone ? "ja" : "nein"}, Version ${ios ? ios.slice(1).filter(Boolean).join(".") : "-"}`;
     }
   };
-  if (document.documentElement.dataset.bar) addEventListener("resize", () => setTimeout(show, 300));
+  // (the test page shows its measures on the map itself, small, under the clock's band: one screenshot of the app tells
+  // how iOS sized it; the real pages keep them in the sources line only)
+  if (document.documentElement.dataset.bar) {
+    line.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:40;padding:4px 6px;background:rgb(9 15 26 / .75);color:#fff;font:500 11px/1.35 system-ui,sans-serif;pointer-events:none";
+    document.body.append(line);
+    addEventListener("resize", () => setTimeout(show, 300));
+  }
   $("creditToggle").addEventListener("click", show);
   show();
 }
