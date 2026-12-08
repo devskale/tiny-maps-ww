@@ -38,18 +38,24 @@ export function setup(ctx) {
 
 const inAustria = (b) => b[2] > AT[0] && b[0] < AT[2] && b[3] > AT[1] && b[1] < AT[3];
 // the view: asked again only when the answers here are older than the server's (the api's memo keeps them that long)
+// (the map's sources set again only when an answer is new: a move only checks the pill and the footer's credits)
+let gaugeSig = "";
 export async function update() {
   const map = C.map, b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   const near = inAustria(view) && map.getZoom() >= 5;
+  let newWarn = false, newGauges = false;
   if (C.warnOn() && near) {
     const j = await C.json("/api/warnungen", 600000);
-    if (j && Array.isArray(j.w)) warn = { t: j.t, w: j.w.map(prepare) };
+    if (j && Array.isArray(j.w) && j.t !== warn?.t) { warn = { t: j.t, w: j.w.map(prepare) }; newWarn = true; }
   }
   if (C.gaugeOn() && near && map.getZoom() >= 6.5) {
     const j = await C.json("/api/pegel", 900000);
-    if (Array.isArray(j)) gauges = j;
+    const sig = Array.isArray(j) ? j.length + ":" + j.map((g) => `${g[7]}${g[8]}`).join() : "";
+    if (sig && sig !== gaugeSig) { gauges = j; gaugeSig = sig; newGauges = true; }
   }
-  drawWarn(); drawGauges(); updatePill();
+  if (newWarn) drawWarn();
+  if (newGauges) drawGauges(); else gaugeCredit();
+  updatePill();
 }
 // a switch changed: what it shows goes or comes at once
 export function apply() { drawWarn(); drawGauges(); updatePill(); if (!C.warnOn()) closeSheet("warn"); if (!C.gaugeOn()) closeSheet("gauge"); return update(); }
@@ -232,7 +238,13 @@ function drawGauges() {
   const on = C.gaugeOn() && gauges;
   map.getSource("at-pegel").setData({ type: "FeatureCollection", features: on ? gauges.map((g, i) => ({ type: "Feature",
     geometry: { type: "Point", coordinates: [g[0], g[1]] }, properties: { i, c: classOf(g[7]) } })) : [] });
-  const b = map.getBounds();
+  gaugeCredit();
+}
+// the footer's eHYD credit: while a dot is drawn in the view
+function gaugeCredit() {
+  const map = C?.map;
+  if (!map) return;
+  const on = C.gaugeOn() && gauges, b = map.getBounds();
   C.credit?.("pegel", !!on && (map.getZoom() >= 10.5 ? gauges.some((g) => b.contains([g[0], g[1]])) : gauges.some((g) => classOf(g[7]) >= 3 && classOf(g[7]) <= 6 && b.contains([g[0], g[1]]))));
 }
 // a tap: a gauge's dot under it (a little round it for a finger) opens its sheet. exact: only right on the dot (the
@@ -271,5 +283,5 @@ export function openGauge([lon, lat, name, river, value, unit, param, code, at, 
   C.map.easeTo({ center: [lon, lat], duration: C.still?.() ? 0 : 500 });
 }
 
-// (for scripts/test_live_at_page.mjs and the browser check: the parts that need no map)
+// (for a check in the browser: the parts that need no map)
 export const _test = { prepare, covers, classOf, set: (w, g) => { warn = w ? { t: w.t, w: w.w.map(prepare) } : warn; gauges = g ?? gauges; } };

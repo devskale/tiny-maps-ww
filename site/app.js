@@ -2737,7 +2737,11 @@ function parseWeek(spec) {
       if (!days.length && !ph) continue;
     }
     const off = /^(off|closed)$/i.test(rest);
-    if (!off && !/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?(\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?)*$/.test(rest)) return null;
+    if (!off && !/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?(\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?)*$/.test(rest)) {
+      // (a holiday rule beyond this small reader is left out, as before, not the whole week)
+      if (days.ph && !days.length) continue;
+      return null;
+    }
     const spans = off ? [] : rest.split(/\s*,\s*/).map((span) => {
       const [a, b] = span.replace("+", "").split(/\s*-\s*/).map((t) => { const [h, mm] = t.split(":"); return +h * 60 + +mm; });
       return [a, b <= a ? b + 1440 : b];

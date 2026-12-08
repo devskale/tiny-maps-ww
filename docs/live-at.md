@@ -14,7 +14,21 @@ quoted below), then only what they allow and what fits the map. Design: Bogen fi
 
 The browser never asks GeoSphere, eHYD or OpenHolidays itself: everything goes through our API (`worker.js` on the
 relay `api.nenaj.at`, the Worker as the fallback), one answer for every map, cached. So no new host appears in the
-page's CSP and the privacy pages need no new sentence.
+page's CSP. The privacy pages list the services the server asks as well; nothing of the visitor goes there (the
+whole lists are fetched), and a line for them, beside the one for disruptions and roadworks:
+
+- datenschutz.html: "Unwetterwarnungen, Pegelstände und Feiertage: Mein Server holt die ganzen Listen für Österreich
+  bei GeoSphere Austria (warnungen.zamg.at), bei eHYD (gis.lfrz.gv.at, Bundesministerium für Land- und
+  Forstwirtschaft, Klima- und Umweltschutz, Regionen und Wasserwirtschaft) und bei der OpenHolidays API
+  (openholidaysapi.org, STÜBER SYSTEMS GmbH) ab. Von dir geht dabei nichts dorthin. Zwischenspeicher höchstens zehn
+  Minuten, Pegelstände eine Viertelstunde, Feiertage einen Tag."
+- privacy.html: "Weather warnings, river levels and public holidays: my server fetches the complete lists for Austria
+  from GeoSphere Austria (warnungen.zamg.at), eHYD (gis.lfrz.gv.at, Austria's ministry for agriculture and water
+  management) and the OpenHolidays API (openholidaysapi.org, STÜBER SYSTEMS GmbH). Nothing about you goes there. Kept
+  for at most ten minutes, river levels for a quarter of an hour, holidays for a day."
+
+In the apps, the fallback (worker.js inside the app, only while api.nenaj.at cannot be reached) asks these three
+hosts from the device, as it already does for the Wiener Linien, nextbike and Stadt Wien.
 
 ## 1. Fuel prices (E-Control Spritpreisrechner): not built
 
@@ -140,8 +154,12 @@ departures in the capitals, and the in-browser trip planner.
 - **School holidays: not built.** The masks hold one week of the timetable; a feed's school-holiday timetable is a
   different week, so knowing the dates would not tell which trips run. That needs the feeds built with their dates
   (scripts/transit.py), not a list of holidays.
-- Helsinki, Oslo, London: not covered by OpenHolidays; they keep the weekday (a computed list as in `scripts/rail.py`
-  would be the way, if wanted).
+- Zagreb: that ZET runs its Sunday trips on a Croatian public holiday is assumed as for Vienna, not checked against
+  ZET's `calendar_dates` (no ZET feed was at hand); check it with the next Zagreb build (scripts/transit.py).
+- Helsinki, Oslo, London, Krefeld: they keep the weekday. OpenHolidays covers neither Finland, Norway nor the United
+  Kingdom; it covers Germany, but `/api/feiertage` answers only AT and HR for now (Germany's holidays differ by Land:
+  Krefeld would need NW's). A computed list as in `scripts/rail.py` would be the way, if wanted.
+- Opening hours: "open now" follows the PH rule on a holiday; the card's week of rows does not show it yet (open).
 
 ## Load and limits
 

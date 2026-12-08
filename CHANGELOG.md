@@ -23,8 +23,8 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airp
 its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
 
 **Public transport**
-- On a public holiday Vienna's and Zagreb's Öffis run the Sunday timetable on the map, as they do in the city: the
-  vehicles drawn by the timetable, a stop's departures and the trip planner (holidays from the OpenHolidays API)
+- On a public holiday Vienna's Öffis (and Zagreb's) run the Sunday timetable on the map, as Wiener Linien do that day:
+  the vehicles drawn by the timetable, a stop's departures and the trip planner (holidays from the OpenHolidays API)
 - Zagreb at maps.nenaj.at/zagreb: ZET's trams and buses move where they really are, live from ZET's open data (Open
   Licence of the Republic of Croatia), by the timetable where a vehicle has no live position. In ZET's blue, the
   low-floor and the older high-floor trams in about the share ZET runs them. A tap on a tram stop shows the next
