@@ -1150,6 +1150,108 @@ only waited: 66 to 66); at EDDS at night with all of them, zoom 13.5, 60 frames 
 Hong Kong the relay reads no circle of its grid (none has its middle within the view's radius plus half its own,
 the nearest 352 to 378 km off); the pictures there were taken flying along, which reads the nearest circle.
 
+### Lining up and turning off (2026-12-08)
+
+Reported: aircraft taxiing onto the runway for take-off and leaving it after landing were drawn with a wrong heading
+(still at the taxiway's angle on the runway, the runway's on the exit) and came right only seconds later.
+
+`scripts/test_air_lineup.mjs REC.jsonl ICAO` plays a recording through the page's code (the network where the airport
+has one, the world's runways, the relay's carried rows) and finds every line-up (from 20 s before the drawn aircraft
+comes onto the runway it takes off from to the lift-off) and every exit (25 s before it leaves the runway it landed on
+to 40 s after). Per event: the nose against the way the drawn aircraft moves (over 2 m/s), the heading against the
+runway's on its centreline (within 2 m, moving along it or standing), both as most degrees off and seconds over 10,
+the fastest turn, the heading against the readings' own at the place, and how far off the line it stands where its
+readings stand on it. Limits: 20 degrees, 1 s over 10, 35 deg/s, 3 m. `--strips DIR` draws each event from above.
+Without arguments it makes up four cases (VIE 29 from A1 and off 34 with the network, Denver 17L and 16R without)
+and fails if one breaks a limit: all four break them on the code before, none now.
+
+Causes, at the airports with a taxiway network (VIE, 24 min recording):
+
+- The way of a line-up ended where the reading stood, a few metres past the corner onto the runway (or on OSM's
+  entry, which at VIE 29's end runs 3 to 8 m beside the line), and the corners' rounding drew the aircraft back in the
+  turn: AUA95E stood 12.6 m off the centreline with its nose 49 degrees off for 45 s. A standing reading within 25 m
+  was scatter, and standing the nose turns only by under 20 degrees. Now a slow reading on a runway's paving that
+  faces along it (within 30 degrees, by the heading it sends) is put on the runway's line, and the way is drawn on
+  along the line (merging onto it where it ends beside it) until the rounding's reach and 8 m lie on it (`lineUp`);
+  a lined-up aircraft only goes on along the line.
+- The take-off roll was handed to the runway logic held at once (K = 1): from that place it was put onto the line
+  and its nose turned in one frame (12.6 m and 49 degrees, 246 deg/s; 65 deg/s for AUA823H). Now the network plays it
+  on until it is drawn lined up (within 1.5 m and 3 degrees of the line), only then is it held, and the metre or two
+  between the network's runway line and the runway file's is let go over the first 60 m of the roll; not lined up
+  within a minute it is blended.
+- A reading on a rapid exit was put on the runway (rolling, the runway wins over an exit beside it), the next one on
+  the exit could then not be reached without turning back, and the second such reading started the aircraft afresh
+  where it was read: AUA33QJ slid 141 m across the grass with its nose still along the runway, 24 degrees off its
+  way for 7.4 s. Now such a reading is routed from a place of the way not drawn yet, up to 250 m back.
+- The nose came from the rounded way alone, not from the offsets that move the aircraft across (from where it was
+  drawn when the network took it, a step of the way): now from the way it is drawn moving, while it moves.
+- Turning off, the rounding came back only after the aircraft had left the runway, so the exit's corner was drawn
+  unrounded: the nose turned through it at its limit, 28 degrees off for a second (QTR3M). Now the rounding comes back
+  over its reach before the way leaves the runway.
+- A reading that made the way longer moved the rounded place under the aircraft, up to 6 m forward in one frame
+  (AUA823H): that step is now taken in and let go as it moves on.
+- First seen on the network, the nose started from north (a new aircraft's 0) and turned at 10 deg/s: ACA887 was 43
+  degrees off on the runway for 3.4 s. Now it starts with its stand's, its line's or its reading's heading.
+
+Causes without a network (the world's runways; Denver, 15 min recording, 186 aircraft):
+
+- The nose was the readings' heading blended from one reading to the next while the place went straight on from the
+  last reading for 5 s (easing to a stop) and was blended to the next: lining up and turning off it was up to 68
+  degrees off the way it moved, for up to 24 s, and the drawn speed went from a crawl to 52 m/s between readings.
+- A slow reading's heading was ignored (under 2 m/s the old one was kept): lining up slowly, UAL273's readings
+  turned 107, 129, 141 degrees and the drawn nose stayed at 90. Now a sent heading that turns is a turn.
+- On the runway's line after a landing the heading turned with the line's weight while the place stayed captured on
+  the line: 22 degrees off on the line; then the runway let go over a second and a quarter and the place slid across to
+  the free way, which lay up to 195 m further on (the roll-out is drawn braking to the readings' speed, never faster),
+  at up to 34 m/s sideways.
+
+Now, without a network: the aircraft on the ground at an airport is drawn a little behind (the time its readings come
+apart and a second, 4 to 12 s) and between two readings along a curve through them, leaving and reaching each along its
+heading at its speed (`between`); that place is followed as a vehicle drives (`groundDrive`): it rolls along its
+nose, which steers at the place a second on, turning no quicker than its speed over half its length (and 3 m/s2
+sideways), braking and gathering at most 3 m/s2 (6 rolling or far behind), never back against the readings' way;
+where a runway holds it the runway's place is drawn as it is. A roll-out the runway lets go of goes on from where it is
+drawn and the drawn time is put back by its lag (`letGo`), its readings played again not taken by the runway again.
+The airports with a network are left to it: the playback and the driving only where none is loaded.
+
+Measured at 30 frames a second, before = main of 2026-12-08 (4e47f55a), after = now (`--site` runs main's modules):
+
+| | VIE 24 min (9 line-ups, 8 exits) | VIE 14.5 min (3, 5) | Denver 15 min (17 to 18, 25) |
+|---|---|---|---|
+| line-ups: nose off its way, max; seconds over 10 degrees in all | 89.8; 18.9 s to 14.2; 0.2 s | 34.4; 3.9 s to 3.9; 0 s | 136.4; 97.7 s to 179.9 (one frame, UAL273); 1.0 s |
+| line-ups: heading off the runway on its line, max | 43.7 to 9.9 | 43.7 to 9.6 | 90.5 to 11.7 |
+| line-ups: fastest turn | 752 to 30 deg/s | 30 to 30 | 81 to 33.5 |
+| line-ups: standing off the line where the readings stand on it, max | 12.6 to 1.6 m | 0 to 0 m | 6.3 to 1.2 m (one 11.6) |
+| exits: nose off its way, max; seconds over 10 degrees in all | 32.6; 18.8 s to 26.4; 0.8 s | 32.6; 15.2 s to 26.4; 0.8 s | 68.5; 174.4 s to 74; 1.4 s |
+| exits: heading off the runway on its line, max | 9.2 to 9.9 | 9.2 to 9.9 | 26.1 to 9.8 |
+| events over the limits | 13 of 17 to 1 | 6 of 8 to 1 | 40 of 43 to 2 |
+
+The made-up cases: all four over the limits before (nose 67 to 148 degrees off), none after. The heading against the
+readings' own at the place (the grey line in the strips) stays at 30 to 60 degrees for some seconds per event, before
+and after: see "Not done". Seconds turning faster than 20 deg/s grew at Denver (about 30 s in all from 13 to 17):
+the driven nose turns as fast as the speed allows where the old one stood still.
+
+The other checks against main: `test_air_motion.mjs` on the 2026-12-06 slice at 30 and 60 fps the same failures as
+main (3004ed, 31d8d9 jumps, 3002e9 and 3009ef standing in the air); on Denver (`--world`) the aircraft that differ from main
+(steps back / jumps): a1a7df 76 / 55 to 0 / 53, a236b7 0 / 37 to 0 / 45, a241c6 0 / 114 to 0 / 62, ad5a50 0 / 61 to
+0 / 38, c05edd 0 / 39 to 0 / 0, a helicopter (ab8fc9) 119 / 512 to 223 / 31; `test_air_real.mjs` on both VIE recordings: corners over 10
+degrees in 0.1 s 109 to 48 and 65 to 32, nose off the way p95 8.4 to 2.7 and 20.3 to 3.5 degrees, heading rate max
+65 to 30 deg/s, touchdown and lift-off accelerations as before (3.9 / 4.4 and 4.5 / 8.8 m/s2), no spin; off the
+network on the ground p95 2.1 to 3.1 m and 1.6 to 2.7 m (a step of the rounded way is now taken in and let go as it
+moves on instead of jumping), rolled past a stop max 6.1 to 29.4 m in the long recording (the line-up drawn on along
+the line past where the reading stood); `test_air_ground.mjs`: sideways speeds max 80 to 5 m/s, jumps 2.5 to 6 m
+down to 0.2 to 0.8 m; `test_air_coast.mjs` with and without the network as main; `final`, `gear`, `goaround`,
+`takeoff_flag`, `world` pass. Strips (before and after, from above) and a browser look of AUA95E lining up on VIE 29
+(local replay): /mnt/linux-data/tiny-maps-air-lineup/.
+
+Not done: the residual against the readings' own heading at the place (the grey line in the strips) stays at 30 to 60
+degrees for some seconds per event at both airports: the drawn way follows OSM's taxiway centrelines (or, without a
+network, a curve through the readings) while the real aircraft cuts the corners, and a standing aircraft at a holding
+point is drawn along the taxiway where the real one stands at an angle. The VIE exit of RYR73TJ is still started afresh
+once (it rolled past the exit before the readings showed it): 26 degrees off for 0.7 s. At Denver one exit (SKW4747)
+26 to 75 degrees off for about 1.5 s where its readings jump. A take-off roll with no readings for 20 s (DAL840 at
+Denver) still slows down on the runway before the lift-off.
+
 ### Cockpits in 3D (2026-12-06)
 
 The fly-along cockpit view (`&cockpit`) draws the aircraft's own flight deck in 3D from the captain's seat, the map
@@ -1762,8 +1864,10 @@ the session's scratch folder (`a380fix`), not in the repository.
   none, and the grid leaves empty ocean out.
 - The usual times need three days of the same flight seen by the relay; the take-off where the relay did not see it
   is an estimate from a typical speed.
-- On the ground at airports without a network file (beyond the relay's 46) aircraft are still drawn straight
-  between readings.
+- On the ground at airports without a network file (beyond the relay's 46) aircraft are drawn along a curve through
+  their readings, a few seconds behind, and driven along it (see "Lining up and turning off"), not along the taxiways:
+  they cut corners the real ones go round, or round ones they cut, and a reading gap of half a minute is still a long
+  straight blend.
 - On the ground an aircraft is drawn 5 to 30 s behind real time (at VIE about 10 s) and holds when its next reading is
   late; where ground readings come a minute apart (FRA in the 2026-12-06 recording) it holds often and is re-anchored
   after long gaps; after landing at FRA (no ground readings during the roll-out there) it is still drawn back onto the
