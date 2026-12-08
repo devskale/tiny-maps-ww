@@ -516,6 +516,14 @@ function body747(sp) {
   // (a station of this variant to the -400's: inside a plug the cylinder)
   const toBase = (x) => (x < 16 ? x : x < 16 + p1 ? 16 : x < 46 + p1 ? x - p1 : x < 46 + p1 + p2 ? 46 : x - p1 - p2);
   const lerpT = (xs, ys, x) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+  // (the radome's first metre: its distance from the tip's point squared read between the stations, so the tip is
+  // round as drawn (about 0.7 m across) and not a cone with a corner at its point)
+  const tipT = (ys, x) => {
+    if (x >= 1) return lerpT(G.x, ys, x);
+    const y0 = ys[0], dsq = G.x.map((_, i) => (ys[i] - y0) ** 2 * Math.sign(ys[i] - y0 || 1));
+    const q = lerpT(G.x, dsq, x);
+    return y0 + Math.sign(q) * Math.sqrt(Math.abs(q));
+  };
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const end = 68.7 + p1 + p2;
   // the upper deck's top: the nose's own up to 11 m, level, then fairing down (slowly at first, as drawn)
@@ -527,7 +535,7 @@ function body747(sp) {
   const at = (x) => {
     const b = toBase(x);
     let t, bo, w;
-    if (b <= 14) { t = lerpT(G.x, G.top, b); bo = lerpT(G.x, G.bot, b); w = lerpT(G.x, G.hw, b); }
+    if (b <= 14) { t = tipT(G.top, b); bo = tipT(G.bot, b); w = tipT(G.hw, b); }
     else if (b < 38) { t = G.R; bo = -G.R; w = G.W; }
     else { t = lerpT(G.tx, G.ttop, b); bo = lerpT(G.tx, G.tbot, b); w = lerpT(G.tx, G.thw, b); }
     t = Math.max(t, x < h1 ? deckTop(x) : t);
@@ -539,10 +547,11 @@ function body747(sp) {
     return { t, b: bo, w, zw, k };
   };
   // the stations: dense round the nose and the fairing, a few along the cylinder, the tail cone's
-  const all = [0.004, ...G.x.slice(1), 16, 18, h0 - 2, h0, h1 + 1.5, 32 + p1, 36 + p1, ...G.tx.map((x) => x + p1 + p2)];
+  const all = [0.002, 0.012, 0.03, 0.06, ...G.x.slice(1), 16, 18, h0 - 2, h0, h1 + 1.5, 32 + p1, 36 + p1, ...G.tx.map((x) => x + p1 + p2)];
   for (let i = 1; i <= 10; i++) all.push(h0 + (h1 - h0) * i / 10);
   const xs = [];
-  for (const x of all.sort((a, b) => a - b)) if (!xs.length || x > xs[xs.length - 1] + 0.08) xs.push(x);
+  // (closer at the tip, where the section grows fastest)
+  for (const x of all.sort((a, b) => a - b)) if (!xs.length || x > xs[xs.length - 1] + (x < 0.1 ? 0.005 : 0.08)) xs.push(x);
   return { at, xs, end };
 }
 function modelRow(sp) {
@@ -1581,14 +1590,15 @@ vec3 bodyPaint(int lv, int mr, float xm, float phi, float surf, vec3 icol, out f
   return c;
 }
 #endif
-// the light on a paint colour c: the sky from all round (a white fuselage's shaded side a light grey, 0.77, its belly
-// 0.7) and the sun from the north-east and high, a little warm; then a soft shoulder from 0.85 so white in the sun stays
-// just under one (no flat burnt patch) and colours below it keep their value
+// the light on a paint colour c: the sky from all round, a little cool (a white fuselage's shaded side 0.84 to 0.89, so it
+// reads as white in the shade and not as grey paint beside the map's light ground; its belly 0.79 to 0.84) and the sun
+// from the north-east and high, a little warm; then a soft shoulder from 0.85 so white in the sun stays just under one
+// (no flat burnt patch) and colours below it keep their value
 vec3 shoulder(vec3 x) { return mix(x, 0.85 + 0.15 * (1.0 - exp(-(x - 0.85) / 0.15)), step(0.85, x)); }
 vec3 sunLit(vec3 c, vec3 N, out float d, out float sky) {
   vec3 L = normalize(vec3(0.45, 0.62, 0.68));
   d = max(dot(N, L), 0.0); sky = 0.5 + 0.5 * N.z;
-  return c * (vec3(0.7 + 0.14 * sky) + vec3(1.0, 0.96, 0.88) * 0.36 * d);
+  return c * (vec3(0.79, 0.81, 0.84) + 0.1 * sky + vec3(1.0, 0.96, 0.88) * 0.36 * d);
 }
 // far out: the fuselage's top and belly, its nose and the tail's colour on it, the fin's main colour, the engines'
 // and winglets' colours; none of the windows or lines, no shine

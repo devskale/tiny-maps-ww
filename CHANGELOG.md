@@ -41,6 +41,11 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
   the view is drawn at the map's full resolution while the phone keeps up; Sparsam and the heat protection on
   Automatisch still save power
 
+**Aircraft**
+- White liveries read white by day also on the side away from the sun (in the chase and side views it looked light
+  grey against the map); the sunlit tops stay just under full white, so no white aircraft burns out
+- The 747's nose ends in a smooth round tip, as on the real radome, instead of a small corner at its point
+
 **Fixes**
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
   the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam

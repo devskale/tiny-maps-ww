@@ -1295,6 +1295,25 @@ scale (32.1 px a metre); only numbers went into the code (`G747`, `body747` in s
 Checked by rendering the side view at the drawing's scale over it (scratch tool `overlay.py`): nose, upper deck,
 fairing, tail cone, fin, engines and gear on the drawn lines.
 
+Finished 2026-12-08 (the branch of the afternoon of 2026-12-06 that made the nose pointed by eye is merged, its shares
+superseded by these measured stations):
+
+- The radome's tip: the first metre of `G747` was read linearly between the stations at 0 and 0.1 m, a cone with
+  a corner at its point (seen in the side view as a small notch at the tip). Now `tipT` reads the distance from the
+  tip squared between the stations there, which is a round tip of about 0.7 m across, as the drawing's 0.1, 0.2 and
+  0.35 m stations give; three more stations (0.012, 0.03, 0.06 m) carry it, the first at 0.002 m. Checked against
+  photos of Lufthansa's 747-400 (Wikimedia Commons, D-ABVE and D-ABVN, side and three-quarter): the tip rounded and
+  low, the lower contour sweeping back to the belly, the upper one rising into the upper deck.
+- White reading grey: the paint's light (`sunLit`, every aircraft, near and far) gave a white fuselage's side away
+  from the sun 0.77 (sRGB about 205), which in the chase and side views over the map's light ground read as grey
+  paint. The sky's light is now 0.79 to 0.84 (a little cool) plus 0.1 for facing up, so that side is 0.84 to 0.89
+  (sRGB 220 to 230, measured on the map: 205 before), the belly 0.79 to 0.84; the sunlit top reaches about 1.14
+  before the shoulder and comes out at 0.98 (sRGB 250, 247 before), never a flat 1. Coloured paint is about 7 %
+  lighter on its shaded side, the contrast between sun and shade a little lower (1.34 against 1.40). Checked on the
+  map with a replayed reading (a Lufthansa 747-400, a Cargolux 747-8F, an Austrian A320 and an Emirates 777 at
+  Vienna's E and F stands, a Lufthansa 747-8 low over the city): straight down at zoom 17.5, tilted at 16 and 18 from
+  both sides, the chase and side views, desktop and phone.
+
 The freighters (-400F, -8F) are their own models (`b74f`, `b48f`): the short upper deck, no cabin windows, the main
 deck's side cargo door (3.4 m by 3.1 m) aft of the wing. ADS-B gives the -8F and the -8I one type code, so the cargo
 airlines' callsigns choose the freighter (`freighterOf` in site/aircraft-shapes.mjs: Cargolux, Kalitta, Atlas,
