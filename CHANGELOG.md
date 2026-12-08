@@ -70,6 +70,7 @@ fixes. Releases from v1.0.67 on.
 - The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
+- iPhone app: riding along, the Dynamic Island shows the direction and the next stop in full instead of "Richtung..."
 - The sources panel no longer ends with a line of screen sizes
 - Close in at an airport far from the relay's grid centres (Palma, Denver, Hong Kong and some 1,400 more) the aircraft come in now, and the relay's ground height is the nearest airport's anywhere in the world
 - A tap on the map during a navigation no longer sets a new destination
