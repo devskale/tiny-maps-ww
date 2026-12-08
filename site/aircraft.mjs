@@ -300,7 +300,7 @@ function delayStep(p, T, dt) {
 // (who is played so: read and drawn on the ground at an airport, not on the network, no helicopter)
 // (an airport with the taxiway network leaves its aircraft to the network and the runway logic as before)
 const netAt = (p) => !!(p.near && GROUND?.graphOf?.(p.near.icao));
-const groundPlay = (p) => !!p.base && !p.base.air && !p.gr?.active && !!p.near && p.spec?.kind !== "heli" && (p.pose?.h ?? 0) < 1 && !netAt(p);
+const groundPlay = (p) => !!p.base && !p.base.air && !p.gr?.active && !!p.near && p.spec?.kind !== "heli" && (p.pose?.h ?? 0) < 0.1 && !(p.rw?.target && p.rw.mode === "app") && !netAt(p);
 // the way on the ground between the reading drawn from (b) and the next one (e, waiting in p.q): a curve through both,
 // leaving and reaching each along its heading at its speed (no longer than 1.2 times the way between, never against
 // it), at the drawn time T. Returns place, heading and speed as predict does, or null without such a next reading
@@ -974,7 +974,9 @@ function groundDrive(p, P, b, T, dt) {
   p.gdo = null;
   const cl = Math.cos(P.lat * R), kx = 111320 * cl, ky = 111320, L = p.spec?.L || 38;
   let g = p.gd;
-  if (!g) g = p.gd = { lat: p.pose.lat, lon: p.pose.lon, hd: p.hdg, v: Math.min(Math.max(0, p.vh || 0), 90), tv: [0, 0], tl: null, held: false };
+  // (begun where a runway holds it (a touchdown, a roll): on its place at once, held)
+  if (!g) g = p.gd = held ? { lat: P.lat, lon: P.lon, hd: P.hdg, v: P.v || 0, tv: [0, 0], tl: null, held: true, ox: 0, oy: 0 }
+    : { lat: p.pose.lat, lon: p.pose.lon, hd: p.hdg, v: Math.min(Math.max(0, p.vh || 0), 90), tv: [0, 0], tl: null, held: false };
   // (the place's velocity, over a third of a second)
   if (g.tl) { const a = Math.min(1, dt / 0.3), vx = ((P.lon - g.tl[1]) * kx) / dt, vy = ((P.lat - g.tl[0]) * ky) / dt; g.tv = [g.tv[0] + (vx - g.tv[0]) * a, g.tv[1] + (vy - g.tv[1]) * a]; }
   g.tl = [P.lat, P.lon];
@@ -982,7 +984,7 @@ function groundDrive(p, P, b, T, dt) {
   const ex = (P.lon - g.lon) * kx, ey = (P.lat - g.lat) * ky, dist = Math.hypot(ex, ey);
   // (held on a runway's line: drawn there, once it is within a metre of it and 3 degrees of its heading)
   // (the metre and degrees left eased out over a second or so, not stepped)
-  if (held && (g.held || (dist < 1 && Math.abs(wrap(P.hdg - g.hd)) < 3))) {
+  if (held && (g.held || (dist < Math.max(1, 3 * tsp * dt) && Math.abs(wrap(P.hdg - g.hd)) < 3))) {
     if (!g.held) { g.held = true; g.ox = -ex; g.oy = -ey; }
     const k = Math.exp(-dt / 0.7);
     g.ox *= k; g.oy *= k;
