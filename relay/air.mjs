@@ -1659,8 +1659,9 @@ export function createRelay(opts = {}) {
   // 40 km (the map is flat; a plane on approach is drawn at its height above the field), else sea level
   function groundOf(a) {
     if (a.geo && Math.abs(a.geo.lat - a.lat) < 0.05 && Math.abs(a.geo.lon - a.lon) < 0.07) return a.geo.m;
-    let best = null, bd = 40000;
-    for (const ap of near(a, 40)) { const d = dist(a.lat, a.lon, ap.lat, ap.lon); if (d < bd) { bd = d; best = ap; } }
+    // (the nearest of all the world's airports with scheduled service, not only the 46 with their own data: an aircraft
+    // landing elsewhere was drawn its field's height too high)
+    const best = airportNear(a.lat, a.lon, 40000);
     a.geo = { lat: a.lat, lon: a.lon, m: best ? Math.round(best.ft * FT) : 0 };
     return a.geo.m;
   }
@@ -1709,7 +1710,9 @@ export function createRelay(opts = {}) {
       for (const g of cellsOn) {
         if (!hits(g.box, w, s, e, n)) continue;
         const d = dist(clat, clon, g.lat, g.lon);
-        if (d > rad + g.nm * NM * 0.5) continue;
+        // (a circle whose disc reaches the view at all: close in at an airport between the grid's centres there was no
+        // circle otherwise; the requests still go out one per AIR_GAP_MS, only which circles are read changes)
+        if (d > rad + g.nm * NM) continue;
         const k = 1 - 0.7 * Math.min(1, d / Math.max(rad, 1));
         if (sq >= 8 || rad >= 5000000) {
           const sq = SPARSE;
