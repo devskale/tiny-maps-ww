@@ -547,12 +547,14 @@ function body747(sp) {
     return { t, b: bo, w, zw, k };
   };
   // the stations: dense round the nose and the fairing, a few along the cylinder, the tail cone's
-  const all = [0.002, 0.012, 0.03, 0.06, ...G.x.slice(1), 16, 18, h0 - 2, h0, h1 + 1.5, 32 + p1, 36 + p1, ...G.tx.map((x) => x + p1 + p2)];
+  const all = [0.004, ...G.x.slice(1), 16, 18, h0 - 2, h0, h1 + 1.5, 32 + p1, 36 + p1, ...G.tx.map((x) => x + p1 + p2)];
   for (let i = 1; i <= 10; i++) all.push(h0 + (h1 - h0) * i / 10);
-  const xs = [];
-  // (closer at the tip, where the section grows fastest)
-  for (const x of all.sort((a, b) => a - b)) if (!xs.length || x > xs[xs.length - 1] + (x < 0.1 ? 0.005 : 0.08)) xs.push(x);
-  return { at, xs, end };
+  const xs0 = [];
+  for (const x of all.sort((a, b) => a - b)) if (!xs0.length || x > xs0[xs0.length - 1] + 0.08) xs0.push(x);
+  // (in detail three more at the tip, where the section grows fastest, the first closer to the point; xs0, every
+  // fourth of them, the far model's)
+  const xs = [0.002, 0.012, 0.03, 0.06, ...xs0.slice(1)];
+  return { at, xs, xs0, end };
 }
 function modelRow(sp) {
   const r = new Float32Array(64), L = sp.L, Rr = sp.D / 2, Rz = sp.Dh / 2, ln = sp.ln * sp.D;
@@ -747,7 +749,7 @@ export function geometry() {
     if (B) {
       // (the 747: each section half an ellipse below its widest height and narrowing above it; the paint's angle the
       // ring's, the height in its surface number for the cockpit windows, see bodyPaint)
-      const bx = hi ? B.xs : B.xs.filter((x, i) => i % 4 === 0 || i === B.xs.length - 1), n = hi ? 36 : 8;
+      const bx = hi ? B.xs : B.xs0.filter((x, i) => i % 4 === 0 || i === B.xs0.length - 1), n = hi ? 36 : 8;
       const ring747 = (xm) => {
         const q = B.at(xm);
         return Array.from({ length: n + 1 }, (_, k) => {
