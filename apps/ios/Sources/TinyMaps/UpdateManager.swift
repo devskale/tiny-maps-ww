@@ -52,7 +52,19 @@ final class UpdateManager {
                        get: { url in
                            var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
                            req.setValue("nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)", forHTTPHeaderField: "User-Agent")
-                           guard let (data, r) = try? await session.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+                           // (an answer that is not the file is in the log with what came instead: the status, a
+                           // redirect, the type)
+                           let (data, r): (Data, URLResponse)
+                           do { (data, r) = try await session.data(for: req) } catch {
+                               tmLog("tiny maps update: %@: %@", url.path, error.localizedDescription)
+                               return nil
+                           }
+                           let http = r as? HTTPURLResponse, code = http?.statusCode ?? 0
+                           if code != 200 || r.url?.path != url.path {
+                               tmLog("tiny maps update: %@ answered %d from %@, %@, %d bytes", url.path, code, r.url?.path ?? "?",
+                                     http?.value(forHTTPHeaderField: "Content-Type") ?? "?", data.count)
+                           }
+                           guard code == 200 else { return nil }
                            return data
                        },
                        verify: { sig, data in key?.isValidSignature(sig, for: data) ?? false },

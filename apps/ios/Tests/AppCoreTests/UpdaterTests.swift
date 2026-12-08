@@ -193,7 +193,14 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(r4, .unsigned("20261207110000"))
         XCTAssertFalse(u.hasPending)
         publish(site, stamp: "20261207110000", files: ["app.js": "new code", "c/wien.html": "new page"], corrupt: "c/wien.html")
-        guard case .failed = await u.look() else { return XCTFail("a file that does not match must stop the update") }
+        guard case let .failed(why) = await u.look() else { return XCTFail("a file that does not match must stop the update") }
+        // (the outcome says which file, from where, and what was wrong with it: here its content, same size)
+        XCTAssertTrue(why.hasPrefix("20261207110000: c/wien.html from /app/f/") && why.contains("SHA-256"), why)
+        // a file the website does not answer
+        publish(site, stamp: "20261207110000", files: ["app.js": "new code", "c/wien.html": "new page"])
+        site.files = site.files.filter { !$0.key.hasPrefix("/app/f/") || $0.value != Data("new page".utf8) }
+        guard case let .failed(why2) = await u.look() else { return XCTFail("a missing file must stop the update") }
+        XCTAssertTrue(why2.contains("c/wien.html") && why2.contains("no answer"), why2)
         XCTAssertFalse(u.hasPending)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("web/20261207110000.partial").path))
     }

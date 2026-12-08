@@ -46,6 +46,12 @@ public final class Updater: @unchecked Sendable {
         case ready(String, fetched: Int, bytes: Int)
     }
 
+    /// a file of an update that could not be taken, and why
+    struct FileProblem: Error, CustomStringConvertible {
+        let path: String, source: String, what: String
+        var description: String { "\(path) from \(source): \(what)" }
+    }
+
     struct Index: Codable {
         var own: [String]
         var removed: [String]
@@ -218,9 +224,13 @@ public final class Updater: @unchecked Sendable {
                 try fm.copyItem(at: dir.appendingPathComponent("\(prevStamp)/files/\(path)"), to: to)
             }
             for (path, f) in plan.fetch.sorted(by: { $0.key < $1.key }) {
-                guard let url = URL(string: m.base + f.source), let data = await get(url), data.count == f.size, hash(data) == f.sha256 else {
-                    throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: path])
-                }
+                // (what went wrong, said plainly in the outcome and so in the phone's log: no answer, another size,
+                // another content)
+                guard let url = URL(string: m.base + f.source) else { throw FileProblem(path: path, source: f.source, what: "no address") }
+                guard let data = await get(url) else { throw FileProblem(path: path, source: f.source, what: "no answer (not 200)") }
+                guard data.count == f.size else { throw FileProblem(path: path, source: f.source, what: "\(data.count) bytes, not \(f.size)") }
+                let h = hash(data)
+                guard h == f.sha256 else { throw FileProblem(path: path, source: f.source, what: "SHA-256 \(h.prefix(12)), not \(f.sha256.prefix(12))") }
                 let to = files.appendingPathComponent(path)
                 try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: to)
