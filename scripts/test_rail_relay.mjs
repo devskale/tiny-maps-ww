@@ -124,16 +124,18 @@ relay.close();
   const run = async (relay, answer) => {
     const got = [];
     globalThis.fetch = async (url) => { got.push(String(url)); return answer(); };
-    try { const out = await rtFeedFor(F(relay), T, idx)(asked, {}); return { got, out }; } finally { globalThis.fetch = own; }
+    try { const fd = rtFeedFor(F(relay), T, idx), out = await fd(asked, {}); return { got, out, none: !!fd.none }; } finally { globalThis.fetch = own; }
   };
   const live = await run("https://rail.example/raw/hr-zet", () => new Response(zet));
   check("Zagreb page: one question to the relay, ZET not asked", live.got, ["https://rail.example/raw/hr-zet"]);
   check("Zagreb page: the first trip where its tram is, the second (another service's id) 120 s late at its next stop, the third both (its delay for a point off its course)",
     live.out.map((x) => (x.at ? [x.key, +x.at[0].toFixed(2), +x.at[1].toFixed(2), x.ts, x.ki ?? null, x.sec ?? null] : [x.key, x.ki, x.sec])), [[1, 15.95, 45.82, stamp, null, null], [2, 1, 120], [3, 15.96, 45.81, stamp, 1, 60]]);
   const down = await run("https://rail.example/raw/hr-zet", () => Promise.reject(new TypeError("unreachable")));
-  check("Zagreb page: the relay unreachable, nothing else asked, no reading", [down.got.length, down.out], [1, null]);
+  check("Zagreb page: the relay unreachable, nothing else asked, no reading (not yet the timetable for good)", [down.got.length, down.out, down.none], [1, null, false]);
+  const old = await run("https://rail.example/raw/hr-zet", () => new Response("not here", { status: 404 }));
+  check("Zagreb page: a relay without Zagreb (404), ZET not asked, the timetable's vehicles at once", [old.got.length, old.out, old.none], [1, null, true]);
   const none = await run(undefined, () => new Response(zet));
-  check("Zagreb page: no relay, nothing asked, no reading", [none.got.length, none.out], [0, null]);
+  check("Zagreb page: no relay, nothing asked, no reading, the timetable's vehicles at once", [none.got.length, none.out, none.none], [0, null, true]);
   globalThis.Worker = OrigWorker;
 }
 // Entur refusing: the maps get "no reading" (503), and asking again does not ask Entur more often than the backoff

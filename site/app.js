@@ -3883,14 +3883,18 @@ async function capitalVehicles(slug) {
   // (its timetable kept for a stop's departures, where the city has them: F.deps, see capitalDepartures)
   capTT = F.deps ? { slug, F, T, at: null } : null;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
+  // (a city whose whole feed the train relay reads for every map together: read there, see site/rt.mjs)
+  const feed = rt.feedFor(F.rt?.relay && RAIL_RT ? { ...F, rt: { ...F.rt, relayUrl: RAIL_RT + F.rt.relay } } : F, T, idx, `?v=${V}`);
   vehicles = mod.startVehicles(map, maplibregl, T, {
     // (the operator's own line colour when its timetable has one, else the colour of the kind in that city)
     colour: (line, own, kind) => hex(own || F.colours?.[kind] || F.colours?.bus),
     now: () => cityClock(F.tz), nowMs,
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
-    // (a city whose whole feed the train relay reads for every map together: read there, see site/rt.mjs)
-    feed: rt.feedFor(F.rt?.relay && RAIL_RT ? { ...F, rt: { ...F.rt, relayUrl: RAIL_RT + F.rt.relay } } : F, T, idx, `?v=${V}`),
+    feed,
+    // (a city whose real time comes only through the relay, Zagreb, while the relay does not have it: its timetable's
+    // vehicles at once, not after the three minutes a failing source waits; asked again after ten)
+    byTimetable: () => !!feed?.none && Date.now() - feed.none < 600000,
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,
     // (its fleet in its own colours and models: vehicles.mjs, LIVERY)
     city: slug,

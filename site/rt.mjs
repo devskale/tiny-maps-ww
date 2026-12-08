@@ -204,7 +204,10 @@ function tripUpdatesFeed(F, gids, trips, version) {
   const read = async () => {
     let r = rt.relayUrl ? await fetch(rt.relayUrl, { signal: timeout(15000) }).catch(() => null) : null;
     if (!rt.relayUrl || !r || r.status === 404) {
-      if (!rt.url) throw new Error("no relay");
+      // (no other source: no relay at all, or one that does not know the city (404, as before its update), is none for
+      // a while (feed.none: the map draws the timetable's vehicles at once, see app.js); one out of reach may be back
+      // soon and fails as any reading)
+      if (!rt.url) { if (!rt.relayUrl || r) feed.none = Date.now(); throw new Error("no relay"); }
       r = await fetch(rt.url, { headers: rt.headers || {}, signal: timeout(10000) });
     }
     if (!r.ok) throw new Error("upstream " + r.status);
