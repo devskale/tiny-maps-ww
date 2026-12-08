@@ -699,7 +699,8 @@ an analyzer that takes over a module another analyzer had stops the app (a trap 
 `TranscriberCommon.worker.setter`; the crash of the second tap on the microphone, 2026-12-08). The page's messages
 run one at a time (`SerialOps` in AppCore), so rapid taps never start a turn beside another; the readings are
 waited for 5 s at most. `MicController` numbers each start and stop: a stop that comes while iOS still answers the
-permission ends that start, and there is never a second engine. Each turn is in the log (`tiny maps speech: turn N
+permission ends that start, and there is never a second engine; bridge.js then rejects that start's promise at
+once (AbortError), as it does for a start replaced by another, so a caller such as the wake word never waits for ever. Each turn is in the log (`tiny maps speech: turn N
 begins / finished / cancelled`). `scripts/test_voice_search.mjs` taps the microphone in a stand-in for the app 24
 times in a row (`RAPID_ONLY=1` for that part alone) and checks the page never overlaps them.
 `NSSpeechRecognitionUsageDescription` beside the microphone's text. Languages: de (de-AT, de-DE), en, es-MX, ja,

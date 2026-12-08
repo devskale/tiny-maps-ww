@@ -262,12 +262,19 @@
     cancel: () => post({ op: "speech.cancel" }),
   });
 
+  // (a start still waiting for the app when it is stopped, or when another start comes, is over: it rejects with an
+  // AbortError at once. The app drops such a start without an answer (MicController), so it would wait for ever,
+  // and a late answer must never settle the next start's promise)
   const mic = Object.freeze({
     start(onSamples) {
+      micWait?.fail(new DOMException("replaced by another start", "AbortError"));
       micTake = onSamples;
       return new Promise((ok, fail) => { micWait = { ok, fail }; post({ op: "mic.start" }); });
     },
-    stop() { micTake = null; post({ op: "mic.stop" }); },
+    stop() {
+      micWait?.fail(new DOMException("stopped before it started", "AbortError")); micWait = null;
+      micTake = null; post({ op: "mic.stop" });
+    },
   });
 
   // the app's other messages (riding along: an announcement made, the ride over) reach the page as a "tinymaps" event;

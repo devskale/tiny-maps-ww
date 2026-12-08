@@ -64,7 +64,7 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
     Object.defineProperty(Navigator.prototype, "mediaDevices", { configurable: true, get: () => undefined });
   });
   await actx.addInitScript(() => {
-    const st = (window.__app = { sent: [], bad: [], mic: "off", speech: false, turns: 0 });
+    const st = (window.__app = { sent: [], bad: [], mic: "off", speech: false, turns: 0, results: 0 });
     const answer = (m) => window.__tinymaps.answer(m);
     let feed = 0, pending = 0;
     // 0.4 s of quiet, 0.8 s of a tone loud enough to count as speech, then quiet, in 64 ms blocks at 16 kHz
@@ -93,7 +93,7 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
       if (m.op === "speech.finish") {
         if (!st.speech) st.bad.push("speech.finish without a turn");
         st.speech = false;
-        setTimeout(() => answer({ kind: "speech.result", nbest: ["Stephansplatz", "Stefansplatz"], conf: [-0.1] }), 200 + Math.random() * 200);
+        setTimeout(() => { st.results++; answer({ kind: "speech.result", nbest: ["Stephansplatz", "Stefansplatz"], conf: [-0.1] }); }, 200 + Math.random() * 200);
       }
     } } } };
   });
@@ -102,6 +102,8 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
   await ap.goto(`${base}/wien?test=1#map=15/48.20850/16.37250/0/0`, { waitUntil: "load" }); await ready(ap);
   await ap.click("#findBtn");
   await ap.waitForSelector("#findMic:not([hidden])", { timeout: 15000 });
+  const heardAfter = (n) => ap.waitForFunction((n) => window.__app.results > n && !window.__app.speech && window.__app.mic === "off"
+    && /Stephansplatz/.test(document.getElementById("findInput").value + " " + [...document.querySelectorAll("#findList li")].map((l) => l.textContent).join(" ")), n, { timeout: 20000, polling: 100 }).then(() => true, () => false);
   const idle = () => ap.waitForFunction(() => window.__app.mic === "off" && !document.querySelector(".vs-mic.is-live"), null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
   // a turn ended at once by a second tap (nothing heard), then one more turn right after it: the second turn in a
   // row was the one that stopped the app
@@ -112,8 +114,9 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
   await idle();
   await ap.waitForTimeout(400);
   await ap.evaluate(() => { document.getElementById("findInput").value = ""; });
+  let n0 = await ap.evaluate(() => window.__app.results);
   await ap.click("#findMic");
-  const second = await ap.waitForFunction(() => /Stephansplatz/.test(document.getElementById("findInput").value + " " + [...document.querySelectorAll("#findList li")].map((l) => l.textContent).join(" ")), null, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+  const second = await heardAfter(n0);
   if (!second) errs.push("rapid: the turn after an unheard one heard nothing");
   await idle();
   // the storm: 24 taps 20 to 400 ms apart, as fast as a finger goes and slower, at every step of a turn
@@ -135,10 +138,24 @@ const ready = (page) => page.waitForFunction(() => document.documentElement.data
   // and after all that, one plain turn still hears
   await ap.evaluate(() => { document.getElementById("findInput").value = ""; });
   await ap.waitForTimeout(400);
+  n0 = await ap.evaluate(() => window.__app.results);
   await ap.click("#findMic");
-  const after = await ap.waitForFunction(() => /Stephansplatz/.test(document.getElementById("findInput").value + " " + [...document.querySelectorAll("#findList li")].map((l) => l.textContent).join(" ")), null, { timeout: 20000, polling: 100 }).then(() => true, () => false);
+  const after = await heardAfter(n0);
   if (!after) errs.push("rapid: no turn heard after the taps");
   step(`rapid: second turn in a row ${second ? "heard" : "FAILED"}, after the taps ${after ? "heard" : "FAILED"}, problems ${st.bad.length}`);
+  // bridge.js: a start stopped, or replaced by another start, before the app answered settles at once (the wake word
+  // stops the microphone that way; the app drops such a start without an answer)
+  await idle();
+  const settle = await ap.evaluate(async () => {
+    const m = window.__tinymaps.mic, how = (p) => Promise.race([p.then(() => "started", (e) => e.name), new Promise((r) => setTimeout(() => r("waiting"), 1500))]);
+    const a = m.start(() => {}); m.stop();
+    const b = m.start(() => {}), c = m.start(() => {});
+    const out = [await how(a), await how(b), await how(c)];
+    m.stop();
+    return { out, sent: window.__app.sent.slice(-6) };
+  });
+  if (settle.out.join() !== "AbortError,AbortError,started") errs.push("rapid: a stopped or replaced start of the app's microphone: " + settle.out.join() + " (sent " + settle.sent.join() + ")");
+  step(`rapid: stopped start ${settle.out[0]}, replaced start ${settle.out[1]}, the start after it ${settle.out[2]}`);
   await actx.close();
   if (process.env.RAPID_ONLY) {
     await b.close();
