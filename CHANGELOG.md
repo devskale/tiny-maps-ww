@@ -19,9 +19,18 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 on.
+Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 on.
 
 **Maps**
+- Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
+  bike or by car (squares of about 30 metres, never the route or the times) and, behind a new button, lays a dark
+  veil over the rest. A panel shows the district in the middle of the map with its share of streets walked, the next
+  milestone, every district of the nine cities by its share with your first and last day there, and the kilometres by
+  foot, bike and car
+- Entdeckt records from the positions the map already has (your location shown, a navigation) and never turns the
+  GPS on by itself; "Record on the move" adds a battery-light recording of its own that pauses while you stand still
+- Entdeckt stays on your device only: save it as a file, load it on another device, or delete everything in the
+  settings. A picture to share shows the city's districts lit by their share, with the area around home left dark
 - Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
