@@ -33,7 +33,8 @@ Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 o
   Automatisch still save power
 
 **Fixes**
-- The aircraft's red beacons a step less bright, with a smaller halo
+- The aircraft's red beacons a step less bright, with a smaller halo; zoomed far out the lights fade and stop
+  flashing, so a sky full of aircraft over a country is no longer a field of blinks
 - On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
   buttons on the right
 
