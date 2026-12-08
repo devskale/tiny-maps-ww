@@ -230,10 +230,12 @@ export function predict(b, T, mode = null) {
   // (25 s on at most, coming to that limit gently: no stop from one frame to the next. On a runway's approach
   // ("app") on for two and a half minutes, still coming down: low on final the readings thin out, and an aircraft
   // there must fly on to the runway, not stand in the air until the next one)
-  // (on the ground, not on a runway's roll: a few seconds on, easing to a stop. Ground readings are sparse and aircraft
-  // there stop often: run on along a stale heading, one ended up on the grass beside a taxiway at FRA)
+  // (on the ground, not on a runway's roll: on at its speed for 4 s, while the next reading is due, then easing to a
+  // stop within 4 s more. Ground readings are sparse and aircraft there stop often: run on along a stale heading, one
+  // ended up on the grass beside a taxiway at FRA. Easing from the start (5 s at most), an aircraft read every 4 s was
+  // drawn slowing to a crawl before every reading and dashing after it, up to 52 m/s taxiing at KDEN)
   const ground = !b.air && mode !== "out" && mode !== "to";
-  const raw = Math.max(0, T - b.t0), dt = ground ? 5 * (1 - Math.exp(-raw / 5)) : mode === "app" ? Math.min(raw, 150) : raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
+  const raw = Math.max(0, T - b.t0), dt = ground ? (raw < 4 ? raw : 4 + 4 * (1 - Math.exp(-(raw - 4) / 4))) : mode === "app" ? Math.min(raw, 150) : raw < 18 ? raw : 18 + 7 * (1 - Math.exp(-(raw - 18) / 7));
   let acc = b.acc;
   if (mode === "out" && b.gs > TAXI) acc = Math.min(acc, b.air ? -1.2 : -1.5);
   if (!b.air && mode === "to") acc = Math.max(acc, 1.8);
@@ -284,12 +286,43 @@ export function ingest(p, row, Tans, T, nowMs, apts = []) {
 }
 // how far behind real time an aircraft is drawn (see ingest): towards 20 s on an approach held by a runway, back to
 // none otherwise, 8 % of the time going up and 6 % going down; on the ground the network keeps its own
+// On the ground without the airport's network (the world's airports) a little behind too: the time its readings come
+// apart and a second more (4 to 12 s), so that the next reading is known and the way is drawn between the two (see
+// between) rather than guessed on from the last; built up at 0.4 s a second (drawn at 0.6 of real time)
 function delayStep(p, T, dt) {
   if (p.gr?.active) return;
   const w = p.rw, app = p.base?.air && w?.target && w.mode === "app" && w.K > 0.2 && (p.pose?.h ?? 1e9) < 1200;
-  const want = app ? 20 : 0, d = p.dly || 0;
-  p.dly = d < want ? Math.min(want, d + 0.08 * dt) : Math.max(want, d - 0.06 * dt);
-  if (p.dly < 0.05 && !app) p.dly = 0;
+  const gnd = groundPlay(p) && !(p.base.mode === "to" && p.base.gs > 25), gd = clamp(1.4 * (p.ggap ?? 5) + 1, 4, 12);
+  const want = app ? 20 : gnd ? gd : 0, d = p.dly || 0;
+  p.dly = d < want ? Math.min(want, d + (gnd ? 0.4 : 0.08) * dt) : Math.max(want, d - 0.06 * dt);
+  if (p.dly < 0.05 && !app && !gnd) p.dly = 0;
+}
+// (who is played so: read and drawn on the ground at an airport, not on the network, no helicopter)
+const groundPlay = (p) => !!p.base && !p.base.air && !p.gr?.active && !!p.near && p.spec?.kind !== "heli" && (p.pose?.h ?? 0) < 1;
+// the way on the ground between the reading drawn from (b) and the next one (e, waiting in p.q): a curve through both,
+// leaving and reaching each along its heading at its speed (no longer than 1.2 times the way between, never against
+// it), at the drawn time T. Returns place, heading and speed as predict does, or null without such a next reading
+function between(p, b, T) {
+  const e = (p.q || []).find((x) => (x.row[14] ?? 0) <= 15);
+  if (!e || e.row[6] != null || b.air) return null;
+  // (from the real reading's time: a row the relay carried on is the same place at a later time)
+  const r = e.row, t0 = Math.min(b.t0, b.rt ?? b.t0), h = e.t0 - t0;
+  if (!(h > 0.5 && h < 15) || T < t0) return null;
+  const u = clamp((T - t0) / h, 0, 1), kx = 111320 * Math.cos(b.lat * R), ky = 111320;
+  const dx = (r[5] - b.lon) * kx, dy = (r[4] - b.lat) * ky, D = Math.hypot(dx, dy);
+  const tan = (gs, trk) => {
+    let tx = Math.sin(trk * R) * gs * h, ty = Math.cos(trk * R) * gs * h;
+    const m = Math.hypot(tx, ty), lim = 1.2 * D;
+    if (m > lim && m > 0) { tx *= lim / m; ty *= lim / m; }
+    return tx * dx + ty * dy < 0 ? [0, 0] : [tx, ty];
+  };
+  const [ax, ay] = tan(b.gs, b.trk), [cx, cy] = tan((r[7] || 0) * KT, r[8] ?? b.trk), u2 = u * u, u3 = u2 * u;
+  const x = (u3 - 2 * u2 + u) * ax + (3 * u2 - 2 * u3) * dx + (u3 - u2) * cx, y = (u3 - 2 * u2 + u) * ay + (3 * u2 - 2 * u3) * dy + (u3 - u2) * cy;
+  const vx = ((3 * u2 - 4 * u + 1) * ax + (6 * u - 6 * u2) * dx + (3 * u2 - 2 * u) * cx) / h, vy = ((3 * u2 - 4 * u + 1) * ay + (6 * u - 6 * u2) * dy + (3 * u2 - 2 * u) * cy) / h;
+  // (the heading: the way it goes where it goes at speed, else the readings' own, from one to the next: near standing
+  // the curve's direction is no heading)
+  const v = Math.hypot(vx, vy), t1 = r[8] ?? b.trk, hr = b.trk + wrap(t1 - b.trk) * u;
+  return { lat: b.lat + y / ky, lon: b.lon + x / kx, h: 0, hdg: v > 2 ? (Math.atan2(vx, vy) / R + 360) % 360 : (hr + 360) % 360, v };
 }
 // a delay taken on (at take-off, from the ground playback): the readings after the drawn time waiting again, the
 // reading before it the one drawn from
@@ -329,13 +362,16 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   const big = p.spec?.kind === "jet" || (p.spec?.kind === "prop" && p.spec?.cls !== "S");
   if (air && was && !was.air && big && (gs || 0) * KT < 40 && alt * FT - gnd < 30) air = false;
   const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - gnd) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
-    vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
+    vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null, rt: t0 - Math.max(0, (real ?? 0) - (age || 0)) };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
-  // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
+  // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn;
+  // but one the aircraft sends that turns from the one before is its heading turning (on the ground the relay sends the
+  // heading it sends, which turns with it while a track stays frozen): lining up slowly onto a runway at KDEN the
+  // readings turned 107, 129, 141 degrees at 1.4 to 0.7 m/s, and the drawn nose stayed at 90 until it rolled)
   if (!air && was && !was.air) {
     const de = (lon - was.lon) * 111320 * Math.cos(lat * R), dn = (lat - was.lat) * 111320;
     if (b.gs > 3 && Math.hypot(de, dn) > 20 && t0 - was.t0 > 0.8) { const c = (Math.atan2(de, dn) / R + 360) % 360; if (Math.abs(wrap(c - b.trk)) > 25) b.trk = c; }
-    if (b.gs < 2) b.trk = was.trk;
+    if (b.gs < 2 && !(trk != null && was.rtrk != null && Math.abs(wrap(trk - was.rtrk)) > 2)) b.trk = was.trk;
   }
   if (p.cls !== cls || p.t !== t || (cs && cs !== p.modelCs)) { p.cls = cls; p.t = t; p.modelCs = cs || p.modelCs; p.model = freighterOf(modelOf(t, cls), p.modelCs); p.spec = SPEC[p.model]; }
   if (was) {
@@ -389,7 +425,10 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
     const soft = (b.air && was.air && (Math.max(prevReal, p.real) > 15 || slow) && off < 150000) || onRw ||
       (b.air && off < 150000 && ((p.dly || 0) > 0.05 || p.hex === RIDE || (was.air && b.h > 3000)));
     // (a noisy one's difference given way more slowly, up to 8 s: see p.noise above)
-    const pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : clamp((p.noise || 0) / 25, 3, 8);
+    // (on the ground at least as long as the difference takes at its speed and 4 m/s more: a reading 90 m on after a
+    // missed one was taken in 3 s, a taxiing aircraft dashing at 52 m/s)
+    let pDur = soft && off > 300 ? clamp((2.5 * off) / Math.max(b.gs, 50), 3, 120) : clamp((p.noise || 0) / 25, 3, 8);
+    if (!b.air && !was.air) pDur = Math.max(pDur, clamp(off / (b.gs + 4), 3, 15));
     if (off > 3000 && !soft) { p.old = null; p.free = null; p.rw = null; p.fol = null; }
     else {
       // (the old way: on from where it is drawn, at the speed, climb and turn it is drawn with; a runway's line and
@@ -402,6 +441,10 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
       p.err = { at: nowMs, hDur: Math.max(pDur, clamp(dh / 4, 3, Math.max(10, dh / 12))), pDur };
     }
   }
+  // (how far apart its readings on the ground come, for the delay there, see delayStep; first seen on the ground drawn
+  // 4 s behind at once)
+  if (!b.air && was && !was.air && t0 > was.t0 + 0.5) p.ggap = p.ggap == null ? Math.min(15, t0 - was.t0) : 0.7 * p.ggap + 0.3 * Math.min(15, t0 - was.t0);
+  if (!was && !b.air && !(p.dly > 0)) p.dly = 4;
   // (on the ground at an airport with its network: where along the taxiways it heads, see site/ground.mjs)
   GROUND?.reading(p, b, nowMs);
   p.base = b;
@@ -442,6 +485,8 @@ function assoc(p, b, apts, nowMs) {
   for (const ap of around(apts, b.lat, b.lon, 0.2, 0.3)) {
     const e = (b.lon - ap.lon) * ap.kx, n = (b.lat - ap.lat) * ap.ky;
     for (const r of ap.dirs) {
+      // (a roll-out the runway let go of (see letGo), its readings played again: not taken onto that runway again)
+      if (p.rwSkip && !b.air && b.t0 <= p.rwSkip.t + 1 && (r === p.rwSkip.r || (r.ap === p.rwSkip.r.ap && r.ref === p.rwSkip.r.ref))) continue;
       const dx = e - r.ax, dy = n - r.ay, s = dx * r.ux + dy * r.uy, x = Math.abs(dx * r.vx + dy * r.vy);
       const same = cur && cur.r === r, k = same ? 1.6 : 1, off = Math.abs(wrap(b.trk - r.hd)), before = Math.max(0, -s), past = Math.max(0, s - r.L);
       let mode = null;
@@ -480,6 +525,39 @@ function assoc(p, b, apts, nowMs) {
   const fresh = { r: best, mode: bm, K: 0, target: 1, sLof: null, cap: b.air ? 5000 : 0, airAt: null };
   if (p.rw && p.rw.K > 0) { p.rw.target = 0; p.rw.next = fresh; }   // (another runway: the old lets go first)
   else { p.rw = fresh; p.fol = null; }
+}
+
+// where an aircraft is drawn against a runway's line: { xo across it (m, signed as onRunway's x), so along it }, for a
+// hand-over that holds it on the line at once (see onRunway)
+export function lineOff(p, r) {
+  if (!p.pose) return {};
+  const ap = r.ap, dx = (p.pose.lon - ap.lon) * ap.kx - r.ax, dy = (p.pose.lat - ap.lat) * ap.ky - r.ay;
+  const xo = dx * r.vx + dy * r.vy;
+  return Math.abs(xo) < 5 ? { xo, so: dx * r.ux + dy * r.uy } : {};
+}
+
+// Rolling out without the airport's network, the runway lets go as the readings turn off it: the free way takes it from
+// where it is drawn, at its speed and heading, at once. Let go over a second and a quarter (K), it slid across to where
+// the readings put it: up to 76 m on along the exit, the drawn roll-out being slower than the real one (braked to the
+// readings' speed, never faster), at up to 34 m/s, sideways to its nose. The drawn time is put back by that difference
+// at its speed, so the readings played from there turn off where it is drawn (see holdBack), and the runway is not
+// taken again by the readings played again (p.rwSkip, see assoc)
+function letGo(p, w, P, dt, nowMs) {
+  const r = w.r, ap = r.ap, at = (q) => { const dx = (q.lon - ap.lon) * ap.kx - r.ax, dy = (q.lat - ap.lat) * ap.ky - r.ay; return dx * r.ux + dy * r.uy; };
+  const lag = at(P) - at(p.pose), v = Math.max(0, p.vh || 0), h = p.hdg, T = p.free?.T ?? 0;
+  const ve = v * Math.sin(h * R), vn = v * Math.cos(h * R), cl = Math.cos(p.pose.lat * R);
+  const lat = p.pose.lat + (vn * dt) / 111320, lon = p.pose.lon + (ve * dt) / (111320 * cl);
+  p.old = { lat: p.pose.lat, lon: p.pose.lon, h: 0, hdg: h, ve, vn, vz: 0, om: 0, T: T - dt };
+  p.free = { lat, lon, h: 0, hdg: h, v, T, ve, vn, vz: 0, om: 0 };
+  p.err = { at: nowMs, hDur: 3, pDur: 4 };
+  // (never back past its first reading on the ground: the readings before say "in the air" and took it up again)
+  let t1 = T;
+  for (let i = (p.bh || []).length - 1; i >= 0 && !p.bh[i].air; i--) t1 = p.bh[i].t0;
+  const d = Math.min(20, lag / Math.max(3, P.v || v), T - t1 - 0.5);
+  if (lag > 8 && d > 1) p.holdD = d;
+  p.rwSkip = { r, t: T };
+  p.rw = w.next || null; p.fol = null;
+  return { lat, lon, h: 0, hdg: h, v };
 }
 
 // how the runway has it for the prediction: rolling out once it is drawn on the ground past the touchdown (the readings
@@ -540,11 +618,17 @@ export function advance(p, T0, nowMs, dt, stats = null) {
           if (xA < r.w / 2 + 10 && sA > -150 && sA < r.L && Math.abs(wrap(p.hdg - r.hd)) < 60 && xA < bx) { bx = xA; best = r; }
         }
       }
-      if (best) { p.rw = { r: best, mode: "to", K: 1, target: 1, sLof: null, cap: 0, airAt: null, fromGround: true, wl: 1 }; p.fol = null; }
+      // (held at once only when the network drew it lined up: on the centreline with its nose along it. Else (a minute
+      // played on without lining up, see site/ground.mjs) blended onto the line: held at once, it was put onto the line
+      // and its nose turned in one frame, 12 m and 49 degrees for AUA95E at VIE 29)
+      const L1 = !!p.gr.handLined;
+      if (best) { p.rw = { r: best, mode: "to", K: L1 ? 1 : 0, target: 1, sLof: null, cap: 0, airAt: null, fromGround: true, wl: L1 ? 1 : null, ...(L1 ? lineOff(p, best) : {}) }; p.fol = null; }
     }
     p.gr.handRoll = false;
     if (d > 1) holdBack(p, T0, d);
   }
+  // (a roll-out let go from where it is drawn: the drawn time put back to where the readings have it there, see letGo)
+  if (p.holdD) { holdBack(p, T0, p.holdD); p.holdD = 0; }
   if (!p.coastRw) delayStep(p, T0, dt);
   if (p.gr?.active && (p.dly > 0 || p.q?.length)) { p.dly = 0; while (p.q?.length) { const e = p.q.shift(); apply(p, e.row, e.Tans, T0, nowMs, p.apts || []); } }
   let T = T0 - (p.dly || 0);
@@ -552,7 +636,19 @@ export function advance(p, T0, nowMs, dt, stats = null) {
   if (!p.base) return;
   if (p.hex === RIDE) rideCoast(p, T0, T, nowMs);
   const b = p.base, w = p.rw;
-  const n = predict(b, T, b.mode ?? (b.air && w?.target && w.mode === "app" ? "app" : null));
+  // (on the ground without the network, drawn behind: between the reading drawn from and the next, see between; going
+  // from that to the way on from the last reading or back (no next one waiting, or one again) is blended from where it
+  // is drawn over 2 s: the two need not meet, and the place stepped up to 114 m in a frame)
+  const nb = groundPlay(p) ? between(p, b, T) : null;
+  const n = nb || predict(b, T, b.mode ?? (b.air && w?.target && w.mode === "app" ? "app" : null));
+  if (p.nSrc != null && p.nSrc !== !!nb && p.free) {
+    const F0 = p.free;
+    p.old = { lat: F0.lat, lon: F0.lon, h: F0.h, hdg: F0.hdg, ve: F0.ve || 0, vn: F0.vn || 0, vz: F0.vz || 0, om: 0, T: F0.T };
+    // (as long as a blend under way had still to go, a reading far from where it was drawn given way to slowly)
+    const left = p.err ? (p.err.pDur || 3) - (nowMs - p.err.at) / 1000 : 0;
+    p.err = { at: nowMs, hDur: 3, pDur: Math.max(2, left) };
+  }
+  p.nSrc = !!nb;
   let lat = n.lat, lon = n.lon, h = n.h, hdg = n.hdg;
   if (p.old) {
     const g = smooth(0, (p.err.pDur || 3) * 1000, nowMs - p.err.at), gh = smooth(0, p.err.hDur * 1000, nowMs - p.err.at), O = p.old, t = Math.max(0, T - O.T);
@@ -589,6 +685,8 @@ export function advance(p, T0, nowMs, dt, stats = null) {
   // the aircraft is drawn when it takes over)
   if (p.rw && !p.gr?.active) P = onRunway(p, P, n, dt, nowMs);
   if (GROUND) P = GROUND.step(p, P, b, T, nowMs, dt);
+  // (on the ground without the taxiway network, see groundDrive)
+  P = groundDrive(p, P, b, T, dt);
   // (on the network the nose wheel's angle comes from the radius of the rounded way, see site/ground.mjs)
   p.steerT = p.gr?.active && (p.gr.v || 0) > 0.3 ? p.gr.steer ?? null : null;
   // (the height drawn never moves faster than the reading's own climb or descent and 15 m/s more, except on a
@@ -703,6 +801,7 @@ export function flown(p, trail = []) {
 // bounded acceleration carries it (no stop and go when a reading lags, no overshoot after touchdown)
 function onRunway(p, P, n, dt, nowMs) {
   let w = p.rw;
+  if (!w.target && w.K > 0 && w.mode === "out" && p.base && !p.base.air && p.pose && p.pose.h < 0.5) return letGo(p, w, P, dt, nowMs);
   // (taken or let go in a second and a quarter; slower the further that moves it: at most about 40 m a second)
   w.K = clamp(w.K + (w.target ? 1 : -1) * dt * clamp((0.4 * (p.free?.v || 0) + 6) / Math.max(1, w.D || 0), 0.06, 0.8), 0, 1);
   if (w.K <= 0 && !w.target) {
@@ -799,6 +898,10 @@ function onRunway(p, P, n, dt, nowMs) {
   wl = w.wl;
   const s2 = s + (sR - s) * K;
   let x2 = x * (1 - K * wl);
+  // (lined up by the network on its runway's line, which lies up to a metre or two beside this runway's (OSM's runway
+  // way and the runway file's thresholds): that difference kept at the hand-over and let go over the first 60 m of the
+  // roll, not stepped across in one frame)
+  if (w.xo) { const f = 1 - smooth(0, 60, sR - w.so); x2 += w.xo * f * K; if (f <= 0) w.xo = 0; }
   // (on the approach: once the drawn way has come within 5 m of the centreline it stays on it, settling there over
   // 4 s: one capture, no S-turn across it as the readings scatter or the real aircraft corrects a little)
   // (and on through the touchdown and the roll-out)
@@ -825,6 +928,125 @@ function onRunway(p, P, n, dt, nowMs) {
   p.onRw = { s: s2, x: x2, r, mode: w.mode, K, wl, sf: s, xf: x };
   if (w.mode === "out") p.landedAt = nowMs;
   return { lat: ap.lat + nn / ap.ky, lon: ap.lon + e / ap.kx, h: P.h + (hT - P.h) * K, hdg: hd, v: P.v };
+}
+
+// On the ground without the airport's taxiway network (the world's airports, and wherever the network does not have
+// the aircraft) the place the readings and the runway logic give (P: between two readings or on from the last, blended
+// from one to the next, pulled onto a runway's line) turned sharper than any aircraft can, and the nose, the readings'
+// heading blended from one to the next, pointed elsewhere: lining up and turning off it was up to 68 degrees off the
+// way it moved, for up to 24 s (KDEN), and on a runway's line it turned before the place left it. So the aircraft is
+// driven after that place as a vehicle is: it rolls along its nose, which steers towards where the place will be a
+// second on, turning no quicker than its speed over a radius of half its length allows, nor than 3 m/s2 sideways at
+// speed; its speed follows the place's, braking and gathering at most 3 m/s2 (6 when far behind), and no faster than the
+// readings say by much. Pushed back (slowly, the place moving against its nose and the heading it sends against the way
+// it moves) it rolls tail first. Standing, the nose turns towards the heading it sends, at most 6 degrees a second.
+// Where a runway holds it on its line (take-off roll, roll-out, lined up) the runway's place is drawn as it is, once
+// the vehicle has come within a metre and 3 degrees of it; the network, the air and helicopters as before
+function groundDrive(p, P, b, T, dt) {
+  // (never a step back against the way the readings go while they say it moves, as the free way never goes back)
+  const fwd = (mx, my) => {
+    if (!(b && !b.air && b.gs > 2)) return [mx, my];
+    const ux = Math.sin(b.trk * R), uy = Math.cos(b.trk * R), al = mx * ux + my * uy;
+    return al < 0 ? [mx - al * ux, my - al * uy] : [mx, my];
+  };
+  const held = !!(p.rw?.target && p.onRw && p.onRw.K > 0.99 && p.onRw.wl > 0.99);
+  // (on the ground by its readings too: one read in the air at the ground's height (a field's height wrong, a
+  // barometric reading low) flies at its speed, it is not driven)
+  // (and where it is no longer driven (lifted off, the network took it), the difference to where it was driven let go
+  // over a second or so, not stepped: a take-off roll without a runway (none in the data) lagged up to 43 m behind)
+  // (and only at an airport, at taxiing and rolling speeds: a light aircraft read "on the ground" in flight (no height
+  // sent, under 40 kt) is left as it was)
+  if (p.gr?.active || !p.pose || P.h > 0.5 || p.pose.h > 0.5 || !(dt > 0) || p.spec.kind === "heli" || !b || (b.air && !held) || !p.near || (!held && b.gs > 45)) {
+    const g0 = p.gd;
+    if (g0 && !p.gr?.active && dt > 0) { const c0 = Math.cos(P.lat * R); p.gdo = { x: (g0.lon - P.lon) * 111320 * c0, y: (g0.lat - P.lat) * 111320 }; }
+    p.gd = null;
+    if (p.gdo && dt > 0) {
+      const k = Math.exp(-dt / 0.8), c0 = Math.cos(P.lat * R);
+      p.gdo.x *= k; p.gdo.y *= k;
+      const o = p.gdo;
+      if (Math.hypot(o.x, o.y) < 0.05) p.gdo = null;
+      else return { ...P, lat: P.lat + o.y / 111320, lon: P.lon + o.x / (111320 * c0) };
+    }
+    return P;
+  }
+  p.gdo = null;
+  const cl = Math.cos(P.lat * R), kx = 111320 * cl, ky = 111320, L = p.spec?.L || 38;
+  let g = p.gd;
+  if (!g) g = p.gd = { lat: p.pose.lat, lon: p.pose.lon, hd: p.hdg, v: Math.min(Math.max(0, p.vh || 0), 90), tv: [0, 0], tl: null, held: false };
+  // (the place's velocity, over a third of a second)
+  if (g.tl) { const a = Math.min(1, dt / 0.3), vx = ((P.lon - g.tl[1]) * kx) / dt, vy = ((P.lat - g.tl[0]) * ky) / dt; g.tv = [g.tv[0] + (vx - g.tv[0]) * a, g.tv[1] + (vy - g.tv[1]) * a]; }
+  g.tl = [P.lat, P.lon];
+  const tsp = Math.hypot(g.tv[0], g.tv[1]);
+  const ex = (P.lon - g.lon) * kx, ey = (P.lat - g.lat) * ky, dist = Math.hypot(ex, ey);
+  // (held on a runway's line: drawn there, once it is within a metre of it and 3 degrees of its heading)
+  // (the metre and degrees left eased out over a second or so, not stepped)
+  if (held && (g.held || (dist < 1 && Math.abs(wrap(P.hdg - g.hd)) < 3))) {
+    if (!g.held) { g.held = true; g.ox = -ex; g.oy = -ey; }
+    const k = Math.exp(-dt / 0.7);
+    g.ox *= k; g.oy *= k;
+    g.hd = (g.hd + clamp(wrap(P.hdg - g.hd), -10 * dt, 10 * dt) + 360) % 360;
+    Object.assign(g, { lat: P.lat + g.oy / ky, lon: P.lon + g.ox / kx, v: tsp });
+    return { ...P, lat: g.lat, lon: g.lon, hdg: Math.abs(wrap(P.hdg - g.hd)) < 0.05 ? P.hdg : g.hd };
+  }
+  g.held = false;
+  // (standing on a runway's line a few metres beside where it was driven to: eased across onto it, at most 0.4 m/s, the
+  // nose turning to the line's heading; it cannot roll there sideways)
+  if (held && tsp < 0.5 && dist < 10) {
+    const k = Math.min(1, (0.4 * dt) / Math.max(dist, 1e-6));
+    g.lat += (ey * k) / ky; g.lon += (ex * k) / kx; g.v = 0;
+    g.hd = (g.hd + clamp(wrap(P.hdg - g.hd), -6 * dt, 6 * dt) + 360) % 360;
+    return { ...P, lat: g.lat, lon: g.lon, hdg: g.hd, v: 0 };
+  }
+  // (far off, the place moved on by a jump of its own (a reading after a gap, taken in afresh): drawn moving across
+  // to it in about a second, the nose along that way, as the free way blends a reading in)
+  // (until within 8 m of it again; its own speed then the place's)
+  if (dist > 60) g.far = true;
+  if (g.far && dist < 8) g.far = false;
+  if (g.far) {
+    const k = 1 - Math.exp(-dt / 1.0), [mx, my] = fwd(ex * k, ey * k);
+    g.lat += my / ky; g.lon += mx / kx; g.v = tsp;
+    if (Math.hypot(mx, my) > 0.3 * dt) g.hd = (g.hd + clamp(wrap((Math.atan2(mx, my) / R + 360) % 360 - g.hd), -35 * dt, 35 * dt) + 360) % 360;
+    return { ...P, lat: g.lat, lon: g.lon, hdg: g.hd, v: Math.hypot(mx, my) / dt };
+  }
+  const nx = Math.sin(g.hd * R), ny = Math.cos(g.hd * R);
+  // (pushed back: slow, the place moving against the nose, and the heading it sends against the way it moves too; a
+  // place pulled back a moment (a reading behind, a blend) is no pushback)
+  const tb = (Math.atan2(g.tv[0], g.tv[1]) / R + 360) % 360;
+  const rev = tsp > 0.3 && tsp < 4 && (g.tv[0] * nx + g.tv[1] * ny) < -0.3 * tsp && b?.rtrk != null && Math.abs(wrap(b.rtrk - tb)) > 120;
+  // where it steers: the place a second on (a little more the faster), or the place itself close by; held by a runway,
+  // that runway's line a little ahead of where it is, along the runway's heading
+  const la = clamp(0.8 + tsp / 20, 0.8, 2);
+  let lx = ex + g.tv[0] * la, ly = ey + g.tv[1] * la;
+  if (held && p.rw?.r) {
+    const r = p.rw.r, ap = r.ap, dx = (g.lon - ap.lon) * ap.kx - r.ax, dy = (g.lat - ap.lat) * ap.ky - r.ay, sx = dx * r.ux + dy * r.uy, cx = dx * r.vx + dy * r.vy;
+    const ahead = Math.max(8, 0.6 * L, tsp * la);
+    lx = -cx * r.vx + ahead * r.ux; ly = -cx * r.vy + ahead * r.uy;
+    void sx;
+  }
+  let want = null;
+  if (tsp > 0.3 || dist > 1.5) want = Math.hypot(lx, ly) > 0.5 ? (Math.atan2(lx, ly) / R + 360) % 360 : null;
+  if (want != null && rev) want = (want + 180) % 360;
+  // its speed: the place's along the nose, and the distance to it along the nose closed in about a second and a half;
+  // no faster than the readings say by much (a place blended far on after a gap in the readings is no dash)
+  const along = ex * nx + ey * ny, tAlong = g.tv[0] * nx + g.tv[1] * ny;
+  let vWant = tAlong + along / 1.5;
+  vWant = rev ? clamp(vWant, -4, 0) : clamp(vWant, 0, Math.max(12, (b?.gs || 0) * 1.4 + 4));
+  if (tsp < 0.3 && dist < 1.5) vWant = 0;
+  // (a roll, the place going over 25 m/s: as a take-off roll or a roll-out goes)
+  const aMax = dist > 40 || tsp > 25 ? 6 : 3;
+  g.v += clamp(vWant - g.v, -aMax * dt, aMax * dt);
+  // its nose: towards that, no quicker than its speed over a radius of half its length, nor than 3 m/s2 sideways;
+  // pushed back about its main gear; standing towards the heading it sends
+  const sp = Math.abs(g.v);
+  if (want != null && sp > 0.2) {
+    const om = rev ? 8 : Math.max(2, Math.min(sp / Math.max(8, 0.5 * L), 3 / Math.max(sp, 1)) / R);
+    g.hd = (g.hd + clamp(wrap(want - g.hd), -om * dt, om * dt) + 360) % 360;
+  } else if (b && !b.air && T - b.t0 < 10 && b.rtrk != null && Math.abs(wrap(b.rtrk - g.hd)) < 120) {
+    g.hd = (g.hd + clamp(wrap(b.rtrk - g.hd), -6 * dt, 6 * dt) + 360) % 360;
+  }
+  const [mx, my] = rev ? [Math.sin(g.hd * R) * g.v * dt, Math.cos(g.hd * R) * g.v * dt] : fwd(Math.sin(g.hd * R) * g.v * dt, Math.cos(g.hd * R) * g.v * dt);
+  g.lat += my / ky; g.lon += mx / kx;
+  return { ...P, lat: g.lat, lon: g.lon, hdg: g.hd, v: Math.abs(g.v) };
 }
 
 // pitch, bank and gear from the motion drawn: the path's angle plus the wing's angle of attack in the air (more when

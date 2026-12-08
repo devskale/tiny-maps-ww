@@ -381,7 +381,9 @@ export function createGround(load) {
     const t = Math.min(b.t0, nowT);
     Object.assign(st, { qr: null, qv: null, jx: 0, jy: 0, ext: false, airWait: null, bornAt: st.bornAt ?? nowMs, active: true, G, path: makePath([[to.x, to.y]]), keys: [{ t, s: 0, v: 0, line: lineOf(G, to.e, b), stand }], ki: 0, tau: t, r: 0.6, re: 0,
       end: { pt: to, dir: 0 }, s: 0, v: 0, x: to.x, y: to.y, catchUp: false, roll: false, lost: 0, off: 0, gap: st.gap ?? null, age: st.age ?? null });
-    st.hdg = p.hdg;
+    // (from the heading it is drawn with; first seen, from its stand's, the runway's line it stands on or the heading it
+    // sends: a new aircraft's heading is 0 until it is drawn, and one first seen lined up turned from north onto it)
+    st.hdg = p.pose ? p.hdg : stand?.hd >= 0 ? stand.hd : st.keys[0].line ?? b.rtrk ?? b.trk ?? p.hdg;
     if (p.pose) { const [px, py] = xy(G, p.pose.lat, p.pose.lon); st.ox = px - to.x; st.oy = py - to.y; st.oAt = nowMs; st.oDur = clamp(1000 * Math.hypot(st.ox, st.oy) / 15, 3000, 20000); }
     if (p.rw?.target) { p.rw.target = 0; p.rw.K = 0; p.rw = null; p.fol = null; }
     // (just landed, still rolling along the runway: drawn from where it is, on along the runway at its speed for a
@@ -609,6 +611,65 @@ export function createGround(load) {
     st.coast = null; st.r = 1; st.re = 1;
   }
 
+  // Lining up: a way that comes onto a runway, or ends beside its line on its paving, and stops there (a reading
+  // standing at the entry, or turning onto the runway) is drawn on along the runway's line to where the turn onto it is
+  // over, the rounding's reach and 8 m along the line (merging onto the line first where the way ends beside it): there
+  // the place is on the centreline and the nose along it. Ending where the reading was, the rounded way stopped short
+  // of the line in the middle of the turn (AUA95E at VIE 29 stood 12.6 m off the centreline with its nose 49 degrees
+  // off for 45 s, and the take-off roll then took it onto the line in one frame); at VIE 29 OSM's entry runs on beside
+  // the line, 3 to 8 m off it, where aircraft line up at the runway's very end. Only for a reading facing along the
+  // runway (within 45 degrees, by the heading it sends): not one holding short or crossing. rc: the reading put on
+  // the runway's line (see reading), else the runway under the way's end. Returns the line's heading, or null
+  function lineUp(st, G, b, L, rc = null) {
+    const P = st.path, n = P.pts.length, z = P.pts[n - 1], w = clamp(0.6 * L, 12, 35);
+    const e = rc || snap(G, z[0], z[1], 3, n > 1 ? bearingXY(P.pts[n - 2], z) : null);
+    if (!e || G.cls[e.e] !== 3) return null;
+    const E = G.edges[e.e], f = b.rtrk ?? b.trk, hA = (Math.atan2(E.ux, E.uy) / R + 360) % 360;
+    // (which way along it: the one nearer the heading it sends; without one, the way's last piece)
+    const back = f != null ? Math.abs(wrap(f - hA)) > 90 : n > 1 && (z[0] - P.pts[n - 2][0]) * E.ux + (z[1] - P.pts[n - 2][1]) * E.uy < 0;
+    const hd = back ? (hA + 180) % 360 : hA, ux = Math.sin(hd * R), uy = Math.cos(hd * R);
+    if (f != null && Math.abs(wrap(f - hd)) > 45) return null;
+    // (a place against the line: across it, and its foot on it)
+    const ax = G.x[E.a], ay = G.y[E.a], across = (q) => -(q[0] - ax) * E.uy + (q[1] - ay) * E.ux;
+    const foot = (q) => { const c = across(q); return [q[0] + c * E.uy, q[1] - c * E.ux]; };
+    const cz = across(z);
+    if (Math.abs(cz) > 25) return null;
+    // (already on the line, along it, for the rounding's reach and 8 m at its end: nothing to do)
+    let ok = n > 1 && P.len >= w + 8;
+    for (let u = 0; u <= w + 6 && ok; u += 4) {
+      const q = at(P, P.len - u), q2 = at(P, Math.max(0, P.len - u - 2));
+      ok = Math.abs(across(q)) < 1 && (q[0] - q2[0]) * ux + (q[1] - q2[1]) * uy > 0;
+    }
+    if (ok) return hd;
+    // (onto the line over at least 6 m, one and a half times as far as it is off it, then along it)
+    const fz = foot(z), m = Math.abs(cz) < 1 ? 0 : clamp(1.5 * Math.abs(cz), 6, 25);
+    const M = [fz[0] + ux * m, fz[1] + uy * m], Z = [M[0] + ux * (w + 8), M[1] + uy * (w + 8)];
+    const e2 = snap(G, Z[0], Z[1], 3, hd);
+    if (!e2 || G.cls[e2.e] !== 3) return null;
+    st.path = makePath(P.pts.concat(m > 0 ? [M, Z] : [Z]));
+    st.end = { pt: e2, dir: dirOn(G, e2.e, [M, Z]) };
+    return hd;
+  }
+  // (how far a heading is off an edge's line, either way along it, degrees; 90 without a heading)
+  const alongEdge = (G, e, h) => { if (h == null) return 90; const d = Math.abs(wrap(h - Math.atan2(G.edges[e].ux, G.edges[e].uy) / R)); return Math.min(d, 180 - d); };
+  // (drawn on a runway's centreline, the nose along it: lined up, ready to hand a take-off roll over)
+  function lined(st) {
+    if (!st.G) return false;
+    const e = snap(st.G, st.x, st.y, 3);
+    if (!e || st.G.cls[e.e] !== 3 || e.d > 1.5) return false;
+    const E = st.G.edges[e.e], h = Math.atan2(E.ux, E.uy) / R, d = Math.abs(wrap((st.hdg ?? 0) - h));
+    return Math.min(d, 180 - d) < 3;
+  }
+
+  // (where a way along a runway leaves it, within reach metres on from s: the last of its places on the runway before
+  // one off it; null when it stays on it that far)
+  function leaveAt(G, P, s, reach) {
+    let i = 1;
+    while (i < P.pts.length && P.cum[i] <= s) i++;
+    for (; i < P.pts.length && P.cum[i - 1] < s + reach; i++) if (rwDist(G, P.pts[i][0], P.pts[i][1]) >= 3) return P.cum[i - 1];
+    return null;
+  }
+
   function reading(p, b, nowMs) {
     const g = p.gr, was = p.base;
     if (b.air) {
@@ -617,7 +678,7 @@ export function createGround(load) {
       // missed while it lined up and rolled): the network plays on to there and hands the roll over then, see step;
       // handed over from the holding point the runway logic swerved it onto the runway)
       const e = at(g.path, g.path.len);
-      if (g.G && rwDist(g.G, g.x, g.y) > 10 && rwDist(g.G, e[0], e[1]) < 10 && g.tau < g.keys.at(-1).t - 0.5) { g.airWait ??= nowMs; return; }
+      if (g.G && !lined(g) && rwDist(g.G, e[0], e[1]) < 10 && g.tau < g.keys.at(-1).t - 0.5 && nowMs - (g.airWait ?? nowMs) < 60000) { g.airWait ??= nowMs; return; }
       handOff(p, nowMs, "air");
       return;
     }
@@ -664,7 +725,12 @@ export function createGround(load) {
     }
     // (on a runway now, rolling along it: the runway is no worse a place for a reading than an exit beside it)
     const rolling = !!(st.active && st.G === G && G.cls[st.end?.pt?.e] === 3 && b.gs > 8) || (!st.active && rollOut);
-    const cands = candidates(G, rx, ry, 60, moving && !push ? b.trk : null, b.gs < 1.5, rolling), hit = cands[0];
+    const cands = candidates(G, rx, ry, 60, moving && !push ? b.trk : null, b.gs < 1.5, rolling);
+    // (lining up: a slow reading on a runway's paving, facing along it (within 30 degrees, by the heading it sends), is on
+    // the runway's centreline, not on an entry or lead-in beside it: at VIE 29 OSM's entry runs 3 to 8 m beside the
+    // line, and the aircraft stood on it, short of the line, see lineUp)
+    const lineRw = !push && b.gs < 8 && !st.landed ? cands.find((c) => G.cls[c.e] === 3 && c.d < 20 && alongEdge(G, c.e, b.rtrk ?? b.trk) < 30) : null;
+    const hit = lineRw || cands[0];
     if (!hit) {
       // (far off the network: once may be the scatter, twice running is believed (a tow to a hangar, a taxiway OSM
       // lacks): the aircraft is then moved freely, blended from where it is drawn)
@@ -768,11 +834,13 @@ export function createGround(load) {
         else st.keys.push(kd);
       }
     }
-    const t = Math.max(b.t0, st.keys.at(-1).t + 0.2), from = st.end.pt, prev = st.keys.at(-1);
+    const t = Math.max(b.t0, st.keys.at(-1).t + 0.2), from = st.end.pt;
+    let prev = st.keys.at(-1);
     // (from standing, or pushed back to rolling forward and the other way round: either way along the edge; else on
     // the way it moved: no U-turn)
-    const dir = prev.v < 0.5 || push !== !!prev.rev ? 0 : st.end.dir;
-    const key = (s, v) => {
+    // (standing lined up on a runway (see lineUp): on along the line only; a reading scattered behind is no way back)
+    const dir = prev.v < 0.5 || push !== !!prev.rev ? (prev.line != null && !push && !prev.rev ? st.end.dir : 0) : st.end.dir;
+    const key = (s, v, line = null) => {
       // (drawn on past the last key standing: this one later than the drawn time, by the time the way takes)
       // (and never sooner than the way can be gone at 1.3 times the faster of the two speeds: a reading far ahead of
       // where the aircraft is drawn, the roll-out drawn slower than the real one, is no dash)
@@ -786,13 +854,16 @@ export function createGround(load) {
         const tc = prev.t + (2 * (s - prev.s)) / (prev.v + Math.max(v, 0)), d = Math.min(tk - tc, 6, b.t0 - 1 - st.tau);
         if (d > 0.2) { prev.t += d; st.tau = Math.max(st.tau, prev.t); }
       }
-      st.keys.push({ t: tk, s, v, rev: push, line: lineOf(G, to.e, b), stand, rt: b.t0 });
+      st.keys.push({ t: tk, s, v, rev: push, line: line ?? lineOf(G, to.e, b), stand, rt: b.t0 });
       st.lost = 0;
     };
     let to = standPt || hit;
     const straightTo = (q) => Math.hypot(q.x - from.x, q.y - from.y);
     // (standing about where it was: scatter, it stays; slow and a little behind: scatter along the way, it stays too)
-    if (!stand && (straightTo(hit) < (b.gs < 1.5 ? 25 : 2) || (b.gs < 1.5 && project(st.path, rx, ry, Math.max(0, st.path.len - 40), st.path.len).d < 15))) { key(st.path.len, b.gs < 1.5 ? 0 : Math.min(b.gs, 2)); return; }
+    // (standing on a runway it came onto just before: on along it to where the turn onto it is over, see lineUp)
+    // (but not a reading on a runway, facing along it, while the way ends short of it: it lined up, see lineUp)
+    const ontoRw = !!lineRw && rwDist(G, from.x, from.y) > 3;
+    if (!stand && !ontoRw && (straightTo(hit) < (b.gs < 1.5 ? 25 : 2) || (b.gs < 1.5 && project(st.path, rx, ry, Math.max(0, st.path.len - (prev.line != null ? 80 : 40)), st.path.len).d < 15))) { const ln = !push && !st.landed ? lineUp(st, G, b, p.spec?.L || 38, lineRw) : null; key(st.path.len, b.gs < 1.5 ? 0 : Math.min(b.gs, 2), ln); return; }
     // the way to it: each likely place for the reading (scored as in candidates) weighed with the way there from the
     // last reading, its cost (see route) beyond the straight line counting half
     // (at speed no turn sharper than 100 degrees at a junction; slowly up to 135, onto a stand)
@@ -803,7 +874,14 @@ export function createGround(load) {
     const slow = Math.max(b.gs, prev.v) < 3, longest = (d) => (slow ? 1.25 * d + 15 : 1.6 * d + 40);
     let pts = null;
     if (standPt) pts = route(G, from, standPt, dir, turnMax);
-    else {
+    // (lining up: onto the runway's line, see lineRw; where no way of the network leads there (a reading on the paving
+    // beside where the way ends, at the runway's very end), onto the line from where the way ends, see lineUp)
+    else if (ontoRw && (pts = route(G, from, lineRw, dir, turnMax)) && pts.len <= longest(straightTo(lineRw))) to = lineRw;
+    else if (ontoRw && straightTo(lineRw) < 60 && lineUp(st, G, b, p.spec?.L || 38, lineRw) != null) {
+      key(st.path.len, b.gs < 1.5 ? 0 : Math.min(b.gs, 3), lineUp(st, G, b, p.spec?.L || 38, lineRw));
+      return;
+    } else {
+      pts = null;
       let best = Infinity;
       for (const c of cands.slice(0, 6)) {
         if (c.score > hit.score + 25) break;
@@ -817,10 +895,32 @@ export function createGround(load) {
     if (tooLong(pts)) pts = null;
     // (the last reading put it just past a junction, this one shows the other way there: from that junction, the
     // way beyond it taken back where it is not drawn yet)
-    if (!pts && dir !== 0) {
+    // (not lined up on a runway, see lineUp: a reading behind it on the line is scatter, left out below)
+    if (!pts && dir !== 0 && prev.line == null) {
       const back = route(G, from, to, -dir, turnMax);
       const j = back && back.length > 2 ? Math.hypot(back[1][0] - from.x, back[1][1] - from.y) : Infinity;
       if (!tooLong(back) && j <= 40 && st.path.len - j >= st.s - 0.5) { cutTo(st, G, st.path.len - j); pts = back.slice(1); pts.len = back.len - j; }
+    }
+    // (rolling along a runway, the readings put on it (see candidates: rolling, the runway rather than an exit beside it)
+    // while it already turned off onto a rapid exit, which leaves the runway at a shallow angle behind the way's end:
+    // from a place of the way not drawn yet, back to where it is drawn and up to 250 m, cut there and on along the exit.
+    // Before, no way explained such a reading, and the second started it afresh where it was read: slid across the grass
+    // from where it was drawn, 141 m with its nose still along the runway (AUA33QJ at VIE 34))
+    if (!pts && (st.landed || recent) && G.cls[from.e] === 3) {
+      const P = st.path;
+      for (let i = P.pts.length - 2; i >= 1 && !pts; i--) {
+        if (P.cum[i] < st.s + 1 || P.len - P.cum[i] > 250) break;
+        const a = P.pts[i - 1], z = P.pts[i], at0 = snap(G, z[0], z[1], 2, bearingXY(a, z));
+        if (!at0 || G.cls[at0.e] !== 3) continue;
+        for (const c of cands.slice(0, 4)) {
+          if (G.cls[c.e] === 3) continue;
+          const r = route(G, at0, c, dirOn(G, at0.e, [a, z]), turnMax);
+          if (!r || r.len > longest(Math.hypot(c.x - z[0], c.y - z[1]))) continue;
+          cutTo(st, G, P.cum[i]); prev = st.keys.at(-1); pts = r; to = c;
+          (p.grWhy ??= {}).back = (p.grWhy.back || 0) + 1;
+          break;
+        }
+      }
     }
     // (behind the end of its way, on it: a reading late or scattered back; left out, no reason to turn round)
     if (!pts && project(st.path, rx, ry, 0, st.path.len).d < 20) return;
@@ -841,7 +941,7 @@ export function createGround(load) {
     const L0 = st.path.len, add = pts.slice(1);
     st.path = makePath(st.path.pts.concat(add));
     st.end = { pt: to, dir: dirOn(G, to.e, [st.path.pts.at(-2) || [from.x, from.y], st.path.pts.at(-1)]) };
-    key(st.path.len, b.gs);
+    key(st.path.len, b.gs, !push && !st.landed && b.gs < 8 ? lineUp(st, G, b, p.spec?.L || 38, lineRw) : null);
     void L0;
   }
   // the runway logic or a free reading takes over: from where it is drawn, blended (see site/aircraft.mjs)
@@ -855,10 +955,20 @@ export function createGround(load) {
     // (played on to the runway after the readings had gone ahead (see step): the runway logic from the first reading
     // ahead of where it is drawn, not from the older ones still at the holding point)
     if (st.airWait != null) for (const k of st.keys) if (k.rt != null && k.s >= st.s - 1) { st.handTau = Math.max(st.tau, k.rt); break; }
-    // (a take-off roll from a line-up the network drew on the centreline: the runway logic holds it there at once)
+    // (a take-off roll from a line-up the network drew on the centreline: the runway logic holds it there at once; not
+    // lined up (played on for a minute and still not, or the line-up not on the network), it is blended onto the line)
     if (why === "runway" && st.G && rwDist(st.G, st.x, st.y) < 10) {
       st.handRoll = true;
-      if (p.rw?.target && (p.rw.mode === "to" || p.rw.mode === "climb")) { p.rw.K = 1; p.rw.fromGround = true; p.rw.wl = 1; }
+      st.handLined = lined(st);
+      if (p.rw?.target && (p.rw.mode === "to" || p.rw.mode === "climb")) {
+        p.rw.fromGround = true;
+        // (and the metre or two its line lies beside the runway logic's kept, let go along the roll, see onRunway)
+        if (st.handLined) {
+          p.rw.K = 1; p.rw.wl = 1;
+          const r = p.rw.r, ap = r.ap, pos = ll(st.G, [st.x, st.y]), dx = (pos.lon - ap.lon) * ap.kx - r.ax, dy = (pos.lat - ap.lat) * ap.ky - r.ay, xo = dx * r.vx + dy * r.vy;
+          if (Math.abs(xo) < 5) Object.assign(p.rw, { xo, so: dx * r.ux + dy * r.uy });
+        }
+      }
     }
     if (p.pose) {
       // (from where the network drew it, and the free way's last place too: the frame it is handed over, the free
@@ -882,11 +992,12 @@ export function createGround(load) {
     // (rolling for take-off or in the air while drawn behind still short of the runway, the way shown ending on it:
     // played on onto the runway and 30 m along its centreline first, for up to a minute)
     // (not while the landing is played on: its last reading may still say "in the air", see coast)
+    // (and until it is drawn lined up, on the centreline with its nose along it: handed over in the middle of its turn
+    // onto the runway, the runway logic took it onto the line and turned its nose in one frame)
     let wait = false;
     if (!st.coast && (b.air || (st.roll && runwayHas(p, b)))) {
       const e = at(st.path, st.path.len);
-      const lined = rwDist(st.G, st.x, st.y) < 3 && st.rwS != null && st.s - st.rwS > 30;
-      wait = !lined && (st.airWait != null || rwDist(st.G, st.x, st.y) > 10) && rwDist(st.G, e[0], e[1]) < 10 && st.tau < last.t - 0.05 && nowMs - (st.airWait ??= nowMs) < 60000;
+      wait = !lined(st) && rwDist(st.G, e[0], e[1]) < 10 && st.tau < last.t - 0.05 && nowMs - (st.airWait ??= nowMs) < 60000;
     }
     if (!wait && !st.coast && (b.air || (st.roll && runwayHas(p, b)))) {
       handOff(p, nowMs, b.air && st.airWait == null ? "air" : "runway");
@@ -925,15 +1036,17 @@ export function createGround(load) {
     // (on a runway the centreline itself, the rounding let go over the first 50 m after it came onto the runway: lined
     // up and rolling, nose and wheels on the line, whatever the size of the aircraft)
     const raw = at(path, s), onRw = rwDist(G, raw[0], raw[1]) < 3;
-    // (and turning off the runway after a roll-out along it the rounding taken back over the first 40 m: switched back at
-    // once, the place stepped by up to half a metre, partly backwards, as it turned off. Only then: lining up and on
-    // crossings the place may come and go within 3 m of a runway, and an ease cut short there was a step sideways)
-    if (onRw && st.rwS == null) { st.rwS = s; st.rwOff = null; }
-    else if (!onRw && st.rwS != null) { st.rwOff = st.landed && s - st.rwS >= 50 ? s : null; st.rwS = null; }
+    // (and turning off it the rounding back over the rounding's reach before the way leaves the runway, so the turn off
+    // begins on the runway as the turn onto it ends there: an exit's corner rounded, the place the same either side of
+    // where it leaves. Before, the rounding came back only after it had left, over 40 m: the corner itself was drawn
+    // unrounded, a kink the nose turned through at its limit, 28 degrees off its way for a second at a rapid exit)
+    if (onRw && st.rwS == null) st.rwS = s;
+    else if (!onRw && st.rwS != null) st.rwS = null;
+    const sOff = st.rwS != null ? leaveAt(G, path, s, w + 25) : null;
     const place = (u) => {
       const a = smoothAt(path, u, w, !!st.ext);
-      if (st.rwS == null && (st.rwOff == null || u - st.rwOff >= 40)) return a;
-      const b2 = at(path, u), f = st.rwS != null ? smooth(0, 50, u - st.rwS) : 1 - smooth(0, 40, u - st.rwOff);
+      if (st.rwS == null) return a;
+      const b2 = at(path, u), f = smooth(0, 50, u - st.rwS) * (sOff != null ? smooth(0, w, sOff - u) : 1);
       return [a[0] + (b2[0] - a[0]) * f, a[1] + (b2[1] - a[1]) * f];
     };
     const q = place(s);
@@ -949,6 +1062,10 @@ export function createGround(load) {
       if (ds < 0.005) {
         // (standing: it does not move at all, whatever the rounded way does)
         jx = q[0] - st.qr[0]; jy = q[1] - st.qr[1];
+      } else if (st.qPath !== path) {
+        // (the way changed under it this frame (a reading made it longer, or cut it): the rounded place moved with it,
+        // along it too; all of that taken in, the aircraft goes on as it went)
+        jx = q[0] - ex; jy = q[1] - ey;
       } else {
         // (moving: sideways only, along the way a change is a change of speed)
         const ux = vv > 0 ? st.qv[0] / vv : 0, uy = vv > 0 ? st.qv[1] / vv : 0, al = (q[0] - ex) * ux + (q[1] - ey) * uy;
@@ -958,7 +1075,7 @@ export function createGround(load) {
       if (jx || jy) { st.jx = (st.jx || 0) - jx; st.jy = (st.jy || 0) - jy; }
       st.qv = ds < 0.005 ? st.qv || [0, 0] : [(q[0] - jx - st.qr[0]) / dt, (q[1] - jy - st.qr[1]) / dt];
     } else st.qv = [0, 0];
-    st.qr = q;
+    st.qr = q; st.qPath = path;
     // (the offset fades as it moves on, over about 10 m of its way: standing it stays where it is)
     if (st.jx || st.jy) { const k2 = st.rwS != null ? Math.exp(-ds / 3 - dt) : Math.exp(-ds / 10); st.jx *= k2; st.jy *= k2; if (Math.hypot(st.jx, st.jy) < 0.01) st.jx = st.jy = 0; }
     st.x = q[0] + (st.jx || 0); st.y = q[1] + (st.jy || 0);
@@ -978,14 +1095,23 @@ export function createGround(load) {
     // pushback's way doubling back under it or scatter around a standing reading cannot spin it round; taxiing the
     // rounded way's own radius holds. Standing it turns only onto its stand, to set a small error right, or in its
     // first half minute)
+    // (the way it moves as drawn: along the rounded way at its speed, and the offsets fading (from where it was drawn
+    // when the network took it, a step of the rounded way) as they move it sideways: taken from the rounded way alone
+    // the nose kept the way's heading while the aircraft slid across to it, up to 40 degrees off its motion for seconds)
     const nk = K[Math.min(K.length - 1, st.ki + 1)];
     let hd = st.hdg ?? P.hdg;
     const rMin = clamp(0.5 * L, 6, 25), byWay = (Math.abs(st.v) * dt) / rMin / R;
+    const O = [qx - q[0], qy - q[1]], oV = st.oPrev && dt > 0 ? [(O[0] - st.oPrev[0]) / dt, (O[1] - st.oPrev[1]) / dt] : [0, 0];
+    st.oPrev = O;
     st.steer = 0;
-    if (st.v > 0.3) {
-      const a0 = place(s - 2), a1 = place(s + 2), t2 = bearingXY(a0, a1);
-      const want2 = nk?.rev ? t2 + 180 : t2, lim = nk?.rev || (st.v < 1.5 && Math.abs(wrap(want2 - hd)) > 120) ? Math.min(30 * dt, byWay) : 30 * dt;
-      if (path.len - s > 1) hd += clamp(wrap(want2 - hd), -lim, lim);
+    // (not while the readings say it stands: a standing aircraft moved across to scattered readings is set right, not
+    // driven, and turning its nose with that spun it round at a stand, IBE07LL at VIE)
+    if (st.v > 0.3 || (Math.hypot(oV[0], oV[1]) > 0.5 && b.gs > 2)) {
+      const a0 = place(s - 2), a1 = place(s + 2), al = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1, tv = path.len - s > 1 ? Math.max(0, st.v) / al : 0;
+      const ok = b.gs > 2 || st.v > 2, mx = (a1[0] - a0[0]) * tv + (ok ? oV[0] : 0), my = (a1[1] - a0[1]) * tv + (ok ? oV[1] : 0);
+      const t2 = Math.hypot(mx, my) > 0.3 ? bearingXY([0, 0], [mx, my]) : null;
+      const want2 = t2 == null ? hd : nk?.rev ? t2 + 180 : t2, lim = nk?.rev || (st.v < 1.5 && Math.abs(wrap(want2 - hd)) > 120) ? Math.min(30 * dt, byWay) : 30 * dt;
+      hd += clamp(wrap(want2 - hd), -lim, lim);
       const b0 = bearingXY(place(s - 4), a0), b1 = bearingXY(a1, place(s + 4)), k = (wrap(b1 - b0) * R) / 6;
       st.steer = clamp((Math.atan(0.36 * L * k) / R) * (nk?.rev ? -1 : 1), -70, 70);
     } else {
