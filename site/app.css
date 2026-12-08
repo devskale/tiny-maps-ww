@@ -171,12 +171,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 /* a share button whose menu is open: pressed, like 3D */
 .controls #share[aria-expanded="true"], .card-head .card-share[aria-expanded="true"], .end-btn.trip-share[aria-expanded="true"] { background: var(--fg); color: var(--ink); }
 
-/* city markers on the Austria overview */
+/* city markers in the polar view (site/polar.mjs); the main map draws the same marker into itself (app.js, cmLook) */
 /* the marker is the pin; its name sits above it, or beside or below it where cities are close together */
 .city-mark { display: block; width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; }
-/* (an aircraft under the pin: the marker fades so the aircraft shows, see app.js) */
-.city-mark { transition: opacity .25s ease; }
-.city-mark.air-under { opacity: .25; }
 .city-pin { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px var(--ink); order: 2; }
 .city-name { padding: 3px 8px 4px; background: var(--hud-solid); color: var(--fg); font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .city-mark:hover .city-name { background: var(--route); }
@@ -184,9 +181,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .city-mark[data-side="left"] .city-name { left: auto; right: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .city-mark[data-side="right"] .city-name { left: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .city-mark[data-side="below"] .city-name { bottom: auto; top: calc(100% + 7px); }
-/* the favourites in a city, counted on its name (far out the pin covers their hearts) */
-.city-fav { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; vertical-align: top; letter-spacing: .02em; }
-.city-fav img { width: 1em; height: 1em; margin: -1px 0; }
 
 /* where each ride starts: the line and its departure */
 .ride-badge { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; background: var(--hud-solid); color: var(--fg); font: 700 14px/1 var(--font-ui); letter-spacing: .04em; box-shadow: 0 2px 6px rgb(10 18 30 / .35); pointer-events: none; }
@@ -830,7 +824,6 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 .cmp-tag { pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .cmp-tag small { font-size: .7em; letter-spacing: .06em; opacity: .9; text-transform: none; }
 .land-acts { flex-wrap: wrap; }
-.cmp-city { pointer-events: none; }
 .land-acts .land-cmp[aria-pressed="true"] { background: var(--route); color: #fff; }
 .city-mark.minor .city-pin { width: 11px; height: 11px; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--ink); }
 .city-mark.minor { width: 11px; height: 11px; }

@@ -21,7 +21,7 @@ const bounds = await p.evaluate(async () => {
   const bb = m.getBounds();
   return [[bb.getWest(), bb.getNorth()], [bb.getEast(), bb.getNorth()], [bb.getEast(), bb.getSouth()], [bb.getWest(), bb.getSouth()]];
 });
-for (const s of [".legend", ".controls", ".radar", ".where", ".credit", ".credit-toggle", ".tile-bar", ".city-mark", "#poster"]) await p.evaluate((s) => document.querySelectorAll(s).forEach((e) => (e.style.display = "none")), s);
+for (const s of [".legend", ".controls", ".radar", ".where", ".credit", ".credit-toggle", ".tile-bar", "#poster"]) await p.evaluate((s) => document.querySelectorAll(s).forEach((e) => (e.style.display = "none")), s);
 await p.waitForTimeout(1500);
 fs.mkdirSync("site/underlay", { recursive: true });
 await p.screenshot({ path: `${os.tmpdir()}/underlay.png` });
