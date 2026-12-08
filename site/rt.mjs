@@ -183,14 +183,14 @@ export function feedFor(F, T, idx, version = "") {
 // minute or two while someone looks). A reading lists every stretch a trip runs between two stops from a minute ago to
 // four minutes ahead: its line, the two stops' places, their timetable and their expected times, and whether those are
 // real time. Transitous's trips are DELFI's, the map's timetable is gtfs.de's (from DELFI's too, but under other ids):
-// a trip in view is the one of its line whose stretch leaves one of its stops (within 200 m) at its time there (within
-// 90 s) and reaches the next one of its stops likewise, so a trip the other way at the same stop is never taken for
-// it. Its delay is the expected time at that stop minus the timetable's there, at the first stop ahead that has one,
+// a trip in view is the one of its line (spaces and leading zeros left out: "041" is "41", "NE 2" "NE2") whose
+// stretch leaves one of its stops (within 200 m) at its time there (within 90 s) and reaches the next one of its stops
+// likewise, so a trip the other way at the same stop is never taken for it. Its delay is the expected time at that stop minus the timetable's there, at the first stop ahead that has one,
 // else the last behind. A trip without real time in the reading (Transitous's own timetable only, or none) is answered
 // as by the timetable ({plan: true}: drawn by it, not marked live). No relay, one without Krefeld (404) or a budget
 // spent for the day: no reading, the timetable's vehicles at once (feed.none), asked again after ten minutes
 function transitousFeed(F, T) {
-  const rt = F.rt, norm = (s) => String(s ?? "").trim().toUpperCase().replace(/^0+(?=[0-9A-Z])/, "");
+  const rt = F.rt, norm = (s) => String(s ?? "").replace(/\s+/g, "").toUpperCase().replace(/^0+(?=[0-9A-Z])/, "");
   let byLine = new Map(), at = 0, pending = null, closed = false;
   const read = async () => {
     const r = rt.relayUrl ? await fetch(rt.relayUrl, { signal: timeout(15000) }).catch(() => null) : null;
