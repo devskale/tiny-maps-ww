@@ -8000,12 +8000,16 @@ function cmS() {
   return (cmS.s ??= {
     src: { "cm-at": [], "cm-w": [], "cm-cmp": [] },   // the markers of each source, by the features' "i"
     layers: new Set(), ready: null, hover: null, keys: null, keysKey: "", favs: {},
+    // (the style's load, waited for from the start: map.isStyleLoaded() is false again while tiles load, and "load"
+    // comes only once)
+    style: new Promise((ok) => (map.style?._loaded ? ok() : map.once("load", ok))),
     g: document.createElement("canvas").getContext("2d"),
     // (two device pixels on any sharp screen: the map draws at most two, see pixelRatio)
     R: (devicePixelRatio || 1) > 1 ? 2 : 1,
     phone: matchMedia("(max-width: 640px)"),
   });
 }
+cmS();   // (made at once: its wait for the style's load listens before "load" fires)
 // the marker's measures, as the stylesheet had them (.city-mark, .city-pin, .city-name, the .minor ones and phones):
 // the pin with a white and an ink ring, the tag in bold condensed capitals, letter-spaced, 7 px over the pin (8 px
 // beside it). (On a phone a big city's name is larger than a capital's, 13 to 10 px, as it was)
@@ -8086,7 +8090,7 @@ function cmReady() {
   return (s.ready ??= Promise.race([document.fonts?.load(cmFont(16), "WIENÖSTERREICH") ?? Promise.resolve(), new Promise((ok) => setTimeout(ok, 3000))])
     .catch(() => {})
     .then(() => new Promise((ok) => { s.star = Object.assign(new Image(), { onload: ok, onerror: ok, src: savedIcon("star") }); setTimeout(ok, 1500); }))
-    .then(() => new Promise((ok) => (map.isStyleLoaded() ? ok() : map.once("load", ok)))));
+    .then(() => s.style));
 }
 // a source's markers as features: the picture, and how it hangs from the pin (see cmGeom)
 function cmData(src, list) {
@@ -8099,6 +8103,7 @@ function cmData(src, list) {
   });
   const fc = { type: "FeatureCollection", features: feats };
   if (map.getSource(src)) map.getSource(src).setData(fc); else map.addSource(src, { type: "geojson", data: fc });
+  cmSoon(600);
 }
 // the layers' order from the bottom: the world's (the least important lowest, so the most important is placed first),
 // Austria's, the compared capitals with the boxes of their countries' tags over them, the hovered one; then the aircraft
@@ -8179,7 +8184,8 @@ function cmKeys() {
   s.keys.replaceChildren(...list.map((it) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = it.fav ? `${it.name}, ${tr("Favoriten")} ${fmt(it.fav)}` : it.name; if (it.title) b.title = it.title;
-    b.addEventListener("click", () => cmGo(it));
+    // (the focus goes to the map, which flies in: the list is built again for where it lands)
+    b.addEventListener("click", () => { map.getCanvas().focus({ preventScroll: true }); cmGo(it); });
     b.addEventListener("focus", () => cmHover(it));
     b.addEventListener("blur", () => cmHover(null));
     return b;
@@ -8192,8 +8198,13 @@ function cmLabels() {
   LABEL_BOXES.length = 0; LABEL_BOXES.push(...boxes);
   document.dispatchEvent(new Event("labels"));
 }
-let cmIdleT = 0;
-map.on("idle", () => { clearTimeout(cmIdleT); cmIdleT = setTimeout(() => { cmLabels(); cmKeys(); }, 150); });
+// both looked at again once the map has moved and placed its symbols, and after new markers or an island (not on
+// "idle": with aircraft on the map that comes with nearly every frame); while tiles still load, a little later
+function cmSoon(ms = 400, tries = 5) {
+  clearTimeout(cmSoon.t);
+  cmSoon.t = setTimeout(() => { if (!map.areTilesLoaded() && tries > 0) { cmSoon(400, tries - 1); return; } cmLabels(); cmKeys(); }, ms);
+}
+map.on("moveend", () => cmSoon());
 // a phone turned past 640 px wide (or a window made narrow): the smaller markers
 cmS().phone.addEventListener?.("change", () => { for (const src of ["cm-at", "cm-w", "cm-cmp"]) if (map.getSource(src)) cmData(src); });
 
@@ -13252,7 +13263,7 @@ if (WORLD) {
     ranges.forEach((r, g) => { const [z, max] = r.split("|").map(Number); cmLayer(`cm-w-${g}`, "cm-w", { min: z, max, filter: cmWFilter(g) }); });
   }).catch(() => {});
   // with an island picked only its own country's, comparing none (the ground under a moved country belongs to somewhere else)
-  document.addEventListener("island", () => { for (let g = 0; g < (cmS().wRanges || 0); g++) if (map.getLayer(`cm-w-${g}`)) map.setFilter(`cm-w-${g}`, cmWFilter(g)); });
+  document.addEventListener("island", () => { for (let g = 0; g < (cmS().wRanges || 0); g++) if (map.getLayer(`cm-w-${g}`)) map.setFilter(`cm-w-${g}`, cmWFilter(g)); cmSoon(600); });
   // the country names keep out of the markers' boxes (LABEL_BOXES): while the camera moves at most every 120 ms
   // (flying or riding along, a vehicle followed, every 700 ms), and once more when it rests (see cmLabels)
   let last = 0, pend = 0;
