@@ -2783,8 +2783,26 @@ function plainCardHead() {
   const obs = new MutationObserver(() => { if (!busy) keep(); });
   obs.observe(el, { childList: true, characterData: true, subtree: true });
 }
+// the place whose card is open, marked on the map: a pink ring under it and its blip drawn on top, a little larger,
+// also where the blips' collision would hide it (a shop among the cafés); gone when the card closes
+function selMark(f) {
+  const data = { type: "FeatureCollection", features: f ? [{ type: "Feature", geometry: f.geometry, properties: { k: f.properties.k } }] : [] };
+  if (!map.getSource("sel-place")) {
+    if (!f) return;
+    map.addSource("sel-place", { type: "geojson", data });
+    map.addLayer({ id: "sel-ring", type: "circle", source: "sel-place",
+      paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 13, 16, 19, 18, 23], "circle-color": "#FF3D8F", "circle-opacity": 0.22,
+               "circle-stroke-color": "#FF3D8F", "circle-stroke-width": 3, "circle-pitch-alignment": "map" } });
+    map.addLayer({ id: "sel-icon", type: "symbol", source: "sel-place",
+      layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, .66, 13, .8, 16, .96],
+                "icon-allow-overlap": true, "icon-ignore-placement": true } });
+    return;
+  }
+  map.getSource("sel-place").setData(data);
+}
 async function openCard(f) {
   plainCardHead();
+  selMark(f);
   const cat = CATS[f.properties.c], card = $("card");
   card.dataset.kind = cat.key;
   // quick taps on a blip are for the blip (the wanted level at a police station, the pokes on any other), not for
@@ -2848,6 +2866,7 @@ async function openCard(f) {
   }
 }
 function closeCard() {
+  selMark(null);
   $("card")._sheet?.leaving();   // (on a phone it slides out at the height it shows now, its content cleared below)
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
@@ -3033,7 +3052,7 @@ function nearLoad() {
         return DET.get(d) || null;
       },
       // (the card takes the focus from the row at once: the row stays on screen beside it on a computer)
-      open: (f) => { openCard(f); $("card").focus({ preventScroll: true }); },
+      open: (f) => { openCard(f); cardTapCam(true); $("card").focus({ preventScroll: true }); },
       departures: (diva) => api(`/api/departures?diva=${diva}`, 45000, true).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       nowWord: () => (LANG === "de" ? "jetzt" : navText("now")),
       chargers: (items) => (chargeBase() && !WORLD ? charging().then((m) => m.statusAt(items)) : Promise.resolve(null)),
@@ -4057,7 +4076,7 @@ function showAircraft(hex) {
   if (!a) return;
   closeCard();
   const card = $("card");
-  card.dataset.kind = "flugzeug";
+  card.dataset.kind = "flugzeug"; selMark(null);
   air.select?.(hex);
   cardPlace = { pos: [a.lon, a.lat], name: a.label };
   $("cardIcon").hidden = true;
@@ -4521,7 +4540,7 @@ async function showDay(hex, o = {}) {
   s.hex = hex; s.legs = []; s.sel = -1; s.info = { colour: a?.colour || o.colour || null };
   const card = $("card");
   plainCardHead();
-  card.dataset.kind = "tagesverlauf";
+  card.dataset.kind = "tagesverlauf"; selMark(null);
   cardPlace = { pos: a ? [a.lon, a.lat] : o.pos || null, name: o.name || a?.r || hex.toUpperCase() };
   $("cardIcon").hidden = true; $("cardShare").hidden = true;
   if (a?.colour || o.colour) { card.classList.add("is-livery"); card.style.setProperty("--livery", a?.colour || o.colour); card.style.setProperty("--livery-ink", air?.ink?.(a?.colour || o.colour) || "#FFFFFF"); }
@@ -4875,7 +4894,7 @@ function showVehicle(v) {
   closeCard();
   shownVehicle = v;
   const card = $("card");
-  card.dataset.kind = "fahrzeug";
+  card.dataset.kind = "fahrzeug"; selMark(null);
   cardPlace = { pos: v.pos, name: v.line };
   $("cardIcon").src = svgUrl(iconSvg(CATS.find((c) => c.key === (v.kind === "metro" ? "ubahn" : v.kind === "rail" ? "bahnhof" : "tram")) || CATS[0]));
   // the line's badge in the icon's place, large; beside it "towards" small over the destination, then the kind
@@ -5113,7 +5132,8 @@ function cardRoom(rest = false, bare = false) {
 // the card once when it comes to rest at another height (cardCamCheck); closing the card puts back the one from before
 // (followPad). Nothing while following, riding along, flying along or navigating. Its state on the function itself
 // (on: the padding is the card's), closeCard may run before this line
-function cardTapCam() {
+// (centre: the place always to the middle of the free part, also when it is in view already: a row of "In der Nähe")
+function cardTapCam(centre = false) {
   const card = $("card");
   if (card.hidden || following || riding || flying || nav.on) return;
   const kind = card.dataset.kind, ms = reduceMotion ? 0 : 500;
@@ -5135,7 +5155,7 @@ function cardTapCam() {
     const seen = p.x > free.left + m && p.x < c.clientWidth - free.right - m && p.y > free.top + m && p.y < c.clientHeight - free.bottom - m;
     const under = innerWidth <= 640 ? p.y > c.clientHeight * 0.4 - m : p.x > cr.left - b.left - m && p.x < cr.right - b.left + m;
     // (the card before it eased the map: its padding goes back, the picture stays, nothing follows this card)
-    if (seen && !under) { cardTapCam.on = false; if (followPad) { restorePadding(followPad); followPad = null; } return; }
+    if (seen && !under && !centre) { cardTapCam.on = false; if (followPad) { restorePadding(followPad); followPad = null; } return; }
   }
   followPad ??= map.getPadding();
   cardTapCam.on = true;
@@ -9821,7 +9841,7 @@ function found(it) {
 function showAddress(it) {
   plainCardHead();
   const card = $("card");
-  card.dataset.kind = "adresse";
+  card.dataset.kind = "adresse"; selMark(null);
   cardPlace = { pos: it.pos, name: it.name, real: it.real };
   $("cardIcon").src = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#FF3F9B" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12.5" r="4" fill="#fff"/></svg>');
   $("cardName").textContent = it.name;

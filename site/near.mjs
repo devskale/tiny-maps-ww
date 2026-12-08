@@ -54,7 +54,8 @@ export function setup(ctx) {
   const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css });
   st.css = new Promise((done) => { css.onload = css.onerror = done; });
   document.head.append(css);
-  C.map.on("moveend", () => { if (isOpen()) soon(); });
+  // (not while a card opened from a row is open: the map brought that place to its middle, the list stays as it was)
+  C.map.on("moveend", () => { if (isOpen() && !(st.back && !document.getElementById("card")?.hidden)) soon(); });
   setInterval(depsTick, 60e3);
   // (the map turned: the arrows follow at once, nothing else changes)
   C.map.on("rotate", () => { if (isOpen()) turnArrows(); });
@@ -64,7 +65,7 @@ export function setup(ctx) {
     if (id === "card" && !e.detail.open && isOpen() && st.back) setTimeout(() => {
       const a = document.activeElement;
       if (a && a !== document.body && !e.detail.sheet.el.contains(a)) return;
-      const back = st.back; st.back = null;
+      const back = st.back; st.back = null; soon();
       (body.querySelector(`[data-key="${CSS.escape(back)}"]`) || sheet).focus({ preventScroll: true });
     }, 0);
     if (id === "settings" && e.detail.open && isOpen() && !C.phone()) close();
