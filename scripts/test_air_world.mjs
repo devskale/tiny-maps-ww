@@ -6,6 +6,8 @@
 // whether the runway logic took the approach, and the runway known to the map at all.
 //   deno run -A scripts/test_air_world.mjs           the map's runways and the world's (as the page loads them)
 //   WORLD=0 deno run -A scripts/test_air_world.mjs   only site/runways.mjs (as before the world's runways)
+//   LATE=60 deno run -A scripts/test_air_world.mjs   the world's square coming only 60 s before the threshold (a page
+//                                                    zoomed in from far out): the aircraft put on its ground then
 import * as AIR from "../site/aircraft.mjs";
 import RUNWAYS from "../site/runways.mjs";
 const { ingest, advance, newPlane, prepareRunways } = AIR;
@@ -13,7 +15,7 @@ const R = Math.PI / 180, FT = 0.3048, KT = 1852 / 3600;
 const DIR = new URL("../site/data/runways/", import.meta.url);
 const world = [];
 for await (const f of Deno.readDir(DIR)) if (/^-?\d+_-?\d+\.json$/.test(f.name)) world.push(...JSON.parse(await Deno.readTextFile(new URL(f.name, DIR))));
-const WORLD = Deno.env.get("WORLD") !== "0";
+const WORLD = Deno.env.get("WORLD") !== "0", LATE = Number(Deno.env.get("LATE") || 0);
 let apts = prepareRunways(RUNWAYS);
 if (WORLD) { if (AIR.addRunways) AIR.addRunways(apts, world); else apts = prepareRunways([...RUNWAYS, ...world]); }
 const known = new Set(apts.map((a) => a.icao));
@@ -21,7 +23,7 @@ const known = new Set(apts.map((a) => a.icao));
 const CASES = [["EDDS", "07/25", 0], ["LSGG", "04/22", 1], ["EDDH", "05/23", 1], ["LEPA", "06L/24R", 1], ["KDEN", "16R/34L", 0], ["VHHH", "07R/25L", 0], ["SKBO", "14L/32R", 0]];
 const all = [...RUNWAYS, ...world];
 let fails = 0;
-console.log(`runways: ${WORLD ? "site/runways.mjs and the world's" : "site/runways.mjs only"}; relay ground 0 (as it sends beyond the 46)`);
+console.log(`runways: ${WORLD ? "site/runways.mjs and the world's" + (LATE ? `, those coming ${LATE} s before the threshold` : "") : "site/runways.mjs only"}; relay ground 0 (as it sends beyond the 46)`);
 for (const [icao, ref, end] of CASES) {
   const ap = all.find((a) => a.icao === icao), rw = ap?.rw.find((r) => r[5] === ref);
   if (!rw) { console.log(`skip ${icao} ${ref}: not in the data`); continue; }
@@ -39,16 +41,17 @@ for (const [icao, ref, end] of CASES) {
     return { s: 400 + v1 * ub - ub * ub + 10 * Math.max(0, u - (v1 - 10) / 2), h: 0, v, vr: 0, air: false };
   };
   const at = (s) => ({ lat: thr.lat + (dir[1] * s) / 111320, lon: thr.lon + (dir[0] * s) / kx });
-  const p = newPlane("wld001");
-  let next = 0, prev = null, hThr = null, hTD = null, sDown = null, app = false, maxOver = 0;
+  const p = newPlane("wld001"), A = LATE && WORLD ? prepareRunways(RUNWAYS) : apts;
+  let added = !(LATE && WORLD), moved = 0, next = 0, prev = null, hThr = null, hTD = null, sDown = null, app = false, maxOver = 0;
   for (let i = 0; i <= 30 * 420; i++) {
     const t = i / 30, ms = (i * 1000) / 30, q = real(t);
     // (the transponder says "on the ground" 3 s after the touchdown)
     const air = t < tTD + 3;
+    if (!added && t >= tThr - LATE) { added = true; AIR.addRunways(A, world); moved = Deno.env.get("NOREGROUND") ? 0 : AIR.reground(p, A); }
     if (t >= next) {
       const pos = at(q.s);
       ingest(p, ["wld001", "TST123", "A320", "D-ATST", pos.lat, pos.lon, air ? Math.round((q.h + field) / FT) : null, Math.round(q.v / KT), trk, air ? Math.round((q.vr / FT) * 60) : 0, 0.5, "N", "", 0, 0.5],
-        t + 0.5, t + 0.5, ms, apts);
+        t + 0.5, t + 0.5, ms, A);
       next = t + 2;
     }
     advance(p, t, ms, 1 / 30);
@@ -69,7 +72,7 @@ for (const [icao, ref, end] of CASES) {
   if (!ok) fails++;
   const f = (x) => (x == null ? "never" : x.toFixed(1) + " m");
   console.log(`${ok ? "ok  " : "FAIL"} ${icao} ${ref.split("/")[end]} (field ${field} m, runway ${known.has(icao) ? "known" : "unknown"}): over the threshold ${f(hThr)}, ` +
-    `at the touchdown point ${f(hTD)}, highest past it ${f(maxOver)}, first on the ground ${sDown == null ? "never" : Math.round(sDown) + " m past the threshold"}, approach taken ${app ? "yes" : "no"}`);
+    `at the touchdown point ${f(hTD)}, highest past it ${f(maxOver)}, first on the ground ${sDown == null ? "never" : Math.round(sDown) + " m past the threshold"}, approach taken ${app ? "yes" : "no"}${moved ? `, put ${Math.round(moved)} m lower when its square came` : ""}`);
 }
 console.log(fails ? `${fails} failed` : "all passed");
 if (fails) Deno.exit(1);

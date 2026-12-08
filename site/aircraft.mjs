@@ -197,6 +197,23 @@ export function groundAt(p, apts, lat, lon, relay) {
   }
   return best ? Math.round(best.m * smooth(40000, 25000, Math.sqrt(bd))) : relay || 0;
 }
+// an aircraft's ground again once more airports came (the world's square under it, loaded after its readings: zoomed
+// in from far out, where none load): its heights in the air moved by the difference at once, the base, the readings
+// kept, the place it is drawn at. Blended in with the next reading instead, a field's 1,655 m took over two minutes
+// to sink away. Returns the difference (m)
+export function reground(p, apts) {
+  const b = p.base;
+  if (!b) return 0;
+  const g = groundAt(p, apts, b.lat, b.lon, p.gndRelay), d = g - (p.gnd || 0);
+  if (Math.abs(d) < 1) return 0;
+  p.gnd = g;
+  if (!b.air) return 0;
+  const down = (o) => { if (o && Number.isFinite(o.h)) o.h = Math.max(0, o.h - d); };
+  for (const x of p.bh || []) if (x.air) down(x);
+  if (!(p.bh || []).includes(b)) down(b);
+  down(p.old); down(p.free); down(p.pose);
+  return d;
+}
 
 // a new aircraft's state
 export function newPlane(hex) {
@@ -388,7 +405,7 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   p.base = b;
   (p.bh ||= []).push(b);
   while (p.bh.length > 1 && p.bh[0].t0 < b.t0 - 120) p.bh.shift();
-  p.gnd = gnd;
+  p.gnd = gnd; p.gndRelay = ground || 0;
   return true;
 }
 
@@ -1001,6 +1018,8 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
       for (const a of list) worldIcao.add(a.icao);
       const fresh = addRunways(apts, list);
       pavement(list); lights(fresh);
+      // (the aircraft already taken in near them: on their fields' ground now, not after the next readings)
+      if (fresh.length) { for (const p of planes.values()) reground(p, apts); map.triggerRepaint(); }
       if (TEST) window.__airApts = apts.length;
     });
     wantRunways();

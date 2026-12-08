@@ -19,12 +19,21 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 on.
+Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, and small fixes.
+Releases from v1.0.67 on.
 
 **Maps**
 - Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
+
+**Aircraft**
+- Landings come down onto the runway at about 2,800 more airports with scheduled service all over the world, not only
+  at the 46 the map knew: elsewhere an aircraft was drawn its airport's height too high (389 m at Stuttgart, 1,655 m
+  at Denver) and passed over the runway in the air; now it crosses the threshold at 15 m, touches down and rolls out,
+  and the gear, the cockpit's approach display and its map know the runway there too. At about 370 more, whose
+  runways are not in the data, aircraft at least come down to their airport's height
+- Those airports' runways are drawn on the map, with their centreline close up and their lights at dusk
 
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two

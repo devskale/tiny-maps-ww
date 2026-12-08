@@ -37,17 +37,18 @@ function load(key) {
     if (fresh.length) for (const fn of subs) { try { fn(fresh); } catch (e) { console.warn(e); } }
   }).catch(() => cells.delete(key));
 }
-// the squares a box west, south, east, north (degrees; east may lie past 180) touches; at most `most` of them (a
-// view of half the world loads none)
+// the squares a box west, south, east, north (degrees; east may lie past 180) touches: at most `most` of them, those
+// nearest its middle (zoom 5 on a wide screen touches 15)
 export async function needBox(w, s, e, n, most = 12) {
   if (!index && !(await loadIndex())) return;
   if (e < w) e += 360;
   const i0 = Math.floor(Math.max(-90, s) / cell), i1 = Math.floor(Math.min(89.99, n) / cell), j0 = Math.floor(w / cell), j1 = Math.floor(e / cell);
-  if ((i1 - i0 + 1) * (j1 - j0 + 1) > most) return;
+  const ci = (s + n) / 2 / cell - 0.5, cj = (w + e) / 2 / cell - 0.5, keys = [];
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-    const lon = ((((j * cell + 180) % 360) + 360) % 360) - 180;
-    load(`${i * cell}_${lon}`);
+    const lon = ((((j * cell + 180) % 360) + 360) % 360) - 180, key = `${i * cell}_${lon}`;
+    if (index[key]) keys.push([key, (i - ci) ** 2 + (j - cj) ** 2]);
   }
+  keys.sort((a, b) => a[1] - b[1]).slice(0, most).forEach(([key]) => load(key));
 }
 // round a place, pad degrees of latitude each way (and as many kilometres east and west)
 export function need(lat, lon, pad = 0.5) {

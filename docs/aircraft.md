@@ -482,7 +482,9 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
   by the direction it moved, and standing it keeps its heading. Gone from two answers or 30 s without a reading: it
   fades out. The motion has no DOM in it and is exported; `scripts/test_air_motion.mjs` runs it over a recording.
 - **Runways** (`site/runways.mjs`: the relay's 46 airports, 99 runways from OpenStreetMap, ODbL, written by
-  `scripts/fetch_runways.py`; centreline ends, width, numbers, field height). From each reading: an aircraft in the
+  `scripts/fetch_runways.py`; centreline ends, width, numbers, field height; beyond those the world's 3,161 airports
+  with scheduled service from OurAirports, `site/data/runways`, loaded near the view, see "Runways and field heights
+  worldwide" below). From each reading: an aircraft in the
   air within 16 km before a threshold, within 22 degrees of the runway's heading, inside a widening cone round the
   extended centreline, below the 3 degree glide path plus a margin and not climbing is landing on it; on the ground
   on the runway rolling out or taking off (lined up, or speeding up); climbing away from where it took off, climbing
@@ -575,8 +577,9 @@ adsb.fi (and GitHub for the routes) by default, each user's copy for itself, but
 - **Height**: the relay's height above the sea (the satellite altitude less about 150 ft of geoid, else the
   barometric one corrected by the crew's pressure setting: on 2026-12-05 at 1037 hPa the barometric altitude read
   about 650 ft low, an aircraft rolling out at VIE reported -50 ft) minus the height of the ground under it as the
-  relay knows it (the nearest airport's within 40 km, else sea level: the map is flat). The card shows the same
-  height. Drawn true up to 1,000 m, above that 40 % of the rest (a jet at 11 km is drawn
+  page knows it: the field of the runway holding it on an approach or roll, else the nearest airport's within 40 km
+  (all of it from 25 km in, less and less out to 40 km), else what the relay sent (its own 46 airports, sea level
+  elsewhere; the map is flat). The card shows the same height. Drawn true up to 1,000 m, above that 40 % of the rest (a jet at 11 km is drawn
   at 5 km, below the camera of a tilted city view).
 - **Models**: 330 ICAO type codes onto 41 procedural models with real length, span and fuselage diameter (A319,
   A320, A321 and their neo; 737-700, -800, -900 and MAX; A220; E175, E190, E195 and E2; CRJ and Fokker with rear
@@ -1638,7 +1641,9 @@ the session's scratch folder (`a380fix`), not in the repository.
   are told apart only on the approach. Flights seen whole need the relay to watch both ends.
 - The model class comes from type lists; uncommon types fall back to their emitter category. Proportions beyond
   length, span and diameter (wing position, chord, fin, engine placement) are rules of thumb, not per type.
-- Runways from OpenStreetMap without displaced thresholds or the elevation of each end; the landing aims 400 m past
+- Runways from OpenStreetMap without displaced thresholds or the elevation of each end (the world's from OurAirports
+  have the displaced thresholds, not the slope either; 416 of their runways have no places and are left out, so 372
+  airports have only their field height); the landing aims 400 m past
   the threshold whatever the type; the take-off does not know the intersection it starts from.
 - A landing with readings late (the ground flag came 14 s after touchdown at VIE) is first drawn rolling too fast and
   then brakes harder than it did; a take-off whose readings stop at rotation climbs by a profile, not by its own rate.
