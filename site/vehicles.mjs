@@ -644,6 +644,9 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     for (const g of got) {
       const a = byKey.get(g.key);
       if (!a) continue;
+      // (a trip the source has no real time for, as many of Krefeld's: drawn by the timetable, not marked live; one with
+      // a reading before keeps how late it ran then)
+      if (g.plan) { const was = lateness.get(a.key); if (!was || was.plan) lateness.set(a.key, { ...was, sec: 0, at: Date.now(), plan: true }); continue; }
       // (a position off the trip's course, more than 60 m from it: its delay instead, where the reading has one too)
       const r = g.at ? fromPoint(a, g.at, g.ts) : null;
       if (r) setLate(a.key, r.sec, r.ki, true);
@@ -3530,7 +3533,12 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
      grey. Trams: of ZET's 259 tram cars 165 are low-floor (its page "Vozni park", 8 Dec 2026), so about two in three
      the low-floor FLEXP (standing in for ZET's low-floor trams, the TMK 2200 the most of them), the rest the
      high-floor E2 with its trailer (standing in for ZET's high-floor cars): no ZET type is modelled on its own. Buses: the 12 m and the
-     articulated one, 60 to 40 (an estimate; ZET's page gives only the total, 482) */
+     articulated one, 60 to 40 (an estimate; ZET's page gives only the total, 482)
+   - Krefeld (SWK): in SWK's red (#E2001A, the brand colour of swk.de's own stylesheet, its "swk" theme: 226 0 26; not
+     measured on a vehicle), roofs light grey. Trams: the low-floor Flexity shape (FLEXP; SWK runs Bombardier Flexity
+     Outlook cars, its few old high-floor M8 are not modelled). Buses: the 12 m and the articulated one, 70 to 30 (an
+     estimate). The U70 and U76 are Rheinbahn's Stadtbahn from Düsseldorf: the high-floor E2 with its trailer standing
+     in for its cars, in Rheinbahn's red (#E10025, the theme colour of rheinbahn.de) */
 /* the ads (an easter egg, approved in Bogen: "tiny vienna", page "Bim-Werbung (Easter Egg)"): about one in ten of Wien's
    Flexity trams carries one of five campaigns for the maker's own free open-source projects, the same one for as long
    as its trip runs (see adOf). Per campaign its picture (site/ads/<file>.png) and, for the line in the tram's card
@@ -3560,6 +3568,11 @@ const LIVERY = {
   zagreb: {
     tram: { types: [["FLEXP", 0.64], ["E2C5", 0.36]], c1: "#1264AB", c2: "#E4E7EA", c3: "#1264AB" },
     bus: { types: [["BUS12P", 0.6], ["BUSGP", 0.4]], c1: "#1264AB", c2: "#E4E7EA", c3: "#1264AB" },
+  },
+  krefeld: {
+    tram: { types: [["FLEXP", 1]], c1: "#E2001A", c2: "#E4E7EA", c3: "#E2001A" },
+    bus: { types: [["BUS12P", 0.7], ["BUSGP", 0.3]], c1: "#E2001A", c2: "#E4E7EA", c3: "#E2001A" },
+    metro: { types: [["E2C5", 1]], c1: "#E10025", c2: "#E4E7EA", c3: "#E10025" },
   },
 };
 // (each of a fleet's types dressed in its colours: the same parts, so the same shapes on the GPU)

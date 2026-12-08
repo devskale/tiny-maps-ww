@@ -204,7 +204,8 @@ MAPS = [("Welt / World", "https://maps.nenaj.at/", "the whole world, opening ove
         ("innsbruck", "Innsbruck"), ("klagenfurt", "Klagenfurt"), ("stpoelten", "St. Pölten"), ("bregenz", "Bregenz"), ("eisenstadt", "Eisenstadt"))] + [
         (n, f"https://maps.nenaj.at/{s}", d) for s, n, d in (("helsinki", "Helsinki", "Helsinki's trams, metro, local trains and buses live from HSL's open data"),
         ("oslo", "Oslo", "Oslo's T-bane, trams and buses by their real-time delays from Entur"), ("london", "London", "central London's buses by TfL's live arrival predictions"),
-        ("zagreb", "Zagreb", "Zagreb's trams and buses live from ZET's open data"))]
+        ("zagreb", "Zagreb", "Zagreb's trams and buses live from ZET's open data"),
+        ("krefeld", "Krefeld", "Krefeld's trams and buses by their real-time delays from Transitous, else by the timetable"))]
 
 
 def kind_label(lang, cat):
