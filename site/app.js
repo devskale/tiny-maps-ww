@@ -3909,6 +3909,25 @@ function airOnTop() {
   if (!order || order.at(-1) === "aircraft-badges") return;
   try { map.moveLayer("aircraft"); if (map.getLayer("aircraft-badges")) map.moveLayer("aircraft-badges"); } catch {}
 }
+// the cities' and capitals' markers are HTML laid over the map, so an aircraft flying under one was hidden by it: a
+// marker with an aircraft under its pin fades while one is there (looked at three times a second)
+setInterval(() => {
+  if (document.hidden) return;
+  const marks = document.querySelectorAll(".city-mark");
+  if (!marks.length) return;
+  const pts = air?.onScreen?.() || [], c = map.getCanvas().getBoundingClientRect();
+  for (const el of marks) {
+    let under = false;
+    if (pts.length) {
+      const pin = el.querySelector(".city-pin") || el, r = pin.getBoundingClientRect();
+      if (r.width) {
+        const x0 = r.left - c.left - 8, x1 = r.right - c.left + 8, y0 = r.top - c.top - 8, y1 = r.bottom - c.top + 8;
+        under = pts.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1);
+      }
+    }
+    if (el.classList.contains("air-under") !== under) el.classList.toggle("air-under", under);
+  }
+}, 330);
 // the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
 let standsOn = false;
 function maybeStands() {

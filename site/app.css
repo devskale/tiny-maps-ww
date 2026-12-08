@@ -174,6 +174,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 /* city markers on the Austria overview */
 /* the marker is the pin; its name sits above it, or beside or below it where cities are close together */
 .city-mark { display: block; width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* (an aircraft under the pin: the marker fades so the aircraft shows, see app.js) */
+.city-mark { transition: opacity .25s ease; }
+.city-mark.air-under { opacity: .25; }
 .city-pin { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--route); box-shadow: 0 0 0 3px #fff, 0 0 0 4.5px var(--ink); order: 2; }
 .city-name { padding: 3px 8px 4px; background: var(--hud-solid); color: var(--fg); font: 700 16px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .city-mark:hover .city-name { background: var(--route); }
