@@ -20,6 +20,7 @@ final class BundleTests: XCTestCase {
         let manifest = try AppManifest.load(bundle: root)
         XCTAssertEqual(Set(manifest.upstream.hosts), ["www.wienerlinien.at", "routing.openstreetmap.de", "valhalla1.openstreetmap.de",
                                                       "photon.komoot.io", "nominatim.openstreetmap.org", "gbfs.nextbike.net", "data.wien.gv.at",
+                                                      "warnungen.zamg.at", "gis.lfrz.gv.at", "openholidaysapi.org",
                                                       "air.nenaj.at", "rail.nenaj.at", "charge.nenaj.at", "api.nenaj.at"])
         // tiny maps' own relays, the shared API among them, are asked as the website (and nothing else is)
         XCTAssertEqual(manifest.upstream.origins, ["air.nenaj.at": "https://maps.nenaj.at", "rail.nenaj.at": "https://maps.nenaj.at",

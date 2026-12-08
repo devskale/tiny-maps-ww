@@ -26,7 +26,7 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
@@ -286,6 +286,9 @@ export default {
     if (url.pathname === "/api/raeder") return bikes(ctx);
     if (url.pathname === "/api/baustellen") return roadworks(ctx);
     if (url.pathname === "/api/fahrzeug") return vehicleAt(url, ctx);
+    if (url.pathname === "/api/warnungen") return warnings(ctx);
+    if (url.pathname === "/api/pegel") return gauges(ctx);
+    if (url.pathname === "/api/feiertage") return holidays(url, ctx);
     // (on Cloudflare the old address /api/live is answered from the files, without the Worker: see wrangler.jsonc)
     if (url.pathname === "/api/live" || url.pathname === "/api/live2") return paced(await liveTimes(url, ctx), env);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
@@ -487,6 +490,9 @@ const GAP = {
   "www.wienerlinien.at": [0, 200],
   "gbfs.nextbike.net": [0, 1000],
   "data.wien.gv.at": [0, 1000],
+  "warnungen.zamg.at": [0, 1000],
+  "gis.lfrz.gv.at": [0, 1000],
+  "openholidaysapi.org": [0, 1000],
 };
 const UA = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
 const GATES = new Map();   // host -> { next: the next free slot (ms), paused: not before (ms) }
@@ -543,7 +549,7 @@ const liveAge = (s) => (MODE === "edge" ? Math.max(s, 30) : s);
    (no connection, no answer in time, or not the relay answering: the tunnel's own error page) the Worker asks the
    services itself, and then does not try the relay again for a minute. */
 const RELAY = { downUntil: 0 };
-const RELAYED = new Set(["/api/departures", "/api/trip", "/api/route", "/api/geocode", "/api/reverse", "/api/stoerungen", "/api/raeder", "/api/baustellen", "/api/fahrzeug", "/api/live", "/api/live2"]);
+const RELAYED = new Set(["/api/departures", "/api/trip", "/api/route", "/api/geocode", "/api/reverse", "/api/stoerungen", "/api/raeder", "/api/baustellen", "/api/fahrzeug", "/api/live", "/api/live2", "/api/warnungen", "/api/pegel", "/api/feiertage"]);
 async function viaRelay(url, env, ctx) {
   if (!RELAYED.has(url.pathname) || Date.now() < RELAY.downUntil) return null;
   const q = new URLSearchParams(url.search);
@@ -561,6 +567,9 @@ async function viaRelay(url, env, ctx) {
       { headers: { Origin: "https://maps.nenaj.at" }, signal: AbortSignal.timeout(/^\/api\/(route|trip)$/.test(url.pathname) ? 12000 : 5000) });
   } catch { return down(); }
   if (r.headers.get("X-Api") !== "relay") { await r.body?.cancel(); return down(); }
+  // (a relay that does not know this interface yet, an older relay/api.mjs before its update: this Worker answers it
+  // itself, and the relay stays first for the rest)
+  if (r.status === 404) { await r.body?.cancel(); return null; }
   const out = new Response(r.body, r);
   for (const h of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers", "X-Content-Type-Options"]) out.headers.delete(h);
   if (r.ok && /max-age=[1-9]/.test(out.headers.get("Cache-Control") || "")) ctx.waitUntil(caches.default.put(key, out.clone()));
@@ -996,6 +1005,103 @@ function roadworks(ctx) {
       out.push({ at: coords.map(r5), what: p.BEHINDERUNGSART || "", where: p.BEZEICHNUNG || "", text: (p.PRESSETEXT || "").replace(/^([A-ZÄÖÜ][a-zäöüß]{1,5})(?=[A-ZÄÖÜ][a-zäöüß])/, "$1 "), until: (p.OBJEKT_ENDE || "").slice(0, 10) });
     }
     return out;
+  }, ctx);
+}
+
+// GeoSphere Austria's official weather warnings (Warn API, CC BY 4.0, "Datenquelle: GeoSphere Austria -
+// https://data.hub.geosphere.at"): one answer for all of Austria, ten minutes old at most, for every map together.
+// Per warning its type (1 storm, 2 rain, 3 snow, 4 black ice, 5 thunderstorm, 6 heat, 7 cold), level (1 yellow,
+// 2 orange, 3 red), start and end (unix s) and its area (the municipalities it covers, merged by GeoSphere), turned
+// from Austria Lambert (EPSG:31287) into longitude and latitude here. Warnings already over are left out; those
+// still to come stay in (the map draws what holds now, the card and the route note look ahead). docs/live-at.md
+function warnings(ctx) {
+  return cachedJson("warnungen", 600, async () => {
+    const fc = await getJson("https://warnungen.zamg.at/wsapp/api/getWarnstatus");
+    const now = Date.now() / 1000, out = [];
+    for (const f of fc?.features || []) {
+      const p = f.properties || {}, g = f.geometry || {};
+      const type = +p.wtype, level = +p.wlevel, start = +p.start, end = +p.end;
+      if (!(type >= 1 && type <= 7 && level >= 1 && level <= 3 && end > now)) continue;
+      const polys = g.type === "MultiPolygon" ? g.coordinates : g.type === "Polygon" ? [g.coordinates] : [];
+      if (!polys.length) continue;
+      out.push([type, level, start, end, polys.map((poly) => poly.map((ring) => ring.map(([x, y]) => lambertToWgs(x, y))))]);
+    }
+    return { t: Math.round(now), w: out };
+  }, ctx);
+}
+// Austria Lambert (EPSG:31287: Lambert conformal conic on the Bessel ellipsoid, MGI datum) to WGS84 longitude and
+// latitude, rounded to 4 decimals (about 10 m; GeoSphere's areas are simplified to 375 m). The datum shift is PROJ's
+// towgs84 for EPSG:31287 (position vector, 7 parameters); without it the areas would lie about 100 m off.
+const BESSEL = { a: 6377397.155, f: 1 / 299.1528128 }, WGS84 = { a: 6378137, f: 1 / 298.257223563 };
+const LCC = (() => {
+  const { a, f } = BESSEL, e = Math.sqrt(2 * f - f * f), rad = Math.PI / 180;
+  const m = (p) => Math.cos(p) / Math.sqrt(1 - e * e * Math.sin(p) ** 2);
+  const t = (p) => Math.tan(Math.PI / 4 - p / 2) / ((1 - e * Math.sin(p)) / (1 + e * Math.sin(p))) ** (e / 2);
+  const p0 = 47.5 * rad, p1 = 49 * rad, p2 = 46 * rad;
+  const n = (Math.log(m(p1)) - Math.log(m(p2))) / (Math.log(t(p1)) - Math.log(t(p2))), F = m(p1) / (n * t(p1) ** n);
+  return { a, e, n, F, rho0: a * F * t(p0) ** n, lon0: (40 / 3) * rad, x0: 400000, y0: 400000 };
+})();
+function lambertToWgs(x, y) {
+  const { a, e, n, F, rho0, lon0, x0, y0 } = LCC;
+  const dx = x - x0, dy = rho0 - (y - y0), rho = Math.hypot(dx, dy), theta = Math.atan2(dx, dy);
+  const ts = (rho / (a * F)) ** (1 / n), lon = theta / n + lon0;
+  let lat = Math.PI / 2 - 2 * Math.atan(ts);
+  for (let i = 0; i < 8; i++) lat = Math.PI / 2 - 2 * Math.atan(ts * ((1 - e * Math.sin(lat)) / (1 + e * Math.sin(lat))) ** (e / 2));
+  // (Bessel to Earth-centred XYZ, the 7-parameter shift, back to WGS84)
+  const e2b = 2 * BESSEL.f - BESSEL.f ** 2, N = a / Math.sqrt(1 - e2b * Math.sin(lat) ** 2);
+  const X = N * Math.cos(lat) * Math.cos(lon), Y = N * Math.cos(lat) * Math.sin(lon), Z = N * (1 - e2b) * Math.sin(lat);
+  const sec = Math.PI / 648000, rx = 5.137 * sec, ry = 1.474 * sec, rz = 5.297 * sec, s = 1 + 2.4232e-6;
+  const X2 = 577.326 + s * (X - rz * Y + ry * Z), Y2 = 90.129 + s * (rz * X + Y - rx * Z), Z2 = 463.919 + s * (-ry * X + rx * Y + Z);
+  const A = WGS84.a, e2 = 2 * WGS84.f - WGS84.f ** 2, pp = Math.hypot(X2, Y2);
+  let la = Math.atan2(Z2, pp * (1 - e2));
+  for (let i = 0; i < 6; i++) { const Nw = A / Math.sqrt(1 - e2 * Math.sin(la) ** 2); la = Math.atan2(Z2 + e2 * Nw * Math.sin(la), pp); }
+  return [+(Math.atan2(Y2, X2) / (Math.PI / 180)).toFixed(4), +(la / (Math.PI / 180)).toFixed(4)];
+}
+// (for the tests, scripts/test_live_at.mjs: no named export, the Worker's main module keeps only its default)
+globalThis[Symbol.for("tiny-maps.lambertToWgs")] = lambertToWgs;
+
+// River gauges with their level now (eHYD, Pegel Aktuell: BMLUK and the Länder's hydrographic services, CC BY 4.0,
+// "Datenquelle: ehyd.gv.at"): about 300 gauges, each [lon, lat, gauge, river, value, unit, "Q" discharge or "W" level,
+// eHYD's status code, time read (unix s), the service, its page for this gauge]. The status code as eHYD's legend:
+// 130 low water, 230 mean water, 3xx raised, 4xx flood stage 1 (HQ1 to HQ10), 5xx stage 2 (HQ10 to HQ30), 6xx stage 3
+// (above HQ30); x00 steady, x10 rising, x20 falling; 930 no data now. Passed on as eHYD gives them (an odd reading
+// too: the gauge's page links to the Land's own). Their data is read every half hour: here 15 minutes old at most.
+function gauges(ctx) {
+  return cachedJson("pegel", 900, async () => {
+    const fc = await getJson("https://gis.lfrz.gv.at/api/geodata/i000501/ogc/features/v1/collections/i000501:pegel_aktuell/items?"
+      + new URLSearchParams({ f: "application/geo+json", limit: "2000" }));
+    const out = [];
+    for (const f of fc?.features || []) {
+      const p = f.properties || {}, c = f.geometry?.type === "Point" ? f.geometry.coordinates : null;
+      if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) continue;
+      const when = p.zeitpunkt ? Date.parse(p.zeitpunkt) : NaN, link = /^https:\/\/[^\s"<>]+$/.test(p.internet || "") ? p.internet : "";
+      out.push([+c[0].toFixed(5), +c[1].toFixed(5), String(p.messstelle || ""), String(p.gewaesser || ""),
+        Number.isFinite(p.wert) ? p.wert : null, String(p.einheit || ""), p.parameter === "W" ? "W" : "Q", +p.gesamtcode || 930,
+        Number.isFinite(when) ? Math.round(when / 1000) : null, String(p.hydrodienst || ""), link]);
+    }
+    return out;
+  }, ctx);
+}
+
+// A country's public holidays kept nationwide (OpenHolidays API, ODbL), this year's and next year's, as dates
+// (YYYY-MM-DD): on them the timetables run a Sunday's trips (the in-browser timetable knows weekdays only, from one
+// ordinary week). Only the countries of the maps' own timetables that OpenHolidays covers: Austria and Croatia. A day
+// in the cache: the list changes once a year.
+const HOLIDAY_LANDS = new Set(["AT", "HR"]);
+function holidays(url, ctx) {
+  const land = (url.searchParams.get("land") || "").toUpperCase();
+  if (!HOLIDAY_LANDS.has(land)) return new Response("bad land", { status: 400 });
+  const y = new Date().getUTCFullYear();
+  return cachedJson(`feiertage-${land}-${y}`, 86400, async () => {
+    const list = await getJson("https://openholidaysapi.org/PublicHolidays?" + new URLSearchParams({ countryIsoCode: land, languageIsoCode: "DE",
+      validFrom: `${y}-01-01`, validTo: `${y + 1}-12-31` }));
+    const days = new Set();
+    for (const h of Array.isArray(list) ? list : []) {
+      if (!h?.nationwide || h.temporalScope === "HalfDay" || !/^\d{4}-\d\d-\d\d$/.test(h.startDate || "") || !/^\d{4}-\d\d-\d\d$/.test(h.endDate || "")) continue;
+      for (let d = new Date(h.startDate + "T12:00:00Z"); d <= new Date(h.endDate + "T12:00:00Z") && days.size < 200; d.setUTCDate(d.getUTCDate() + 1)) days.add(d.toISOString().slice(0, 10));
+    }
+    if (!days.size) throw new Error("no holidays");
+    return { land, days: [...days].sort() };
   }, ctx);
 }
 

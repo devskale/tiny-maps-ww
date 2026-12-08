@@ -32,6 +32,9 @@ UPSTREAM = {
     "nominatim.openstreetmap.org": "address search on Enter when Photon does not answer (Nominatim)",
     "gbfs.nextbike.net": "free WienMobil bikes (nextbike GBFS)",
     "data.wien.gv.at": "roadworks (Stadt Wien open data)",
+    "warnungen.zamg.at": "official weather warnings (GeoSphere Austria Warn API)",
+    "gis.lfrz.gv.at": "river gauges (eHYD, Pegel Aktuell)",
+    "openholidaysapi.org": "public holidays for the timetables (OpenHolidays API)",
 }
 # tiny maps' own relays, which the page itself asks online (aircraft, live trains, charging status). They answer only
 # the website's pages (CORS, and a refusal for any other Origin), and a page on the app's own address is none: so in

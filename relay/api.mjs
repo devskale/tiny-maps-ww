@@ -58,6 +58,8 @@ export const USER_AGENT = "nenaj-maps-api/1.0 (+https://github.com/marselnenaj/t
 //   relay allowed in effect before, worker.js's quarter second; the search while typing waits 350 ms after a key).
 // - Wiener Linien: no number published, but an "Abfragelimit" (messageCode 316, see worker.js): ten a second at most.
 // - nextbike GBFS and Stadt Wien's WFS: answers cached a minute and half an hour, so rare anyway: a second apart.
+// - GeoSphere's Warn API, eHYD's gauges (gis.lfrz.gv.at), OpenHolidays: no number published; one answer for all of
+//   Austria each, kept 10 minutes, 15 minutes and a day: a few requests an hour, a second apart (docs/live-at.md).
 export const SERVICES = {
   "nominatim.openstreetmap.org": { gap: 1100, conc: 1, wait: 3000 },
   "routing.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
@@ -66,10 +68,13 @@ export const SERVICES = {
   "www.wienerlinien.at": { gap: 100, conc: 4, wait: 3000 },
   "gbfs.nextbike.net": { gap: 1000, conc: 2, wait: 8000 },
   "data.wien.gv.at": { gap: 1000, conc: 2, wait: 8000 },
+  "warnungen.zamg.at": { gap: 1000, conc: 1, wait: 8000 },
+  "gis.lfrz.gv.at": { gap: 1000, conc: 1, wait: 8000 },
+  "openholidaysapi.org": { gap: 1000, conc: 1, wait: 8000 },
 };
 // a request the cap turns away: worker.js tells it from a service that does not answer by .busy
 const busyError = (host) => Object.assign(new TypeError(`${host} busy`), { busy: true });
-const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "fahrzeug", "live", "live2"]);
+const INTERFACES = new Set(["departures", "trip", "route", "geocode", "reverse", "stoerungen", "raeder", "baustellen", "fahrzeug", "live", "live2", "warnungen", "pegel", "feiertage"]);
 const DEFAULT_ORIGINS = "https://maps.nenaj.at,https://world.nenaj.at,tinymaps://app,https://appassets.androidplatform.net";
 
 // a URL in a log line: host and path only, never the query (search text, coordinates)
