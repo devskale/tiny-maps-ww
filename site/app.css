@@ -203,9 +203,14 @@ html[data-bar="clear"][data-map="ready"] .top-tint { opacity: 1; }
    edge; behind the clock the HUD's dark, never the sea blue, as in the iPhone app) */
 html[data-bar="clear"], html[data-bar="clear"] body { background: #0A121E; }
 @media (display-mode: standalone) {
-  html[data-bar="clear"] body, html[data-bar="clear"] #app { bottom: auto; height: 100lvh; }
-  /* (what is fixed to the window's foot goes down by the same short: 100dvh less 100lvh, 0 where iOS has it right) */
-  html[data-bar="clear"] :is(.share-menu, .ride-explain, .legal-ask, .sheet-scrim) { bottom: calc(100dvh - 100lvh); }
+  /* (measured on the iPhone: with #app fixed and 100lvh tall it reached 912, but iOS clips what is fixed at the short
+     window's foot, 844; laid out absolutely in a body as tall as the screen it is drawn down to the edge. html does not
+     scroll, boot.js puts back any shift the keyboard leaves) */
+  html[data-bar="clear"] { height: 100lvh; overflow: hidden; }
+  html[data-bar="clear"] body { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
+  html[data-bar="clear"] #app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
+  /* (what is fixed to the window's foot: laid out the same way, at the body's foot) */
+  html[data-bar="clear"] :is(.share-menu, .ride-explain, .legal-ask, .sheet-scrim) { position: absolute; bottom: 0; }
 }
 /* the same veil in the phone apps, where the page always runs up under the clock (the iOS app draws the clock in white) */
 html[data-app="phone"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
