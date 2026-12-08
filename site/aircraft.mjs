@@ -183,7 +183,8 @@ function around(apts, lat, lon, dLat, dLon) {
 // the height of the ground under a reading (m; the map is flat): the field of the runway whose approach or roll
 // holds the aircraft, else the nearest airport's within 40 km (the relay's rule, over every airport the page knows:
 // the relay knows only its 46 and sends 0, sea level, elsewhere), its whole height from 25 km in and less and less
-// out to 40 km (no step there: a step of Denver's 1,655 m, blended in over two minutes, looked like a dive), else
+// out to 40 km (no step there: a step of the field's height, blended in as a reading's height difference, was drawn
+// as a climb or dive at up to 15 m/s), else
 // what the relay sent
 export function groundAt(p, apts, lat, lon, relay) {
   const w = p.rw?.target ? p.rw.r.ap : null;
@@ -199,8 +200,9 @@ export function groundAt(p, apts, lat, lon, relay) {
 }
 // an aircraft's ground again once more airports came (the world's square under it, loaded after its readings: zoomed
 // in from far out, where none load): its heights in the air moved by the difference at once, the base, the readings
-// kept, the place it is drawn at. Blended in with the next reading instead, a field's 1,655 m took over two minutes
-// to sink away. Returns the difference (m)
+// kept, the place it is drawn at. Blended in with the next readings instead, it was still drawn hundreds of metres
+// too high a second later (1,881 m over Denver's field for 226 m, scripts/test_air_world.mjs LATE=60). Returns the
+// difference (m)
 export function reground(p, apts) {
   const b = p.base;
   if (!b) return 0;

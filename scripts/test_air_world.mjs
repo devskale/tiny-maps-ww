@@ -42,12 +42,14 @@ for (const [icao, ref, end] of CASES) {
   };
   const at = (s) => ({ lat: thr.lat + (dir[1] * s) / 111320, lon: thr.lon + (dir[0] * s) / kx });
   const p = newPlane("wld001"), A = LATE && WORLD ? prepareRunways(RUNWAYS) : apts;
-  let added = !(LATE && WORLD), moved = 0, next = 0, prev = null, hThr = null, hTD = null, sDown = null, app = false, maxOver = 0;
+  let added = !(LATE && WORLD), moved = 0, after1 = null, next = 0, prev = null, hThr = null, hTD = null, sDown = null, app = false, maxOver = 0;
   for (let i = 0; i <= 30 * 420; i++) {
     const t = i / 30, ms = (i * 1000) / 30, q = real(t);
     // (the transponder says "on the ground" 3 s after the touchdown)
     const air = t < tTD + 3;
-    if (!added && t >= tThr - LATE) { added = true; AIR.addRunways(A, world); moved = Deno.env.get("NOREGROUND") ? 0 : AIR.reground(p, A); }
+    if (!added && t >= tThr - LATE) { added = true; AIR.addRunways(A, world); moved = Deno.env.get("NOREGROUND") ? 0 : AIR.reground(p, A); after1 = { at: t + 1 }; }
+    // (a second after the square came: the drawn height against the real one over the field)
+    if (after1 && after1.h == null && t >= after1.at && p.pose) { after1.h = p.pose.h; after1.real = q.h; }
     if (t >= next) {
       const pos = at(q.s);
       ingest(p, ["wld001", "TST123", "A320", "D-ATST", pos.lat, pos.lon, air ? Math.round((q.h + field) / FT) : null, Math.round(q.v / KT), trk, air ? Math.round((q.vr / FT) * 60) : 0, 0.5, "N", "", 0, 0.5],
@@ -72,7 +74,7 @@ for (const [icao, ref, end] of CASES) {
   if (!ok) fails++;
   const f = (x) => (x == null ? "never" : x.toFixed(1) + " m");
   console.log(`${ok ? "ok  " : "FAIL"} ${icao} ${ref.split("/")[end]} (field ${field} m, runway ${known.has(icao) ? "known" : "unknown"}): over the threshold ${f(hThr)}, ` +
-    `at the touchdown point ${f(hTD)}, highest past it ${f(maxOver)}, first on the ground ${sDown == null ? "never" : Math.round(sDown) + " m past the threshold"}, approach taken ${app ? "yes" : "no"}${moved ? `, put ${Math.round(moved)} m lower when its square came` : ""}`);
+    `at the touchdown point ${f(hTD)}, highest past it ${f(maxOver)}, first on the ground ${sDown == null ? "never" : Math.round(sDown) + " m past the threshold"}, approach taken ${app ? "yes" : "no"}${moved ? `, put ${Math.round(moved)} m lower when its square came` : ""}${after1?.h != null ? `, a second later drawn ${after1.h.toFixed(0)} m up, really ${after1.real.toFixed(0)} m` : ""}`);
 }
 console.log(fails ? `${fails} failed` : "all passed");
 if (fails) Deno.exit(1);

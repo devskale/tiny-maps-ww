@@ -1116,7 +1116,9 @@ Now:
   replaced the relay's step at 40 km, which was blended in as a climb or dive (`test_air_motion.mjs` on the
   2026-12-06 recording, code before: vertical speed changes of 460 to 490 m/s2 for 440605, 46b826, 501c08; now 5 to
   11). A square that comes after an aircraft's readings (zoomed in from far out) moves its heights at once
-  (`reground`), rather than letting the next reading blend 1,655 m in over two minutes.
+  (`reground`): `LATE=60`, a second after the square came drawn 226 m up as it really is; blended in with the next
+  readings instead 615 m at EDDS, 1,881 m at KDEN, 2,774 m at SKBO (the approach logic then took it down by the
+  threshold all the same).
 
 | Airport (field) | before: over the threshold / 400 m past / first drawn on the ground | after |
 |---|---|---|
@@ -1729,8 +1731,9 @@ the session's scratch folder (`a380fix`), not in the repository.
   at the median but a tenth of them over 100 m off (Skopje 519 m, Sofia 409 m at one end): there the aircraft lands
   beside or short of the tiles' runway. Its field heights are the airport's, not each threshold's.
 - A close view (its radius under about 150 km) far from the middle of every circle of the relay's grid asks none: at
-  2,148 of the 3,242 airports with scheduled service no circle's middle lies within 20 km plus half its radius (1,930
-  of them also outside every fast region), so close up there no aircraft come unless the view was wider in the last
+  1,862 of the 3,242 airports with scheduled service no circle's middle lies within 50 km (the least radius the page
+  sends) plus half its radius (1,675 of them also outside every fast region; worked out from relay/air.mjs and
+  relay/grid.json and seen in a local replay at Palma, Denver and Hong Kong, not checked on the live relay), so close up there no aircraft come unless the view was wider in the last
   minute or one is flown along with. The relay would need to ask the circles whose whole disc reaches the view.
 - Ground height is the nearest airport's, so over the Alps planes are drawn above a flat map at their height above
   the sea.
