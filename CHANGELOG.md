@@ -44,6 +44,12 @@ fixes. Releases from v1.0.67 on.
   runways are not in the data, aircraft at least come down to their airport's height
 - Those airports' runways are drawn on the map, with their centreline close up and their lights at dusk
 
+**Everywhere**
+- "Sources" in the footer opens a panel of its own (a sheet on a phone): a thank-you with every group of sources and
+  how many there are, then the sources behind what is on the map now (by place, map style, zoom, the layers that are
+  on and the language), and all of them by group. Each source says what it gives the map, with the credit its licence
+  asks for word for word and a link to its licence; "Improve the map" and the legal links at the end
+
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
   levels finer, villages on final with their houses), the aerial photo of Miniatur no longer smeared, and on phones

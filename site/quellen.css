@@ -1,0 +1,160 @@
+/* "Quellen" (site/quellen.mjs; Bogen "tiny vienna", page "Quellen"): a thank-you card with the groups as blips, two
+   tabs, rows of sources with their credit and licence. Calm as the settings: the device's reading face for what a
+   source gives and its credit, Barlow Condensed for the title, names, groups, tabs and chips. A panel beside the legend
+   and the minimap on a computer, a sheet from below on a phone. Opaque in the sheets' colour, so no blip shows through.
+   No word is ever split: hyphens manual, overflow-wrap normal (an address in a credit may break at its slashes) */
+.src { --font-read: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --src-sheet: rgb(9 15 26); --src-fill: rgb(255 255 255 / .06); --src-hover: rgb(255 255 255 / .06); --src-press: rgb(255 255 255 / .12);
+  --src-sep: rgb(255 255 255 / .08); --src-dim: #AEBBCD; --src-keycap: rgb(255 255 255 / .25); --src-action: #FF3D8F; --src-action-ink: #0A121E;
+  /* (beside the legend and the minimap, over the footer; with larger text the panel is zoomed as a whole, so its
+     place is given in unzoomed lengths divided by the zoom, --src-k) */
+  --src-k: 1; --src-left: calc(var(--edge-l) + var(--radar-w) + 12px);
+  position: absolute; left: calc(var(--src-left) / var(--src-k)); top: calc(var(--top) / var(--src-k)); bottom: calc((var(--foot-b) + var(--foot-h, 22px) + 8px) / var(--src-k)); z-index: 6;
+  width: min(420px, calc((100vw - var(--src-left) - var(--edge-r) - 56px) / var(--src-k)));
+  display: flex; flex-direction: column; background: var(--src-sheet); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55);
+  font: 400 15px/1.35 var(--font-read); letter-spacing: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; text-transform: none; }
+.src[hidden] { display: none; }
+.src:focus { outline: none; }
+/* (comes and goes as the settings do: fades in and grows a little on a computer, from below on a phone) */
+@media (min-width: 641px) {
+  .src { transform-origin: bottom left; transition: opacity .2s ease-out, scale .24s cubic-bezier(.2, .8, .25, 1), display .24s allow-discrete; }
+  .src[hidden] { opacity: 0; scale: .97; transition-duration: .16s; transition-timing-function: ease-in; }
+  @starting-style { .src:not([hidden]) { opacity: 0; scale: .97; } }
+}
+@media (prefers-reduced-motion: reduce) { .src, .src[hidden] { transition: none; } }
+
+.src-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 8px 0 16px; }
+.src-head h2 { margin: 0; font: 700 24px/1.1 var(--font-ui); letter-spacing: .01em; text-transform: none; }
+.src-close { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--src-fill); color: var(--fg); cursor: pointer; }
+.src-close svg { width: 18px; height: 18px; }
+@media (hover: hover) { .src-close:hover { background: var(--src-press); } }
+
+/* everything under the head scrolls in one piece; a fade of 48 px at the bottom edge */
+.src-body { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 48px; }
+.src::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: linear-gradient(rgb(9 15 26 / 0), var(--src-sheet)); pointer-events: none; }
+
+/* the thank-you */
+.src-thanks { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 10px; background: var(--src-fill); }
+.src-thanks-row { display: flex; align-items: center; gap: 16px; }
+.src-danke { flex: none; margin: 0; font: 400 44px/1.15 var(--font-script); color: var(--fg); text-shadow: 2px 2px 0 var(--ink); }
+.src-built { flex: 1; min-width: 0; margin: 0; font: 400 15px/1.45 var(--font-read); text-wrap: pretty; }
+/* (five to a row; a language with longer names gets fewer to a row, each as wide as its longest word, never cut) */
+.src-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
+.src-legend li { flex: 1 0 calc(20% - 4px); min-width: min-content; display: flex; justify-content: center; }
+.src-legend li[hidden] { display: none; }
+.src-cell { width: 100%; min-width: 44px; min-height: 48px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; }
+.src-cell-blip svg { display: block; width: 28px; height: 28px; }
+/* (the count slips under the name where both do not fit side by side: no name is cut or split) */
+.src-cell-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 4px; font: 600 13px/1.2 var(--font-ui); letter-spacing: .02em; }
+.src-cell-name { text-align: center; }
+.src-cell-n { color: var(--src-dim); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .src-cell:hover { background: var(--src-hover); } }
+.src-cell:active { background: var(--src-press); }
+
+/* the two tabs: the chosen one white with dark letters, as the 3D button */
+.src-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: var(--src-fill); }
+.src-tab { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--fg);
+  font: 600 15px/1.2 var(--font-ui); letter-spacing: .02em; cursor: pointer; }
+.src-tab-n { color: var(--src-dim); font-variant-numeric: tabular-nums; }
+.src-tab[aria-selected="true"] { background: #fff; color: var(--ink); }
+.src-tab[aria-selected="true"] .src-tab-n { color: var(--ink); }
+@media (hover: hover) { .src-tab:not([aria-selected="true"]):hover { background: var(--src-hover); } }
+.src-panel { display: flex; flex-direction: column; gap: 12px; }
+.src-panel[hidden] { display: none; }
+.src-why { margin: 0; font: 400 13px/1.4 var(--font-read); color: var(--src-dim); }
+
+/* a source */
+.src-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-radius: 10px; background: var(--src-fill); overflow: hidden; }
+.src-row { display: flex; align-items: flex-start; gap: 12px; min-height: 68px; padding: 12px; }
+.src-row + .src-row { border-top: 1px solid var(--src-sep); }
+.src-blip { flex: none; margin-top: 4px; }
+.src-blip svg { display: block; width: 32px; height: 32px; }
+/* (the chip slips under the text, to the start, where the text would have less than 160 px) */
+.src-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; }
+.src-link { flex: 1 1 160px; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px; color: var(--fg); text-decoration: none; border-radius: 4px; }
+.src-name { font: 600 18px/1.2 var(--font-ui); letter-spacing: .01em; }
+.src-what { font: 400 15px/1.35 var(--font-read); color: var(--src-dim); }
+.src-nw { white-space: nowrap; }
+.src-credit { padding-top: 2px; font: 400 13px/1.4 var(--font-read); color: var(--fg); }
+.src-chip { flex: none; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; color: var(--fg); text-decoration: none; }
+.src-chip > span:first-child { padding: 4px 8px; border: 1px solid var(--src-keycap); border-radius: 0; font: 600 13px/18px var(--font-ui); letter-spacing: .04em; white-space: nowrap; }
+.src-logo-line { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.src-logo { flex: none; min-width: 88px; min-height: 44px; display: grid; place-items: center; }
+.src-logo img { display: block; width: 76px; height: 20px; padding: 4px 6px; box-sizing: content-box; background: #fff; border-radius: 3px; }
+@media (hover: hover) {
+  .src-row:hover { background: var(--src-hover); }
+  .src-link:hover .src-name { text-decoration: underline; text-underline-offset: 3px; }
+  .src-chip:hover > span:first-child { border-color: #fff; }
+}
+.src-row:active { background: var(--src-press); }
+/* the keyboard's ring: white, 2 px, 2 px away, round the text block or the chip */
+.src :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
+.src-list :is(a, button):focus-visible, .src-grp-btn:focus-visible { outline-offset: -2px; }
+
+/* a group under "Alle": its head, folded; open, its rows under a line */
+.src-grp { border-radius: 10px; background: var(--src-fill); }
+.src-grp-h { margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; }
+.src-grp-btn { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: inherit; text-align: start; cursor: pointer; }
+.src-grp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.src-grp-name { font: 600 18px/1.2 var(--font-ui); letter-spacing: .01em; }
+.src-grp-sum { font: 400 13px/1.4 var(--font-read); color: var(--src-dim); }
+.src-grp.is-open .src-grp-sum { display: none; }
+.src-grp-n { flex: none; font: 600 15px/1 var(--font-ui); color: var(--src-dim); font-variant-numeric: tabular-nums; }
+.src-grp-chev { flex: none; width: 16px; height: 16px; color: var(--src-dim); transition: rotate .26s cubic-bezier(.32, .72, 0, 1); }
+.src-grp-chev svg { display: block; width: 16px; height: 16px; }
+.src-grp.is-open .src-grp-chev { rotate: 180deg; }
+@media (hover: hover) { .src-grp-btn:hover { background: var(--src-hover); } }
+.src-grp-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .26s cubic-bezier(.32, .72, 0, 1); }
+.src-grp.is-open .src-grp-body { grid-template-rows: 1fr; }
+.src-grp-inner { min-height: 0; overflow: hidden; }
+.src-grp .src-list { background: none; border-top: 1px solid var(--src-sep); border-radius: 0; }
+.src-grp:not(.is-open) .src-list { visibility: hidden; transition: visibility 0s .26s; }
+#srcPanel-all { gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .src-grp-body, .src-grp-chev, .src-grp:not(.is-open) .src-list { transition: none; } }
+
+/* the end */
+.src-end { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.src-fix { min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 16px; background: var(--src-action); color: var(--src-action-ink);
+  font: 700 15px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; text-align: center; }
+@media (hover: hover) { .src-fix:hover { background: #FF66A8; } }
+.src-fix-note { margin: 0; font: 400 15px/1.4 var(--font-read); color: var(--src-dim); }
+.src-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.src-links a { display: inline-flex; align-items: center; min-height: 44px; font: 400 15px/1.3 var(--font-read); color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.src-vp { margin: 0; font: 400 12px/1.4 var(--font-read); color: var(--src-dim); }
+.src-vp:empty { display: none; }
+
+/* the footer's button stays in the action colour while the panel is open */
+.sources-open #creditToggle { background: var(--route); }
+.navigating .src, .view-only .src, .photo-mode .src { display: none !important; }
+/* larger text, chosen in the settings: the panel grows as a whole, as the others */
+body[data-text="l"] .src { zoom: 1.15; --src-k: 1.15; }
+body[data-text="xl"] .src { zoom: 1.3; --src-k: 1.3; }
+/* a computer's narrower windows: over the legend, at the left edge, where there is room for the whole width */
+@media (max-width: 900px), (max-height: 500px) { .src { --src-left: var(--edge-l); } }
+/* a narrow panel (a small phone with the largest text): the blips step aside for the text, so no word has to break */
+.src-body { container: src / inline-size; }
+/* (and the thank-you's sentence goes under "Danke", not squeezed beside it) */
+.src-thanks { container: thanks / inline-size; }
+@container thanks (max-width: 300px) { .src-thanks-row { flex-direction: column; align-items: flex-start; gap: 4px; } }
+@container src (max-width: 300px) {
+  .src-row { gap: 0; padding-inline: 10px; }
+  .src-row > .src-blip { display: none; }
+}
+
+@media (max-width: 640px) {
+  .src { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 5; height: 62%; max-height: var(--sheet-full); padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgb(10 18 30 / .35), 0 60px 0 rgb(9 15 26); }
+  .src.expanded { height: var(--sheet-full); }
+  .src::before { content: ""; display: block; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: rgb(255 255 255 / .25); }
+  .src::after { bottom: env(safe-area-inset-bottom, 0px); }
+  .src-head { min-height: 52px; padding: 0 8px 0 16px; }
+  .src-body { padding-bottom: 56px; }
+  .src-tab { min-height: 44px; }
+  /* at half height the blips' legend goes, so more sources come into view */
+  .src:not(.expanded) .src-legend { display: none; }
+  /* a card or the planner opened over it: the panel waits under them, out of the way, as "In der Nähe" does */
+  body:is(.card-open, .trip-open) .src { display: none; }
+  body.sources-open:not(.card-open):not(.trip-open) :is(.foot, .where, .credit) { display: none; }
+  body.sources-open:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls > :not(#mode):not(#findBtn):not(#nearBtn):not(#plan):not(#locate),
+  body.sources-full:not(.card-open):not(.trip-open):not(.navigating):not(.riding):not(.view-only) .controls { display: none; }
+}
