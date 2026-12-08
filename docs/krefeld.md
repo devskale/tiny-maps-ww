@@ -65,22 +65,28 @@ minute, about 360 readings), slows down evenly when it gets tight (someone looki
 s / 700), and never runs out before the day ends. With the budget spent (only possible at the very end of a day) it
 makes no request until the next UTC day and answers 503 `{"error": "budget"}` once its last reading is over five
 minutes old; the map then runs on its timetable at once, as Zagreb's does without its relay, and asks again after
-ten minutes. `/health` shows `raw.de-krefeld.today` (readings this UTC day), `budget` and `every` (the pause now, in
-seconds). `scripts/test_rail_relay.mjs` simulates two busy days, an evening and a day of failures: never over 700 a
-day, never two readings within a minute, a reading in the last five minutes of a busy day.
+ten minutes. The count lives in memory: a relay started in the middle of a UTC day (a restart, an update) counts
+that day's share up to its start as spent (started at 12:00 UTC: 350), and the pace never runs ahead of that share
+(with the minute's pause it is at most 700 minus the minutes left in the day), so restarts never give a day more than
+700. The relay of the app on one's own computer (`local/serve.mjs`) leaves Krefeld out unless started with
+`TRANSITOUS=on`, so no copy of it spends Transitous's requests under the project's name; Krefeld runs by its timetable
+there. `/health` shows `raw.de-krefeld.today` (readings this UTC day), `budget` and `every` (the pause now, in
+seconds). `scripts/test_rail_relay.mjs` simulates two busy days, an evening, a day of failures and days with four
+restarts: never over 700 a day, never two readings within a minute, a reading in the last five minutes of a busy day.
 
 **Matching** (`site/rt.mjs` `transitousFeed`). Transitous's trips are DELFI's, the timetable gtfs.de's: other ids. A
 trip in view is the one of its line (leading zeros left out: "041" and "41") whose stretch leaves one of its stops
 (within 200 m) at its time there (within 90 s) and reaches its next stop likewise, so a trip the other way at the same
-stop at the same time is never taken for it. Its delay is Transitous's at the first stop ahead, else at the last one
-behind. A trip without real time in the reading is drawn by the timetable, not marked live (`{plan: true}`, in
+stop at the same time is never taken for it. Anywhere on its course, so a trip far behind its timetable is found where
+it really runs. Its delay is Transitous's (expected arrival minus its timetable) at the next stop of the stretch it runs
+on now, else of the last one it ran. A trip without real time in the reading is drawn by the timetable, not marked live (`{plan: true}`, in
 `vehicles.mjs` as Wien's trips without a reading). The map asks the relay every minute; the relay answers from its last
 reading.
 
 **Measured** (one reading, Tue 8 Dec 2026, 21:49 local time): 52 trips running in the box by the timetable (12 trams,
-40 buses), 21 of them matched with real time (3 trams, 18 buses); of the 30 trips Transitous had real time for in the
-box, 21 matched (the rest: trips late past their timetable's end, a ring line starting and ending at one stop, and
-trips mostly outside the box). Delays read: 0 to 180 s. An earlier reading at 21:20 had real time for 5 of 21 tram
+40 buses), 22 of them matched with real time (4 trams, 18 buses); of the 30 trips Transitous had real time for in the
+box, 22 matched (the rest: a ring line starting and ending at one stop, and trips mostly outside the box). Delays
+read: -60 to 540 s (a tram 9 minutes late, found three stops behind its timetable). An earlier reading at 21:20 had real time for 5 of 21 tram
 stretches and 33 of 52 bus stretches.
 
 ## The map
@@ -111,3 +117,6 @@ stretches and 33 of 52 bus stretches.
   names for other endpoints.
 - The SWK colours on the vehicles themselves (only the brand colour of SWK's site), the bus mix.
 - Real-time coverage over a whole day: one reading was matched (more would have cost Transitous requests).
+- A trip read live once keeps its last delay (and stays marked live) when a later reading has no real time for it.
+- The U70 and U76 on the map close up (the Stadtbahn kind), and the Krefeld offline pack (not built).
+- The 51 translations of "Öffis in Krefeld, live" follow those of Zagreb's line, with Krefeld's name per language.

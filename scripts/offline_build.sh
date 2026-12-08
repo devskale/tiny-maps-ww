@@ -88,7 +88,7 @@ if [ "$1" != "austria" ]; then
   tiles oslo europe/norway-latest.osm.pbf --bounds=10.4,59.75,11.1,60.1
   tiles london europe/united-kingdom/england/greater-london-latest.osm.pbf --bounds=-0.4,51.4,0.2,51.62
   tiles zagreb europe/croatia-latest.osm.pbf --bounds=15.75,45.7,16.3,45.95
-  tiles krefeld europe/germany/nordrhein-westfalen/duesseldorf-regbez-latest.osm.pbf --bounds=6.4,51.22,6.77,51.48
+  tiles krefeld europe/germany/nordrhein-westfalen/duesseldorf-regbez/duesseldorf-regbez-latest.osm.pbf --bounds=6.4,51.22,6.77,51.48
   CAPITALS="--capital helsinki=$HOME_DIR/build/helsinki/helsinki.mbtiles --capital oslo=$HOME_DIR/build/oslo/oslo.mbtiles --capital london=$HOME_DIR/build/london/london.mbtiles --capital zagreb=$HOME_DIR/build/zagreb/zagreb.mbtiles --capital krefeld=$HOME_DIR/build/krefeld/krefeld.mbtiles"
 fi
 # shellcheck disable=SC2086

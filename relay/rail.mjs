@@ -240,16 +240,26 @@ export function createRailRelay(opts = {}) {
   const log = opts.log || ((...a) => { if (!opts.quiet) console.error(...a); });
   // per whole feed: its last reading (as it came and gzipped), when, whether a read is under way, when last asked for
   // (a feed with a day's budget: the UTC day counted in, readings made in it, the pause before the next, see budgetGap)
-  const raws = Object.fromEntries(Object.keys(RAW).filter(() => (opts.raw ?? env("RAIL_RAW", "on")) !== "off").map((id) => [id, { bytes: null, gz: null, at: 0, tried: 0, pending: null, wanted: -1e15, fails: 0, day: -1, used: 0, gap: 0 }]));
-  const today = (S) => { const d = Math.floor(clock() / 86400000); if (S.day !== d) { S.day = d; S.used = 0; S.gap = 0; } };
+  // (budgeted: false leaves out the feeds with a day's budget, Krefeld's: local/serve.mjs does unless asked, so every
+  // copy of the app on someone's computer does not spend Transitous's requests under the project's name)
+  const rawOn = (opts.raw ?? env("RAIL_RAW", "on")) !== "off";
+  const raws = Object.fromEntries(Object.keys(RAW).filter((id) => rawOn && (!RAW[id].budget || opts.budgeted !== false)).map((id) => [id, { bytes: null, gz: null, at: 0, tried: 0, pending: null, wanted: -1e15, fails: 0, day: -1, used: 0, gap: 0 }]));
+  // (the count lives in memory only. Started in the middle of a UTC day, the relay counts the day's share up to its
+  // start as spent: the pace never runs ahead of an even share of the day (with a minute's pause it is at most 700 minus
+  // the minutes left; else it keeps its share), so a restart never gives a day more than its budget)
+  const today = (S, budget) => {
+    const now = clock(), d = Math.floor(now / 86400000);
+    if (S.day !== d) { S.used = S.day === -1 ? Math.ceil((budget * (now % 86400000)) / 86400000) : 0; S.day = d; S.gap = 0; }
+  };
+  for (const [id, S] of Object.entries(raws)) if (RAW[id].budget) today(S, RAW[id].budget);
   // (how long after its last reading a whole feed may be read again: its interval, longer after failures; a feed with a
   // day's budget not before its pause either)
-  const rawWait = (id) => { const S = raws[id]; if (RAW[id].budget) today(S); return Math.max(Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5)), S.gap); };
+  const rawWait = (id) => { const S = raws[id]; if (RAW[id].budget) today(S, RAW[id].budget); return Math.max(Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5)), S.gap); };
   function readRaw(id) {
     const F = RAW[id], S = raws[id];
     if (S.pending) return S.pending;
     // (the day's budget spent: no request at all until the next UTC day, whoever asks)
-    if (F.budget) { today(S); if (S.used >= F.budget) return Promise.resolve(); }
+    if (F.budget) { today(S, F.budget); if (S.used >= F.budget) return Promise.resolve(); }
     S.tried = clock();
     if (F.budget) { S.used++; S.gap = budgetGap(F.every, F.budget, S.used, S.tried); }
     S.pending = (async () => {
