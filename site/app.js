@@ -151,7 +151,7 @@ const MOVED_IN = (() => {
 // one you fly into (no page change, see enterCity)
 let AC = CITY.mode ? null : CITY;
 // the timetable of the capital whose Öffis run on the map, kept for its stops' departures where it has them (feeds.json
-// "deps": Zagreb; see capitalVehicles and capitalDepartures)
+// "deps": Zagreb, Krefeld; see capitalVehicles and capitalDepartures)
 let capTT = null;
 const OG = ["==", ["get", "og"], 1];
 // the U-Bahn's coloured line; close up the track takes its place, all along the line
@@ -2880,7 +2880,7 @@ async function openCard(f) {
   if (cat.key === "flughafen") showAirBoard(cardPlace);
   // a charger: its plugs and power, and how many points are free when there is a live reading (site/charging.mjs)
   if (cat.key === "laden") charging().then((m) => m.showCard(me, f.properties.name)).catch(() => {});
-  // a stop of a capital whose departures come from its own timetable (Zagreb: feeds.json "deps")
+  // a stop of a capital whose departures come from its own timetable (Zagreb, Krefeld: feeds.json "deps")
   if (f.properties.d < 0 && (cat.key === "tram" || cat.key === "bahnhof" || cat.key === "bus")) capitalDepartures(me, cat.key);
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
@@ -3447,7 +3447,7 @@ async function showDepartures(diva, place, tapped) {
   }, 60000);
 }
 
-/* ---------- a capital's departures at a stop, from its own timetable (feeds.json "deps": Zagreb) ----------
+/* ---------- a capital's departures at a stop, from its own timetable (feeds.json "deps": Zagreb, Krefeld) ----------
    The world page's stops are the tiles' points (a tram stop, a station), without a card of their own: here the
    timetable's stops at the tapped one (the nearest within 80 m and those of its name within 200 m of it, its platforms)
    give the next hour's departures per line and destination, each shifted by how late its trip runs where the map has
@@ -3465,7 +3465,8 @@ function capitalDepartures(place, tapped) {
   T.stops.forEach((st, i) => { const d = m(st, p); if (d < nd) { nd = d; near = i; } });
   if (near < 0) return;
   const here = T.stops.map((st, i) => i).filter((i) => i === near || (T.stops[i][0] === T.stops[near][0] && m(T.stops[i], T.stops[near].slice(1)) < 200));
-  const box = $("cardDeps"), colour = (kind) => C.F.colours?.[kind === 0 ? "tram" : "bus"] || C.F.colours?.bus;
+  // (a Stadtbahn, Krefeld's U70 and U76, counts with the trams, in its own colour)
+  const box = $("cardDeps"), colour = (kind) => C.F.colours?.[kind === 0 ? "tram" : kind === 1 ? "metro" : "bus"] || C.F.colours?.bus;
   // (the stop by the operator's own name, as on its signs: "Trg bana J. Jelačića", not the tiles' German one)
   $("cardName").textContent = T.stops[near][0];
   const render = () => {
@@ -3486,7 +3487,7 @@ function capitalDepartures(place, tapped) {
         r.list.push({ at, late, live: late != null });
       });
     }
-    const groups = [[0, "Straßenbahn"], [3, "Bus"]].map(([kind, head]) => [head, [...rows.values()].filter((r) => (kind === 0 ? r.kind === 0 : r.kind !== 0))]).filter(([, list]) => list.length);
+    const groups = [[0, "Straßenbahn"], [3, "Bus"]].map(([kind, head]) => [head, [...rows.values()].filter((r) => (kind === 0 ? r.kind <= 1 : r.kind > 1))]).filter(([, list]) => list.length);
     // the kind tapped first: a tram stop's trams, then the buses
     if (tapped === "bus") groups.reverse();
     const kids = [];
@@ -3997,7 +3998,8 @@ async function capitalVehicles(slug) {
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
     feed,
-    // (a city whose real time comes only through the relay, Zagreb, while the relay does not have it: its timetable's
+    // (a city whose real time comes only through the relay, Zagreb and Krefeld, while the relay does not have it (or
+    // Krefeld's day budget is spent): its timetable's
     // vehicles at once, not after the three minutes a failing source waits; asked again after ten)
     byTimetable: () => !!feed?.none && Date.now() - feed.none < 600000,
     lat: (F.bounds[0][1] + F.bounds[1][1]) / 2, anyLine: true,

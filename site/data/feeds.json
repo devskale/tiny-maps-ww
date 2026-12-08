@@ -219,5 +219,51 @@
   "deps": true,
   "desc": "Zagreb as a 3D map with a video game look: ZET's trams and buses move where they really are, live from ZET's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
   "source": "ZET"
+ },
+ "krefeld": {
+  "name": "Krefeld",
+  "tz": "Europe/Berlin",
+  "page": "world",
+  "start": [
+   6.5636,
+   51.3328
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    6.47,
+    51.27
+   ],
+   [
+    6.7,
+    51.43
+   ]
+  ],
+  "gtfs": "https://download.gtfs.de/germany/nv_free/latest.zip",
+  "modes": [
+   0,
+   1,
+   3
+  ],
+  "osmRoutes": true,
+  "licence": "CC BY 4.0",
+  "credit": "DELFI e.V., GTFS.de, CC BY 4.0. Real time: DELFI e.V., CC BY-SA, via Transitous (transitous.org/sources)",
+  "creditUrl": "https://gtfs.de/en/feeds/de_nv/",
+  "colours": {
+   "bus": "#E2001A",
+   "tram": "#E2001A",
+   "metro": "#E10025"
+  },
+  "noRouteColours": true,
+  "rt": {
+   "kind": "transitous",
+   "via": "relay",
+   "relay": "/raw/de-krefeld",
+   "every": 60,
+   "fresh": 30
+  },
+  "deps": true,
+  "desc": "Krefeld as a 3D map with a video game look: SWK's trams and buses move by their real-time delays where Transitous has them, else by the timetable. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "DELFI, Transitous"
  }
 }

@@ -30,7 +30,7 @@ PART = 8 * 1024 * 1024
 FILE_LIMIT = 25 * 1024 * 1024
 
 CITIES_AT = ["wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "stpoelten", "bregenz", "eisenstadt"]
-CAPITALS = ["helsinki", "oslo", "london", "zagreb"]
+CAPITALS = ["helsinki", "oslo", "london", "zagreb", "krefeld"]
 # MapLibre draws Chinese, Japanese and Korean letters with the device's own font (localIdeographFontFamily): those
 # ranges of the map's fonts are never asked for
 FONTS = ["Noto Sans Regular", "Noto Sans Bold", "Noto Sans Italic"]
@@ -361,7 +361,7 @@ if __name__ == "__main__":
     t = sub.add_parser("tiles")
     t.add_argument("--austria", required=True)
     t.add_argument("--world")
-    t.add_argument("--capital", action="append", help="slug=path.mbtiles (helsinki, oslo, london, zagreb)")
+    t.add_argument("--capital", action="append", help="slug=path.mbtiles (helsinki, oslo, london, zagreb, krefeld)")
     t.add_argument("--fonts", required=True, help="a folder with one folder per font stack (OpenFreeMap's fonts asset)")
     sub.add_parser("manifest")
     a = ap.parse_args()

@@ -114,7 +114,11 @@ if (WHERE_TEST) ENV.WHERE_TEST = "1";
 const AIR = Deno.env.get("AIR") !== "off" ? createRelay({ origins: "", always: "", base: "/air" }) : null;
 // the trains' real time: the train relay (relay/rail.mjs) under /rail, reading a feed only while a map looks at its
 // trains; RAIL_RT=off leaves it out
-const RAIL = Deno.env.get("RAIL_RT") !== "off" && Deno.env.get("AIR") !== "off" ? createRailRelay({ origins: "", base: "/rail", quiet: true }) : null;
+// (Krefeld's real time from Transitous only with TRANSITOUS=on: its day's budget belongs to the public relay, and every
+// copy of this app reading it under the project's name would spend Transitous's requests; without it Krefeld runs by
+// its timetable here)
+const RAIL = Deno.env.get("RAIL_RT") !== "off" && Deno.env.get("AIR") !== "off"
+  ? createRailRelay({ origins: "", base: "/rail", quiet: true, budgeted: Deno.env.get("TRANSITOUS") === "on" }) : null;
 // the chargers' live status (relay/charge.mjs) under /ev, only with an E-Control key of your own in a file
 // (CHARGE_KEY_FILE; E-Control binds a key to the domains it was registered for), or for trying it the made-up E-Control
 // of scripts/fake_econtrol.mjs (CHARGE_API=http://127.0.0.1:8799 and a file holding its fake key). Without: unknown

@@ -5,6 +5,8 @@
 // - "gtfsrt": the same with VehiclePositions in one reading (Zagreb, ZET): where each vehicle is, else how late it runs
 // - "hfp": HSL's high-frequency positions over MQTT (Helsinki): every vehicle's GPS point about once a second
 // - "tfl": TfL's arrival predictions per stop (London buses): each bus's expected time at the stops ahead
+// - "transitous": Transitous's trips in the city's box (Krefeld): each stretch between two stops with its timetable and
+//   expected times, matched to the timetable's trips by line, place and time (its ids are not the timetable's)
 // Each adapter turns its readings into the one thing the map's vehicles know: how late a timetable trip runs at a
 // stop (see vehicles.mjs, lateness), so gliding, never running backwards, the card and riding along work as in Wien.
 
@@ -172,7 +174,83 @@ export function feedFor(F, T, idx, version = "") {
   if (rt.kind === "gtfsrt-tu" || rt.kind === "gtfsrt") return tripUpdatesFeed(F, gids, trips, version);
   if (rt.kind === "hfp") return hfpFeed(F, idx, trips);
   if (rt.kind === "tfl") return tflFeed(F, T, gids);
+  if (rt.kind === "transitous") return transitousFeed(F, T);
   return null;
+}
+
+// Krefeld ("transitous"): Transitous's map/trips for the city's box (MOTIS 2), read only through the train relay
+// (relay/rail.mjs RAW "de-krefeld": for every map together, within a budget of 700 readings a UTC day, about one a
+// minute or two while someone looks). A reading lists every stretch a trip runs between two stops from a minute ago to
+// four minutes ahead: its line, the two stops' places, their timetable and their expected times, and whether those are
+// real time. Transitous's trips are DELFI's, the map's timetable is gtfs.de's (from DELFI's too, but under other ids):
+// a trip in view is the one of its line (spaces and leading zeros left out: "041" is "41", "NE 2" "NE2") whose stretch
+// leaves one of its stops (within 200 m) at its time there (within 90 s) and reaches the next one of its stops
+// likewise, so a trip the other way at the same stop is never taken for it. Anywhere on its course: a trip far behind
+// its timetable is found where it really runs. Its delay is the expected arrival minus Transitous's timetable at the
+// next stop of the stretch it runs on now (else of the last one it ran). A trip without real time in the reading
+// (Transitous's own timetable only, or none) is answered as by the timetable ({plan: true}: drawn by it, not marked
+// live). No relay, one without Krefeld (404) or a budget spent for the day: no reading, the timetable's vehicles at
+// once (feed.none), asked again after ten minutes
+function transitousFeed(F, T) {
+  const rt = F.rt, norm = (s) => String(s ?? "").replace(/\s+/g, "").toUpperCase().replace(/^0+(?=[0-9A-Z])/, "");
+  let byLine = new Map(), at = 0, pending = null, closed = false;
+  const read = async () => {
+    const r = rt.relayUrl ? await fetch(rt.relayUrl, { signal: timeout(15000) }).catch(() => null) : null;
+    if (!rt.relayUrl || (r && r.status === 404)) { feed.none = Date.now(); throw new Error("no relay"); }
+    if (!r) throw new Error("relay out of reach");
+    if (!r.ok) {
+      if (r.status === 503 && (await r.json().catch(() => null))?.error === "budget") feed.none = Date.now();
+      throw new Error("upstream " + r.status);
+    }
+    const list = await r.json();
+    const m = new Map();
+    // (per line its stretches with real time: [from lon, lat, timetable, expected; to lon, lat, timetable, expected],
+    // times in seconds since 1970)
+    for (const s of Array.isArray(list) ? list : []) {
+      if (!s?.realTime || !s.from || !s.to) continue;
+      const line = norm(s.trips?.[0]?.displayName ?? s.routeShortName), sec = (x) => Date.parse(x) / 1000;
+      const row = [s.from.lon, s.from.lat, sec(s.scheduledDeparture), sec(s.departure), s.to.lon, s.to.lat, sec(s.scheduledArrival), sec(s.arrival)];
+      if (!line || !row.every(Number.isFinite)) continue;
+      (m.get(line) || m.set(line, []).get(line)).push(row);
+    }
+    byLine = m; at = Date.now();
+  };
+  const feed = async (asked) => {
+    if (closed) return null;
+    if (Date.now() - at > (rt.every - 5) * 1000) {
+      pending ||= read().finally(() => { pending = null; });
+      try { await pending; } catch { if (Date.now() - at > 300000) return null; }
+    }
+    const out = [], now = Date.now() / 1000;
+    let matched = 0;
+    for (const a of asked) {
+      const q = T.patterns[a.pi], rows = byLine.get(norm(a.line));
+      let late = null;
+      if (rows && q) {
+        const kx = 111320 * Math.cos(((T.stops[q.s[0]]?.[2] || 51) * Math.PI) / 180);
+        const near = (st, x, y) => Math.hypot((st[1] - x) * kx, (st[2] - y) * 110540) <= 200;
+        // (the whole course, not only around where the timetable has it: a trip ten minutes late is stops behind.
+        // The stretch it runs on now (expected to arrive after now), else the last one it ran; its delay at the stop it
+        // reaches next, as Transitous gives it: expected minus its own timetable there)
+        for (let ki = 0; ki < q.s.length - 1; ki++) {
+          const s0 = T.stops[q.s[ki]], s1 = T.stops[q.s[ki + 1]], t0 = a.dayStart + a.start + q.o[ki], t1 = a.dayStart + a.start + q.o[ki + 1];
+          const r = rows.find((r) => Math.abs(r[2] - t0) <= 90 && Math.abs(r[6] - t1) <= 90 && near(s0, r[0], r[1]) && near(s1, r[4], r[5]));
+          if (!r) continue;
+          late = { ki: ki + 1, sec: r[7] - r[6] };
+          if (r[7] >= now) break;
+        }
+      }
+      if (late) { matched++; out.push({ key: a.key, ...late }); } else out.push({ key: a.key, plan: true });
+    }
+    // (many stretches with real time of the lines in view, and not one of them a trip in view: the timetable no longer
+    // fits Transitous's (built before its last change); no reading, as when the source is down)
+    const lines = new Set(asked.map((a) => norm(a.line)));
+    let ofLines = 0;
+    for (const l of lines) ofLines += byLine.get(l)?.length || 0;
+    return asked.length >= 8 && !matched && ofLines > 50 ? null : out;
+  };
+  feed.close = () => { closed = true; byLine = new Map(); };
+  return feed;
 }
 
 // Oslo: the whole TripUpdates reading of the operator (one request, about 200 KB), decoded in a worker so a phone's

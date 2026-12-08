@@ -107,9 +107,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   train crossing the border drawn once from both timetables, and so do France's TGV, OUIGO and Intercités with
   Eurostar, Finland's, Norway's and Ireland's trains and Luxembourg's CFL, each
   as the type that runs it, at its size and in its colours.
-- **Helsinki, Oslo, London and Zagreb too.** Helsinki's trams, metro, local trains and buses move live from HSL's open
+- **Helsinki, Oslo, London, Zagreb and Krefeld too.** Helsinki's trams, metro, local trains and buses move live from HSL's open
   data, Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival
-  predictions, Zagreb's trams and buses live from ZET's open data, with a tram stop's next departures.
+  predictions, Zagreb's trams and buses live from ZET's open data, with a tram stop's next departures, and Krefeld's
+  trams, Stadtbahn and buses by their real-time delays from Transitous where it has them, else by the timetable.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
   of a building at its real height.
 
@@ -346,7 +347,12 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
   ([zet.hr](https://www.zet.hr/odredbe/datoteke-u-gtfs-formatu/669)), under the
   [Open Licence of the Republic of Croatia](https://data.gov.hr/otvorena-dozvola) (Otvorena dozvola): contains public
   sector information licensed under the Open Data Licence; the timetable of 2026-12-08, changed: cut down to Zagreb,
-  its trips grouped by course ([docs/zagreb.md](docs/zagreb.md)). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
+  its trips grouped by course ([docs/zagreb.md](docs/zagreb.md)). Krefeld: the timetable from gtfs.de's local
+  transit feed, data by DELFI e.V. ([gtfs.de](https://gtfs.de/en/feeds/de_nv/),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to Krefeld, its trips grouped by
+  course, laid on OpenStreetMap's route lines; the real-time delays through [Transitous](https://transitous.org/)
+  ([its sources](https://transitous.org/sources/)), DELFI e.V.'s real-time data under CC BY-SA, handed on as read
+  ([docs/krefeld.md](docs/krefeld.md)). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
   ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
   simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap. Europe's other trains, each changed the
@@ -427,5 +433,7 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
 - The idea and the colours go back to [tiny.london](https://tiny.london/) by [@ktoya_me](https://x.com/ktoya_me).
 - Zagreb in tiny maps is its own implementation, built from ZET's open data. Thanks to Karta by Guest Buddy
   (karta.guestbuddy.co, [@go_dr8](https://x.com/go_dr8) on X), whose Zagreb version of tiny maps gave the idea.
+- Krefeld was proposed in [issue #6](https://github.com/marselnenaj/tiny-maps/issues/6) by xMasterChiefx. Krefeld in
+  tiny maps is its own implementation, built from the official sources (gtfs.de, DELFI, Transitous).
 
 The code is under the [MIT licence](LICENSE).
