@@ -1221,7 +1221,7 @@ Measured at 30 frames a second, before = main of 2026-12-08 (4e47f55a), after = 
 | line-ups: nose off its way, max; seconds over 10 degrees in all | 89.8; 18.9 s to 14.2; 0.2 s | 34.4; 3.9 s to 3.9; 0 s | 136.4; 97.7 s to 179.9 (one frame, UAL273); 1.0 s |
 | line-ups: heading off the runway on its line, max | 43.7 to 9.9 | 43.7 to 9.6 | 90.5 to 11.7 |
 | line-ups: fastest turn | 752 to 30 deg/s | 30 to 30 | 81 to 33.5 |
-| line-ups: standing off the line where the readings stand on it, max | 12.6 to 1.6 m | 0 to 0 m | 6.3 to 1.2 m (one 11.6) |
+| line-ups: standing off the line where the readings stand on it, max | 12.6 to 1.6 m | 0 to 0 m | 6.3 to 11.6 m (UAL273; the others 1.2 m at most) |
 | exits: nose off its way, max; seconds over 10 degrees in all | 32.6; 18.8 s to 26.4; 0.8 s | 32.6; 15.2 s to 26.4; 0.8 s | 68.5; 174.4 s to 74; 1.4 s |
 | exits: heading off the runway on its line, max | 9.2 to 9.9 | 9.2 to 9.9 | 26.1 to 9.8 |
 | events over the limits | 13 of 17 to 1 | 6 of 8 to 1 | 40 of 43 to 2 |
@@ -1240,7 +1240,10 @@ degrees in 0.1 s 109 to 48 and 65 to 32, nose off the way p95 8.4 to 2.7 and 20.
 network on the ground p95 2.1 to 3.1 m and 1.6 to 2.7 m (a step of the rounded way is now taken in and let go as it
 moves on instead of jumping), rolled past a stop max 6.1 to 29.4 m in the long recording (the line-up drawn on along
 the line past where the reading stood); `test_air_ground.mjs`: sideways speeds max 80 to 5 m/s, jumps 2.5 to 6 m
-down to 0.2 to 0.8 m; `test_air_coast.mjs` with and without the network as main; `final`, `gear`, `goaround`,
+down to 0.2 to 0.8 m, lined up "180 degrees off" in four of its six take-offs to two (51 and 180 degrees left
+with a reading every 30 s), but moved while standing up (LOWW 29 take-off every 10 s 63 to 94 m, EDDF 25C take-off
+every 10 s 76 to 107 m, EDDF landing every 2 s 0.1 to 9.8 m and parked 6.3 m from the stand instead of on it: the
+line-up drawn on along the line, the place's steps let go as it moves); `test_air_coast.mjs` with and without the network as main; `final`, `gear`, `goaround`,
 `takeoff_flag`, `world` pass. Strips (before and after, from above) and a browser look of AUA95E lining up on VIE 29
 (local replay): /mnt/linux-data/tiny-maps-air-lineup/.
 
@@ -1250,7 +1253,12 @@ network, a curve through the readings) while the real aircraft cuts the corners,
 point is drawn along the taxiway where the real one stands at an angle. The VIE exit of RYR73TJ is still started afresh
 once (it rolled past the exit before the readings showed it): 26 degrees off for 0.7 s. At Denver one exit (SKW4747)
 26 to 75 degrees off for about 1.5 s where its readings jump. A take-off roll with no readings for 20 s (DAL840 at
-Denver) still slows down on the runway before the lift-off.
+Denver) still slows down on the runway before the lift-off. At Denver UAL273 lines up and stands 11.6 m beside the
+line (its readings on it; the ease onto the line works only while the runway holds it), and UAL1587's way swings 35 m
+across the line and back as it lines up (its nose follows the way, so the measure reads 2 degrees). The turn rate is
+not yet a real aircraft's everywhere: on the network the nose still turns at its 30 deg/s limit in most events (the
+rounded way turns sharper than an aircraft at its speed: drawn radius p10 6.7 m against 26.8 m read), and at Denver
+the seconds turning over 20 deg/s grew. Measured on recordings only at VIE (the network) and Denver (without).
 
 ### Cockpits in 3D (2026-12-06)
 
