@@ -52,7 +52,7 @@ three (1170x2532).
 | Aircraft around Vienna (zoom 9.2) | 10.7 | 14 | 129 | 173,636 | 16, 21 |
 | Following an aircraft | 30 | 39.5 | 213 | 321,918 | 32, 45 |
 | Flying along, behind | 29.9 | 22.2 | 424 | 188,481 | 32, 25 |
-| Flying along, 3D cockpit | 30 | 39.5 | 515 | 293,233 | 32, 45 |
+| Flying along, 3D cockpit | 30 | 39.7 | 515 | 293,233 | 32, 45 |
 
 Hidden, every view: no frames, under two timers a second, no requests. The aircraft views use live readings: by
 the aircraft and the place, the cockpit drew 515 to 922 calls and 290,000 to 820,000 triangles per frame in four runs.
@@ -166,9 +166,9 @@ desktop, game look and Miniatur, each cause switched on its own:
 
 - **The tiles' detail.** MapLibre picks a tile's zoom from its distance and how flat it is seen, taking the camera's
   height over the map's middle for its height over the ground. The cockpit's middle floats 300 m along the line of
-  sight, so the eye was taken for 75 m up at any height: at cruise the land 10 to 60 km ahead came at z 9 to 6
-  where the real height gives 11 to 8, and the ground under the aircraft as fine as the source goes (Miniatur's photo
-  at z 19, 4.8 km below: 11 MB and 600 requests for one view). The fields as blocks with steps, the photo smeared,
+  sight, so the eye was taken for 75 m up at any height. Measured at cruise (the tiles' median zoom by their
+  distance): the game look's land 10 to 30 km ahead at z 8.5, now 11; Miniatur's photo 3 to 10 km ahead at z 11, now
+  14, and under the aircraft at z 18, 4.8 km below, now 14 (before: 11 MB and 600 requests for one view). The fields as blocks with steps, the photo smeared,
   the villages on final without their houses. Now MapLibre's own sum with the eye's real height and half a level
   finer (`ckTileZoom` in `site/app.js`). This was the main cause in Miniatur and on final.
 - **The pixel ratio.** A phone drew flying along at one and a half device pixels per CSS pixel; on a phone's screen
@@ -190,7 +190,13 @@ card, the processor four times slower for the "CPU" column):
 | Final, Miniatur | the same | 187 to 191 | 4.8 to 5.2 MB | 7.8 to 7.6 ms | 0.5 to 1.2 ms |
 | Cruise, Miniatur | the same | 286 to 260 | 11.4 MB, 612 requests, to 6.6 MB, 188 | 10.4 to 9.3 ms | 1.4 to 0.9 ms |
 
-All at thirty frames a second before and after. On a computer's screen (1440x900, one device pixel) only the tiles
+All at thirty frames a second before and after. The phone held sideways (844x390): 143 to 183 tiles on final,
+346 to 319 at cruise, 7.9 to 8.1 and 12.4 to 11.1 ms on the slowed processor, thirty frames a second (one run had a
+190 ms frame while tiles came in, not seen again). In Realistisch (`SETTINGS='{"tv-look":"real"}'`, its own check)
+433 to 446 draw calls, 0.85 to 0.89 million triangles, heights 3.0 to 3.8 MB, within its budget. With Hitzeschutz on
+"Nach 30 Min." and the app's heat note the cockpit stays at two (twenty frames a second, as the cool mode steps);
+on Automatisch it goes to one and a half. Forced late frames (a 30 ms task in every frame, 16 frames a second)
+lowered it to 1.75 and then 1.5 within ten seconds. On a computer's screen (1440x900, one device pixel) only the tiles
 change: at cruise 278 to 517 tiles in the game look (its wider view reaches more of the far land), the graphics card
 1.2 to 3.2 ms a frame. Looking 45 or 60 degrees down at cruise the tiles are the same as before (57, 30). The check
 (`VIEWS=cockpit`, `AIR_FAKE="48.25,16.6,4800,450,270"`) went from 22.2 to 39.7 Mpx/s; its 1,427 to 1,463 draw calls
