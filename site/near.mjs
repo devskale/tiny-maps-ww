@@ -29,9 +29,10 @@ const LISTED = new Set(GROUPS.flatMap((g) => g.kinds || []));
 const DIRS = ["{d} nördlich", "{d} nordöstlich", "{d} östlich", "{d} südöstlich", "{d} südlich", "{d} südwestlich", "{d} westlich", "{d} nordwestlich"];
 const WHEEL = { yes: "rollstuhlgerecht", designated: "rollstuhlgerecht", limited: "teilweise rollstuhlgerecht", no: "nicht rollstuhlgerecht" };
 const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="2.2" fill="none"/></svg>';
+const LOCATE = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" stroke-width="2"/></svg>';
 const ARROW = '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor"><path d="M10 2 16.5 9.5 12 9.5 12 18 8 18 8 9.5 3.5 9.5z"/></g></svg>';
 
-let C = null, sheet = null, body = null, status = null, where = null;
+let C = null, sheet = null, body = null, status = null, where = null, mine = null;
 const st = { css: null, group: "all", rows: [], key: "", ref: null, deps: [], depsUntil: 0, timer: 0, said: "", saidAt: 0, sayT: 0, seq: 0, back: null, charge: { key: "", at: 0, got: null } };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // (the parts of a row's name for a screen reader: the languages with their own comma get it)
@@ -102,7 +103,15 @@ function build() {
   const x = el("button", "near-close"); x.type = "button"; x.innerHTML = CLOSE; x.dataset.sheetX = "";
   x.setAttribute("aria-label", t("Schließen")); x.title = t("Schließen");
   x.addEventListener("click", close);
-  head.append(titles, x);
+  // (around your position: the map's own location button finds you and brings the map there; the list follows the
+  // map as always and says "Rund um deinen Standort" once its middle is near you)
+  mine = el("button", "near-close near-mine"); mine.type = "button"; mine.innerHTML = LOCATE;
+  mine.setAttribute("aria-label", t("Rund um deinen Standort")); mine.title = t("Rund um deinen Standort");
+  mine.setAttribute("aria-pressed", "false");
+  mine.addEventListener("click", () => C.locate?.());
+  mine.hidden = !C.locate;
+  const acts = el("div", "near-acts"); acts.append(mine, x);
+  head.append(titles, acts);
   const chips = el("div", "near-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", t("Arten"));
   for (const g of [{ id: "all" }, ...GROUPS]) {
     const b = el("button", "near-chip", g.id === "all" ? t("Alle") : groupName(g)); b.type = "button"; b.dataset.group = g.id;
@@ -203,6 +212,7 @@ function update(first) {
   const shown = groups.flatMap((x) => x.rows);
   const key = `${st.group}|${shown.map((r) => keyOf(r) + ":" + Math.round(r.d / 10)).join(",")}`;
   where.textContent = C.tr(ref.mine ? "Rund um deinen Standort" : "Rund um die Kartenmitte");
+  mine?.setAttribute("aria-pressed", ref.mine ? "true" : "false");
   if (first) for (const b of sheet.querySelectorAll(".near-chip")) b.setAttribute("aria-pressed", String(b.dataset.group === st.group));
   // (places of the area still on their way and nothing to show yet: asked again shortly)
   if (!shown.length && C.loading() && first !== "late") {
