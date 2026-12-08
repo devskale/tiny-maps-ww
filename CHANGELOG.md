@@ -45,6 +45,7 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
 - Start and goal take voice input: a microphone in each field, in the languages that have a speech model, with the
   same short list of what was heard as in the search; a tap on a row sets that end of the route. Nothing heard, or
   another field's microphone, leaves the field as it was
+- The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
