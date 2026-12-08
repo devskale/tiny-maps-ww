@@ -19,7 +19,7 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Miniatur's water, and small fixes. Releases from v1.0.67 on.
+Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 on.
 
 **Maps**
 - Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
