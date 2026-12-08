@@ -906,7 +906,9 @@
   "Was ist neu": "Què hi ha de nou",
   "Alle Änderungen": "Tots els canvis",
   "Hinweis auf große Neuerungen": "Avís de novetats importants",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Després d'una actualització amb alguna cosa gran, un avís breu a dalt, una sola vegada."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Després d'una actualització amb alguna cosa gran, un avís breu a dalt, una sola vegada.",
+  "Schließt um {time}": "Tanca a les {time}",
+  "Öffnet um {time}": "Obre a les {time}"
  },
  "cats": {
   "sehenswert": "Llocs d'interès",

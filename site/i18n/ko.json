@@ -906,7 +906,9 @@
   "Was ist neu": "새로운 기능",
   "Alle Änderungen": "모든 변경 사항",
   "Hinweis auf große Neuerungen": "큰 새 기능 알림",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "큰 업데이트 후 위쪽에 짧은 알림을 한 번 보여 줍니다."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "큰 업데이트 후 위쪽에 짧은 알림을 한 번 보여 줍니다.",
+  "Schließt um {time}": "{time}에 닫음",
+  "Öffnet um {time}": "{time}에 엶"
  },
  "cats": {
   "sehenswert": "명소",

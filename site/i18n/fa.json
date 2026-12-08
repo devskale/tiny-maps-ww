@@ -906,7 +906,9 @@
   "Was ist neu": "چه چیزی تازه است",
   "Alle Änderungen": "همه تغییرات",
   "Hinweis auf große Neuerungen": "اعلان قابلیت‌های بزرگ تازه",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "پس از به‌روزرسانی با چیزی بزرگ، یک بار پیامی کوتاه در بالا."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "پس از به‌روزرسانی با چیزی بزرگ، یک بار پیامی کوتاه در بالا.",
+  "Schließt um {time}": "ساعت {time} بسته می‌شود",
+  "Öffnet um {time}": "ساعت {time} باز می‌شود"
  },
  "cats": {
   "sehenswert": "دیدنی‌ها",

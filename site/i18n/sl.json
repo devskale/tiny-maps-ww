@@ -906,7 +906,9 @@
   "Was ist neu": "Kaj je novega",
   "Alle Änderungen": "Vse spremembe",
   "Hinweis auf große Neuerungen": "Obvestilo o velikih novostih",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Po posodobitvi z nečim velikim enkrat kratko obvestilo na vrhu."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Po posodobitvi z nečim velikim enkrat kratko obvestilo na vrhu.",
+  "Schließt um {time}": "Zapre ob {time}",
+  "Öffnet um {time}": "Odpre ob {time}"
  },
  "cats": {
   "sehenswert": "Znamenitosti",

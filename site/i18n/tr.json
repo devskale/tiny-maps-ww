@@ -906,7 +906,9 @@
   "Was ist neu": "Yenilikler",
   "Alle Änderungen": "Tüm değişiklikler",
   "Hinweis auf große Neuerungen": "Büyük yenilik bildirimi",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Büyük bir yenilik içeren güncellemeden sonra üstte bir kez kısa bir not."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Büyük bir yenilik içeren güncellemeden sonra üstte bir kez kısa bir not.",
+  "Schließt um {time}": "{time}'de kapanır",
+  "Öffnet um {time}": "{time}'de açılır"
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

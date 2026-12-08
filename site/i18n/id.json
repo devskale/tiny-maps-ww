@@ -906,7 +906,9 @@
   "Was ist neu": "Apa yang baru",
   "Alle Änderungen": "Semua perubahan",
   "Hinweis auf große Neuerungen": "Pemberitahuan fitur besar baru",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Setelah pembaruan dengan sesuatu yang besar, catatan singkat di atas, sekali saja."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Setelah pembaruan dengan sesuatu yang besar, catatan singkat di atas, sekali saja.",
+  "Schließt um {time}": "Tutup pukul {time}",
+  "Öffnet um {time}": "Buka pukul {time}"
  },
  "cats": {
   "sehenswert": "Tempat wisata",

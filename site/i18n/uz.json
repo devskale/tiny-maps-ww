@@ -906,7 +906,9 @@
   "Was ist neu": "Nima yangi",
   "Alle Änderungen": "Barcha oʻzgarishlar",
   "Hinweis auf große Neuerungen": "Katta yangiliklar haqida xabar",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Katta yangilanishdan keyin tepada bir marta qisqa xabar."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Katta yangilanishdan keyin tepada bir marta qisqa xabar.",
+  "Schließt um {time}": "{time} da yopiladi",
+  "Öffnet um {time}": "{time} da ochiladi"
  },
  "cats": {
   "sehenswert": "Diqqatga sazovor joylar",

@@ -906,7 +906,9 @@
   "Was ist neu": "Novità",
   "Alle Änderungen": "Tutte le modifiche",
   "Hinweis auf große Neuerungen": "Avviso per le grandi novità",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Dopo un aggiornamento con qualcosa di grande, una breve nota in alto, una volta sola."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Dopo un aggiornamento con qualcosa di grande, una breve nota in alto, una volta sola.",
+  "Schließt um {time}": "Chiude alle {time}",
+  "Öffnet um {time}": "Apre alle {time}"
  },
  "cats": {
   "sehenswert": "Da vedere",

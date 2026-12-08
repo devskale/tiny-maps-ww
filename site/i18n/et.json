@@ -906,7 +906,9 @@
   "Was ist neu": "Mis on uut",
   "Alle Änderungen": "Kõik muudatused",
   "Hinweis auf große Neuerungen": "Teade suurtest uuendustest",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pärast suurt uuendust üks kord lühike teade üleval."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pärast suurt uuendust üks kord lühike teade üleval.",
+  "Schließt um {time}": "Sulgub kell {time}",
+  "Öffnet um {time}": "Avatakse kell {time}"
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

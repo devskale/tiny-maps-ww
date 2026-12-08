@@ -906,7 +906,9 @@
   "Was ist neu": "Kas jauns",
   "Alle Änderungen": "Visas izmaiņas",
   "Hinweis auf große Neuerungen": "Paziņojums par lieliem jaunumiem",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pēc atjauninājuma ar kaut ko lielu vienreiz īss paziņojums augšā."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pēc atjauninājuma ar kaut ko lielu vienreiz īss paziņojums augšā.",
+  "Schließt um {time}": "Slēdz {time}",
+  "Öffnet um {time}": "Atver {time}"
  },
  "cats": {
   "sehenswert": "Apskates objekti",

@@ -906,7 +906,9 @@
   "Was ist neu": "O que há de novo",
   "Alle Änderungen": "Todas as mudanças",
   "Hinweis auf große Neuerungen": "Aviso de grandes novidades",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Depois de uma atualização com algo grande, um aviso curto no topo, uma única vez."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Depois de uma atualização com algo grande, um aviso curto no topo, uma única vez.",
+  "Schließt um {time}": "Fecha às {time}",
+  "Öffnet um {time}": "Abre às {time}"
  },
  "cats": {
   "sehenswert": "Pontos turísticos",

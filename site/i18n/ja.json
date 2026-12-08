@@ -906,7 +906,9 @@
   "Was ist neu": "新機能",
   "Alle Änderungen": "すべての変更",
   "Hinweis auf große Neuerungen": "大きな新機能のお知らせ",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "大きな更新のあと、上部に一度だけ短いお知らせを表示します。"
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "大きな更新のあと、上部に一度だけ短いお知らせを表示します。",
+  "Schließt um {time}": "{time}に閉店",
+  "Öffnet um {time}": "{time}に開店"
  },
  "cats": {
   "sehenswert": "観光スポット",

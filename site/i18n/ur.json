@@ -906,7 +906,9 @@
   "Was ist neu": "نیا کیا ہے",
   "Alle Änderungen": "تمام تبدیلیاں",
   "Hinweis auf große Neuerungen": "بڑی نئی خصوصیات کی اطلاع",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "کسی بڑی اپڈیٹ کے بعد اوپر ایک بار مختصر اطلاع۔"
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "کسی بڑی اپڈیٹ کے بعد اوپر ایک بار مختصر اطلاع۔",
+  "Schließt um {time}": "{time} بجے بند ہوگا",
+  "Öffnet um {time}": "{time} بجے کھلے گا"
  },
  "cats": {
   "sehenswert": "دیکھنے کی جگہیں",

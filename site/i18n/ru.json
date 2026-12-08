@@ -906,7 +906,9 @@
   "Was ist neu": "Что нового",
   "Alle Änderungen": "Все изменения",
   "Hinweis auf große Neuerungen": "Уведомление о больших новинках",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "После обновления с чем-то большим — один раз короткое уведомление вверху."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "После обновления с чем-то большим — один раз короткое уведомление вверху.",
+  "Schließt um {time}": "Закрывается в {time}",
+  "Öffnet um {time}": "Открывается в {time}"
  },
  "cats": {
   "sehenswert": "Достопримечательности",

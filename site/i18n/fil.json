@@ -906,7 +906,9 @@
   "Was ist neu": "Ano ang bago",
   "Alle Änderungen": "Lahat ng pagbabago",
   "Hinweis auf große Neuerungen": "Paalala tungkol sa malalaking bagong feature",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pagkatapos ng update na may malaking bago, isang maikling paalala sa itaas, minsan lang."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pagkatapos ng update na may malaking bago, isang maikling paalala sa itaas, minsan lang.",
+  "Schließt um {time}": "Magsasara nang {time}",
+  "Öffnet um {time}": "Magbubukas nang {time}"
  },
  "cats": {
   "sehenswert": "Mga pasyalan",

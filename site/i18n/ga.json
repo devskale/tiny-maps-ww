@@ -906,7 +906,9 @@
   "Was ist neu": "Cad atá nua",
   "Alle Änderungen": "Gach athrú",
   "Hinweis auf große Neuerungen": "Fógra faoi ghnéithe móra nua",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Tar éis nuashonrú le rud mór, nóta gearr ag an mbarr, uair amháin."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Tar éis nuashonrú le rud mór, nóta gearr ag an mbarr, uair amháin.",
+  "Schließt um {time}": "Dúnann ag {time}",
+  "Öffnet um {time}": "Osclaíonn ag {time}"
  },
  "cats": {
   "sehenswert": "Áiteanna le feiceáil",

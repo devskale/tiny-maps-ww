@@ -906,7 +906,9 @@
   "Was ist neu": "Ce este nou",
   "Alle Änderungen": "Toate modificările",
   "Hinweis auf große Neuerungen": "Anunț despre noutăți mari",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "După o actualizare cu ceva mare, o singură dată un scurt anunț sus."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "După o actualizare cu ceva mare, o singură dată un scurt anunț sus.",
+  "Schließt um {time}": "Se închide la {time}",
+  "Öffnet um {time}": "Se deschide la {time}"
  },
  "cats": {
   "sehenswert": "Obiective turistice",

@@ -941,7 +941,9 @@
   "Was ist neu": "What's new",
   "Alle Änderungen": "All changes",
   "Hinweis auf große Neuerungen": "Note about big new features",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "After an update with something big, a short note at the top, once."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "After an update with something big, a short note at the top, once.",
+  "Schließt um {time}": "Closes at {time}",
+  "Öffnet um {time}": "Opens at {time}"
  },
  "cats": {
   "sehenswert": "Sights",

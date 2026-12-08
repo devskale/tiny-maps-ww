@@ -906,7 +906,9 @@
   "Was ist neu": "Kipi kipya",
   "Alle Änderungen": "Mabadiliko yote",
   "Hinweis auf große Neuerungen": "Taarifa ya vipengele vikubwa vipya",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Baada ya sasisho lenye kitu kikubwa, taarifa fupi juu, mara moja tu."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Baada ya sasisho lenye kitu kikubwa, taarifa fupi juu, mara moja tu.",
+  "Schließt um {time}": "Hufunga saa {time}",
+  "Öffnet um {time}": "Hufunguliwa saa {time}"
  },
  "cats": {
   "sehenswert": "Vivutio",

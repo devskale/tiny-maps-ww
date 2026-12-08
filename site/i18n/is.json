@@ -906,7 +906,9 @@
   "Was ist neu": "Hvað er nýtt",
   "Alle Änderungen": "Allar breytingar",
   "Hinweis auf große Neuerungen": "Tilkynning um stórar nýjungar",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Eftir uppfærslu með einhverju stóru, stutt tilkynning efst, einu sinni."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Eftir uppfærslu með einhverju stóru, stutt tilkynning efst, einu sinni.",
+  "Schließt um {time}": "Lokar kl. {time}",
+  "Öffnet um {time}": "Opnar kl. {time}"
  },
  "cats": {
   "sehenswert": "Áhugaverðir staðir",

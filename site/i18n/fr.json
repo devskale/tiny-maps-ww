@@ -906,7 +906,9 @@
   "Was ist neu": "Quoi de neuf",
   "Alle Änderungen": "Tous les changements",
   "Hinweis auf große Neuerungen": "Avis des grandes nouveautés",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Après une mise à jour importante, une courte note en haut, une seule fois."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Après une mise à jour importante, une courte note en haut, une seule fois.",
+  "Schließt um {time}": "Ferme à {time}",
+  "Öffnet um {time}": "Ouvre à {time}"
  },
  "cats": {
   "sehenswert": "À voir",

@@ -906,7 +906,9 @@
   "Was ist neu": "新功能",
   "Alle Änderungen": "全部更改",
   "Hinweis auf große Neuerungen": "重大新功能提示",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "有重大更新后，在顶部显示一次简短提示。"
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "有重大更新后，在顶部显示一次简短提示。",
+  "Schließt um {time}": "{time} 关门",
+  "Öffnet um {time}": "{time} 开门"
  },
  "cats": {
   "sehenswert": "景点",

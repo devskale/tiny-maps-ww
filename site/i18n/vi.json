@@ -906,7 +906,9 @@
   "Was ist neu": "Có gì mới",
   "Alle Änderungen": "Tất cả thay đổi",
   "Hinweis auf große Neuerungen": "Thông báo tính năng lớn mới",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Sau bản cập nhật có điều gì lớn, một ghi chú ngắn ở trên cùng, chỉ một lần."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Sau bản cập nhật có điều gì lớn, một ghi chú ngắn ở trên cùng, chỉ một lần.",
+  "Schließt um {time}": "Đóng cửa lúc {time}",
+  "Öffnet um {time}": "Mở cửa lúc {time}"
  },
  "cats": {
   "sehenswert": "Điểm tham quan",

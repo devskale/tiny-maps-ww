@@ -906,7 +906,9 @@
   "Was ist neu": "מה חדש",
   "Alle Änderungen": "כל השינויים",
   "Hinweis auf große Neuerungen": "הודעה על חידושים גדולים",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "אחרי עדכון עם משהו גדול, פעם אחת הודעה קצרה למעלה."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "אחרי עדכון עם משהו גדול, פעם אחת הודעה קצרה למעלה.",
+  "Schließt um {time}": "נסגר ב-{time}",
+  "Öffnet um {time}": "נפתח ב-{time}"
  },
  "cats": {
   "sehenswert": "אתרים",

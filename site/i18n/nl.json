@@ -906,7 +906,9 @@
   "Was ist neu": "Wat is er nieuw",
   "Alle Änderungen": "Alle wijzigingen",
   "Hinweis auf große Neuerungen": "Melding bij grote vernieuwingen",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Na een update met iets groots één keer een korte melding bovenaan."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Na een update met iets groots één keer een korte melding bovenaan.",
+  "Schließt um {time}": "Sluit om {time}",
+  "Öffnet um {time}": "Opent om {time}"
  },
  "cats": {
   "sehenswert": "Bezienswaardigheden",

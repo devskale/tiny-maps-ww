@@ -906,7 +906,9 @@
   "Was ist neu": "নতুন কী",
   "Alle Änderungen": "সব পরিবর্তন",
   "Hinweis auf große Neuerungen": "বড় নতুন বিষয়ের বার্তা",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "বড় কিছু নিয়ে আপডেটের পরে উপরে একবার একটি ছোট বার্তা।"
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "বড় কিছু নিয়ে আপডেটের পরে উপরে একবার একটি ছোট বার্তা।",
+  "Schließt um {time}": "{time}-এ বন্ধ হয়",
+  "Öffnet um {time}": "{time}-এ খোলে"
  },
  "cats": {
   "sehenswert": "দর্শনীয় স্থান",

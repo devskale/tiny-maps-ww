@@ -906,7 +906,9 @@
   "Was ist neu": "Mitä uutta",
   "Alle Änderungen": "Kaikki muutokset",
   "Hinweis auf große Neuerungen": "Ilmoitus suurista uutuuksista",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Suuren päivityksen jälkeen kerran lyhyt ilmoitus ylhäällä."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Suuren päivityksen jälkeen kerran lyhyt ilmoitus ylhäällä.",
+  "Schließt um {time}": "Sulkeutuu klo {time}",
+  "Öffnet um {time}": "Aukeaa klo {time}"
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

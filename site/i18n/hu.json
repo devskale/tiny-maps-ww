@@ -906,7 +906,9 @@
   "Was ist neu": "Újdonságok",
   "Alle Änderungen": "Minden változás",
   "Hinweis auf große Neuerungen": "Értesítés a nagy újdonságokról",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Egy nagy frissítés után egyszer egy rövid értesítés felül."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Egy nagy frissítés után egyszer egy rövid értesítés felül.",
+  "Schließt um {time}": "{time}-kor zár",
+  "Öffnet um {time}": "{time}-kor nyit"
  },
  "cats": {
   "sehenswert": "Látnivalók",

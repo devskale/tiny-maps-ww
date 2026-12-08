@@ -906,7 +906,9 @@
   "Was ist neu": "புதியது என்ன",
   "Alle Änderungen": "எல்லா மாற்றங்களும்",
   "Hinweis auf große Neuerungen": "பெரிய புதிய அம்சங்கள் பற்றிய அறிவிப்பு",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "பெரிய புதுப்பிப்புக்குப் பிறகு மேலே ஒரு முறை சிறிய அறிவிப்பு."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "பெரிய புதுப்பிப்புக்குப் பிறகு மேலே ஒரு முறை சிறிய அறிவிப்பு.",
+  "Schließt um {time}": "{time}க்கு மூடும்",
+  "Öffnet um {time}": "{time}க்கு திறக்கும்"
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

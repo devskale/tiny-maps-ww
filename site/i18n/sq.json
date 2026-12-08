@@ -906,7 +906,9 @@
   "Was ist neu": "Çfarë ka të re",
   "Alle Änderungen": "Të gjitha ndryshimet",
   "Hinweis auf große Neuerungen": "Njoftim për risi të mëdha",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pas një përditësimi me diçka të madhe, një herë një njoftim i shkurtër lart."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pas një përditësimi me diçka të madhe, një herë një njoftim i shkurtër lart.",
+  "Schließt um {time}": "Mbyllet në {time}",
+  "Öffnet um {time}": "Hapet në {time}"
  },
  "cats": {
   "sehenswert": "Pamje turistike",

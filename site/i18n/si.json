@@ -906,7 +906,9 @@
   "Was ist neu": "අලුත් මොනවාද",
   "Alle Änderungen": "සියලු වෙනස්කම්",
   "Hinweis auf große Neuerungen": "විශාල නව විශේෂාංග පිළිබඳ දැනුම්දීම",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "විශාල යමක් සහිත යාවත්කාලීනයකින් පසු ඉහළින් එක් වරක් කෙටි දැනුම්දීමක්."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "විශාල යමක් සහිත යාවත්කාලීනයකින් පසු ඉහළින් එක් වරක් කෙටි දැනුම්දීමක්.",
+  "Schließt um {time}": "{time}ට වසයි",
+  "Öffnet um {time}": "{time}ට විවෘත වේ"
  },
  "cats": {
   "sehenswert": "නැරඹිය යුතු ස්ථාන",

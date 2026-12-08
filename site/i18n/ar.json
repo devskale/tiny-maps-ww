@@ -906,7 +906,9 @@
   "Was ist neu": "ما الجديد",
   "Alle Änderungen": "كل التغييرات",
   "Hinweis auf große Neuerungen": "تنبيه بالميزات الكبيرة الجديدة",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "بعد تحديث فيه شيء كبير، تظهر ملاحظة قصيرة في الأعلى مرة واحدة."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "بعد تحديث فيه شيء كبير، تظهر ملاحظة قصيرة في الأعلى مرة واحدة.",
+  "Schließt um {time}": "يُغلق الساعة {time}",
+  "Öffnet um {time}": "يفتح الساعة {time}"
  },
  "cats": {
   "sehenswert": "معالم سياحية",

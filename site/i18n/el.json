@@ -906,7 +906,9 @@
   "Was ist neu": "Τι νέο υπάρχει",
   "Alle Änderungen": "Όλες οι αλλαγές",
   "Hinweis auf große Neuerungen": "Ειδοποίηση για μεγάλες νέες λειτουργίες",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Μετά από μια ενημέρωση με κάτι μεγάλο, μία φορά ένα σύντομο μήνυμα επάνω."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Μετά από μια ενημέρωση με κάτι μεγάλο, μία φορά ένα σύντομο μήνυμα επάνω.",
+  "Schließt um {time}": "Κλείνει στις {time}",
+  "Öffnet um {time}": "Ανοίγει στις {time}"
  },
  "cats": {
   "sehenswert": "Αξιοθέατα",

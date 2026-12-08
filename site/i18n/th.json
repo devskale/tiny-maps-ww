@@ -906,7 +906,9 @@
   "Was ist neu": "มีอะไรใหม่",
   "Alle Änderungen": "การเปลี่ยนแปลงทั้งหมด",
   "Hinweis auf große Neuerungen": "แจ้งเตือนฟีเจอร์ใหม่ที่สำคัญ",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "หลังการอัปเดตที่มีสิ่งใหม่สำคัญ จะมีข้อความสั้นๆ ด้านบนหนึ่งครั้ง"
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "หลังการอัปเดตที่มีสิ่งใหม่สำคัญ จะมีข้อความสั้นๆ ด้านบนหนึ่งครั้ง",
+  "Schließt um {time}": "ปิด {time}",
+  "Öffnet um {time}": "เปิด {time}"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

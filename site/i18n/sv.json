@@ -906,7 +906,9 @@
   "Was ist neu": "Vad är nytt",
   "Alle Änderungen": "Alla ändringar",
   "Hinweis auf große Neuerungen": "Meddelande om stora nyheter",
-  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Efter en uppdatering med något stort ett kort meddelande överst, en gång."
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Efter en uppdatering med något stort ett kort meddelande överst, en gång.",
+  "Schließt um {time}": "Stänger kl. {time}",
+  "Öffnet um {time}": "Öppnar kl. {time}"
  },
  "cats": {
   "sehenswert": "Sevärdheter",
