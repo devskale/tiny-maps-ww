@@ -116,6 +116,10 @@ if (!PHONE_APP) {
 // starting page runs can reach it)
 let boden = null, bodenLoading = false, bimRails = false;
 let nearRails = null;   // (the rails from the cab, see railsNear)
+// (Entdeckt, site/explored.mjs: the module once it is loaded, see "Entdeckt" below; every position the map gets is
+// handed to it through exploredFix, so it never needs a GPS of its own)
+let exploredMod = null;
+function exploredFix(pos) { exploredMod?.then((m) => m?.fromMap(pos)); }
 // (the look Realistisch has them always: its streets close up are these, over the photo, see site/realistisch.mjs)
 function bodenOn() { return localStorage.getItem("tv-boden") === "on" || (!UNDERLAY_MODE && localStorage.getItem("tv-look") === "real"); }
 // (asked before the looks' list below is made: by the setting's own word)
@@ -3909,6 +3913,25 @@ function airOnTop() {
   if (!order || order.at(-1) === "aircraft-badges") return;
   try { map.moveLayer("aircraft"); if (map.getLayer("aircraft-badges")) map.moveLayer("aircraft-badges"); } catch {}
 }
+// the cities' and capitals' markers are HTML laid over the map, so an aircraft flying under one was hidden by it: a
+// marker with an aircraft under its pin fades while one is there (looked at three times a second)
+setInterval(() => {
+  if (document.hidden) return;
+  const marks = document.querySelectorAll(".city-mark");
+  if (!marks.length) return;
+  const pts = air?.onScreen?.() || [], c = map.getCanvas().getBoundingClientRect();
+  for (const el of marks) {
+    let under = false;
+    if (pts.length) {
+      const pin = el.querySelector(".city-pin") || el, r = pin.getBoundingClientRect();
+      if (r.width) {
+        const x0 = r.left - c.left - 8, x1 = r.right - c.left + 8, y0 = r.top - c.top - 8, y1 = r.bottom - c.top + 8;
+        under = pts.some(([x, y]) => x > x0 && x < x1 && y > y0 && y < y1);
+      }
+    }
+    if (el.classList.contains("air-under") !== under) el.classList.toggle("air-under", under);
+  }
+}, 330);
 // the stand and gate numbers on the aprons of the airports whose runways are drawn (site/stands.mjs), close up
 let standsOn = false;
 function maybeStands() {
@@ -7958,8 +7981,10 @@ locBtn.addEventListener("click", () => {
   let got = false;
   navigator.geolocation.getCurrentPosition((pos) => {
     got = true; delete locBtn.dataset.busy;
+    exploredFix(pos);
     placeMe([pos.coords.longitude, pos.coords.latitude]);
     navigator.geolocation.getCurrentPosition((fine) => {
+      exploredFix(fine);
       if (fine.coords.accuracy < pos.coords.accuracy && inside([fine.coords.longitude, fine.coords.latitude])) { player.pos = [fine.coords.longitude, fine.coords.latitude]; showPlayer(); updateRoute(); }
     }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }, (err) => { if (!got) fail(err); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
@@ -8107,16 +8132,30 @@ if (WORLD) {
 
 /* ---------- the phone keyboard: browsers lay it over the page instead of shrinking it, so the route planner's fields
    would sit under it. The keyboard's height goes into --kb (0 without one), the planner stands on top of it ---------- */
-if (window.visualViewport) {
-  const vv = visualViewport, root = document.documentElement;
+/* (the iOS app reports the keyboard's height over its view itself, bridge.js: html data-kb-h. Either way the page takes
+   what covers its layout viewport: the visual viewport's shortfall, or the app's height less what the layout viewport
+   itself already gave up to the keyboard, whichever is more. --kb-top: how far the browser panned the page to show a
+   field, the room above the planner is that much less. "kbchange" on document tells the sheets, site/sheet.mjs) */
+{
+  const vv = window.visualViewport, root = document.documentElement;
+  let full = innerHeight, last = "";
   const fit = () => {
-    if (root.dataset.kbNative) return;   // (the iOS app reports the keyboard itself: bridge.js)
-    const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-    const up = kb > 80;
+    // (an app from before 2026-12-08 sets --kb itself and no data-kb-h: its value stands)
+    if (root.dataset.kbNative && root.dataset.kbH == null) return;
+    const app = root.dataset.kbNative ? Math.max(0, Number(root.dataset.kbH) || 0) : null;
+    const seen = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    const kb = Math.max(seen, app == null ? 0 : Math.round(app - Math.max(0, full - innerHeight)));
+    const up = kb > 80, top = up && vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    if (!up && (app == null || app === 0)) full = innerHeight;
     root.style.setProperty("--kb", (up ? kb : 0) + "px");
+    root.style.setProperty("--kb-top", top + "px");
     document.body.classList.toggle("kb-up", up);
+    const now = `${up ? kb : 0}/${top}`;
+    if (now !== last) { last = now; document.dispatchEvent(new Event("kbchange")); }
   };
-  vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+  vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
+  addEventListener("tinymaps-kb", fit);
+  if (root.dataset.kbNative) fit();
 }
 /* ---------- phone sheets: site/sheet.mjs moves them (docs/sheets.md; Bogen "tiny vienna", page "Karten-System") ---------- */
 const cardSheet = makeSheet($("card"), {
@@ -9642,6 +9681,17 @@ function voiceSearch() {
       modes: () => [...modeBox.querySelectorAll("[data-mode]")].filter((b) => !b.hidden).map((b) => b.dataset.mode) };
     o.makeSheet = makeSheet;
     const api = m.setup(o);
+    // the route planner's start and goal (Bogen "Spracheingabe", "Routenplaner"): the same recogniser, its panel under
+    // the two fields, what was heard as the field's list; a row tapped sets that end of the route as a typed suggestion
+    // does (choose). No spoken follow-up there: the mode and the end are chosen already
+    api.turns = {};
+    for (const field of ["start", "goal"]) {
+      const input = $(field + "Input");
+      api.turns[field] = api.add({ name: field, mic: $(field + "Mic"), input, find: $("trip"), anchor: $("goalInput").closest(".end"), list: $("suggest"),
+        onStart: () => hideSuggest(),
+        show: (items, note) => { showSuggest(field, items, ""); const ul = $("suggest"); ul.prepend(Object.assign(document.createElement("li"), { className: "vs-heard", textContent: note })); ul.hidden = false; suggestAria(); },
+        typed: (text) => { input.dataset.voice = "1"; input.value = text; suggestWhileTyping(input, field); } }).turn;
+    }
     vsLoaded = true;
     return { m, o, api };
   }).catch((err) => { vsLoad = null; throw err; });
@@ -9650,6 +9700,12 @@ if (asrModel()) {
   $("findMic").hidden = false;
   // (before its code is there, the first tap loads it and starts; afterwards the voice search answers the taps itself)
   $("findMic").addEventListener("click", () => { if (!vsLoaded) voiceSearch().then(({ api }) => api.turn()).catch(() => {}); });
+  for (const field of ["start", "goal"]) {
+    $(field + "Mic").hidden = false;
+    $(field + "Mic").addEventListener("click", () => { if (!vsLoaded) voiceSearch().then(({ api }) => api.turns[field]()).catch(() => {}); });
+  }
+  // (the planner opened: its code ready before a microphone is tapped, as for the search)
+  new MutationObserver(() => { if (!$("trip").hidden) voiceSearch().catch(() => {}); }).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
   if (new URLSearchParams(location.search).has("asrtest")) {
     const go = () => setTimeout(() => { openFind(); voiceSearch().then(({ m, o, api }) => m.test(o, api)).catch((err) => console.warn("asrtest", err)); }, 500);
     if (document.readyState === "complete") go(); else addEventListener("load", go);
@@ -10291,6 +10347,7 @@ function navEdge(p) {
 function navLoop() { if (!glide.raf && nav.on && !document.hidden) { glide.t = 0; glide.prevTs = 0; glide.raf = requestAnimationFrame(navFrame); } }
 
 function onFix(pos) {
+  exploredFix(pos);
   const c = pos.coords, now = performance.now();
   let p = [c.longitude, c.latitude];
   const acc = Number.isFinite(c.accuracy) ? c.accuracy : 30, prev = nav.fix?.cached ? null : nav.fix;
@@ -10434,6 +10491,7 @@ function gpsWarm(on) {
     warmUntil = Date.now() + 3 * 60000;
     warm = navigator.geolocation.watchPosition((p) => {
       if (Date.now() > warmUntil || nav.on) { gpsWarm(false); return; }
+      exploredFix(p);
       const q = [p.coords.longitude, p.coords.latitude];
       if (p.coords.accuracy <= 50 && inside(q) && !startPick) { player.pos = q; showPlayer(); warmLast = { at: Date.now(), acc: p.coords.accuracy }; }
     }, () => gpsWarm(false), { enableHighAccuracy: true, maximumAge: 5000 });
@@ -12017,6 +12075,33 @@ for (const r of document.querySelectorAll('input[name="look"]')) {
 }
 applyLook();
 lookNotes();
+/* ---------- Entdeckt (site/explored.mjs, docs/explored.md, Bogen page "Entdeckt"): the places you have been, as fog
+   of war. Off until it is turned on in the settings; only then the module loads. The app may hand it positions
+   (a "tinymaps" event explored.fixes) and is told whether it is on (explored.state) ---------- */
+function exploredWanted() { return localStorage.getItem("tv-explored") === "on"; }
+function exploredLoad() {
+  return exploredMod ??= import(`./explored.mjs?v=${V}`).then((m) => m.setup({ map, tr, LOCALE, DV, CITIES, flash, app: APP,
+    css: `/explored.css?v=${V}`, test: new URLSearchParams(location.search).has("test"),
+    home: () => savedList().find((x) => x.kind === "home")?.pos || null,
+    closeSettings: () => { if (!$("settings").hidden) $("settingsClose").click(); },
+    locate: () => locBtn.click(),
+    locationFailed: (err) => flash(err.code !== 1 ? tr("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil.")
+      : PHONE_APP ? tr("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
+      : tr("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil.")),
+  })).catch((err) => { exploredMod = null; console.warn("explored", err); return null; });
+}
+$("exploredBtn").hidden = !exploredWanted();
+$("setExplored").checked = exploredWanted();
+$("setExplored").addEventListener("change", (e) => {
+  const want = e.target.checked;
+  exploredLoad().then((m) => { if (m) m.setFromSettings(want); else e.target.checked = exploredWanted(); });
+});
+$("exploredBtn").addEventListener("click", () => { if (!exploredMod) exploredLoad().then((m) => m?.view(true)); });
+if (exploredWanted()) { map.once("idle", () => setTimeout(exploredLoad, 1500)); setTimeout(exploredLoad, 10000); }
+addEventListener("tinymaps", (e) => {
+  const m = e.detail || {};
+  if (m.kind === "explored.fixes" && Array.isArray(m.fixes) && exploredWanted()) exploredLoad().then((x) => x?.feed(m.fixes));
+});
 // the world map: Miniatur comes and goes as the view nears the ground outside the countries with aerial photos (and
 // the settings say where it works)
 if (WORLD) {

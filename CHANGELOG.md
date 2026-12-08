@@ -19,10 +19,19 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, and small fixes.
-Releases from v1.0.67 on.
+Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, and small
+fixes. Releases from v1.0.67 on.
 
 **Maps**
+- Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
+  bike or by car (squares of about 30 metres, never the route or the times) and, behind a new button, lays a dark
+  veil over the rest. A panel shows the district in the middle of the map with its share of streets walked, the next
+  milestone, every district of the nine cities by its share with your first and last day there, and the kilometres by
+  foot, bike and car
+- Entdeckt records from the positions the map already has (your location shown, a navigation) and never turns the
+  GPS on by itself; "Record on the move" adds a battery-light recording of its own that pauses while you stand still
+- Entdeckt stays on your device only: save it as a file, load it on another device, or delete everything in the
+  settings. A picture to share shows the city's districts lit by their share, with the area around home left dark
 - Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
@@ -41,9 +50,23 @@ Releases from v1.0.67 on.
   the view is drawn at the map's full resolution while the phone keeps up; Sparsam and the heat protection on
   Automatisch still save power
 
+**Route planner**
+- Start and goal take voice input: a microphone in each field, in the languages that have a speech model, with the
+  same short list of what was heard as in the search; a tap on a row sets that end of the route. Nothing heard, or
+  another field's microphone, leaves the field as it was
+
 **Fixes**
+- Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
+  the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam
+  round the coasts any more (the map's water only close up, the game look's shallow-water band off)
+- A city's or capital's marker fades while an aircraft flies under it, instead of hiding the aircraft
+- The aircraft's red beacons a step less bright, with a smaller halo; zoomed far out the lights fade and stop
+  flashing, so a sky full of aircraft over a country is no longer a field of blinks
 - On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
   buttons on the right
+- On a phone the route planner stays above the keyboard: pulled up, its fields no longer slid above the top of the
+  screen while typing, it no longer dipped under the keyboard for a moment as the keyboard came, and with a larger
+  text size it stands right on the keyboard instead of leaving a gap
 
 ## 2026-12-07
 

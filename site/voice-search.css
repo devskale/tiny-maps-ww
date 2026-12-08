@@ -1,7 +1,12 @@
 /* The voice search (site/voice-search.mjs; Bogen "tiny vienna", page "Spracheingabe") */
-#findMic.is-live { background: var(--route); color: #fff; border-radius: 50%; }
-#findMic.is-off { color: #FF9A9A; }
+.vs-mic.is-live { background: var(--route); color: #fff; border-radius: 50%; }
+.vs-mic.is-off { color: #FF9A9A; }
 #findMic svg { width: 20px; height: 20px; }
+.end .vs-mic svg { width: 18px; height: 18px; }
+.end .vs-mic.is-live { color: #fff; }
+/* in the route planner (Bogen "Spracheingabe", "Routenplaner"): under the two fields, inside the sheet */
+.ends .vs-panel { margin: 0 -2px; box-shadow: none; }
+.end:has(.vs-mic.is-live) { box-shadow: inset 0 0 0 2px var(--route); }
 .vs-panel { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; padding: 16px 16px 20px; background: var(--hud-solid); border-top: 1px solid var(--hud-line); box-shadow: 0 10px 24px rgb(10 18 30 / .45); }
 .vs-panel[hidden] { display: none; }
 .vs-meter { height: 64px; display: flex; align-items: center; justify-content: center; gap: 4px; }
@@ -20,7 +25,7 @@
 
 /* the spoken follow-up (site/voice-dialog.mjs; Bogen "Spracheingabe", section "Rückfrage im Gespräch"): the question
    under the search bar, "Ich höre zu" with a small meter and the time left, the asked rows numbered */
-#findMic.is-shut { color: var(--dim); box-shadow: inset 0 0 0 1px var(--hud-line); border-radius: 50%; }
+.vs-mic.is-shut { color: var(--dim); box-shadow: inset 0 0 0 1px var(--hud-line); border-radius: 50%; }
 .vs-talk { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; padding: 12px; background: var(--hud-solid); border-top: 1px solid var(--hud-line); box-shadow: 0 10px 24px rgb(10 18 30 / .45); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .vs-talk[hidden] { display: none; }
 .vs-talk.is-speaking { padding-top: 16px; }

@@ -205,6 +205,9 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     const dt = tPrev < 0 ? 0 : clamp(t - tPrev, 0, 0.5), tp = tPrev < 0 || t - tPrev > 0.5 || t < tPrev ? t : tPrev;
     tPrev = t; lastMs = nowMs;
     const { drawn, inst, view, sep, z } = ctx, steady = calm.matches;
+    // (far out the lights fade: from zoom 9 down to 4.5 all of them, and the flashing ones sooner, from 10.5 down to
+    // 6.5, so a sky full of aircraft over a country or a continent is not a field of red and white blinks)
+    const far = smooth(4.5, 9, z), flashK = smooth(6.5, 10.5, z);
     // (the camera, flat map only: which beacon an aircraft shows, see below)
     const cam = !view.t && camera(view.m);
     n = 0; nFlash = 0;
@@ -212,7 +215,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     for (const d of drawn) {
       const p = d.p, mk = d.mk || 0, a = A[p.model];
       if (mk >= 1 || !a || d.ii == null || !p.pose) continue;
-      const L = levels(p, t, dt, nowMs), al = (p.alpha ?? 1) * (1 - mk), night = L.night;
+      const L = levels(p, t, dt, nowMs), al = (p.alpha ?? 1) * (1 - mk) * far, night = L.night;
       if (al < 0.02) continue;
       const i0 = d.ii;
       T.inst = inst; T.i0 = i0; T.ux = inst[i0 + 3]; T.uy = inst[i0 + 4]; T.s = inst[i0 + 5];
@@ -226,10 +229,10 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       // (the least size on screen: the map stays light at night, a light must still read as one)
       T.pk = 1.35 + 0.35 * night;
       // the flashes
-      if (!steady && (L.bcn > 0 || (L.strb > 0 && a.strobes))) nFlash++;
+      if (!steady && flashK > 0.02 && (L.bcn > 0 || (L.strb > 0 && a.strobes))) nFlash++;
       let st = 0, bt = 0, bb = 0;
       if (steady) { st = L.strb > 0 ? 0.45 : 0; bt = bb = L.bcn > 0 ? 0.6 : 0; }
-      else {
+      else if (flashK > 0.02) {
         if (L.strb > 0) {
           st = pulse(t, tp, L.P, L.ph, 0, 0.001, 0.045, 0.035);
           if (a.double) st = Math.max(st, pulse(t, tp, L.P, L.ph, 0.13, 0.001, 0.045, 0.035));
@@ -251,16 +254,17 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       else { const ax = a.tail[0], az = a.tail[2]; put(ax, 0, az, -1, 0, 0, WHITE, kNav * 0.9, SECTOR, COS70, 0.25, 1.1, glow); }
       // strobes on the wingtips (a little behind the nav lights), the tail cone's in step with them
       if (st > 0 && L.strb > 0 && a.strobes) {
-        const k = st * L.strb * kS * 1.35, sg = 3 + 3 * night;
+        const k = st * L.strb * kS * 1.35 * (steady ? 1 : flashK), sg = 3 + 3 * night;
         put(tx - 0.35, ty, tz + 0.05, 1, 0, 0, STROBE, k, OMNI, 0, 0.35, 1.9, sg);
         put(tx - 0.35, -ty, tz + 0.05, 1, 0, 0, STROBE, k, OMNI, 0, 0.35, 1.9, sg);
         if (a.tailStrobe) { const ax = a.tail[0], az = a.tail[2]; put(ax - 0.1, 0, az + 0.15, 1, 0, 0, STROBE, k * 0.9, OMNI, 0, 0.3, 1.7, sg); }
       }
       // the beacons
       if (L.bcn > 0) {
-        const bg = 2.8 + 2.8 * night;
-        if (bt > 0) put(a.top[0], 0, a.top[2], 0, 0, 1, BEACON, bt * L.bcn * kB * 1.5, sep ? OMNI : TOP, 0, 0.45, 2.1, bg);
-        if (bb > 0 && a.belly && !sep) put(a.bot[0], 0, a.bot[2], 0, 0, -1, BEACON, bb * L.bcn * kB * 1.5, BOTTOM, 0, 0.45, 2.1, bg);
+        // (a step below the first version, which read too bright: intensity 1.5 to 1.1, halo and least size smaller)
+        const bg = 2.3 + 2.3 * night;
+        if (bt > 0) put(a.top[0], 0, a.top[2], 0, 0, 1, BEACON, bt * L.bcn * kB * 1.1 * (steady ? 1 : flashK), sep ? OMNI : TOP, 0, 0.4, 1.8, bg);
+        if (bb > 0 && a.belly && !sep) put(a.bot[0], 0, a.bot[2], 0, 0, -1, BEACON, bb * L.bcn * kB * 1.1 * (steady ? 1 : flashK), BOTTOM, 0, 0.4, 1.8, bg);
       }
       // landing lights (both wing roots, or the nose), taxi and runway turn-off lights on the nose gear (gear down)
       if (L.land > 0) {
@@ -307,7 +311,7 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
     gl.uniform2f(prog.u.u_px, 2 / (ctx.cssW || 1), 2 / (ctx.cssH || 1));
     const dirs = !gt && camera(V.m);
     gl.uniform1f(prog.u.u_dirs, dirs ? 1 : 0);
-    gl.uniform1f(prog.u.u_cap, ctx.z < 9 ? 7 : ctx.z < 13 ? 7 + (ctx.z - 9) * 4 : 70);
+    gl.uniform1f(prog.u.u_cap, ctx.z < 9 ? 3 + 4 * smooth(5, 9, ctx.z) : ctx.z < 13 ? 7 + (ctx.z - 9) * 4 : 70);
     if (dirs) gl.uniform3f(prog.u.u_cam, camV[0], camV[1], camV[2]);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);

@@ -36,6 +36,34 @@ export function sunAt(lat, lon, date = new Date()) {
   return { el: el / R, az: ((az / R) + 360) % 360 };
 }
 
+/* the night side of the earth, for the view far out (several time zones at once): where the sun stands lower than h
+   degrees, a cap round the point opposite the sun, ring of [lon, lat]; a cap over a pole is closed along it (the
+   longitudes unwrapped, MapLibre draws past 180 in the next copy of the world) */
+export function nightCap(h, date = new Date()) {
+  const d = date.getTime() / 86400000 - 10957.5;
+  const g = (357.529 + 0.98560028 * d) * R, L = (280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, e = (23.439 - 0.00000036 * d) * R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+  // (the sun stands overhead where the hour angle is 0)
+  const subLon = ((ra / R - ((18.697374558 + 24.06570982441908 * d) % 24) * 15) % 360 + 540) % 360 - 180;
+  const cLat = -dec, cLon = subLon + 180, rho = (90 + h) * R, out = [];
+  let prev = null;
+  for (let i = 0; i <= 180; i++) {
+    const b = (i / 180) * 2 * Math.PI;
+    const lat = Math.asin(Math.sin(cLat) * Math.cos(rho) + Math.cos(cLat) * Math.sin(rho) * Math.cos(b));
+    let lon = cLon + Math.atan2(Math.sin(b) * Math.sin(rho) * Math.cos(cLat), Math.cos(rho) - Math.sin(cLat) * Math.sin(lat)) / R;
+    if (prev != null) while (lon - prev > 180) lon -= 360; while (prev != null && prev - lon > 180) lon += 360;
+    prev = lon; out.push([lon, lat / R]);
+  }
+  // (the ring went once round in longitude: the cap holds a pole, the one on the side of its middle)
+  if (Math.abs(out[out.length - 1][0] - out[0][0]) > 180) {
+    const pole = cLat > 0 ? 90 : -90, a = out[0][0], z = out[out.length - 1][0];
+    out.push([z, pole], [a, pole], out[0]);
+  }
+  return out;
+}
+const NIGHT_BANDS = [[0, 0.18], [-6, 0.22], [-12, 0.2], [-18, 0.18]];
+const nightData = (date) => ({ type: "FeatureCollection", features: NIGHT_BANDS.map(([h]) => ({ type: "Feature", properties: { h }, geometry: { type: "Polygon", coordinates: [nightCap(h, date)] } })) });
+
 // the hours of the day by the sun's height: the sky above, the sky at the horizon, the haze, how bright and how
 // colourful the photo is, how strong the light on the houses and its colour
 const HOURS = [
@@ -321,8 +349,9 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     kept.clear();
   };
   // the photo shows these itself
+  // (the world's game-island band of shallow water and sand along the coasts too: over the photo it is a blue seam)
   const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "taxi-paving", "taxi-paving-lane",
-    "weg", "gasse", "gleis", "bezirk-grenze"];
+    "weg", "gasse", "gleis", "bezirk-grenze", "flachwasser", "sandstrich"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];
   // the houses: plaster in a few tones and a roof in tile, slate or sheet metal, picked from the height (the tiles'
   // houses carry nothing else, and neighbours mostly differ in height)
@@ -344,9 +373,10 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     for (const id of HIDE) keep(id, "layout", "visibility", "none");
     keep("bg", "paint", "background-color", tone("#56634A"));
     keep("wasser", "paint", "fill-color", tone("#3C6672"));
-    keep("wasser", "paint", "fill-opacity", 0.45);
+    // (only close up: far out the map's simplified coasts lie beside the photo's, a blue seam round the land)
+    keep("wasser", "paint", "fill-opacity", ["interpolate", ["linear"], ["zoom"], 10, 0, 13, 0.45]);
     keep("bach", "paint", "line-color", tone("#3C6672"));
-    keep("bach", "paint", "line-opacity", 0.5);
+    keep("bach", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 11, 0, 13, 0.5]);
     // the big roads stay as soft lines from afar; close up the photo's own streets are the streets
     keep("strasse", "paint", "line-opacity", state.fly ? 0 : fade(13, 0.25, 15.5));
     keep("haupt", "paint", "line-opacity", state.fly ? 0.25 : ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 0.3, 16.5, 0]);
@@ -411,9 +441,13 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
         "fog-ground-blend": near ? 0.82 : state.fly ? 0.9 : 0.6, "atmosphere-blend": 0 });
     } else if (sky0 !== undefined) map.setSky?.(sky0 || {});
     try { map.setLight({ anchor: "map", color: "#FFFFFF", intensity: h.light, position: [1.5, state.sun.az, Math.max(15, Math.min(70, 90 - state.sun.el))] }); } catch { /* as it was */ }
+    // (far out, where one view holds day and night, the photo is in daylight and the night side is drawn over it:
+    // the hour at the view's middle takes over from zoom 7 to 8.5)
+    const byZoom = (far, here) => (far === here ? here : ["interpolate", ["linear"], ["zoom"], 7, far, 8.5, here]);
     for (const id of ["real-ortho-far", "real-ortho", "real-ortho-wien", "real-s2", "real-bm"]) if (map.getLayer(id)) {
-      map.setPaintProperty(id, "raster-brightness-max", h.bright); map.setPaintProperty(id, "raster-saturation", h.sat);
+      map.setPaintProperty(id, "raster-brightness-max", byZoom(1, h.bright)); map.setPaintProperty(id, "raster-saturation", byZoom(0, h.sat));
     }
+    if (map.getSource("real-night")) map.getSource("real-night").setData(nightData(new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0))));
     if (map.getLayer("real-aussen")) map.setPaintProperty("real-aussen", "fill-color", hex(rgb(outside.color).map((v) => v * h.bright)));
   }
 
@@ -513,21 +547,28 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       if (!map.getSource("real-mask")) map.addSource("real-mask", { type: "geojson", data: outside.data });
       put({ id: "real-aussen", type: "fill", source: "real-mask", paint: { "fill-color": outside.color, "fill-antialias": false } }, before);
     }
+    // the night side far out, in four bands from sunset to the end of dusk (see nightCap)
+    if (!map.getSource("real-night")) map.addSource("real-night", { type: "geojson", data: nightData(new Date(now())) });
+    for (const [h, a] of NIGHT_BANDS) put({ id: "real-night" + h, type: "fill", source: "real-night", maxzoom: 8.5, filter: ["==", ["get", "h"], h],
+      paint: { "fill-color": "#070A18", "fill-antialias": false, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, a, 8.5, 0] } }, before);
     put(roofsPass.roof, map.getLayer("route-casing") ? "route-casing" : undefined);
     put(trees.layer, map.getLayer("route-casing") ? "route-casing" : undefined);
     restyle(); terrain(); onMove(); daylight();
     map.off("styledata", onStyle); map.off("moveend", onMove);
     map.on("styledata", onStyle); map.on("moveend", onMove);
+    // (the hour at the view's middle follows the view, not only once a minute)
+    map.off("moveend", daylight); map.on("moveend", daylight);
     map.off("sourcedata", onTile); map.on("sourcedata", onTile);
     clearInterval(timer); timer = setInterval(() => { if (typeof document === "undefined" || !document.hidden) daylight(); }, 60000);
   }
   function remove() {
     clearInterval(timer); timer = 0;
-    map.off("styledata", onStyle); map.off("moveend", onMove); map.off("sourcedata", onTile);
+    map.off("styledata", onStyle); map.off("moveend", onMove); map.off("moveend", daylight); map.off("sourcedata", onTile);
     if (state.terrain) { try { map.setTerrain(null); } catch { /* gone already */ } state.terrain = false; state.lift = 0; }
     lidsKeyed = null;
-    for (const id of ["real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource("real-dem")) map.removeSource("real-dem");
+    if (map.getSource("real-night")) map.removeSource("real-night");
     restore();
     if (sky0 !== undefined) { try { map.setSky?.(sky0 || {}); } catch { /* as it is */ } }
     if (light0) { try { map.setLight(light0); } catch { /* as it is */ } }
