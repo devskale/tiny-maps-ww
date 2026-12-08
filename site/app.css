@@ -267,6 +267,8 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
    so nothing can pass or flash below them */
 .card-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; margin: 0 -14px; padding: 0 14px; }
 .card-foot { flex: none; display: flow-root; }
+/* (above the list it covers: the stops' dots sit on a layer of their own (z-index 1) and showed through the buttons) */
+.card-foot { position: relative; z-index: 2; }
 .card-foot:not(:has(> #cardRoute:not([hidden]), #cardRide:not([hidden]), #cardReport:not([hidden]))) { display: none; }
 /* ("Stimmt etwas nicht?" close under the route button, small and centred on it: the action first, the report after
    it. One rhythm: 12 px from the card's last row to the button, about 12 px from the button to the report's words, and
