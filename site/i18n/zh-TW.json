@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "奧地利河川水位",
   "Feiertage für die Fahrpläne": "時刻表用的國定假日",
   "Am Handy weiterschauen": "在手機上繼續看",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "用相機掃描，地圖會在同一位置開啟。"
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "用相機掃描，地圖會在同一位置開啟。",
+  "Neu in dieser Version": "此版本新增",
+  "Außerdem neu": "其他新內容",
+  "Was ist neu": "新功能",
+  "Alle Änderungen": "全部變更",
+  "Hinweis auf große Neuerungen": "重大新功能提示",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "有重大更新後，在頂端顯示一次簡短提示。"
  },
  "cats": {
   "sehenswert": "景點",

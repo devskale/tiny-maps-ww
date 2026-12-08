@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "ระดับน้ำในแม่น้ำของออสเตรีย",
   "Feiertage für die Fahrpläne": "วันหยุดราชการสำหรับตารางเวลา",
   "Am Handy weiterschauen": "ดูต่อบนมือถือ",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "สแกนด้วยกล้อง แผนที่จะเปิดที่ตำแหน่งเดิม"
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "สแกนด้วยกล้อง แผนที่จะเปิดที่ตำแหน่งเดิม",
+  "Neu in dieser Version": "ใหม่ในเวอร์ชันนี้",
+  "Außerdem neu": "ใหม่อื่นๆ",
+  "Was ist neu": "มีอะไรใหม่",
+  "Alle Änderungen": "การเปลี่ยนแปลงทั้งหมด",
+  "Hinweis auf große Neuerungen": "แจ้งเตือนฟีเจอร์ใหม่ที่สำคัญ",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "หลังการอัปเดตที่มีสิ่งใหม่สำคัญ จะมีข้อความสั้นๆ ด้านบนหนึ่งครั้ง"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

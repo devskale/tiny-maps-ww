@@ -1,0 +1,30 @@
+/* What's new after an update (site/neu.mjs, docs/whats-new.md, Bogen "tiny vienna", page "Neu in dieser Version"):
+   the pill in the update pill's place and look, a pink dot in front; the sheet is the notices' (.legal-ask, app.css)
+   with a pink mark, the big lines first and the others quieter */
+.neu-pill { position: absolute; left: 50%; top: var(--top); translate: -50% 0; z-index: 8; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 140px); padding: 8px 12px; border: 0; background: var(--hud-solid); color: var(--fg); font: 700 15px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 4px 14px rgb(10 18 30 / .35); cursor: pointer; }
+.neu-pill span:not(.neu-dot) { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; text-align: start; }
+.neu-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--route); }
+.neu-pill svg { flex: none; width: 7px; height: 12px; color: #FF9CC8; }
+.neu-pill:hover span:not(.neu-dot) { text-decoration: underline; text-underline-offset: 3px; }
+.neu-pill:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+/* (never while navigating, riding or flying along, nor over the search or the planner; the warning pill and the day's
+   limit note step down under it as under the update pill) */
+.navigating .neu-pill, .riding .neu-pill, .flying .neu-pill, #app:has(#find:not([hidden])) .neu-pill { display: none; }
+#app:has(.neu-pill) .warn-pill, #app:has(.neu-pill) .limit-note { top: calc(var(--top) + 42px); }
+@media (min-width: 641px) { #app:has(#trip:not([hidden])) .neu-pill { display: none; } }
+@media (max-width: 640px) {
+  .neu-pill { top: calc(var(--top) + 52px); max-width: calc(100% - var(--edge-l, 0px) - var(--edge-r, 0px) - 56px); }
+  #app:has(.neu-pill) .warn-pill, #app:has(.neu-pill) .limit-note { top: calc(var(--top) + 94px); }
+  #app:has(.legend[data-open="true"]) .neu-pill { display: none; }
+}
+
+.neu-mark { flex: none; width: 44px; height: 44px; display: grid; place-items: center; background: var(--route); }
+.neu-mark svg { width: 24px; height: 24px; }
+.neu-sheet .legal-ask-body { gap: 14px; }
+.neu-sub { margin: 4px 0 0; font: 700 14px/1.1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.neu-sheet .neu-big { font-weight: 600; font-size: 17px; line-height: 1.35; }
+.neu-sheet .neu-big li::before { top: 3px; }
+.neu-sheet .is-small { font-size: 15px; }
+.neu-sheet .is-small li::before { top: 3px; width: 14px; height: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%23AEBBCD' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.neu-sheet .legal-ask-acts .legal-ask-yes { flex-basis: 100%; }

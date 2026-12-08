@@ -44,6 +44,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   you arrive; eHYD's river gauges as dots in their class (raised water and flood stages from far out), each with its
   level, trend and the Land's own page. Both are switches in the settings
   (see [docs/live-at.md](docs/live-at.md), also why fuel prices are not on the map).
+- **What's new, once.** After an update with something big, a small note at the top of the map opens the big new
+  things first; never on a first visit or on the move, never twice. "Was ist neu" in the settings lists the recent
+  days quietly, and the note can be switched off (see [docs/whats-new.md](docs/whats-new.md)).
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
   The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.

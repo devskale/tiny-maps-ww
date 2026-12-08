@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "مناسيب الأنهار في النمسا",
   "Feiertage für die Fahrpläne": "العطلات الرسمية للجداول الزمنية",
   "Am Handy weiterschauen": "تابِع على هاتفك",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "امسح بالكاميرا، فتُفتح الخريطة في المكان نفسه."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "امسح بالكاميرا، فتُفتح الخريطة في المكان نفسه.",
+  "Neu in dieser Version": "جديد في هذا الإصدار",
+  "Außerdem neu": "جديد أيضًا",
+  "Was ist neu": "ما الجديد",
+  "Alle Änderungen": "كل التغييرات",
+  "Hinweis auf große Neuerungen": "تنبيه بالميزات الكبيرة الجديدة",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "بعد تحديث فيه شيء كبير، تظهر ملاحظة قصيرة في الأعلى مرة واحدة."
  },
  "cats": {
   "sehenswert": "معالم سياحية",

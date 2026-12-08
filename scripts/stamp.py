@@ -13,6 +13,10 @@ for top in ("data", "underlay", "sfx", "tts"):
         dirs[:] = sorted(x for x in dirs if not x.startswith("."))
         for f in sorted(files):
             path = os.path.join(d, f)
+            # (what's new, data/whats-new.json, changes with nearly every CHANGELOG.md: the page asks for it with the
+            # code's stamp, so a new highlight does not send every visitor's map data to be downloaded again)
+            if os.path.relpath(path, ROOT) == os.path.join("data", "whats-new.json"):
+                continue
             h.update(os.path.relpath(path, ROOT).encode()); h.update(open(path, "rb").read())
 data_stamp = h.hexdigest()[:12]
 # the voice models (tens of MB): a version of their own, from the models alone, so new data or a pronunciation fix in

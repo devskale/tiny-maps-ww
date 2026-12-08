@@ -935,7 +935,13 @@
   "Pegelstände an Österreichs Flüssen": "River levels in Austria",
   "Feiertage für die Fahrpläne": "Public holidays for the timetables",
   "Am Handy weiterschauen": "Continue on your phone",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan with the camera, the map opens at the same spot."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Scan with the camera, the map opens at the same spot.",
+  "Neu in dieser Version": "New in this version",
+  "Außerdem neu": "Also new",
+  "Was ist neu": "What's new",
+  "Alle Änderungen": "All changes",
+  "Hinweis auf große Neuerungen": "Note about big new features",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "After an update with something big, a short note at the top, once."
  },
  "cats": {
   "sehenswert": "Sights",

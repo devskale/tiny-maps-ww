@@ -15,9 +15,31 @@ How to keep this file current:
   release's notes as "Latest changes".
 - Under a day's opening sentence, name its releases: "Releases from v1.0.x on." while the day is open, closed to
   "Releases v1.0.x to v1.0.y." when the next day's heading is added (the tags are on the releases page).
+- Highlights for the map's "what's new" (docs/whats-new.md): right under a day's heading, an HTML comment whose first
+  word is "highlights", hidden here and in the release notes. Three to six short lines for visitors, each a "de:"
+  line followed by an "en:" line (one line each, no full stop at the end). "big" before "de:" marks one of the one or
+  two big things of the day: only those bring the small "Neu in dieser Version" note at the top of the map; the others
+  are listed quietly under "Was ist neu" in the settings. New highlights of a day go at the top of its block (the map
+  counts the lines a visitor has seen; a reworded line is not shown again). scripts/whatsnew.py reads them at every
+  deploy.
 -->
 
 ## 2026-12-08
+
+<!-- highlights
+big de: Zagreb und Krefeld: Straßenbahnen und Busse fahren live auf der Karte
+    en: Zagreb and Krefeld: trams and buses move live on the map
+big de: Unwetterwarnungen und Pegelstände in Österreich, auch als Hinweis auf deiner Route
+    en: Weather warnings and river levels in Austria, also as a note on your route
+de: Entdeckt: Auf Wunsch lichtet sich der Nebel überall, wo du schon warst. Es bleibt auf deinem Gerät
+en: Explored: if you like, the fog lifts wherever you have been. It stays on your device
+de: Flugzeuge landen an rund 2.800 weiteren Flughäfen weltweit auf der Piste
+en: Aircraft land on the runway at about 2,800 more airports around the world
+de: Miniatur malt Flüsse, Seen und das Meer in ruhigem Blau
+en: Miniatur paints rivers, lakes and the sea in a calm blue
+de: Parlament, Rathaus und Hofburg in Wien als eigene 3D-Modelle
+en: Vienna's Parliament, City Hall and Hofburg as 3D models of their own
+-->
 
 Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, Zagreb with
 its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
@@ -85,6 +107,10 @@ its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
   how many there are, then the sources behind what is on the map now (by place, map style, zoom, the layers that are
   on and the language), and all of them by group. Each source says what it gives the map, with the credit its licence
   asks for word for word and a link to its licence; "Improve the map" and the legal links at the end
+- What's new after an update: when an update brings something big, a small note "Neu in dieser Version" comes once
+  at the top of the map and opens the big new things first, then the smaller ones; never on a first visit, while
+  navigating, riding or flying along. "Was ist neu" in the settings lists the recent days, and a switch turns the
+  note off
 
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
@@ -143,6 +169,19 @@ its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
   out as they are, and the app follows no redirect for them
 
 ## 2026-12-07
+
+<!-- highlights
+big de: Züge in ganz Europa: Deutschland, Frankreich, Eurostar, Finnland, Norwegen, Irland und Luxemburg
+    en: Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg
+de: Mitfahren im Führerstand: Railjet, Cityjet, U-Bahn, E2 und die Wiener Busse in 3D
+en: Ride in the driver's cab: Railjet, Cityjet, U-Bahn, E2 and Vienna's buses in 3D
+de: Straßenbahnen und Gelenkbusse biegen sich in Kurven wie die echten
+en: Trams and articulated buses bend in curves like the real ones
+de: Flugzeuge tragen ihre echten Lichter, mit Blinklicht, Blitzen und Landescheinwerfern
+en: Aircraft carry their real lights: beacons, strobes and landing lights
+de: Flugzeuge nach Kennzeichen oder Rufzeichen suchen und ihren ganzen Tag sehen
+en: Search aircraft by registration or callsign and see their whole day
+-->
 
 Trains across Europe: Germany, France, Eurostar, Finland, Norway, Ireland and Luxembourg, and more of Vienna's
 vehicles get a driver's cab in 3D. Releases v1.0.46 to v1.0.66.

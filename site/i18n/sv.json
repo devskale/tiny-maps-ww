@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Vattenstånd i Österrikes floder",
   "Feiertage für die Fahrpläne": "Helgdagar för tidtabellerna",
   "Am Handy weiterschauen": "Fortsätt i mobilen",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skanna med kameran, kartan öppnas på samma ställe."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skanna med kameran, kartan öppnas på samma ställe.",
+  "Neu in dieser Version": "Nytt i den här versionen",
+  "Außerdem neu": "Också nytt",
+  "Was ist neu": "Vad är nytt",
+  "Alle Änderungen": "Alla ändringar",
+  "Hinweis auf große Neuerungen": "Meddelande om stora nyheter",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Efter en uppdatering med något stort ett kort meddelande överst, en gång."
  },
  "cats": {
   "sehenswert": "Sevärdheter",

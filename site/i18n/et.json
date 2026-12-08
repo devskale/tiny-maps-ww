@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Jõgede veetasemed Austrias",
   "Feiertage für die Fahrpläne": "Riigipühad sõiduplaanide jaoks",
   "Am Handy weiterschauen": "Jätka telefonis",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skanni kaameraga, kaart avaneb samas kohas."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skanni kaameraga, kaart avaneb samas kohas.",
+  "Neu in dieser Version": "Uut selles versioonis",
+  "Außerdem neu": "Veel uut",
+  "Was ist neu": "Mis on uut",
+  "Alle Änderungen": "Kõik muudatused",
+  "Hinweis auf große Neuerungen": "Teade suurtest uuendustest",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Pärast suurt uuendust üks kord lühike teade üleval."
  },
  "cats": {
   "sehenswert": "Vaatamisväärsused",

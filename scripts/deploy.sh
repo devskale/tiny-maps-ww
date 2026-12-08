@@ -26,6 +26,9 @@ python3 -I scripts/charging.py
 # the pages' own link-preview pictures, drawn as the relay draws shared links (docs/link-previews.md); a file changes
 # only when its picture does, and without the renderer or the map tiles they stay as they are
 python3 -I scripts/og_pages.py || echo "link-preview pictures of the pages not redrawn" >&2
+# what's new after an update (docs/whats-new.md): the highlights of CHANGELOG.md's newest days for the map's note and
+# its list in the settings; a block it cannot read is named and left out, the deploy goes on
+python3 -I scripts/whatsnew.py || echo "what's new not written: the map keeps the last one" >&2
 python3 -I scripts/stamp.py
 python3 -I scripts/pages.py
 # the list of packages for this deploy's data (after stamp.py: it names the data version)

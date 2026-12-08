@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "오스트리아 하천 수위",
   "Feiertage für die Fahrpläne": "시간표용 공휴일",
   "Am Handy weiterschauen": "휴대폰에서 이어 보기",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "카메라로 스캔하면 같은 위치에서 지도가 열립니다."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "카메라로 스캔하면 같은 위치에서 지도가 열립니다.",
+  "Neu in dieser Version": "이번 버전의 새 기능",
+  "Außerdem neu": "그 밖의 새 기능",
+  "Was ist neu": "새로운 기능",
+  "Alle Änderungen": "모든 변경 사항",
+  "Hinweis auf große Neuerungen": "큰 새 기능 알림",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "큰 업데이트 후 위쪽에 짧은 알림을 한 번 보여 줍니다."
  },
  "cats": {
   "sehenswert": "명소",

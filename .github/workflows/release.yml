@@ -103,10 +103,11 @@ jobs:
           # the notes are for people who download the app: no commit messages (they speak of the servers behind the
           # site), but the newest section of CHANGELOG.md (written for them; the day's section, so several releases
           # of one day share it), where to see the changes and how to run it. A missing or empty changelog leaves
-          # the section out, never the release.
+          # the section out, never the release. (The day's "highlights" comment for the map's what's new,
+          # docs/whats-new.md, is left out: German and English lines a release note has no use for.)
           latest=""
           if [ -f CHANGELOG.md ]; then
-            latest=$(awk '/^## /{n++} n==1' CHANGELOG.md | sed '1s/^## /### Latest changes, /') || latest=""
+            latest=$(awk '/^## /{n++} n==1' CHANGELOG.md | awk '/^<!-- *highlights/{h=1} !h{print} h&&/-->/{h=0}' | sed '1s/^## /### Latest changes, /' | cat -s) || latest=""
           fi
           {
             echo "The current version of tiny maps. What changed since $LAST: https://github.com/$GITHUB_REPOSITORY/compare/$LAST...$TAG"

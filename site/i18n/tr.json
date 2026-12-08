@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Avusturya'da nehir seviyeleri",
   "Feiertage für die Fahrpläne": "Tarifeler için resmî tatiller",
   "Am Handy weiterschauen": "Telefonda devam et",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Kamerayla tara, harita aynı yerde açılır."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Kamerayla tara, harita aynı yerde açılır.",
+  "Neu in dieser Version": "Bu sürümde yeni",
+  "Außerdem neu": "Ayrıca yeni",
+  "Was ist neu": "Yenilikler",
+  "Alle Änderungen": "Tüm değişiklikler",
+  "Hinweis auf große Neuerungen": "Büyük yenilik bildirimi",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Büyük bir yenilik içeren güncellemeden sonra üstte bir kez kısa bir not."
  },
  "cats": {
   "sehenswert": "Görülecek yerler",

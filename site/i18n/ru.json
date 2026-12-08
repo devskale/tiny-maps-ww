@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Уровни рек Австрии",
   "Feiertage für die Fahrpläne": "Праздники для расписаний",
   "Am Handy weiterschauen": "Продолжить на телефоне",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Отсканируй камерой, и карта откроется на том же месте."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Отсканируй камерой, и карта откроется на том же месте.",
+  "Neu in dieser Version": "Новое в этой версии",
+  "Außerdem neu": "Также новое",
+  "Was ist neu": "Что нового",
+  "Alle Änderungen": "Все изменения",
+  "Hinweis auf große Neuerungen": "Уведомление о больших новинках",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "После обновления с чем-то большим — один раз короткое уведомление вверху."
  },
  "cats": {
   "sehenswert": "Достопримечательности",

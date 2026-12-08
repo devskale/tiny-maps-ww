@@ -8,6 +8,9 @@ const V = "20261208193307"; // build stamp, set by scripts/stamp.py so a new dep
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "8a1e44e66a58";
+// this device was here before this visit (a service worker from an earlier visit, or a setting of the map): what's new
+// after an update is never shown on a first visit (site/neu.mjs). Read before the page writes anything of its own
+const BEEN_HERE = (() => { try { return !!navigator.serviceWorker?.controller || Object.keys(localStorage).some((k) => k.startsWith("tv-")); } catch { return false; } })();
 // The time now, as the server has it (milliseconds since 1970): every "what time is it" of the map (the timetables'
 // clock, the live readings' moment, opening hours, the trip planner's now) goes through here. A device whose clock is
 // off (by an hour, or by minutes) matched the Wiener Linien real times against the wrong moment and drew no vehicles.
@@ -3650,6 +3653,23 @@ if ("serviceWorker" in navigator) {
     if (Date.now() - asked > 10 * 60000) ask();
   });
 }
+
+/* ---------- what's new after an update (site/neu.mjs, docs/whats-new.md, Bogen "tiny vienna", page "Neu in dieser
+   Version"): a few seconds after the map has started, a small pill once when a big highlight of CHANGELOG.md is new for
+   this device (never on a first visit, never while navigating, riding or flying along); "Was ist neu" in the settings
+   lists the recent days. The state on the function itself (a declaration: safe at any moment of the start) ---------- */
+function neu() {
+  return (neu.p ??= import(`./neu.mjs?v=${V}`).then((m) => {
+    m.setup({ makeSheet, tr, lang: LANG, locale: LOCALE, css: `/neu.css?v=${V}`, app: $("app"), been: BEEN_HERE,
+      // (with the code's stamp: a new highlight leaves the map data's version as it is, scripts/stamp.py)
+      data: `/data/whats-new.json?v=${V}`, changelog: "https://github.com/marselnenaj/tiny-maps/blob/main/CHANGELOG.md",
+      busy: () => nav.on || !!riding || !!flying || sheets.open.some((s) => s.kind === "top" && !s.el.hidden),
+      focusMap: () => map.getCanvas().focus({ preventScroll: true }) });
+    return m;
+  }).catch((e) => { neu.p = null; console.warn("neu", e); return null; }));
+}
+function neuOn() { try { return JSON.parse(localStorage.getItem("tv-neu") || "{}")?.off !== 1; } catch { return true; } }
+map.once("idle", () => setTimeout(() => neu().then((m) => m?.check()), 3000));
 
 /* ---------- traffic lights: every one in Austria from OpenStreetMap, a small signal from street level on. Drawn by
    the map itself as a symbol layer (no page elements), so they sit still on the street; loaded the first time you
@@ -11930,6 +11950,10 @@ async function previewVoice(id, btn) {
     localStorage.setItem("tv-boden", e.target.checked ? "on" : "off");
     if (!bodenOn()) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
   });
+  // what's new after an update (site/neu.mjs): the note on by default; "Was ist neu" opens the recent days
+  $("setNeu").checked = neuOn();
+  $("setNeu").addEventListener("change", (e) => neu().then((m) => m?.setOn(e.target.checked)));
+  $("rowWhatsNew").addEventListener("click", (e) => { const b = e.currentTarget; neu().then((m) => m?.openAll(b)); });
   // Austria's warnings and river levels (site/live-at.mjs): on by default, a switch each
   $("setWarn").checked = warnOn();
   $("setPegel").checked = gaugeOn();

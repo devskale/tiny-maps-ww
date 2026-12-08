@@ -16,7 +16,8 @@ const b = await launch(chromium, [port]);
 const SETTINGS = [
   {},
   { "tv-bkm": "on", "tv-boden": "on", "tv-look": "mini" },
-  { "tv-look": "real" },
+  // (a visitor whose last update is long ago: what's new comes as a pill, site/neu.mjs)
+  { "tv-look": "real", "tv-neu": '{"d":"2026-12-01","n":0}' },
   { "tv-radar": "off", "tv-veh": "on", "tv-air": "on", "tv-fps": "60", "tv-explored": "on" },
 ];
 // (and the cities with live Öffis of their own timetable and real time loading as the page starts: Zagreb, Krefeld)

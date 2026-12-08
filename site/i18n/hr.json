@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Vodostaji u Austriji",
   "Feiertage für die Fahrpläne": "Blagdani za vozne redove",
   "Am Handy weiterschauen": "Nastavi na mobitelu",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skeniraj kamerom, karta se otvara na istom mjestu."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skeniraj kamerom, karta se otvara na istom mjestu.",
+  "Neu in dieser Version": "Novo u ovoj verziji",
+  "Außerdem neu": "Također novo",
+  "Was ist neu": "Što je novo",
+  "Alle Änderungen": "Sve promjene",
+  "Hinweis auf große Neuerungen": "Obavijest o velikim novostima",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Nakon ažuriranja s nečim velikim, jednom kratka obavijest na vrhu."
  },
  "cats": {
   "sehenswert": "Znamenitosti",

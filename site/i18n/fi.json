@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Jokien vedenkorkeudet Itävallassa",
   "Feiertage für die Fahrpläne": "Pyhäpäivät aikatauluja varten",
   "Am Handy weiterschauen": "Jatka puhelimella",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skannaa kameralla, kartta aukeaa samasta kohdasta."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Skannaa kameralla, kartta aukeaa samasta kohdasta.",
+  "Neu in dieser Version": "Uutta tässä versiossa",
+  "Außerdem neu": "Myös uutta",
+  "Was ist neu": "Mitä uutta",
+  "Alle Änderungen": "Kaikki muutokset",
+  "Hinweis auf große Neuerungen": "Ilmoitus suurista uutuuksista",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Suuren päivityksen jälkeen kerran lyhyt ilmoitus ylhäällä."
  },
  "cats": {
   "sehenswert": "Nähtävyydet",

@@ -900,7 +900,13 @@
   "Pegelstände an Österreichs Flüssen": "Vízállások Ausztria folyóin",
   "Feiertage für die Fahrpläne": "Ünnepnapok a menetrendekhez",
   "Am Handy weiterschauen": "Folytasd a telefonon",
-  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Olvasd be a kamerával, a térkép ugyanott nyílik meg."
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "Olvasd be a kamerával, a térkép ugyanott nyílik meg.",
+  "Neu in dieser Version": "Új ebben a verzióban",
+  "Außerdem neu": "Ezen kívül új",
+  "Was ist neu": "Újdonságok",
+  "Alle Änderungen": "Minden változás",
+  "Hinweis auf große Neuerungen": "Értesítés a nagy újdonságokról",
+  "Nach einem Update mit etwas Großem einmal ein kurzer Hinweis oben.": "Egy nagy frissítés után egyszer egy rövid értesítés felül."
  },
  "cats": {
   "sehenswert": "Látnivalók",
