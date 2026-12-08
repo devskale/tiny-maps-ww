@@ -226,6 +226,9 @@ same `ET-Client-Name` (`site/data/feeds.json` "relay", `site/rt.mjs`); now only 
 Zagreb's trams and buses (`hr-zet`, ZET's GTFS-Realtime, trip updates and vehicle positions in one reading of about
 80 KB, Croatian Open Licence) the same way, every 30 s; ZET's server allows no other page to read it, so a Zagreb map
 reads it only here and runs by the timetable when the relay does not answer (docs/zagreb.md).
+Krefeld's trams and buses (`de-krefeld`, Transitous's `/api/v5/map/trips` for the city's box, JSON of about 15 KB,
+DELFI's real time under CC BY-SA) the same way, but within a budget of 700 readings a UTC day: at most once a minute,
+paced so the budget lasts the day; `/health` shows `raw.de-krefeld.today`, `budget` and `every` (docs/krefeld.md).
 
 London's buses (`GET /tfl?s=<stop>,...`, `TFL` in `relay/rail.mjs`, off with `RAIL_TFL=off`): TfL's arrival
 predictions answer one stop a request (two ids in one are a 404) and are kept 30 s by TfL. Every London map asked TfL
@@ -284,7 +287,7 @@ Environment=RAIL_ORIGINS=https://maps.nenaj.at,https://world.nenaj.at
 Environment=RAIL_TRUST_PROXY=1
 Environment=DENO_DIR=/var/cache/rail-relay
 CacheDirectory=rail-relay
-ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,api.tfl.gov.uk,www.zet.hr,127.0.0.1:8792 --allow-env=RAIL_PORT,RAIL_HOST,RAIL_ORIGINS,RAIL_SOURCES,RAIL_TRUST_PROXY,RAIL_CLIENT,RAIL_ENTUR_CLIENT --allow-read=/opt/rail /opt/rail/relay/rail.mjs
+ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=rata.digitraffic.fi,api.entur.io,gtfsrt.renfe.com,proxy.transport.data.gouv.fr,integration-storage.dm.eurostar.com,api.tfl.gov.uk,www.zet.hr,api.transitous.org,127.0.0.1:8792 --allow-env=RAIL_PORT,RAIL_HOST,RAIL_ORIGINS,RAIL_SOURCES,RAIL_TRUST_PROXY,RAIL_CLIENT,RAIL_ENTUR_CLIENT --allow-read=/opt/rail /opt/rail/relay/rail.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes

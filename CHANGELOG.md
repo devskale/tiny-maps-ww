@@ -20,7 +20,7 @@ How to keep this file current:
 ## 2026-12-08
 
 Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, Zagreb with
-its trams and buses live, and small fixes. Releases from v1.0.67 on.
+its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
 
 **Public transport**
 - Zagreb at maps.nenaj.at/zagreb: ZET's trams and buses move where they really are, live from ZET's open data (Open
@@ -30,6 +30,12 @@ its trams and buses live, and small fixes. Releases from v1.0.67 on.
   under "Öffis in Europa" and in the sources. Zagreb in tiny maps is its own implementation, built from ZET's open
   data. Thanks to Karta by Guest Buddy (karta.guestbuddy.co, [@go_dr8](https://x.com/go_dr8) on X), whose Zagreb
   version of tiny maps gave the idea.
+- Krefeld at maps.nenaj.at/krefeld: SWK's trams and buses, and the U70 and U76 from Düsseldorf, move by their
+  real-time delays from Transitous where it has them (DELFI's real-time data, CC BY-SA), by the timetable everywhere
+  else (gtfs.de, data by DELFI e.V., CC BY 4.0), on OpenStreetMap's route lines. In SWK's red. A tap on a tram stop
+  shows the next hour's departures per line, the live ones in green. Krefeld is in the city switcher and in the
+  sources, with a link to Transitous's sources. Krefeld was proposed in
+  [issue #6](https://github.com/marselnenaj/tiny-maps/issues/6) by xMasterChiefx.
 
 **Maps**
 - Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
