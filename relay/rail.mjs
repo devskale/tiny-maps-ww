@@ -12,7 +12,8 @@
 // local/serve.mjs runs the same code inside the portable app, under /rail on its own address.
 //
 // GET /raw/<feed> (RAW below): a city's whole real-time feed as the operator gives it, for the maps that decode it
-// themselves (Oslo: site/rt.mjs), read once per its interval for everyone while someone asks.
+// themselves (Oslo: site/rt.mjs), read once per its interval for everyone while someone asks. Krefeld's (Transitous,
+// JSON) also within a budget a UTC day, paced to last the day; /health shows its readings today and its interval now.
 //
 // GET /tfl?s=<stop>,<stop>,... (TFL below): London's buses, TfL's arrival predictions at those stops (at most 12), each
 // stop read at most every 30 s for every map together and all of them within TfL's limit a minute. Answer:
@@ -181,11 +182,30 @@ export const FEEDS = {
 // Zagreb's trams and buses: ZET's GTFS-Realtime (TripUpdates and VehiclePositions in one reading, about 80 KB; ZET's
 // open data under the Open Licence of the Republic of Croatia, no key and no stated limit, its page marks the realtime
 // link as for testing). ZET's server answers no other page (no CORS): the maps read it only here
+// Krefeld's trams and buses: Transitous (MOTIS 2, /api/v5/map/trips), every trip's stretches between two stops in the
+// city's box from a minute ago to four minutes ahead, each with its timetable and its expected times (JSON; the real
+// time is DELFI's, CC BY-SA, as Transitous's sources page names it). Transitous serves open-source, non-commercial
+// projects "light on our resources" and names "Many requests (> 720 requests / 24h)" of its heavy kinds and automated
+// requests as what to coordinate first: this one is read at most `budget` times a UTC day, paced so the day's budget
+// lasts to its end (gap below; docs/krefeld.md). url: a function of the time, the window moving with it
+const isoAt = (ms) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(".000Z", "Z");
+export const TRANSITOUS_UA = "tiny-maps-relay/1.0 (maps.nenaj.at; +https://github.com/marselnenaj/tiny-maps)";
 export const RAW = {
   "no-rut": { credit: "Entur", licence: "NLOD 2.0", every: 30000,
     url: "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=RUT", headers: { "ET-Client-Name": ENTUR_CLIENT } },
   "hr-zet": { credit: "ZET", licence: "Otvorena dozvola", every: 30000, url: "https://www.zet.hr/gtfs-rt-protobuf" },
+  "de-krefeld": { credit: "Transitous (DELFI e.V.)", licence: "CC BY-SA", every: 60000, budget: 700, type: "application/json",
+    url: (now) => `https://api.transitous.org/api/v5/map/trips?min=51.27,6.47&max=51.43,6.7&startTime=${isoAt(now - 60000)}&endTime=${isoAt(now + 240000)}&zoom=16&precision=2`,
+    headers: { "User-Agent": TRANSITOUS_UA, Accept: "application/json" } },
 };
+// the pause before a feed with a day's budget (RAW "budget", Krefeld's) is read again: a minute at least, else the
+// seconds left in the UTC day shared evenly among the readings left in it, worked out anew after each reading. So it is
+// read every minute while the budget allows, more slowly and evenly once it is tight, and never runs out before the day
+// ends; with none left, not before the next UTC day (and never more than `budget` readings in one)
+export function budgetGap(every, budget, used, now) {
+  const left = budget - used, rest = 86400000 - (now % 86400000);
+  return left <= 0 ? rest : Math.max(every, rest / left);
+}
 // London's buses (site/data/feeds.json "london", site/rt.mjs tflFeed): TfL's arrival predictions at one stop a request
 // (Unified API, StopPoint/{id}/Arrivals, about 6 KB, every bus on its way there in the next half hour; TfL keeps each
 // answer 30 s, and takes one stop a request only: "a,b" is a 404). Every open London map asked TfL itself, without a
@@ -205,7 +225,7 @@ export async function tflKey() {
   try { return (await Deno.readTextFile(file)).trim(); } catch { return ""; }
 }
 // the hosts the relay reads, for the unit's --allow-net
-export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr"];
+export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr", "api.transitous.org"];
 
 export function createRailRelay(opts = {}) {
   const O = {
@@ -219,14 +239,22 @@ export function createRailRelay(opts = {}) {
   const stats = { reads: 0, fails: 0, raw: 0, tfl: 0 };
   const log = opts.log || ((...a) => { if (!opts.quiet) console.error(...a); });
   // per whole feed: its last reading (as it came and gzipped), when, whether a read is under way, when last asked for
-  const raws = Object.fromEntries(Object.keys(RAW).filter(() => (opts.raw ?? env("RAIL_RAW", "on")) !== "off").map((id) => [id, { bytes: null, gz: null, at: 0, tried: 0, pending: null, wanted: -1e15, fails: 0 }]));
+  // (a feed with a day's budget: the UTC day counted in, readings made in it, the pause before the next, see budgetGap)
+  const raws = Object.fromEntries(Object.keys(RAW).filter(() => (opts.raw ?? env("RAIL_RAW", "on")) !== "off").map((id) => [id, { bytes: null, gz: null, at: 0, tried: 0, pending: null, wanted: -1e15, fails: 0, day: -1, used: 0, gap: 0 }]));
+  const today = (S) => { const d = Math.floor(clock() / 86400000); if (S.day !== d) { S.day = d; S.used = 0; S.gap = 0; } };
+  // (how long after its last reading a whole feed may be read again: its interval, longer after failures; a feed with a
+  // day's budget not before its pause either)
+  const rawWait = (id) => { const S = raws[id]; if (RAW[id].budget) today(S); return Math.max(Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5)), S.gap); };
   function readRaw(id) {
     const F = RAW[id], S = raws[id];
     if (S.pending) return S.pending;
+    // (the day's budget spent: no request at all until the next UTC day, whoever asks)
+    if (F.budget) { today(S); if (S.used >= F.budget) return Promise.resolve(); }
     S.tried = clock();
+    if (F.budget) { S.used++; S.gap = budgetGap(F.every, F.budget, S.used, S.tried); }
     S.pending = (async () => {
       try {
-        const r = await O.fetch(F.url, { headers: { "User-Agent": "tiny-maps-relay/1.0 (+https://github.com/marselnenaj/tiny-maps)", ...F.headers }, signal: AbortSignal.timeout(20000) });
+        const r = await O.fetch(typeof F.url === "function" ? F.url(S.tried) : F.url, { headers: { "User-Agent": "tiny-maps-relay/1.0 (+https://github.com/marselnenaj/tiny-maps)", ...F.headers }, signal: AbortSignal.timeout(20000) });
         if (!r.ok) throw new Error(id + " " + r.status);
         const bytes = new Uint8Array(await r.arrayBuffer());
         S.bytes = bytes; S.gz = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
@@ -324,20 +352,18 @@ export function createRailRelay(opts = {}) {
     } finally { S.busy = false; }
   }
   // (each feed read at its own interval while wanted; after failures it waits longer, up to ten minutes)
-  const loop = setInterval(() => {
+  const step = () => {
     const now = clock();
     for (const id of O.sources) {
       const S = state[id], F = FEEDS[id];
       const wait = Math.min(600000, F.every * 2 ** Math.min(S.fails, 5));
       if (!S.busy && now - S.wanted < 90000 && now - S.tried >= wait) read(id);
     }
-    for (const [id, S] of Object.entries(raws)) {
-      const wait = Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5));
-      if (!S.pending && now - S.wanted < 90000 && now - S.tried >= wait) readRaw(id);
-    }
+    for (const [id, S] of Object.entries(raws)) if (!S.pending && now - S.wanted < 90000 && now - S.tried >= rawWait(id)) readRaw(id);
     // (London's stops nobody asked for in ten minutes forgotten)
     if (stops.size > 3000) for (const [id, S] of stops) if (!S.pending && now - S.wanted > 600000) stops.delete(id);
-  }, opts.tick ?? 1000);
+  };
+  const loop = setInterval(step, opts.tick ?? 1000);
   const cors = (req) => { const o = req.headers.get("Origin"); return o && O.origins.includes(o) ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" }; };
   async function reply(req, body, maxAge, status = 200) {
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
@@ -372,19 +398,21 @@ export function createRailRelay(opts = {}) {
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
     if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
     if (perIp.size > 10000) prune();
-    if (path === "/health") return reply(req, { ok: true, ...stats, london: tflOn ? { stops: stops.size, fresh: [...stops.values()].filter((S) => S.at && clock() - S.at <= TFL.keep).length, lastMinute: (room(), spent.length), perMin: tflLimit(), paused: Math.max(0, Math.round((tflPause - clock()) / 1000)) } : null, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
+    if (path === "/health") return reply(req, { ok: true, ...stats, london: tflOn ? { stops: stops.size, fresh: [...stops.values()].filter((S) => S.at && clock() - S.at <= TFL.keep).length, lastMinute: (room(), spent.length), perMin: tflLimit(), paused: Math.max(0, Math.round((tflPause - clock()) / 1000)) } : null, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails,
+      ...(RAW[id].budget ? (rawWait(id), { today: S.used, budget: RAW[id].budget, every: Math.round(Math.max(RAW[id].every, S.gap) / 1000) }) : {}) }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
     if (path.startsWith("/raw/")) {
       const id = path.slice(5), S = raws[id];
       if (!S) return reply(req, { error: "not here" }, 60, 404);
       S.wanted = clock();
       // (the first map to ask, or after a pause: the reading is made now and waited for, 12 s at most; after failures
       // not before the loop's longer wait, so maps asking while Entur refuses do not ask it more often)
-      if (!S.at && !S.pending && clock() - S.tried >= Math.min(600000, RAW[id].every * 2 ** Math.min(S.fails, 5))) readRaw(id);
+      if (!S.at && !S.pending && clock() - S.tried >= rawWait(id)) readRaw(id);
       if (!S.at && S.pending) await Promise.race([S.pending, new Promise((r) => setTimeout(r, 12000))]);
-      // (a reading over five minutes old is not handed out)
-      if (!S.at || clock() - S.at > 300000) return reply(req, { error: "no reading" }, 5, 503);
+      // (a reading over five minutes old is not handed out; none because the day's budget is spent says so, and the
+      // map runs on its timetable without asking again for a while, see site/rt.mjs)
+      if (!S.at || clock() - S.at > 300000) return reply(req, { error: RAW[id].budget && S.used >= RAW[id].budget ? "budget" : "no reading" }, 5, 503);
       const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
-      return new Response(req.method === "HEAD" ? null : gz ? S.gz : S.bytes, { headers: { "Content-Type": "application/x-protobuf", "Cache-Control": "public, max-age=10",
+      return new Response(req.method === "HEAD" ? null : gz ? S.gz : S.bytes, { headers: { "Content-Type": RAW[id].type || "application/x-protobuf", "Cache-Control": "public, max-age=10",
         "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin", "X-Reading-At": String(Math.round(S.at / 1000)),
         ...(gz ? { "Content-Encoding": "gzip" } : {}), ...cors(req), Vary: "Origin, Accept-Encoding" } });
     }
@@ -414,7 +442,7 @@ export function createRailRelay(opts = {}) {
     }
     return reply(req, { now: Math.round(now / 1000), src, t }, 5);
   }
-  return { handle, close() { clearInterval(loop); clearInterval(pruneLoop); }, _perIp: perIp, _ipReads: ipReads, _prune: prune, _state: state, _read: read, _raws: raws, _stops: stops };
+  return { handle, close() { clearInterval(loop); clearInterval(pruneLoop); }, _perIp: perIp, _ipReads: ipReads, _prune: prune, _state: state, _read: read, _raws: raws, _stops: stops, _step: step };
 }
 
 if (import.meta.main) {
