@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261206190311";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261206190311";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261206190311";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261206190311";
-const V = "20261206190311"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261208193220";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208193220";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208193220";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208193220";
+const V = "20261208193220"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "953250189ef2";
+const DV = "8a1e44e66a58";
 // The time now, as the server has it (milliseconds since 1970): every "what time is it" of the map (the timetables'
 // clock, the live readings' moment, opening hours, the trip planner's now) goes through here. A device whose clock is
 // off (by an hour, or by minutes) matched the Wiener Linien real times against the wrong moment and drew no vehicles.
@@ -10104,11 +10104,15 @@ function found(it) {
   if (it.city) { if (WORLD) map.flyTo({ center: it.city.start, zoom: it.city.zoom, duration: reduceMotion ? 0 : 2000, essential: true }); else if (it.city.mode === "world") location.href = cityUrl(it.city); else enterCity(it.city); return; }
   recentAdd(it);
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
-  map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true });
   // a saved place opens as its own blip's card (hours, departures), as from the map or the legend
   if (it.saved) openFav(it.saved);
   else if (it.f) openCard(it.f);
   else showAddress(it);
+  // the card first, then the flight: the place lands in the middle of the part of the map the card leaves free (as a
+  // tap on a blip and a row of "In der Nähe" do), not under the card; the padding goes back when the card closes
+  const room = !$("card").hidden && !following && !riding && !flying && !nav.on ? cardRoom(true) : null;
+  if (room) { followPad ??= map.getPadding(); cardTapCam.on = true; }
+  map.flyTo({ center: it.pos, zoom: z, duration: reduceMotion ? 0 : 1100, essential: true, ...(room ? { padding: room } : {}) });
 }
 // an address: its name, where it is, and a route there
 function showAddress(it) {
