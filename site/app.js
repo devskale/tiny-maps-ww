@@ -8225,13 +8225,8 @@ new MutationObserver(() => {
   document.body.classList.toggle("trip-open", !$("trip").hidden);
   if (!$("trip").hidden && !$("find").hidden) closeFind();
 }).observe($("trip"), { attributes: true, attributeFilter: ["hidden"] });
-$("creditToggle").addEventListener("click", () => {
-  const open = !document.body.classList.contains("credits-open");
-  document.body.classList.toggle("credits-open", open);
-  $("creditToggle").setAttribute("aria-expanded", String(open));
-});
-// (?quellen opens the list of sources at once: the legal pages link to it)
-if (new URLSearchParams(location.search).has("quellen")) $("creditToggle").click();
+// "Quellen" opens the sources panel (toggleSources, below); the old line of sources only where that cannot load
+$("creditToggle").addEventListener("click", () => toggleSources());
 // the footer wraps to a second row in long languages: the place name and the source list sit above it
 new ResizeObserver(() => { const h = Math.ceil($("foot").getBoundingClientRect().height); if (h) document.documentElement.style.setProperty("--foot-h", h + "px"); }).observe($("foot"));
 
@@ -12557,6 +12552,66 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
   $("creditToggle").addEventListener("click", show);
   show();
 }
+
+/* ---------- "Quellen": every source of the map, those behind what is on the screen first, each with its credit and
+   licence (site/quellen.mjs, the data in site/sources.mjs; Bogen "tiny vienna", page "Quellen"). The footer's button
+   and ?quellen (the legal pages link to it) open it; where the panel cannot load, the old line of sources (#credit)
+   opens instead. now() is what the map shows, as sources.mjs relevant() reads it ---------- */
+let sourcesMod = null;
+function sourcesLoad() {
+  return import(`./quellen.mjs?v=${V}`).then((m) => {
+    m.setup({ makeSheet, map, tr, locale: LOCALE, rtl: RTL, app: PHONE_APP, css: `/quellen.css?v=${V}`, button: () => $("creditToggle"),
+      phone: () => innerWidth <= 640, world: () => WORLD, now: sourcesNow, links: sourcesLinks,
+      national: () => import(`./miniatur.mjs?v=${V}`).then((p) => p.NATIONAL),
+      screen: () => document.querySelector("#credit .vp-info")?.textContent || "" });
+    sourcesMod = m;
+    return m;
+  });
+}
+function toggleSources() {
+  sourcesLoad().then((m) => m.toggle()).catch((e) => {
+    console.warn("quellen", e);
+    const open = !document.body.classList.contains("credits-open");
+    document.body.classList.toggle("credits-open", open);
+    $("creditToggle").setAttribute("aria-expanded", String(open));
+  });
+}
+function sourcesNow() {
+  const c = map.getCenter(), z = map.getZoom(), look = lookOn();
+  const overAt = AT_AREA ? inRing([c.lng, c.lat], AT_AREA.coordinates[0]) : c.lng > AT_BOX[0][0] && c.lng < AT_BOX[1][0] && c.lat > AT_BOX[0][1] && c.lat < AT_BOX[1][1];
+  let language = LANG;
+  try { language = new Intl.DisplayNames([LOCALE], { type: "language" }).of(LANG) || LANG; } catch {}
+  return {
+    world: WORLD, austria: !WORLD || overAt, city: WORLD ? FOCUS?.slug || null : CITY.slug, vehCity,
+    mini: { on: !!lookNow(), ...miniSrc },
+    trains: !!trains && trainsOn() && z >= TRAINS_FAR, rail: trains?.sources || null,
+    air: !!AIR_BASE && !!air && airOn(), charge: !!document.getElementById("chargeCredit") && !$("chargeCredit").hidden,
+    radar: !!map.getLayer("blitzer") && radarShown() && z >= 12.5, bkm: bkmActive, route: !!routeLine || nav.on,
+    lang: LANG, voice: HAS_VOICE, asr: !!asrModel(),
+    look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch" }[look] || "Spiel",
+    place: FOCUS ? placeName(FOCUS.name) : CITY.name, language,
+  };
+}
+// the links of the old line of sources and the footer, at the panel's end (the author, the list of places, the legal
+// pages, the code): the footer's own, so a copy without legal pages has none here either
+function sourcesLinks() {
+  const out = [], link = (href, text, away) => {
+    const a = Object.assign(document.createElement("a"), { href, textContent: text });
+    if (away) { a.target = "_blank"; a.rel = "noopener"; a.append(Object.assign(document.createElement("span"), { className: "sr-only", textContent: ", " + tr("öffnet in neuem Tab") })); }
+    out.push(a);
+  };
+  for (const a of $("foot").querySelectorAll('a[href="/impressum"], a[href="/datenschutz"]')) link(a.getAttribute("href"), a.textContent);
+  const gh = $("foot").querySelector("a.gh");
+  if (gh) link(gh.href, tr("Code auf GitHub"), true);
+  const by = $("foot").querySelector("a.by");
+  if (by) link(by.href, by.textContent, true);
+  const orte = $("credit").querySelector('a[href="/orte/"]');
+  if (orte) link("/orte/", orte.textContent);
+  const px = $("credit").querySelector('#pixelLink a[href="/pixel/"]');
+  if (px && CITY.slug === "wien" && !WORLD) link("/pixel/", px.textContent);
+  return out;
+}
+if (new URLSearchParams(location.search).has("quellen")) toggleSources();
 
 // the kind of a tile point, as the WORLD_KIND expression decides it
 function worldKind(p) {
