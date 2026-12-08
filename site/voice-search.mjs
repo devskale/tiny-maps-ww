@@ -318,7 +318,8 @@ export function setup(o) {
           return;
         }
         blocked = false; mic.classList.remove("is-off");
-        say("", t(12), t(13), true);
+        // (the planner's start and goal take places and addresses, no flights: their own words)
+        say("", t(g.name === "find" ? 12 : 26), t(13), true);
         const r = await rec.done; rec = null;
         resetMic();
         if (r.why === "cancel") { if (own) native.cancel(); quiet(); return; }
