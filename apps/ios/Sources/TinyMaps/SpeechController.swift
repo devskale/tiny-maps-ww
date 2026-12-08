@@ -1,4 +1,5 @@
 #if os(iOS)
+import AppCore
 import AVFoundation
 import Observation
 import Speech
@@ -9,6 +10,12 @@ import Speech
 /// fetched by iOS when it is missing, after a short question: Sheets.swift), begin() as listening starts, finish()
 /// for the readings, cancel(). The audio is the voice search's own recording (MicController), so the page's meter
 /// and its end of speech stay as they are. Where Apple has no model for the language the page keeps its own.
+///
+/// Each turn has its own analyzer AND its own recognisers: a SpeechTranscriber or DictationTranscriber that served one
+/// analyzer is never handed to the next (iOS stops the app with a trap in SpeechAnalyzer.setWorkers when a second
+/// analyzer takes over a module the first one had, which is what the second tap on the microphone did). The page's
+/// messages run one after another (SerialOps): rapid taps send begin, cancel, begin while the analyzer of the first
+/// is still starting or ending, and none of them may run beside another.
 @available(iOS 26, *)
 @MainActor @Observable
 final class SpeechController {
@@ -25,14 +32,18 @@ final class SpeechController {
 
     @ObservationIgnored private var locale: Locale?
     @ObservationIgnored private var lang = ""
-    @ObservationIgnored private var transcriber: SpeechTranscriber?
     /// Dictation as well (the keyboard's own recogniser): the only one of Apple's two that listens to the names near
     /// the map (contextual strings). Both hear every turn: Dictation's readings first, SpeechTranscriber's after
     @ObservationIgnored private var dictationLocale: Locale?
-    @ObservationIgnored private var dictation: DictationTranscriber?
     @ObservationIgnored private var analyzer: SpeechAnalyzer?
+    /// the page's messages, one at a time
+    @ObservationIgnored private let ops = SerialOps()
+    /// the turn in the log
+    @ObservationIgnored private var turn = 0
     @ObservationIgnored private var input: AsyncStream<AnalyzerInput>.Continuation?
     @ObservationIgnored private var collectors: [(name: String, task: Task<Reading, Never>)] = []
+    /// what each recogniser of this turn heard, once its results have ended
+    @ObservationIgnored private var heardNow: [String: Reading] = [:]
     @ObservationIgnored private var contextCount = 0
 
     /// what one recogniser heard in a turn: the text of each stretch of speech, the other readings of each, and the
@@ -76,11 +87,11 @@ final class SpeechController {
 
     func fromPage(_ m: [String: Any]) {
         switch m["op"] as? String {
-        case "speech.check": Task { await check(m["lang"] as? String ?? "") }
-        case "speech.prepare": Task { await prepare() }
-        case "speech.begin": let names = (m["context"] as? [String] ?? []).prefix(100); Task { await begin(context: Array(names)) }
-        case "speech.finish": Task { await finish() }
-        case "speech.cancel": Task { await cancel() }
+        case "speech.check": let lang = m["lang"] as? String ?? ""; ops.add { await self.check(lang) }
+        case "speech.prepare": ops.add { await self.prepare() }
+        case "speech.begin": let names = Array((m["context"] as? [String] ?? []).prefix(100)); ops.add { await self.begin(context: names) }
+        case "speech.finish": ops.add { await self.finish() }
+        case "speech.cancel": ops.add { await self.cancel() }
         default: break
         }
     }
@@ -89,8 +100,6 @@ final class SpeechController {
         self.lang = lang
         locale = nil
         dictationLocale = nil
-        transcriber = nil
-        dictation = nil
         if SpeechTranscriber.isAvailable {
             for id in Self.candidates(lang) {
                 if let l = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: id)) { locale = l; break }
@@ -103,37 +112,46 @@ final class SpeechController {
         toPage?(["kind": "speech.status", "ok": locale != nil || dictationLocale != nil])
     }
 
-    /// the recognisers of this language: Dictation (short speech, no punctuation) and SpeechTranscriber
-    private func modules() -> [any SpeechModule] {
-        if dictation == nil, let l = dictationLocale {
-            dictation = DictationTranscriber(locale: l, contentHints: [.shortForm], transcriptionOptions: [],
-                                             reportingOptions: [.alternativeTranscriptions], attributeOptions: [.transcriptionConfidence])
+    /// The recognisers of this language, new ones on every call (never one an analyzer had before): Dictation (short
+    /// speech, no punctuation) and SpeechTranscriber
+    private struct Modules {
+        var dictation: DictationTranscriber?
+        var transcriber: SpeechTranscriber?
+        var all: [any SpeechModule] {
+            var list: [any SpeechModule] = []
+            if let dictation { list.append(dictation) }
+            if let transcriber { list.append(transcriber) }
+            return list
         }
-        if transcriber == nil, let l = locale { transcriber = makeTranscriber(l) }
-        var list: [any SpeechModule] = []
-        if let dictation { list.append(dictation) }
-        if let transcriber { list.append(transcriber) }
-        return list
     }
 
-    private func makeTranscriber(_ l: Locale) -> SpeechTranscriber {
-        SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.alternativeTranscriptions], attributeOptions: [.transcriptionConfidence])
+    private func modules() -> Modules {
+        var m = Modules()
+        if let l = dictationLocale {
+            m.dictation = DictationTranscriber(locale: l, contentHints: [.shortForm], transcriptionOptions: [],
+                                               reportingOptions: [.alternativeTranscriptions], attributeOptions: [.transcriptionConfidence])
+        }
+        if let l = locale {
+            m.transcriber = SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.alternativeTranscriptions],
+                                              attributeOptions: [.transcriptionConfidence])
+        }
+        return m
     }
 
     /// the language's model on the device, fetched by iOS after the app's question when it is not there yet
     private func prepare() async {
-        guard let locale = locale ?? dictationLocale, !modules().isEmpty else { toPage?(["kind": "speech.ready", "ok": false]); return }
+        guard let locale = locale ?? dictationLocale else { toPage?(["kind": "speech.ready", "ok": false]); return }
         // (iOS asks the person once, with the text in Info.plist)
         if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
             _ = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
         }
-        var mods = modules()
+        var mods = modules().all
         var status = await AssetInventory.status(forModules: mods)
         // (Dictation without a model for this language on this phone: SpeechTranscriber alone, as before)
-        if status == .unsupported, dictation != nil, locale != nil {
+        if status == .unsupported, dictationLocale != nil, self.locale != nil {
             tmLog("tiny maps speech: dictation unsupported here, transcriber alone")
-            dictation = nil; dictationLocale = nil
-            mods = modules()
+            dictationLocale = nil
+            mods = modules().all
             status = await AssetInventory.status(forModules: mods)
         }
         if status == .supported || status == .downloading {
@@ -169,12 +187,18 @@ final class SpeechController {
     /// DictationTranscriber listens to them (Apple's forum, thread 811083); SpeechTranscriber hears the same audio
     /// without them, and its readings follow Dictation's
     private func begin(context: [String] = []) async {
-        await cancel()
-        let mods = modules()
+        if analyzer != nil { await cancel() }
+        let fresh = modules()
+        let mods = fresh.all
         guard !mods.isEmpty else { return }
+        turn += 1
+        tmLog("tiny maps speech: turn %d begins (%d recognisers, %d names)", turn, mods.count, context.count)
         let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
         input = cont
         early = []
+        format = nil
+        heardNow = [:]
+        let mine = turn
         MicController.shared.onBuffer = { [weak self] buffer in self?.feed(buffer) }
         let analyzer = SpeechAnalyzer(modules: mods)
         self.analyzer = analyzer
@@ -187,7 +211,7 @@ final class SpeechController {
         format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: mods)
         converter = nil
         collectors = []
-        if let d = dictation {
+        if let d = fresh.dictation {
             collectors.append(("dictation", Task {
                 var r = Reading()
                 do {
@@ -198,10 +222,11 @@ final class SpeechController {
                         if let c = Self.confidence(x.text) { r.conf.append(c) }
                     }
                 } catch {}
+                self.heard(r, by: "dictation", turn: mine)
                 return r
             }))
         }
-        if let t = transcriber {
+        if let t = fresh.transcriber {
             collectors.append(("transcriber", Task {
                 var r = Reading()
                 do {
@@ -212,12 +237,19 @@ final class SpeechController {
                         if let c = Self.confidence(x.text) { r.conf.append(c) }
                     }
                 } catch {}
+                self.heard(r, by: "transcriber", turn: mine)
                 return r
             }))
         }
-        try? await analyzer.start(inputSequence: stream)
+        do { try await analyzer.start(inputSequence: stream) } catch { tmLog("tiny maps speech: turn %d did not start: %@", turn, "\(error)") }
         for b in early { feed(b) }
         early = []
+    }
+
+    /// a recogniser's results ended (those of an earlier turn are not this turn's)
+    private func heard(_ r: Reading, by name: String, turn t: Int) {
+        guard t == turn else { return }
+        heardNow[name] = r
     }
 
     /// a block of the recording, in the microphone's own format
@@ -245,11 +277,20 @@ final class SpeechController {
         MicController.shared.onBuffer = nil
         input?.finish()
         input = nil
-        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
-        var heard: [(name: String, reading: Reading)] = []
-        for c in collectors { heard.append((c.name, await c.task.value)) }
+        if let analyzer {
+            do { try await analyzer.finalizeAndFinishThroughEndOfInput() } catch {
+                tmLog("tiny maps speech: turn %d did not finish: %@", turn, "\(error)")
+                await analyzer.cancelAndFinishNow()
+            }
+        }
+        // (the readings, waited for 5 s at most: the next turn must never hang behind this one)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while heardNow.count < collectors.count, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(30)) }
+        let heard = collectors.compactMap { c in heardNow[c.name].map { (name: c.name, reading: $0) } }
         analyzer = nil
+        for c in collectors { c.task.cancel() }
         collectors = []
+        tmLog("tiny maps speech: turn %d finished", turn)
         // (both in the log, to compare them: what each heard, Dictation with the names near the map)
         for h in heard {
             tmLog("tiny maps speech: %@ (%d names): %@ | conf %@", h.name, h.name == "dictation" ? contextCount : 0,
@@ -266,7 +307,10 @@ final class SpeechController {
         MicController.shared.onBuffer = nil
         input?.finish()
         input = nil
-        await analyzer?.cancelAndFinishNow()
+        if let analyzer {
+            await analyzer.cancelAndFinishNow()
+            tmLog("tiny maps speech: turn %d cancelled", turn)
+        }
         analyzer = nil
         for c in collectors { c.task.cancel() }
         collectors = []

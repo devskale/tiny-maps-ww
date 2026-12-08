@@ -35,13 +35,12 @@ struct TinyMapsApp: App {
                 // a link to maps.nenaj.at or world.nenaj.at opens the same view here (universal links)
                 .onOpenURL { page.link = $0 }
                 .sheet(item: Bindable(page).sheet) { SheetView(sheet: $0) }
-                // updates of the web part: looked for when the app comes to the front (at most every 6 h), switched
-                // on in the background when nothing runs that a reload would break
+                // updates of the web part: looked for each time the app comes to the front (at most every 3 min),
+                // switched on in the background when nothing runs that a reload would break (UpdateManager)
                 .onChange(of: phase) { _, now in
                     // (in the log for the development installer, which waits for the background after a stuck install)
                     tmLog("tiny maps app: %@", now == .active ? "active" : now == .background ? "background" : "inactive")
-                    if now == .active { UpdateManager.shared.check() }
-                    if now == .background { UpdateManager.shared.switchIfSafe(busy: NavController.shared.active || RideController.shared.active) }
+                    UpdateManager.shared.phase(active: now == .active, background: now == .background)
                 }
         }
     }
