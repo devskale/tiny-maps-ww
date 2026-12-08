@@ -7,7 +7,8 @@
 .warn-pill { position: absolute; left: 50%; top: var(--top); translate: -50% 0; z-index: 3; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 140px); padding: 8px 14px; border: 0; background: var(--hud-solid); color: var(--fg); font: 700 15px/1.1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 4px 14px rgb(10 18 30 / .35); cursor: pointer; }
 .warn-pill[hidden] { display: none; }
 .warn-pill svg { width: 18px; height: 18px; flex: none; color: var(--warn); }
-.warn-pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (a long language wraps between its words on a narrow phone, never inside one and never cut) */
+.warn-pill span { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; text-align: start; }
 #app:has(.update-pill) .warn-pill { top: calc(var(--top) + 42px); }
 #app:has(.limit-note) .warn-pill, #app:has(#find:not([hidden])) .warn-pill, .navigating .warn-pill { display: none; }
 @media (min-width: 641px) { #app:has(#trip:not([hidden])) .warn-pill { display: none; } }
