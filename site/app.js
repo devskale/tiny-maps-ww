@@ -679,7 +679,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   if (at) p.set("map", at);
   writeHash(p);
 }
-if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, deepInAustria, camAllowedHere, get boden() { return boden; }, get landmarks() { return landmarks; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
+if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, svcBit, openNow, get liveAt() { return liveAt.m; }, deepInAustria, camAllowedHere, get boden() { return boden; }, get landmarks() { return landmarks; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
   get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; },
   // (riding along: the trip ridden and since when its vehicle is not found, see startRide)
   get ride() { return riding ? { key: riding.key, lostAt: riding.lostAt || 0, k: riding.k } : null; } };
@@ -1778,6 +1778,8 @@ map.on("click", (e) => {
     cmGo(town);
     return;
   }
+  // (right on a river gauge's dot: its sheet, before a blip beside it, see site/live-at.mjs hit)
+  if (liveAt.m?.hit(e.point, false, true)) return;
   const f = blipAt(e.point, lastPointer === "touch");
   tip.hidden = true;
   if (pickingStart) { pickingStart = false; map.getCanvas().style.cursor = ""; setStart([e.lngLat.lng, e.lngLat.lat], f?.properties.name || "Punkt auf der Karte"); return; }
@@ -3774,6 +3776,8 @@ function maybeLiveAt() {
 }
 map.on("moveend", maybeLiveAt);
 map.once("idle", maybeLiveAt);
+// (the public holidays, for the opening hours' PH rules on Austria's pages: once a day at most, kept a week)
+map.once("idle", () => { if (!WORLD) holidaySet("AT"); });
 // (back on the page after a while: the warnings and levels may have changed)
 document.addEventListener("visibilitychange", () => { if (!document.hidden && liveAt.m) maybeLiveAt(); });
 // a route on screen: the warning it meets before it arrives, as a line under its length and time (after the flight in)
@@ -3923,6 +3927,8 @@ async function maybeVehicles() {
   vehCity = at;
   if (at !== "wien") return capitalVehicles(at);
   vehLoading = true;
+  // (this year's public holidays asked for alongside the timetable: on one the trips are a Sunday's, see svcBit)
+  holidaySet("AT");
   const [T, mod] = await Promise.all([wienTransit(),
     import(`./vehicles.mjs?v=${V}`).catch(() => null), nowMs.ready]);
   vehLoading = false;
@@ -3971,6 +3977,7 @@ async function maybeVehicles() {
 async function capitalVehicles(slug) {
   const F = FEEDS[slug];
   vehLoading = true;
+  if (HOLIDAY_LAND[F.tz]) holidaySet(HOLIDAY_LAND[F.tz]);
   const get = (name) => fetch(`/data/${slug}/${name}.json?v=${DV}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   // (and where its metro and trams run underground, where the city has that: F.tunnels, scripts/fetch_tunnels.py)
   const [T, idx, mod, rt, tunnels] = await Promise.all([get("transit2").then((raw) => raw && decodeLines(raw)), get("rt-index"),

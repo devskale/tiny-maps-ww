@@ -137,7 +137,8 @@ function makeSheetEl(kind, titleId) {
 function head(label, title, titleId) {
   const h = el("header", "at-head sheet-head"), box = el("div"), h2 = el("h2", "", title);
   h2.id = titleId;
-  box.append(el("span", "at-label", label), h2);
+  if (label) box.append(el("span", "at-label", label));
+  box.append(h2);
   const close = el("button", "at-close"); close.type = "button"; close.innerHTML = CLOSE;
   close.setAttribute("aria-label", C.tr("Schließen")); close.title = C.tr("Schließen");
   close.addEventListener("click", () => closeSheet());
@@ -151,7 +152,7 @@ export function openWarn(p) {
   const list = warningsAt(p);
   if (!list.length) return false;
   C.cardOff?.();
-  const s = makeSheetEl("warn", "atWarnTitle"), t = nowS(), top = list[0];
+  const s = makeSheetEl("warn", "atWarnTitle"), t = nowS();
   const rows = el("ul", "at-warn-list");
   for (const w of list) {
     const li = el("li", "at-warn" + (holds(w, t) ? "" : " is-later"));
@@ -167,7 +168,7 @@ export function openWarn(p) {
   more.append(link(C.tr("Details"), WARN_PAGE));
   const credit = el("p", "at-credit", "Datenquelle: GeoSphere Austria - ");
   credit.append(link(GEOSPHERE, GEOSPHERE));
-  s.replaceChildren(head(C.tr("Unwetterwarnung"), C.tr(TYPES[top.type]), "atWarnTitle"), rows, more, credit);
+  s.replaceChildren(head(null, C.tr("Unwetterwarnung"), "atWarnTitle"), rows, more, credit);
   s.hidden = false;
   return true;
 }
@@ -234,11 +235,12 @@ function drawGauges() {
   const b = map.getBounds();
   C.credit?.("pegel", !!on && (map.getZoom() >= 10.5 ? gauges.some((g) => b.contains([g[0], g[1]])) : gauges.some((g) => classOf(g[7]) >= 3 && classOf(g[7]) <= 6 && b.contains([g[0], g[1]]))));
 }
-// a tap: a gauge's dot under it (a little round it for a finger) opens its sheet
-export function hit(point, touch) {
+// a tap: a gauge's dot under it (a little round it for a finger) opens its sheet. exact: only right on the dot (the
+// page asks that before the blips, so a dot beside a station's blip can be tapped; the finger's wider reach after them)
+export function hit(point, touch, exact) {
   const map = C?.map;
   if (!gauges || !C.gaugeOn() || !map?.getLayer("at-pegel-hi")) return false;
-  const r = touch ? 14 : 8, layers = ["at-pegel-hi", "at-pegel-lo"].filter((id) => map.getLayer(id));
+  const r = exact ? 5 : touch ? 14 : 8, layers = ["at-pegel-hi", "at-pegel-lo"].filter((id) => map.getLayer(id));
   const f = map.queryRenderedFeatures([[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers })[0];
   const g = f && gauges[f.properties.i];
   if (!g) return false;
