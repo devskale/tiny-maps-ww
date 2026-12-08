@@ -27,9 +27,16 @@ On a phone (up to 640 px wide):
   marked `data-dims` go to 45 % and a `.sheet-spin` turns, `aria-busy` is set. When the new content stands, the lock
   goes and the sheet makes one glide to its height. Never hide the old content first and show the new one later:
   that is the sheet closing and opening.
-- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from the iOS app (apps/ios bridge.js,
-  `html[data-kb-native]`) or from `visualViewport` in app.js. A field that gets the focus is scrolled into view
-  inside the sheet's body. The page itself never scrolls.
+- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from app.js: the visual viewport's shortfall
+  (Safari, the home-screen app, Android Chrome), or in the iOS app its reported height (apps/ios bridge.js,
+  `html[data-kb-native]`, `data-kb-h`) less what the layout viewport itself gave up, whichever is more; `--kb-top` is
+  how far the browser panned the page to show a field. A zoomed sheet (the settings' larger text, `--tz`) divides
+  these by its zoom. When the keyboard comes, goes or changes height (`kbchange` on document) a sheet takes its new
+  room at once, without a glide (a glide put its foot under the keyboard for a moment), and the field with the focus
+  is scrolled into view inside the sheet's body, or inside the sheet when it scrolls as a whole (the planner). The
+  planner's height with the keyboard up, half or full, is the room between the status bar and the keyboard: its
+  fields, suggestions and the voice panel stay on screen (`test_sheets.mjs`, "trip-keyboard"). The page itself
+  never scrolls.
 
 On a computer the same parts are a floating panel without stops. A panel with `drag: true` can be moved by its head
 and stays inside the window until it closes. (The place's card has its own, older moving and remembers its place.)

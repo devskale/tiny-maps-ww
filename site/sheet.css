@@ -22,8 +22,9 @@
 
 @media (max-width: 640px) {
   /* from below: sheet.mjs slides it in and out, the display flip waits for the slide out, and a sheet on its way out
-     takes no taps. It stands on the keyboard (--kb: its height, from the iOS app or from visualViewport in app.js) */
-  .sheet { bottom: var(--kb, 0px); transition: display .5s allow-discrete; overscroll-behavior: contain; }
+     takes no taps. It stands on the keyboard (--kb: its height, from the iOS app or from visualViewport in app.js;
+     --tz: the zoom of a larger text size, app.css) */
+  .sheet { bottom: calc(var(--kb, 0px) / var(--tz, 1)); transition: display .5s allow-discrete; overscroll-behavior: contain; }
   .sheet[hidden] { pointer-events: none; }
   /* (with the keyboard up the home bar is under it: no room kept for it) */
   body.kb-up .sheet { padding-bottom: 0; }

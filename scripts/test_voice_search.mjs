@@ -171,6 +171,74 @@ for (const c of cases) {
   step(`${ok ? "ok  " : "BAD "} ${name} (${key}): ${r.got} ${JSON.stringify(r.rows || r.field || r.msg || "").slice(0, 140)}${r.talk ? " | asked " + JSON.stringify(r.talk.asked) + ", " + r.talk.outcome + (r.talk.card ? ", card " + r.talk.card + " (" + r.talk.cardKind + ")" : "") + (r.talk.goal ? ", route to " + r.talk.goal + " " + r.talk.mode : "") : ""} ${r.ms} ms`);
 }
 
+// 2b. the route planner's start and goal: the same recogniser, the heard list under the fields, a row sets that end;
+// nothing heard, another field's microphone and a blocked microphone leave the field as it was
+{
+  const pg = page, F = (sel) => pg.evaluate((sel) => document.querySelector(sel)?.value ?? null, sel);
+  if (await pg.isVisible("#find")) await pg.click("#findClose");
+  await pg.evaluate(() => document.getElementById("plan").click());
+  await pg.waitForSelector("#trip:not([hidden]) #goalMic:not([hidden])", { timeout: 15000 }).catch(() => errs.push("planner: no microphone at the goal"));
+  await pg.waitForSelector(".ends .vs-panel", { state: "attached", timeout: 15000 }).catch(() => errs.push("planner: no voice panel under the fields"));
+  const heard = async (mic, wav) => {
+    clips = [fs.readFileSync(wav)];
+    await pg.evaluate(() => { window.__micN = -1; });
+    await pg.click(mic);
+    await pg.waitForFunction(() => { const p = document.querySelector(".ends .vs-panel"), l = document.getElementById("suggest");
+      return (!l.hidden && l.querySelector(".vs-heard")) || (p && !p.hidden && /is-(info|error)/.test(p.className)); }, null, { timeout: 40000 }).catch(() => {});
+    await pg.waitForTimeout(300);
+    return pg.evaluate(() => ({ rows: document.getElementById("suggest").hidden ? [] : [...document.querySelectorAll("#suggest .s-name")].map((e) => e.textContent),
+      note: document.querySelector("#suggest .vs-heard")?.textContent || "", panel: document.querySelector(".ends .vs-panel")?.hidden ? "" : document.querySelector(".ends .vs-panel")?.textContent || "",
+      search: !document.querySelector("#find .vs-panel")?.hidden }));
+  };
+  const pick = async (re) => {
+    const i = await pg.evaluate((re) => [...document.querySelectorAll("#suggest .s-name")].findIndex((e) => new RegExp(re).test(e.textContent)), re);
+    if (i < 0) return false;
+    await pg.locator("#suggest button[role=option]").nth(i).click();
+    await pg.waitForTimeout(600);
+    return true;
+  };
+  // the goal: "Schwedenplatz", tapped in the heard list
+  let r = await heard("#goalMic", "/mnt/linux-data/tiny-maps-asr/audio/set/d01-de-f.wav");
+  if (!r.note || !r.rows.some((x) => /^Schwedenplatz/.test(x)) || r.search) errs.push("planner goal: " + JSON.stringify(r));
+  else if (!(await pick("^Schwedenplatz"))) errs.push("planner goal: no row to tap");
+  const goal = await F("#goalInput");
+  if (!/Schwedenplatz/.test(goal || "") || !(await pg.evaluate(() => document.getElementById("suggest").hidden))) errs.push("planner goal not set: " + goal);
+  step(`planner goal: heard ${JSON.stringify(r.note)}, rows ${JSON.stringify(r.rows.slice(0, 3))}, goal now "${goal}"`);
+  // the start: nothing heard, the field as it was
+  await pg.evaluate(() => { document.getElementById("startInput").value = "Karlsplatz"; });
+  r = await heard("#startMic", "/mnt/linux-data/tiny-maps-asr/audio/heldout/neg00-silence.wav");
+  const kept = await F("#startInput");
+  if (kept !== "Karlsplatz" || !/Nichts gehört/.test(r.panel)) errs.push("planner start, nothing heard: " + JSON.stringify({ kept, ...r }));
+  step(`planner start, silence: "${r.panel.slice(0, 40)}", field "${kept}"`);
+  // the start: "Billa in der Nähe", a row of the list sets the start
+  r = await heard("#startMic", "/mnt/linux-data/tiny-maps-asr/audio/set/d26-de-f.wav");
+  if (!r.rows.some((x) => /Billa/.test(x)) || !(await pick("Billa"))) errs.push("planner start: " + JSON.stringify(r));
+  const start = await F("#startInput");
+  if (!/Billa/.test(start || "")) errs.push("planner start not set: " + start);
+  step(`planner start: rows ${JSON.stringify(r.rows.slice(0, 2))}, start now "${start}"`);
+  // the other field's microphone while one listens: the first ends, its field as it was
+  clips = [fs.readFileSync("/mnt/linux-data/tiny-maps-asr/audio/heldout/neg00-silence.wav")];
+  await pg.evaluate(() => { window.__micN = -1; });
+  await pg.click("#goalMic");
+  await pg.waitForFunction(() => document.getElementById("goalMic").classList.contains("is-live"), null, { timeout: 15000 }).catch(() => {});
+  await pg.click("#startMic");
+  await pg.waitForTimeout(800);
+  const after = await pg.evaluate(() => ({ goal: document.getElementById("goalInput").value, live: document.querySelector(".vs-mic.is-live")?.id || "", panel: !document.querySelector(".ends .vs-panel").hidden }));
+  if (!/Schwedenplatz/.test(after.goal) || after.live) errs.push("planner: a second microphone did not end the first: " + JSON.stringify(after));
+  step("planner, second microphone: " + JSON.stringify(after));
+  // a blocked microphone: said under the fields, the button crossed out, the goal as it was
+  deny = true;
+  await pg.click("#goalMic");
+  await pg.waitForSelector(".ends .vs-panel.is-error", { timeout: 15000 }).catch(() => {});
+  const blk = await pg.evaluate(() => ({ off: document.getElementById("goalMic").classList.contains("is-off"), goal: document.getElementById("goalInput").value, msg: document.querySelector(".ends .vs-panel")?.textContent || "" }));
+  if (!blk.off || !/Schwedenplatz/.test(blk.goal) || !/gesperrt/.test(blk.msg)) errs.push("planner, blocked microphone: " + JSON.stringify(blk));
+  step("planner, blocked: " + JSON.stringify(blk).slice(0, 160));
+  deny = false;
+  await pg.screenshot({ path: (process.env.SHOT || "/tmp/voice-search.png").replace(/\.png$/, "-planner.png") }).catch(() => {});
+  await pg.evaluate(() => document.getElementById("tripClose").click());
+  await pg.waitForTimeout(600);
+}
+
 // 3. a blocked microphone: a message, the button crossed out, the field as before
 deny = true;
 if (await page.isVisible("#find")) await page.click("#findClose");

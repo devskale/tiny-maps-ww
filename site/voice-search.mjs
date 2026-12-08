@@ -1,6 +1,7 @@
 // The voice search (docs/voice-search.md; Bogen "tiny vienna", page "Spracheingabe"): a microphone in the search
-// field, for the languages that have a speech model on the device (scripts/asr_models.json). The first tap asks before
-// anything is downloaded and says how much; the model is then kept on the device (sw.js, ASR cache) and works without
+// field and in the route planner's start and goal, for the languages that have a speech model on the device
+// (scripts/asr_models.json). The first tap asks before anything is downloaded and says how much; the model is then
+// kept on the device (sw.js, ASR cache) and works without
 // a network. A tap listens; the end of speech stops it (an energy gate over 20 ms frames, 0.8 s of quiet after the last
 // word); the audio goes to the worker (site/asr-worker.mjs) and is thrown away after it; what was heard is matched with
 // the map's names (app.js, site/match.mjs) and shown as a short list to tap. Silence or noise alone give no text.
