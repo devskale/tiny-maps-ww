@@ -1382,7 +1382,8 @@ superseded by these measured stations):
 - The radome's tip: the first metre of `G747` was read linearly between the stations at 0 and 0.1 m, a cone with
   a corner at its point (seen in the side view as a small notch at the tip). Now `tipT` reads the distance from the
   tip squared between the stations there, which is a round tip of about 0.7 m across, as the drawing's 0.1, 0.2 and
-  0.35 m stations give; three more stations (0.012, 0.03, 0.06 m) carry it, the first at 0.002 m. Checked against
+  0.35 m stations give; three more stations (0.012, 0.03, 0.06 m) carry it, the first at 0.002 m (detail model 111
+  corners more; the far model keeps its stations). Checked against
   photos of Lufthansa's 747-400 (Wikimedia Commons, D-ABVE and D-ABVN, side and three-quarter): the tip rounded and
   low, the lower contour sweeping back to the belly, the upper one rising into the upper deck.
 - White reading grey: the paint's light (`sunLit`, every aircraft, near and far) gave a white fuselage's side away

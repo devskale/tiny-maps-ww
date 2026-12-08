@@ -49,6 +49,33 @@ one opens its card.
 A new landmark (Stephansdom, Riesenrad, Karlskirche, the Landtage in the Landeshauptstädte) is one more function and
 one more entry in `LANDMARKS` in `scripts/landmark_models.py`: the layer and the map need nothing new.
 
+## On a phone's budget (2026-12-08)
+
+Measured on a phone's screen (390x844 at three device pixels, headless Chromium on this computer's graphics card),
+the map redrawn 60 times in a row per view, draw calls and triangles per frame for the whole page, before the
+landmarks (main of 2026-12-08 morning) and with them, in each look by day. Per view: draw calls and triangles
+before, then with the landmarks.
+
+| View | Game look | Miniatur | Realistisch |
+| --- | --- | --- | --- |
+| Parlament, zoom 16.7, tilted | 268 / 274 calls, 63,906 / 67,981 triangles | 223 / 229, 79,383 / 61,058 | 337 / 343, 96,373 / 78,048 |
+| Parlament's portico, zoom 18 | 266 / 267, 19,664 / 35,277 | 201 / 201, 13,441 / 25,932 | 334 / 331, 38,577 / 41,790 |
+| Hofburg, zoom 16.2 | 483 / 491, 128,282 / 146,533 | 324 / 332, 118,500 / 125,107 | 462 / 470, 157,657 / 164,264 |
+| The Ring, zoom 14.5 | 263 / 266, 691,754 / 635,707 | 181 / 181, 905,652 / 780,050 | 214 / 214, 903,326 / 777,724 |
+
+- The models cost 3 to 8 draw calls (one per mesh in view: far, near or the stand-ins) and up to about 18,000
+  triangles close up (the portico's columns and the statues from zoom 16); where they replace many blocks and lids
+  (the photo looks, the Ring far out) the frame has fewer triangles than before.
+- Standing still the map draws no more than before (1 frame in 6 s in every view, with and without them): the
+  layer asks for no frames of its own, the tiles' scan for houses under a model runs once per new view, and its
+  filter change does not start a loop of frames.
+- The Hofburg's view was already over the 400 calls the vehicles' views may use (483 before); the landmarks add 8.
+  The time per frame could not be told apart here (16.5 to 16.7 ms, the screen's pace in both).
+- `scripts/perf_check.mjs` (`VIEWS=idle,home,vehicles SUN=38,150`, each look by `SETTINGS`), before and with: all
+  within their budget in every look; idle 0.2 frames a second in both; the vehicles view (Stephansplatz, zoom 16.2,
+  tilted, the Hofburg in view) 372 / 374 calls and 109,293 / 113,716 triangles in the game look, 261 / 263 and
+  120,611 / 122,057 in Miniatur, 356 / 358 and 147,301 / 148,747 in Realistisch, 30 frames a second throughout.
+
 ## File format
 
 `<id>.bin`: `TML1`, the length of a JSON header, the header, then the arrays it points to. Corners are int16 east,
