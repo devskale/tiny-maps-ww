@@ -298,7 +298,9 @@ function delayStep(p, T, dt) {
   if (p.dly < 0.05 && !app && !gnd) p.dly = 0;
 }
 // (who is played so: read and drawn on the ground at an airport, not on the network, no helicopter)
-const groundPlay = (p) => !!p.base && !p.base.air && !p.gr?.active && !!p.near && p.spec?.kind !== "heli" && (p.pose?.h ?? 0) < 1;
+// (an airport with the taxiway network leaves its aircraft to the network and the runway logic as before)
+const netAt = (p) => !!(p.near && GROUND?.graphOf?.(p.near.icao));
+const groundPlay = (p) => !!p.base && !p.base.air && !p.gr?.active && !!p.near && p.spec?.kind !== "heli" && (p.pose?.h ?? 0) < 1 && !netAt(p);
 // the way on the ground between the reading drawn from (b) and the next one (e, waiting in p.q): a curve through both,
 // leaving and reaching each along its heading at its speed (no longer than 1.2 times the way between, never against
 // it), at the drawn time T. Returns place, heading and speed as predict does, or null without such a next reading
@@ -444,7 +446,7 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   // (how far apart its readings on the ground come, for the delay there, see delayStep; first seen on the ground drawn
   // 4 s behind at once)
   if (!b.air && was && !was.air && t0 > was.t0 + 0.5) p.ggap = p.ggap == null ? Math.min(15, t0 - was.t0) : 0.7 * p.ggap + 0.3 * Math.min(15, t0 - was.t0);
-  if (!was && !b.air && !(p.dly > 0)) p.dly = 4;
+  if (!was && !b.air && !(p.dly > 0) && !netAt(p)) p.dly = 4;
   // (on the ground at an airport with its network: where along the taxiways it heads, see site/ground.mjs)
   GROUND?.reading(p, b, nowMs);
   p.base = b;
@@ -554,7 +556,7 @@ function letGo(p, w, P, dt, nowMs) {
   let t1 = T;
   for (let i = (p.bh || []).length - 1; i >= 0 && !p.bh[i].air; i--) t1 = p.bh[i].t0;
   const d = Math.min(20, lag / Math.max(3, P.v || v), T - t1 - 0.5);
-  if (lag > 8 && d > 1) p.holdD = d;
+  if (lag > 8 && d > 1 && !p.gr) p.holdD = d;
   p.rwSkip = { r, t: T };
   p.rw = w.next || null; p.fol = null;
   return { lat, lon, h: 0, hdg: h, v };
@@ -956,7 +958,7 @@ function groundDrive(p, P, b, T, dt) {
   // over a second or so, not stepped: a take-off roll without a runway (none in the data) lagged up to 43 m behind)
   // (and only at an airport, at taxiing and rolling speeds: a light aircraft read "on the ground" in flight (no height
   // sent, under 40 kt) is left as it was)
-  if (p.gr?.active || !p.pose || P.h > 0.5 || p.pose.h > 0.5 || !(dt > 0) || p.spec.kind === "heli" || !b || (b.air && !held) || !p.near || (!held && b.gs > 45)) {
+  if (p.gr?.active || !p.pose || P.h > 0.5 || p.pose.h > 0.5 || !(dt > 0) || p.spec.kind === "heli" || !b || (b.air && !held) || !p.near || (!held && b.gs > 45) || netAt(p)) {
     const g0 = p.gd;
     if (g0 && !p.gr?.active && dt > 0) { const c0 = Math.cos(P.lat * R); p.gdo = { x: (g0.lon - P.lon) * 111320 * c0, y: (g0.lat - P.lat) * 111320 }; }
     p.gd = null;

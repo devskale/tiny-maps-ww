@@ -317,7 +317,7 @@ for (const [hex, d] of D) {
     // take-offs: the lift-off, the runway it lifted off from, back to where it came onto it
     const used = new Set();
     for (let i = 1; i < n; i++) {
-      if (!(h[i][3] >= 0.5 && h[i - 1][3] < 0.5 && mv[i].v > 25)) continue;
+      if (!(h[i][3] >= 0.5 && h[i - 1][3] < 0.5 && mv[i].v > 15)) continue;
       const r0 = rws[i - 1]?.r;
       if (!r0) continue;
       let j = i - 1;

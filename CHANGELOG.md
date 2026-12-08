@@ -50,6 +50,11 @@ fixes. Releases from v1.0.67 on.
 - White liveries read white by day also on the side away from the sun (in the chase and side views it looked light
   grey against the map); the sunlit tops stay just under full white, so no white aircraft burns out
 - The 747's nose ends in a smooth round tip, as on the real radome, instead of a small corner at its point
+- Lining up and turning off the runway: the nose now follows the way the aircraft moves and stands along the runway's
+  centreline once it is on it, turning smoothly onto and off the runway as a taxiing aircraft does. Before, an
+  aircraft often stood lined up a few metres beside the line with its nose up to 50 degrees off and then snapped onto
+  it as the take-off roll began, slid sideways across the grass after turning off, or (at the world's airports) kept
+  the taxiway's heading on the runway for seconds
 
 **Everywhere**
 - "Sources" in the footer opens a panel of its own (a sheet on a phone): a thank-you with every group of sources and
