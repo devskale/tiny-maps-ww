@@ -443,9 +443,13 @@ function boeingPfd(g, w, h, s) {
    Airbuses heading up), every place at its true bearing and distance from where the aircraft is drawn (an azimuthal
    projection round it: the great circle to the destination is the straight line from the aircraft), the range picked
    so the destination fits (10 to 640 NM), near an airport its runways as bars at their true orientation (the runways of
-   site/runways.mjs). The map fills the screen edge to edge; the arc spans its width ---------- */
+   site/runways.mjs and the world's). The map fills the screen edge to edge; the arc spans its width ---------- */
 const RW = await import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => m.default).catch(() => []);
-const RW_OF = new Map(RW.map((a) => [a.icao, a]));
+// (and beyond those 46 the world's airports with scheduled service, site/world-runways.mjs, as the aircraft layer loads
+// their squares: the same instance, the same ?v=; it asks for the destination's while flying along)
+const WR = await import(new URL("./world-runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).catch(() => null);
+const RW_MAP = new Map(RW.map((a) => [a.icao, a]));
+const RW_OF = { get: (id) => RW_MAP.get(id) || WR?.airport?.(id) || undefined };
 const NM = 3440.065;
 // bearing (degrees) and distance (NM) from a to b on the sphere
 export function geoTo(a, b) {

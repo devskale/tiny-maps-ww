@@ -110,7 +110,8 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   readable size, and the one you follow or select stays above the city pins on a ring in its airline's colour;
   close up they are as big as they really are, with their shadow on the ground.
 - **On the real runway.** Landings touch down on the runway's centreline, take-offs roll along it and lift off,
-  and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands,
+  at about 2,800 airports with scheduled service all over the world (their runways drawn on the map with their
+  lights), and at 46 airports the aircraft on the ground follow the taxiways from OpenStreetMap to and from their stands,
   in smooth turns with the nose wheel steering. Close up, the taxiways are paved with their yellow centrelines, the
   lead-in lines and the holding positions before the runways, and the stands and gates carry their numbers ("C35").
 - **Moving parts.** The landing gear comes down below 2,500 ft with its doors, flaps and slats run out in their real
@@ -350,8 +351,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
   [adsb.lol](https://adsb.lol) (ODbL); routes and aircraft data from
   [vradarserver/standing-data](https://github.com/vradarserver/standing-data) (CC0) and routes learnt from adsb.lol's
   daily history ([globe_history](https://github.com/adsblol/globe_history_2026), ODbL; the method in
-  `relay/air-learn.mjs`); airports from OurAirports
-  (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap; the
+  `relay/air-learn.mjs`); airports, and the runways and field heights beyond the 46 airports from OpenStreetMap, from
+  [OurAirports](https://ourairports.com/data/) (public domain); flight times in Norway from Avinor (NLOD 2.0); runways and taxiways from OpenStreetMap; the
   airports' QNH in the cockpit from METARs of the [NOAA Aviation Weather Center](https://aviationweather.gov) (public
   domain, not subject to copyright).
 - Chargers' live status and prices: Datenquelle: E-Control ([Ladestellenverzeichnis](https://www.ladestellen.at)),

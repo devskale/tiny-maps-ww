@@ -19,7 +19,8 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 on.
+Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, and small
+fixes. Releases from v1.0.67 on.
 
 **Maps**
 - Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
@@ -35,6 +36,14 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
 
+**Aircraft**
+- Landings come down onto the runway at about 2,800 more airports with scheduled service all over the world, not only
+  at the 46 the map knew: elsewhere an aircraft was drawn its airport's height too high (389 m at Stuttgart, 1,655 m
+  at Denver) and passed over the runway in the air; now it crosses the threshold at 15 m, touches down and rolls out,
+  and the gear, the cockpit's approach display and its map know the runway there too. At about 370 more, whose
+  runways are not in the data, aircraft at least come down to their airport's height
+- Those airports' runways are drawn on the map, with their centreline close up and their lights at dusk
+
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
   levels finer, villages on final with their houses), the aerial photo of Miniatur no longer smeared, and on phones
@@ -45,6 +54,7 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
 - Start and goal take voice input: a microphone in each field, in the languages that have a speech model, with the
   same short list of what was heard as in the search; a tap on a row sets that end of the route. Nothing heard, or
   another field's microphone, leaves the field as it was
+- The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
