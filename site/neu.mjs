@@ -124,7 +124,12 @@ const text = (it) => (C.lang === "de" ? it.de : it.en) || it.en || it.de || "";
 const day = (d) => { try { return new Intl.DateTimeFormat(C.locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")); } catch { return d; } };
 function list(items, small) {
   const ul = el("ul", "legal-ask-list neu-list" + (small ? " is-small" : " neu-big"));
-  for (const it of items) ul.append(el("li", "", text(it)));
+  // (a word with a hyphen, "U-Bahn", "3D-Modelle", stays whole on its line: never split at the hyphen)
+  for (const it of items) {
+    const li = el("li");
+    for (const part of text(it).split(/(\S+-\S+)/)) if (part) li.append(/-/.test(part) && !/\s/.test(part) ? el("span", "neu-nb", part) : part);
+    ul.append(li);
+  }
   return ul;
 }
 function makeEl() {
@@ -158,12 +163,14 @@ function fill(label, title, body) {
   const main = el("div", "legal-ask-body sheet-body");
   main.append(...body, more);
   const acts = el("div", "legal-ask-acts"), ok = el("button", "legal-ask-yes", C.tr("OK"));
-  ok.type = "button"; ok.autofocus = true;
+  ok.type = "button";
   // (as Esc or the back step: the focus goes back to what opened it)
   ok.addEventListener("click", () => { if (s._sheet?.dismiss) s._sheet.dismiss("x"); else close(); });
   acts.append(ok);
   s.replaceChildren(head, main, acts);
   s.hidden = false;
+  // (the focus on OK, not on the link above it: the sheets' own rule takes the first link)
+  ok.focus({ preventScroll: true, focusVisible: false });
 }
 // from the pill: the big lines first, then the others
 function open(show, from) {
