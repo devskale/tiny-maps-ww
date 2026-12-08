@@ -19,8 +19,17 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, and small
-fixes. Releases from v1.0.67 on.
+Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, Zagreb with
+its trams and buses live, and small fixes. Releases from v1.0.67 on.
+
+**Public transport**
+- Zagreb at maps.nenaj.at/zagreb: ZET's trams and buses move where they really are, live from ZET's open data (Open
+  Licence of the Republic of Croatia), by the timetable where a vehicle has no live position. In ZET's blue, the
+  low-floor and the older high-floor trams in about the share ZET runs them. A tap on a tram stop shows the next
+  hour's departures per line, the live ones in green, each leading to its tram or bus. Zagreb is in the city switcher
+  under "Öffis in Europa" and in the sources. Zagreb in tiny maps is its own implementation, built from ZET's open
+  data. Thanks to Karta by Guest Buddy (karta.guestbuddy.co, [@go_dr8](https://x.com/go_dr8) on X), whose Zagreb
+  version of tiny maps gave the idea.
 
 **Maps**
 - Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by

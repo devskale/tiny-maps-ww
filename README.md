@@ -102,8 +102,9 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   train crossing the border drawn once from both timetables, and so do France's TGV, OUIGO and Intercités with
   Eurostar, Finland's, Norway's and Ireland's trains and Luxembourg's CFL, each
   as the type that runs it, at its size and in its colours.
-- **Helsinki, Oslo and London too.** Helsinki's trams, metro, local trains and buses move live from HSL's open data,
-  Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival predictions.
+- **Helsinki, Oslo, London and Zagreb too.** Helsinki's trams, metro, local trains and buses move live from HSL's open
+  data, Oslo's T-bane, trams and buses by Entur's real-time delays, central London's buses by TfL's live arrival
+  predictions, Zagreb's trams and buses live from ZET's open data, with a tram stop's next departures.
 - **The city in detail, if you like.** A setting swaps the map's houses for Vienna's own building model, every part
   of a building at its real height.
 
@@ -182,7 +183,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 | [maps.nenaj.at](https://maps.nenaj.at) | the start page: the whole world, opening over your country. A globe that flattens as you zoom in, aircraft everywhere, all of Austria with about 182,000 places in 56 kinds; pick countries and they become one island, or line them up to compare their true sizes |
 | [maps.nenaj.at/wien](https://maps.nenaj.at/wien) | Vienna with about 20,700 places, live departures and public transport trips with real-time data |
 | [linz](https://maps.nenaj.at/linz) · [graz](https://maps.nenaj.at/graz) · [salzburg](https://maps.nenaj.at/salzburg) · [innsbruck](https://maps.nenaj.at/innsbruck) · [klagenfurt](https://maps.nenaj.at/klagenfurt) · [stpoelten](https://maps.nenaj.at/stpoelten) · [bregenz](https://maps.nenaj.at/bregenz) · [eisenstadt](https://maps.nenaj.at/eisenstadt) | the capital of every Austrian state, each with all its places |
-| [helsinki](https://maps.nenaj.at/helsinki) · [oslo](https://maps.nenaj.at/oslo) · [london](https://maps.nenaj.at/london) | public transport live, in the city's own colours |
+| [helsinki](https://maps.nenaj.at/helsinki) · [oslo](https://maps.nenaj.at/oslo) · [london](https://maps.nenaj.at/london) · [zagreb](https://maps.nenaj.at/zagreb) | public transport live, in the city's own colours |
 | [maps.nenaj.at/deutschland](https://maps.nenaj.at/deutschland) · [/rom](https://maps.nenaj.at/rom) | every country as an island at its own address, every capital seen from above (the English names work too: /germany, /rome) |
 
 Every map speaks 53 languages, from Albanian to Vietnamese (it follows your browser, or add `?lang=ja`). Country and city
@@ -333,7 +334,10 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered
-  by TfL Open Data (OGL). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
+  by TfL Open Data (OGL). Zagreb: timetable and real time by Zagrebački električni tramvaj d.o.o. (ZET)
+  ([zet.hr](https://www.zet.hr/odredbe/datoteke-u-gtfs-formatu/669)), under the
+  [Open Licence of the Republic of Croatia](https://data.gov.hr/otvorena-dozvola) (Otvorena dozvola), the timetable of
+  2026-12-08, changed: cut down to Zagreb, its trips grouped by course ([docs/zagreb.md](docs/zagreb.md)). Austria's trains: the "GTFS Fahrplan" of ÖBB-Personenverkehr AG
   ([data.oebb.at](https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), changed: cut down to one week and to Austria, its courses
   simplified and shared (`scripts/rail.py`); their tunnels from OpenStreetMap. Europe's other trains, each changed the
@@ -412,5 +416,7 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
 - MapLibre GL (BSD-3-Clause), polygon-clipping (MIT), ONNX Runtime Web (MIT), Lucide (ISC), Barlow Condensed (OFL),
   Yellowtail (Apache 2.0). Full texts in [`site/licenses/`](site/licenses/).
 - The idea and the colours go back to [tiny.london](https://tiny.london/) by [@ktoya_me](https://x.com/ktoya_me).
+- Zagreb in tiny maps is its own implementation, built from ZET's open data. Thanks to Karta by Guest Buddy
+  (karta.guestbuddy.co, [@go_dr8](https://x.com/go_dr8) on X), whose Zagreb version of tiny maps gave the idea.
 
 The code is under the [MIT licence](LICENSE).
