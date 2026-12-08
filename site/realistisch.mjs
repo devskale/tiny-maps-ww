@@ -263,6 +263,10 @@ void main() {
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 own = (pick < 1.0 ? vec3(0.50, 0.30, 0.24) : pick < 2.0 ? vec3(0.40, 0.42, 0.45) : pick < 3.0 ? vec3(0.45, 0.28, 0.23) : vec3(0.49, 0.47, 0.45)) * dim;
   vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);
+  // a pixel on a roof's rim, mixed with the wall beside it in the smoothed edges (red and blue apart: the key has them
+  // equal), carries a wrong height, so the photo "under" it came from somewhere else (red and green specks along the
+  // landmarks' roofs): the rim is a dark eave, as in Miniatur
+  col = mix(col, vec3(0.32, 0.31, 0.3) * dim, smoothstep(0.012, 0.05, abs(c.r - c.b)));
   // (the lid's thin edge, lit less than its top, a little darker: an eave)
   o = vec4(col * mix(0.82, 1.0, smoothstep(0.72, 0.9, c.r)), 1.0);
 }`;

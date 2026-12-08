@@ -35,16 +35,18 @@ one opens its card.
   walls keep their stone, a little warmer toward the looks' plaster. That warmth matters at the roofs' edges: a pixel
   mixed from roof and wall in the smoothed edges has red and blue apart, so the pass draws it as a dark eave (as on
   its houses) instead of reading it as a roof far higher and painting it with the photo of somewhere else (with the
-  neutral stone these edges were dotted red and green). While the pass does not run, the roofs have their own
-  colours. The layer sits under the look's roof pass and its lens (`beforeId`, checked as the style changes), and
+  neutral stone these edges were dotted red and green). Miniatur's pass already did that; Realistisch's pass does it
+  now too (it had no eave, and its houses' lids get the same dark rim where they meet a wall). While the pass does not
+  run (Miniatur under zoom 13.6, Realistisch saving power, in a cab, beside a vehicle or flying along), the roofs have
+  their own colours. The layer sits under the look's roof pass and its lens (`beforeId`, checked as the style changes), and
   back before the vehicles in the game look.
 - **Realistisch's hour**: the colours darken and turn a little blue toward the night as its houses do (`lit`).
 - **From straight above** (tilt 8 degrees or less) the photo looks show the photo, which has the real roofs; the
   models are not drawn there. The blocks they stand in for stay hidden (the photo lies under them, and switching the
   houses' filter at every tilt would make the map work through every tile again). A tap on the building still opens
   its card.
-- **The land's height** (Realistisch flying along): the model stands on it as the houses do (lifted by
-  `queryTerrainElevation` at its anchor).
+- **The land's height** (Realistisch flying along): the model is lifted by `queryTerrainElevation` at its anchor,
+  as the aircraft are (`flyLift`). Not checked on screen: no flight along low over the Ring was rendered.
 
 A new landmark (Stephansdom, Riesenrad, Karlskirche, the Landtage in the Landeshauptstädte) is one more function and
 one more entry in `LANDMARKS` in `scripts/landmark_models.py`: the layer and the map need nothing new.

@@ -50,6 +50,10 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   (see [docs/voice-commands.md](docs/voice-commands.md) and [docs/wake-word.md](docs/wake-word.md)).
 - **The game look throughout:** 3D buildings and churches, a minimap that turns with you, and the district name in a
   brush script as you move. On a computer the map also moves with the keyboard, and the keys can be changed.
+- **Landmarks in 3D:** in Vienna the Parlament (its portico, ramps, the Athene fountain, statues and flags), the
+  Rathaus, the Hofburg and the Bundeskanzleramt are models of their own in place of plain blocks, in every look (their
+  roofs wear the aerial photo in Miniatur and Realistisch), and a tap opens their card
+  ([docs/landmarks.md](docs/landmarks.md)).
 - **Realistisch, the look out of a window (settings):** the aerial photo as it is, the sky, haze and light by the
   sun's place at this hour, roofs wearing the photo, trees in the woods and parks, and the land's height while you fly
   along with an aircraft: for the driver's cab, the chase camera and the 3D cockpit
