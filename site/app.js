@@ -3410,6 +3410,8 @@ function capitalDepartures(place, tapped) {
   if (near < 0) return;
   const here = T.stops.map((st, i) => i).filter((i) => i === near || (T.stops[i][0] === T.stops[near][0] && m(T.stops[i], T.stops[near].slice(1)) < 200));
   const box = $("cardDeps"), colour = (kind) => C.F.colours?.[kind === 0 ? "tram" : "bus"] || C.F.colours?.bus;
+  // (the stop by the operator's own name, as on its signs: "Trg bana J. Jelačića", not the tiles' German one)
+  $("cardName").textContent = T.stops[near][0];
   const render = () => {
     if (cardPlace !== place || !vehicles || vehCity !== C.slug) return false;
     const { day, sec } = cityClock(C.F.tz), rows = new Map();
