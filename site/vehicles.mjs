@@ -1626,9 +1626,11 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // (a bellows bent: its angle and the gap, as one number; a portal's flags: see CAR_VS)
         const bend = part.joint && poses[k].bend ? poses[k].bend + 8 * Math.round(part.gap * 100) : 0;
         if (part.jli != null && poses[k].pX != null && k < V.parts.length - 1) {
-          // (the ULF's portal: from its own pose, its shape built about a point half the gap ahead of its middle, see ULF_PORTAL: on a straight the module's back)
+          // (the ULF's portal: from its own pose, its shape built about a point half the gap ahead of its middle, see
+          // ULF_PORTAL: on a straight the module's back; leaning as the mean of the two modules it carries)
           const o = poses[k], h = part.gap / 2, dx = o.pX + o.pux * h - o.X, dy = o.pY + o.puy * h - o.Y;
-          put(detail ? part.ji : part.jli, ox + dx * sx, oy + dy * sy, o.pux * (1 + roll), o.puy * (1 + roll), sx, sy, sz, liftB, slope, 0, -1, V, p);
+          const pr = speed > 0.5 ? (roll + rollOf(poses[k + 1].mid, speed)) / 2 : 0;
+          put(detail ? part.ji : part.jli, ox + dx * sx, oy + dy * sy, o.pux * (1 + pr), o.puy * (1 + pr), sx, sy, sz, liftB, slope, 0, -1, V, p);
         } else if (part.ji != null) put(part.ji, ox, oy, rx, ry, sx, sy, sz, liftB, slope, part.jflags, -1, V, p, bend);
         // a part turned round (the cab at a train's back): drawn from its front, pointing back. Its details (bogies,
         // wheels, the gear on the roof, a pantograph) only close up, where they are more than a pixel or two
