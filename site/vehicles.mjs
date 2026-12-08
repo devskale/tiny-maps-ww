@@ -1625,7 +1625,13 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
         // (the joint to the part behind: in this part's own frame, behind its back)
         // (a bellows bent: its angle and the gap, as one number; a portal's flags: see CAR_VS)
         const bend = part.joint && poses[k].bend ? poses[k].bend + 8 * Math.round(part.gap * 100) : 0;
-        if (part.ji != null) put(part.ji, ox, oy, rx, ry, sx, sy, sz, liftB, slope, part.jflags, -1, V, p, bend);
+        if (part.jli != null && poses[k].pX != null && k < V.parts.length - 1) {
+          // (the ULF's portal: from its own pose, its shape built about a point half the gap ahead of its middle, see
+          // ULF_PORTAL: on a straight the module's back; leaning as the mean of the two modules it carries)
+          const o = poses[k], h = part.gap / 2, dx = o.pX + o.pux * h - o.X, dy = o.pY + o.puy * h - o.Y;
+          const pr = speed > 0.5 ? (roll + rollOf(poses[k + 1].mid, speed)) / 2 : 0;
+          put(detail ? part.ji : part.jli, ox + dx * sx, oy + dy * sy, o.pux * (1 + pr), o.puy * (1 + pr), sx, sy, sz, liftB, slope, 0, -1, V, p);
+        } else if (part.ji != null) put(part.ji, ox, oy, rx, ry, sx, sy, sz, liftB, slope, part.jflags, -1, V, p, bend);
         // a part turned round (the cab at a train's back): drawn from its front, pointing back. Its details (bogies,
         // wheels, the gear on the roof, a pantograph) only close up, where they are more than a pixel or two
         if (part.rev) {
@@ -2372,9 +2378,10 @@ void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
 // A bent joint (every joint behind a part, see articulate): i_t.w is the bend in radians plus 8 times the gap in
 // centimetres (0: not bent). Its corners behind the part's back turn about the joint's middle (the gap's middle), each
 // by as much more of the bend as it lies further back, so a bellows fans from the front part's end to the next one's:
-// stretched on the outside of the bend, its folds closed up on the inside. A portal (the ULF's) in the gap: the flags
-// carry 4 times its bellows' length in centimetres (i_t.y, under 1000); the bellows ahead of it fan from none to half
-// the bend, the portal between turns by half (radial, as its wheels steer it), the bellows behind from half to all
+// stretched on the outside of the bend, its folds closed up on the inside. A rigid portal with a bellows each side in
+// the gap (none drawn so now: the ULF's portal is an instance of its own, see placePortals): the flags carry 4 times
+// its bellows' length in centimetres (i_t.y, under 1000); the bellows ahead of it fan from none to half the bend, the
+// portal between turns by half, the bellows behind from half to all
 const CAR_VS = `#version 300 es
 uniform mat4 u_matrix; uniform vec3 u_eye;
 in vec3 a_p; in vec3 a_n; in vec3 a_m;
@@ -2909,7 +2916,7 @@ const T1_JOINT = shape("t1Joint", (G) => joint(G, 0.3, 2.35, 0.4, 3.15), { metro
 
 /* the trams (Wiener Linien red, a graphite window band, white above): the Flexity (type D, 34 m, five modules, six
    doors on the right, a flat nose with a large leaning windscreen, red below), the ULF (A 24 m, B 35 m: short modules
-   between narrow light grey portals that carry the wheels, a door in every module, a black rounded front) */
+   between wide light grey portals that carry the wheels, a door in every module, a black rounded front) */
 const TR = { w: 2.4, H: 3.35, zb: 0.2, r: 0.3 };
 const flexStrips = [[0.9, MT.PAINT], [0.97, MT.PAINT2], [1.05, MT.PAINT3], [2.62, MT.WIN], [TR.H - TR.r, MT.PAINT3]];
 const FLEX_NOSE = { len: 1.45, plan: 0.2, drop: 0.12, rake: 0.75, zw: 1.0, pow: 2, curve: 1.2,
@@ -2978,33 +2985,36 @@ const AD_BAND = shape("adBand", (G) => {
 
 const ulfStrips = [[0.95, MT.PAINT], [1.05, MT.PAINT3], [2.62, MT.WIN], [3.05, MT.PAINT3]];
 const ULF = { w: 2.4, H: 3.3, zb: 0.12, r: 0.25 };
-const ULF_NOSE = { len: 1.7, plan: 0.24, drop: 0.2, rake: 0.85, zw: 0.95, pow: 1.8, curve: 1.1,
+const ULF_NOSE = { len: 1.45, plan: 0.24, drop: 0.2, rake: 0.85, zw: 0.95, pow: 1.8, curve: 1.1,
   mats: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK }, cap: { [MT.PAINT]: MT.MASK, [MT.PAINT3]: MT.MASK },
   items: [[-0.9, 0.9, 1.0, 2.75, MT.GLASS, 0.012], [-0.78, 0.78, 2.5, 2.72, MT.SIGN, 0.03], [0.55, 0.92, 0.62, 0.74, MT.LAMP, 0.02], [-0.95, 0.95, 0.16, 0.3, MT.REDL, 0.02]] };
 const ulfBody = (len, o) => (G) => body(G, { len, ...ULF, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: ulfStrips, pitch: 1.6, overDoor: MT.PAINT3, doors: o.doors.map((a) => ({ ...trDoor(a), z0: 0.14 })), front: o.front ?? null, back: o.back ?? null, endMat: MT.DARK });
-const ULF_1 = both("ulf1", (G) => { ulfBody(4.6, { doors: [1.3], front: ULF_NOSE, back: ULF_END })(G); sideSign(G, 0.45, 2.15, 2.67, 2.93, ULF.w / 2); box(G, 0.3, 2.2, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 2.0, ULF.H + 0.32, 2.0));
-const ULF_MA = both("ulfMA", (G) => { ulfBody(3.85, { doors: [1.93], back: ULF_END, front: ULF_END })(G); box(G, 0.5, 3.35, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
-const ULF_MB = both("ulfMB", (G) => { ulfBody(4.2, { doors: [2.1], back: ULF_END, front: ULF_END })(G); box(G, 0.6, 3.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
-const ULF_E = both("ulfE", (G) => { ulfBody(4.3, { doors: [2.4], back: TAIL_NOSE(ULF.H), front: ULF_END })(G); box(G, 1.0, 3.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
-// the portal between two modules: full height, light grey, its wheel pair hidden behind a skirt, the motor on its
-// roof; a rigid frame 0.36 m long in the 0.9 m between the modules, turned radially (half the bend, see CAR_VS),
-// joined to each module by a bellows 0.27 m long. The modules' ends rounded for a portal turned 14 degrees against
-// them (a ULF B's middle modules on a course of 14 m: 27 degrees between two modules)
-const ULF_P = 0.18, ULF_BEL = 0.45 - ULF_P;
-const ULF_END = (() => {
-  const t = Math.tan(14 * R), c = Math.cos(14 * R), we = Math.min(ULF.w / 2, (0.45 * c - ULF_P - 0.03) / t);
-  return { len: 0.25, plan: 1 - we / (ULF.w / 2), drop: 0, rake: 0, zw: 0, pow: 2, face: MT.DARK, mats: {}, we };
-})();
+// (the modules' lengths after Siemens' drawing (docs/vehicles.md): a portal every 5.63 m, the noses 3.66 m ahead of
+// the first portal's middle and behind the last one's; a module reaches ULF_IN from the portal's middle, under it)
+const ULF_1 = both("ulf1", (G) => { ulfBody(ULF_LEN.end, { doors: [1.12], front: ULF_NOSE, back: ULF_END })(G); sideSign(G, 0.75, 1.75, 2.67, 2.93, ULF.w / 2); box(G, 0.8, 1.75, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 1.25, ULF.H + 0.32, 2.0));
+const ULF_M = both("ulfM", (G) => { ulfBody(ULF_LEN.mid, { doors: [ULF_LEN.mid / 2], back: ULF_END, front: ULF_END })(G); box(G, 0.8, ULF_LEN.mid - 0.8, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
+const ULF_E = both("ulfE", (G) => { ulfBody(ULF_LEN.end, { doors: [ULF_LEN.end - 1.12], back: TAIL_NOSE(ULF.H), front: ULF_END })(G); box(G, 0.6, ULF_LEN.end - 0.8, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
+// The portal between two modules: a light grey shell the full height, 1.3 m long and a little larger than the
+// modules (6 cm proud of their sides, its roof 10 cm over theirs), that reaches over their ends like a collar, the
+// motor and gear on its roof, the dark of its wheels at its foot. Its wheels stand on the track and it is steered
+// radially (along the course's way at its middle: half the bend on a steady curve). Each module hangs from it on a
+// pivot at the shell's end (ULF_PIVOT from its middle, see placePortals), its end ULF_IN from the portal's middle,
+// under the shell: in a bend a module turns about that pivot and its end swings round under the shell, so from
+// outside the body line stays closed (the module's side passes under the shell's edge, 1.2 / cos of the turn from
+// the middle: 1.245 m at 15.5 degrees, half the 29.4 of Wien's tightest curves plus a margin, within the shell's
+// 1.26). The ends' corners rounded a little (hidden) so that two modules' ends pass each other inside it
+const ULF_SHELL = { len: 1.3, w: 2.52, H: 3.4, r: 0.32 }, ULF_PIVOT = ULF_SHELL.len / 2, ULF_IN = 0.33, ULF_GAP = 2 * ULF_IN;
+const ULF_LEN = { mid: 5.63 - ULF_GAP, end: 3.66 - ULF_IN };
+const ULF_END = { len: 0.12, plan: 0.06, drop: 0, rake: 0, zw: 0, pow: 2, face: MT.DARK, mats: {} };
+// (drawn as an instance of its own, from its pose in articulate (apart): built in the frame of the module ahead, its
+// middle ULF_GAP / 2 behind that one's back)
 const ULF_PORTAL = shape("ulfPortal", (G) => {
-  shifted(G, -0.45 - ULF_P, () => {
-    const pn = { len: 0.06, plan: 0.04, drop: 0, rake: 0, zw: 0, pow: 2, face: MT.PAINT2, mats: {} };
-    body(G, { len: 2 * ULF_P, ...ULF, w: 2.42, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], front: pn, back: pn, endMat: MT.PAINT2, shadow: false });
-    box(G, 0.02, 2 * ULF_P - 0.02, -0.6, 0.6, ULF.H, ULF.H + 0.38, MT.METAL);
+  const S = ULF_SHELL;
+  shifted(G, -ULF_GAP / 2 - S.len / 2, () => {
+    body(G, { len: S.len, w: S.w, H: S.H, zb: ULF.zb, r: S.r, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.22, MT.DARK], [S.H - S.r, MT.PAINT2]], endMat: MT.PAINT2, shadow: false });
+    box(G, 0.12, S.len - 0.12, -0.6, 0.6, S.H, S.H + 0.32, MT.METAL);
   });
-  const hb = Math.min(1.0, ULF_END.we - 0.02);
-  bellows(G, -ULF_BEL - 0.04, 0.06, hb, 0.2, 2.95);
-  bellows(G, -0.9 - 0.06, -0.9 + ULF_BEL + 0.04, hb, 0.2, 2.95);
-}, { half: ULF_BEL });
+}, { apart: true });
 
 /* the high-floor E2 with its trailer c5 (red, a white band under the windows, grey roof; folding doors on the right) */
 const E2 = { w: 2.2, H: 3.35, zb: 0.62, r: 0.28 };
@@ -3151,8 +3161,8 @@ const part = (mesh, len, o = {}) => ({ mesh, len, gap: o.gap ?? 0, axle: o.axle 
 const ubTrain = (end, mid, endLen, midLen) => [part(end, endLen, { sign: true, gap: 0.5 }), ...[0, 1, 2, 3].map(() => part(mid, midLen, { gap: 0.5, joint: UB_JOINT })), part(end, endLen, { rev: true, sign: true, joint: UB_JOINT })];
 const t1Unit = (first, last) => [part(T1_END, 9.55, { sign: true, inner: !first, gap: 0.3, axle: 0.2, sup: [7.64, "J-"] }), part(T1_MID, 7.0, { gap: 0.3, joint: T1_JOINT, sup: ["J+", "J-"] }),
   part(T1_END, 9.55, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.95, joint: T1_JOINT, axle: 0.2, sup: ["J+", 1.91] })];
-const ulf = (n, mid, ml) => [part(ULF_1, 4.6, { sign: true, gap: 0.9, run: "end", sup: ["J-"] }), ...Array.from({ length: n - 2 }, () => part(mid, ml, { gap: 0.9, joint: ULF_PORTAL, sup: ["J+", "J-"] })),
-  part(ULF_E, 4.3, { joint: ULF_PORTAL, run: "end", sup: ["J+"] })];
+const ulf = (n) => [part(ULF_1, ULF_LEN.end, { sign: true, gap: ULF_GAP, run: "end", sup: ["J-"] }), ...Array.from({ length: n - 2 }, () => part(ULF_M, ULF_LEN.mid, { gap: ULF_GAP, joint: ULF_PORTAL, sup: ["J+", "J-"] })),
+  part(ULF_E, ULF_LEN.end, { joint: ULF_PORTAL, run: "end", sup: ["J+"] })];
 const bb5 = (last) => [part(BB5_1, 5.8, { sign: true, inner: last, gap: BB_GAP, run: "one", sup: [2.6] }), part(BB5_2, 4.85, { gap: BB_GAP, joint: BB_JOINT, run: "hung" }), part(BB5_3, 4.2, { gap: BB_GAP, joint: BB_JOINT, run: "one", sup: [2.1] }),
   part(BB5_2, 4.85, { gap: BB_GAP, joint: BB_JOINT, run: "hung" }), part(BB5_1, 5.8, { rev: true, sign: true, inner: !last, gap: last ? 0 : 0.9, joint: BB_JOINT, run: "one", sup: [3.2] })];
 const bb4 = (last) => [part(BB4_E, 9.6, { sign: true, inner: last, gap: BB_GAP, axle: 0.2, sup: [7.7, "J-"] }), part(BB4_M, 6.7, { gap: BB_GAP, joint: BB_JOINT, sup: ["J+", "J-"] }),
@@ -3172,8 +3182,8 @@ const TYPES = {
     parts: flexParts(FLX_1, FLX_2, FLX_3, FLX_5, TR_JOINT) },
   FLEXP: { kind: "tram", label: "Low-floor tram", w: TR.w, h: TR.H + 2.3, ...red,
     parts: flexParts(FLXP_1, FLXP_2, FLXP_3, FLXP_5, TRP_JOINT) },
-  ULFA: { kind: "tram", label: "ULF A", w: ULF.w, h: ULF.H + 2.4, parts: ulf(5, ULF_MA, 3.85), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
-  ULFB: { kind: "tram", label: "ULF B", w: ULF.w, h: ULF.H + 2.4, parts: ulf(7, ULF_MB, 4.2), c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
+  ULFA: { kind: "tram", label: "ULF A", w: ULF.w, h: ULF.H + 2.4, parts: ulf(5), pivot: ULF_PIVOT, c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
+  ULFB: { kind: "tram", label: "ULF B", w: ULF.w, h: ULF.H + 2.4, parts: ulf(7), pivot: ULF_PIVOT, c1: COL.red, c2: COL.ulfGrey, c3: COL.graphite },
   E2C5: { kind: "tram", label: "E2 with c5", w: E2.w, h: E2.H + 2.2, c1: COL.red, c2: COL.white, c3: COL.red,
     parts: [part(E2_A, 9.9, { sign: true, gap: E2_GAP, sup: [7.6, "J-"] }), part(E2_B, 9.4, { gap: 0.9, joint: E2_JOINT, sup: ["J+", 2.0] }), part(C5, 14.6, { axle: 0.2, sup: [11.6, 3.0] })] },
   TW500: { kind: "tram", label: "Badner Bahn TW 500", w: BB.w, h: BB.H + 2.3, parts: [...bb5(false), ...bb5(true)], c1: COL.wlbBlue, c2: COL.white, c3: COL.wlbDark },
@@ -3219,7 +3229,8 @@ for (const [name, T] of Object.entries(TYPES)) {
    - "one": one bogie, fixed to the body (the Flexity's modules 1, 3 and 5): the part along the course's way there;
    - "hung": no wheels (the Flexity's modules 2 and 4): hung between the joints of its neighbours;
    - "end": the ULF's end modules, carried only by the portal at their joint: the portal stands radial (its wheel
-     pair steered along the course), the end module turned from it as far as its neighbour on the other side is;
+     pair steered along the course), the end module turned from it as far as its neighbour on the other side is (the
+     ULF as a whole is placed by placePortals: its modules hung on pivots at the ends of its portals' shells);
    - "trail": the articulated bus's rear section, one axle pulled at the turntable (see below).
    Supports are found on the course by chord length (the straight distance between two points of a rigid body), from
    the front: the first part's front support at its place along the course, every part after it from the joint
@@ -3271,6 +3282,7 @@ function fromJoint(at, part, jx, jy, js) {
   return s - Math.sqrt(Math.max(0, d * d - off * off));
 }
 function placeAll(V, at, along, out, start) {
+  if (V.pivot) return placePortals(V, at, along, out);
   const P = V.parts, n = P.length;
   let front = along + V.total / 2, jx = 0, jy = 0, js = 0, joined = false, deferred = -1;
   for (let k = 0; k < n; k++) {
@@ -3342,6 +3354,55 @@ function placeAll(V, at, along, out, start) {
     joined = true;
     front -= l + part.gap;
   }
+  for (let k = 0; k < n - 1; k++) {
+    const a = out[k], b = out[k + 1];
+    a.bend = Math.atan2(a.ux * b.uy - a.uy * b.ux, a.ux * b.ux + a.uy * b.uy);
+  }
+  return out;
+}
+// The ULF: its portals on the track, each along the course's way at its middle (radial), every module hung on the
+// pivots V.pivot from the middles of the portals at its ends; the first portal where the nose ahead puts it, each
+// next one found on the course so that the module between reaches from the one pivot to the other (by chord length,
+// as anchor); the end modules carried by their portal only, turned from it as far as their neighbour is. Per part as
+// placeAll, and the portal behind it: pX, pY (its middle), pux, puy (its way)
+const PP_A = [0, 0], PP_B = [0, 0];
+function placePortals(V, at, along, out) {
+  const P = V.parts, n = P.length, pv = V.pivot;
+  let s = along + V.total / 2 - P[0].len - P[0].gap / 2, front = along + V.total / 2;
+  at(s, PP_A); wayAt(at, s, PP_B);
+  let cx = PP_A[0], cy = PP_A[1], wx = PP_B[0], wy = PP_B[1];
+  for (let k = 0; k < n; k++) {
+    const part = P[k], l = part.len, o = out[k] ||= { X: 0, Y: 0, ux: 1, uy: 0, mid: 0, bend: 0, flags: 0, s2: 0 };
+    o.mid = front - l / 2; o.bend = 0; o.flags = 0;
+    front -= l + part.gap;
+    if (k === 0) { o.pX = cx; o.pY = cy; o.pux = wx; o.puy = wy; o.s2 = s; continue; }
+    // its front pivot, on the portal ahead
+    const fx = cx - pv * wx, fy = cy - pv * wy;
+    if (k === n - 1) {
+      // (the rear end module: as the mirror of the one ahead about its portal's way)
+      const pr = out[k - 1], t = 2 * (wx * pr.ux + wy * pr.uy);
+      o.ux = t * wx - pr.ux; o.uy = t * wy - pr.uy;
+      const r = l + part.gp / 2 - pv;
+      o.X = fx - o.ux * r; o.Y = fy - o.uy * r; o.s2 = s;
+      continue;
+    }
+    const Lp = l + part.gp / 2 + part.gap / 2 - 2 * pv;
+    let s2 = s - (l + part.gp / 2 + part.gap / 2);
+    for (let i = 0; i < 8; i++) {
+      at(s2, PP_A); wayAt(at, s2, PP_B);
+      s2 += Math.max(-3, Math.min(3, Math.hypot(fx - PP_A[0] - pv * PP_B[0], fy - PP_A[1] - pv * PP_B[1]) - Lp));
+    }
+    at(s2, PP_A); wayAt(at, s2, PP_B);
+    const bx = PP_A[0] + pv * PP_B[0], by = PP_A[1] + pv * PP_B[1], dl = Math.hypot(fx - bx, fy - by) || 1;
+    o.ux = (fx - bx) / dl; o.uy = (fy - by) / dl;
+    o.X = bx - o.ux * (pv - part.gap / 2); o.Y = by - o.uy * (pv - part.gap / 2); o.s2 = s2;
+    cx = PP_A[0]; cy = PP_A[1]; wx = PP_B[0]; wy = PP_B[1]; s = s2;
+    o.pX = cx; o.pY = cy; o.pux = wx; o.puy = wy;
+  }
+  // (the front end module: the mirror of the one behind about the first portal's way, hung on its pivot)
+  const f = out[0], m1 = out[1], t = 2 * (f.pux * m1.ux + f.puy * m1.uy);
+  f.ux = t * f.pux - m1.ux; f.uy = t * f.puy - m1.uy;
+  f.X = f.pX + pv * f.pux - f.ux * (pv - P[0].gap / 2); f.Y = f.pY + pv * f.puy - f.uy * (pv - P[0].gap / 2);
   for (let k = 0; k < n - 1; k++) {
     const a = out[k], b = out[k + 1];
     a.bend = Math.atan2(a.ux * b.uy - a.uy * b.ux, a.ux * b.ux + a.uy * b.uy);
@@ -3552,7 +3613,9 @@ function geometry(trains = false) {
   };
   for (const T of Object.values(TYPES)) for (const p of !!T.train === trains ? T.parts : []) {
     p.di = p.detail ? index.get(p.detail) : null;
-    if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
+    // (a joint drawn apart, the ULF's portal: its own pose from articulate, its detailed shape and its plainer one)
+    if (p.joint && SHAPES.get(p.joint).apart) { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = index.get(p.joint); p.jli = index.get(p.joint + ".l"); }
+    else if (p.joint && !p.rev) { p.mi = withJoint(p.mesh, p.joint, false); p.li = withJoint(p.mesh, p.joint, true); p.ji = null; }
     else { p.mi = index.get(p.mesh); p.li = index.get(p.mesh + ".l"); p.ji = p.joint ? index.get(p.joint + ".l") : null; }
   }
   // the ads' two shapes once more per campaign (the same corners: only the picture differs, bound per draw, see carPass)

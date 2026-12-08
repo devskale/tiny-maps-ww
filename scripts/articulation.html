@@ -2,7 +2,7 @@
 <!-- The articulated vehicles of site/vehicles.mjs through a curve, for checking how their modules, joints and bogies
      move: the models' own shapes and shaders (read from the module's source), placed by its own articulation
      (DEPOT.articulate) on a stretch of real track, drawn frame by frame from above and from low down inside the curve.
-     Driven by scripts/articulation_shots.mjs (window.RUN); a copy of the placement before December 2026 is kept here
+     Driven by scripts/articulation_shots.mjs (window.RUN; cfg.far: the plainer far shapes); a copy of the placement before December 2026 is kept here
      (mode "before") to draw the same frames as the models moved then. Serve the repository's root. -->
 <html lang="en">
 <head><meta charset="utf-8"><title>tiny maps, articulation</title>
@@ -181,13 +181,17 @@ window.RUN = async (cfg) => {
       const ux = o.ux * (o.roll ? 1 + o.roll : 1), uy = o.uy * (o.roll ? 1 + o.roll : 1);
       const extra = o.flags || 0;
       const bend = o.bend && (part.joint || part.ji != null) ? o.bend + 8 * Math.round(part.gap * 100) : 0;
-      if (part.ji != null) put(part.ji, o.X, o.Y, ux, uy, 0, extra, bend);
+      // (a portal drawn apart, the ULF's: from its own pose, its shape built about a point half the gap ahead of its middle)
+      if (part.jli != null && o.pX != null && k < V.parts.length - 1) { const h = part.gap / 2; put(cfg.far ? part.jli : part.ji, o.pX + o.pux * h, o.pY + o.puy * h, o.pux, o.puy, 0, 0, 0); }
+      else if (part.ji != null) put(part.ji, o.X, o.Y, ux, uy, 0, extra, bend);
+      // (cfg.far: the plainer shapes drawn further out, without their details, see LOD)
+      const mi = cfg.far ? part.li : part.mi, di = cfg.far ? null : part.di;
       if (part.rev) {
-        put(part.mi, o.X + o.ux * l, o.Y + o.uy * l, -ux, -uy, 0, part.inner ? 3 : 1, 0);
-        put(part.di, o.X + o.ux * l, o.Y + o.uy * l, -ux, -uy, 0, 1, 0);
+        put(mi, o.X + o.ux * l, o.Y + o.uy * l, -ux, -uy, 0, part.inner ? 3 : 1, 0);
+        put(di, o.X + o.ux * l, o.Y + o.uy * l, -ux, -uy, 0, 1, 0);
       } else {
-        put(part.mi, o.X, o.Y, ux, uy, 0, (part.inner ? 2 : 0) + extra, part.ji != null ? 0 : bend);
-        put(part.di, o.X, o.Y, ux, uy, 0, 0, 0);
+        put(mi, o.X, o.Y, ux, uy, 0, (part.inner ? 2 : 0) + extra, part.ji != null ? 0 : bend);
+        put(di, o.X, o.Y, ux, uy, 0, 0, 0);
       }
     }
     return list;
