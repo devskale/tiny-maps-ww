@@ -729,7 +729,9 @@ export function createGround(load) {
     // (lining up: a slow reading on a runway's paving, facing along it (within 30 degrees, by the heading it sends), is on
     // the runway's centreline, not on an entry or lead-in beside it: at VIE 29 OSM's entry runs 3 to 8 m beside the
     // line, and the aircraft stood on it, short of the line, see lineUp)
-    const lineRw = !push && b.gs < 8 && !st.landed ? cands.find((c) => G.cls[c.e] === 3 && c.d < 20 && alongEdge(G, c.e, b.rtrk ?? b.trk) < 30) : null;
+    // (not within three minutes of a landing: one turning off slowly is not lining up)
+    const landedLately = nowMs - (p.landedAt ?? -1e9) < 180000 || (p.grTouch != null && b.t0 - p.grTouch < 180);
+    const lineRw = !push && b.gs < 8 && !st.landed && !landedLately ? cands.find((c) => G.cls[c.e] === 3 && c.d < 20 && alongEdge(G, c.e, b.rtrk ?? b.trk) < 30) : null;
     const hit = lineRw || cands[0];
     if (!hit) {
       // (far off the network: once may be the scatter, twice running is believed (a tow to a hangar, a taxiway OSM
