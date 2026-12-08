@@ -143,8 +143,11 @@ document not scrolling, `env(safe-area-inset-bottom)`. Nothing in the app has to
 side should know and check on a device (a desktop browser cannot show these):
 
 - **The keyboard.** Every sheet stands on `bottom: var(--kb)`; a sheet with a text field (the planner, "Stimmt etwas
-  nicht?") sizes itself against it. Set `--kb` and `body.kb-up` together, when the keyboard starts to move; a new
-  height while it is up (the suggestions bar) only needs `--kb` set again.
+  nicht?") sizes itself against it. Set `--kb`, `body.kb-up` and `html[data-kb-h]` (the height over the web view) together,
+  when the keyboard starts to move, then send `tinymaps-kb` on window: the page takes it from there (app.js, less what
+  its layout viewport gave up, never less than the visual viewport's shortfall) and tells its sheets (`kbchange`). A
+  new height while it is up (the suggestions bar) is sent the same way. An app without `data-kb-h` (before
+  2026-12-08) keeps setting `--kb` alone, and the page leaves that value as it is.
 - **Back.** A sheet now makes one step in the web view's history while it is open. A back swipe or a back button that
   calls the web view's `goBack` closes the sheet on top and stays on the page. A shell that handles back itself
   should ask `canGoBack` first.

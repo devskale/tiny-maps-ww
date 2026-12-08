@@ -8115,6 +8115,8 @@ if (WORLD) {
   const vv = window.visualViewport, root = document.documentElement;
   let full = innerHeight, last = "";
   const fit = () => {
+    // (an app from before 2026-12-08 sets --kb itself and no data-kb-h: its value stands)
+    if (root.dataset.kbNative && root.dataset.kbH == null) return;
     const app = root.dataset.kbNative ? Math.max(0, Number(root.dataset.kbH) || 0) : null;
     const seen = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
     const kb = Math.max(seen, app == null ? 0 : Math.round(app - Math.max(0, full - innerHeight)));

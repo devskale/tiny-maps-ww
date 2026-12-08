@@ -416,6 +416,51 @@ await run("trip-keyboard", async () => {
   await keyboard(page, 0);
   const s = await rest(page, "#trip");
   ok(near(s.bottom, H), "keyboard gone: on the bottom edge again", JSON.stringify(s));
+  // an app from before data-kb-h (it sets --kb alone): the page's own measure leaves its value as it is
+  const old = await page.evaluate(async () => {
+    const root = document.documentElement;
+    delete root.dataset.kbH; root.dataset.kbNative = "1"; root.style.setProperty("--kb", "300px"); document.body.classList.add("kb-up");
+    visualViewport.dispatchEvent(new Event("resize"));
+    await new Promise((r) => setTimeout(r, 100));
+    const kb = root.style.getPropertyValue("--kb");
+    root.style.setProperty("--kb", "0px"); document.body.classList.remove("kb-up");
+    return kb;
+  });
+  ok(old === "300px", "an older app's keyboard height stands", old);
+  await ctx.close();
+});
+
+/* ---------- phone: the planner on the keyboard in a browser (Safari, the home-screen app, Android Chrome): no app, the
+   visual viewport's shortfall is the keyboard, and a page panned to show the field (offsetTop) leaves less room ---------- */
+await run("trip-keyboard-browser", async () => {
+  const ctx = await phone(), page = await open(ctx, "/wien?test&planner#map=14/48.2000/16.3660&start=16.3725,48.2085&ziel=16.3400,48.1960&mit=oeffi");
+  await page.waitForSelector("#tripOptions .opt", { timeout: 30000 });
+  await sleep(800);
+  // the visual viewport as a browser reports it with a keyboard of kb px up and the page panned by top px
+  const vv = (kb, top) => page.evaluate(([kb, top]) => {
+    Object.defineProperty(visualViewport, "height", { configurable: true, get: () => innerHeight - kb });
+    Object.defineProperty(visualViewport, "offsetTop", { configurable: true, get: () => top });
+    visualViewport.dispatchEvent(new Event("resize"));
+  }, [kb, top]);
+  const state = () => page.evaluate(() => ({ kb: document.documentElement.style.getPropertyValue("--kb"), top: document.documentElement.style.getPropertyValue("--kb-top"), up: document.body.classList.contains("kb-up") }));
+  for (const st of ["half", "full"]) {
+    await page.evaluate((st) => { document.getElementById("trip")._sheet.go(st); document.getElementById("goalInput").focus(); }, st);
+    await vv(336, 0);
+    await sleep(400);
+    let k = await state(), t = await rest(page, "#trip");
+    await shot(page, `trip-vv-${st}`);
+    ok(k.kb === "336px" && k.top === "0px" && k.up && near(t.bottom, H - 336) && t.top >= 0, `${st}, browser keyboard: --kb from the visual viewport, the planner on it`, JSON.stringify([k, t]));
+    // (Safari panned the page 40 px to show the field: the keyboard covers 296 px of the page, 40 px less room above)
+    await vv(336, 40);
+    await sleep(400);
+    k = await state(); t = await rest(page, "#trip");
+    ok(k.kb === "296px" && k.top === "40px" && near(t.bottom, H - 296) && t.top >= 40, `${st}, page panned by 40 px: the planner's top inside what is seen`, JSON.stringify([k, t]));
+    await vv(0, 0);
+    await page.evaluate(() => document.activeElement?.blur());
+    await sleep(400);
+    k = await state(); t = await rest(page, "#trip");
+    ok(k.kb === "0px" && !k.up && near(t.bottom, H), `${st}, keyboard gone: on the bottom edge`, JSON.stringify([k, t]));
+  }
   await ctx.close();
 });
 
