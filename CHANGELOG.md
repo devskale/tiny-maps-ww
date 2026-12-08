@@ -23,6 +23,8 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airp
 its trams and buses live, and small fixes. Releases from v1.0.67 on.
 
 **Public transport**
+- On a public holiday Vienna's and Zagreb's Öffis run the Sunday timetable on the map, as they do in the city: the
+  vehicles drawn by the timetable, a stop's departures and the trip planner (holidays from the OpenHolidays API)
 - Zagreb at maps.nenaj.at/zagreb: ZET's trams and buses move where they really are, live from ZET's open data (Open
   Licence of the Republic of Croatia), by the timetable where a vehicle has no live position. In ZET's blue, the
   low-floor and the older high-floor trams in about the share ZET runs them. A tap on a tram stop shows the next
@@ -32,6 +34,13 @@ its trams and buses live, and small fixes. Releases from v1.0.67 on.
   version of tiny maps gave the idea.
 
 **Maps**
+- Official weather warnings in Austria from GeoSphere Austria: the areas warned now, faint in yellow, orange or red; a
+  small note at the top while you look at one ("Orange: Glatteis"), and a tap shows every warning there with its
+  times. A switch in the settings, on by default
+- River levels in Austria from eHYD: a dot per gauge in its class, raised water and the three flood stages from far
+  out, the calm ones close up; a tap shows the level or discharge, rising or falling, when it was read and a link to
+  the Land's own page. A switch in the settings, on by default
+- Opening hours that say "closed on public holidays" now show a place as closed on an Austrian public holiday
 - Entdeckt (explored places): an opt-in fog of war. Turned on in the settings, the map remembers the places you have been on foot, by
   bike or by car (squares of about 30 metres, never the route or the times) and, behind a new button, lays a dark
   veil over the rest. A panel shows the district in the middle of the map with its share of streets walked, the next
@@ -78,6 +87,8 @@ its trams and buses live, and small fixes. Releases from v1.0.67 on.
   Automatisch still save power
 
 **Route planner**
+- A route that crosses an official weather warning before you arrive says so under its time ("Unwetterwarnung auf dem
+  Weg: Orange, Glatteis"); a tap shows the warning
 - Start and goal take voice input: a microphone in each field, in the languages that have a speech model, with the
   same short list of what was heard as in the search; a tap on a row sets that end of the route. Nothing heard, or
   another field's microphone, leaves the field as it was

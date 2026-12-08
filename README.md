@@ -39,6 +39,11 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   when paying directly, from E-Control's register of Austria's public charge points; the car route planner and the
   navigation list the free ones near you, at the destination or on the way, and take one as a stop
   (see [docs/charging.md](docs/charging.md)).
+- **Weather warnings and river levels in Austria.** GeoSphere Austria's official warnings as faint areas in their
+  colour, a note at the top while you look at one, and a line in the route planner when a route crosses one before
+  you arrive; eHYD's river gauges as dots in their class (raised water and flood stages from far out), each with its
+  level, trend and the Land's own page. Both are switches in the settings
+  (see [docs/live-at.md](docs/live-at.md), also why fuel prices are not on the map).
 - **Spoken directions in German, English, Turkish, Polish, Croatian, Bosnian and Serbian** that follow your position.
   The voices are [tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de), [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english)
   and three open Piper-format voices (see [docs/voices.md](docs/voices.md)), small speech models that run inside the browser.
@@ -331,6 +336,9 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The files in `site/data/`
   derived from it are under the ODbL as well.
+- Weather warnings: Datenquelle: GeoSphere Austria - [https://data.hub.geosphere.at](https://data.hub.geosphere.at),
+  CC BY 4.0. River levels: Datenquelle: [ehyd.gv.at](https://ehyd.gv.at) (BMLUK and the Länder), CC BY 4.0. Public
+  holidays for the timetables: [OpenHolidays API](https://www.openholidaysapi.org/), ODbL.
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered

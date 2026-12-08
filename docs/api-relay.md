@@ -74,6 +74,9 @@ The state lives in the page (per tab) and is gone with a reload.
 | `/api/live`, `/api/live2`, `/api/fahrzeug`, `/api/departures` | 20 s | Wiener Linien real-time monitor (and the VOR departure board) |
 | `/api/trip`, `/api/stoerungen`, `/api/raeder` | 60 s | Wiener Linien routing, traffic info; nextbike GBFS |
 | `/api/baustellen` | 30 min | Stadt Wien WFS |
+| `/api/warnungen` | 10 min | GeoSphere Austria's Warn API (docs/live-at.md) |
+| `/api/pegel` | 15 min | eHYD Pegel Aktuell (gis.lfrz.gv.at) |
+| `/api/feiertage` | 1 day | OpenHolidays API (AT, HR only) |
 | `/api/route` | 1 h | FOSSGIS OSRM, Valhalla |
 | `/api/geocode`, `/api/reverse` | 1 day | Photon, Nominatim |
 | `/api/where` | never (`no-store, private`) | none: only on the Worker, from Cloudflare's own `request.cf` (country, city, its middle rounded to 0.1°), for the location button when the browser has no position; 404 on the relay and on your own computer, the map asks it of the Worker directly |
