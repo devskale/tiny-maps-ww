@@ -898,7 +898,9 @@
   "Abfluss": "อัตราการไหล",
   "Unwetterwarnungen in Österreich": "คำเตือนสภาพอากาศในออสเตรีย",
   "Pegelstände an Österreichs Flüssen": "ระดับน้ำในแม่น้ำของออสเตรีย",
-  "Feiertage für die Fahrpläne": "วันหยุดราชการสำหรับตารางเวลา"
+  "Feiertage für die Fahrpläne": "วันหยุดราชการสำหรับตารางเวลา",
+  "Am Handy weiterschauen": "ดูต่อบนมือถือ",
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "สแกนด้วยกล้อง แผนที่จะเปิดที่ตำแหน่งเดิม"
  },
  "cats": {
   "sehenswert": "สถานที่น่าสนใจ",

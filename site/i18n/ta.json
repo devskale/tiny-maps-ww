@@ -898,7 +898,9 @@
   "Abfluss": "நீரோட்டம்",
   "Unwetterwarnungen in Österreich": "ஆஸ்திரியாவில் வானிலை எச்சரிக்கைகள்",
   "Pegelstände an Österreichs Flüssen": "ஆஸ்திரியாவின் ஆற்று நீர்மட்டம்",
-  "Feiertage für die Fahrpläne": "கால அட்டவணைகளுக்கான பொது விடுமுறைகள்"
+  "Feiertage für die Fahrpläne": "கால அட்டவணைகளுக்கான பொது விடுமுறைகள்",
+  "Am Handy weiterschauen": "தொலைபேசியில் தொடருங்கள்",
+  "Mit der Kamera scannen, die Karte öffnet sich an derselben Stelle.": "கேமராவால் ஸ்கேன் செய்யுங்கள், வரைபடம் அதே இடத்தில் திறக்கும்."
  },
  "cats": {
   "sehenswert": "சுற்றுலா இடங்கள்",

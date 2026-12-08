@@ -101,6 +101,7 @@ its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
 - The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
+- The share menu on a computer: the QR code without a coloured frame, under the link, with what it is for ("Continue on your phone"), and a Share button where the browser has one
 - A vehicle's card: the line of stops no longer shows its dots through the buttons at the foot
 - A place picked from the search lands in the middle of the map's free part, above its card, not under it
 - A train's or tram's card says its terminus and when it gets there at the top, also when the list of stops is long
