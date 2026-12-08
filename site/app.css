@@ -198,10 +198,15 @@ html[data-city="welt"] .top-tint { background: #110B2B; } /* the world: the nigh
 html[data-bar="clear"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
   background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
 html[data-bar="clear"][data-map="ready"] .top-tint { opacity: 1; }
-/* (the window iOS lays out short by --bar-gap, see boot.js: the page and the map reach down to the screen's edge; behind
-   the clock the HUD's dark, never the sea blue, as in the iPhone app) */
+/* (iOS lays the app's window out short by the status bar's height (measured on an iPhone with iOS 27.2: window 844, screen
+   and 100lvh 912): in the home-screen app the page and the map are the large viewport's height, down to the screen's
+   edge; behind the clock the HUD's dark, never the sea blue, as in the iPhone app) */
 html[data-bar="clear"], html[data-bar="clear"] body { background: #0A121E; }
-html[data-bar="clear"] body, html[data-bar="clear"] #app { bottom: auto; height: calc(100% + var(--bar-gap, 0px)); }
+@media (display-mode: standalone) {
+  html[data-bar="clear"] body, html[data-bar="clear"] #app { bottom: auto; height: 100lvh; }
+  /* (what is fixed to the window's foot goes down by the same short: 100dvh less 100lvh, 0 where iOS has it right) */
+  html[data-bar="clear"] :is(.share-menu, .ride-explain, .legal-ask, .sheet-scrim) { bottom: calc(100dvh - 100lvh); }
+}
 /* the same veil in the phone apps, where the page always runs up under the clock (the iOS app draws the clock in white) */
 html[data-app="phone"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
   background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
