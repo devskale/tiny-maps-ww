@@ -73,6 +73,7 @@ fixes. Releases from v1.0.67 on.
 - The ULF trams' portals are wide light grey blocks again, as on the real ones: about 1.1 m long, flush with the
   modules, which close against them with only a narrow dark seal and still bend through Wien's tightest curves; the
   ULF's modules have their real lengths now (A 24.21 m, B 35.47 m, a portal every 5.63 m)
+- iPhone app: riding along, the Dynamic Island shows the direction and the next stop in full instead of "Richtung..."
 - The sources panel no longer ends with a line of screen sizes
 - Close in at an airport far from the relay's grid centres (Palma, Denver, Hong Kong and some 1,400 more) the aircraft come in now, and the relay's ground height is the nearest airport's anywhere in the world
 - A tap on the map during a navigation no longer sets a new destination

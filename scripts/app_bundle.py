@@ -51,7 +51,7 @@ USER_AGENT = "nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)"
 TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "mjs": "text/javascript; charset=utf-8",
          "css": "text/css; charset=utf-8", "json": "application/json; charset=utf-8", "svg": "image/svg+xml", "png": "image/png",
          "jpg": "image/jpeg", "webp": "image/webp", "ico": "image/x-icon", "woff2": "font/woff2", "mp3": "audio/mpeg",
-         "wasm": "application/wasm", "onnx": "application/octet-stream", "f32": "application/octet-stream",
+         "wasm": "application/wasm", "onnx": "application/octet-stream", "f32": "application/octet-stream", "bin": "application/octet-stream",
          "gguf": "application/octet-stream", "txt": "text/plain; charset=utf-8", "xml": "application/xml",
          "webmanifest": "application/manifest+json"}
 

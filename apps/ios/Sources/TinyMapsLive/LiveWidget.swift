@@ -21,7 +21,12 @@ struct LiveActivityWidget: Widget {
         } dynamicIsland: { context in
             let kind = context.attributes.kind, state = context.state, stale = context.isStale
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { ExpandedLead(kind: kind, state: state, stale: stale).padding(.leading, 4) }
+                // (the lead holds the longest words, "Richtung Floridsdorf" and the next stop: it gets the width before the
+                // trail, and goes under the camera when it is still too wide, instead of being cut to "Richtung...")
+                DynamicIslandExpandedRegion(.leading, priority: 1) {
+                    ExpandedLead(kind: kind, state: state, stale: stale).padding(.leading, 4)
+                        .dynamicIsland(verticalPlacement: .belowIfTooWide)
+                }
                 DynamicIslandExpandedRegion(.trailing) { ExpandedTrail(kind: kind, state: state, stale: stale).padding(.trailing, 4) }
                 DynamicIslandExpandedRegion(.bottom) { ExpandedBottom(kind: kind, state: state, stale: stale, buttons: true).padding(.horizontal, 4) }
             } compactLeading: {
