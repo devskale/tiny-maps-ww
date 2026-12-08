@@ -177,9 +177,10 @@ function outlines(D, trains = false) {
     if (cache.has(part)) return cache.get(part);
     const body = hull(verts(part.mesh, (a) => a >= -0.001 && a <= part.len + 0.001)).map(([a, s]) => (part.rev ? [part.len - a, -s] : [a, s]));
     const J = part.joint && D.SHAPES?.get(part.joint), half = J?.half || 0;
-    // (a portal: its rigid middle; the bellows: their width)
+    // (a portal: its rigid middle, everything between its two seals, its ends on their edges included (a seal's
+    // own corners there make it no smaller); the bellows: their width)
     const jv = part.joint ? verts(part.joint, () => true) : [];
-    const portal = half ? hull(jv.filter(([a]) => -a > half + 0.02 && -a < part.gap - half - 0.02)) : null;
+    const portal = half ? hull(jv.filter(([a]) => -a > half - 0.001 && -a < part.gap - half + 0.001)) : null;
     const bel = part.joint ? verts(part.joint, (a, s, z, mat) => (mat === MT.BELLOWS || mat === MT.BELLOWG) && z > 0.15) : [];
     const hwb = bel.length ? Math.max(...bel.map(([, s]) => Math.abs(s))) : 0;
     const r = { body, portal, half, hwb };
