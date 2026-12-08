@@ -849,9 +849,15 @@ function nearCells(pad = 0) {
 }
 // (declared before the buildings' code that uses them: bkmUpdate can run while the page is still starting)
 const churches = { loaded: new Set(), hide: [], feats: [] };
-// the tiles' houses: all but those a church model stands in for (and none where the city's model is shown)
-const houseFilter = () => ["all", ["!=", ["get", "hide_3d"], true],
-  ...(churches.hide.length ? [["match", ["id"], churches.hide, false, true]] : [])];
+// (the landmarks' models, site/landmarks.mjs: started further down, see maybeLandmarks; declared here, as houseFilter
+// reads them from the start)
+let landmarks = null, lmLoading = false;
+// the tiles' houses: all but those a church model or a landmark's model stands in for (and none where the city's model
+// is shown)
+function houseFilter() {
+  const hide = landmarks ? [...new Set([...churches.hide, ...landmarks.hide()])] : churches.hide;
+  return ["all", ["!=", ["get", "hide_3d"], true], ...(hide.length ? [["match", ["id"], hide, false, true]] : [])];
+}
 let bkmActive = false;
 const bkmIn = new Map();   // the cells now in the map's source, with their parts' ids
 function bkmUpdate() {
@@ -886,7 +892,7 @@ function bkmUpdate() {
     bkmShown = key;
     const add = [], remove = [];
     for (const [k, ids] of bkmIn) if (!ready.includes(k)) { remove.push(...ids); bkmIn.delete(k); }
-    for (const k of ready) if (!bkmIn.has(k)) { const fs = bkmCells.get(k).filter((f) => !inChurch(f)); add.push(...fs); bkmIn.set(k, fs.map((f) => f.id)); }
+    for (const k of ready) if (!bkmIn.has(k)) { const fs = bkmCells.get(k).filter((f) => !inChurch(f) && !landmarks?.covers(f)); add.push(...fs); bkmIn.set(k, fs.map((f) => f.id)); }
     if (add.length || remove.length) src.updateData({ add, remove });
     if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && !bkmIn.has(k) && Array.isArray(bkmCells.get(k))) bkmCells.delete(k);
   };
@@ -1777,6 +1783,8 @@ map.on("click", (e) => {
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
+  // a landmark's model (the Parlament, the Rathaus...): its card, unless a blip was tapped
+  if (!f && landmarks?.hit(e.point)) { cardTapCam(); return; }
   if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) nearCity(e.point).click(); // a click just beside a city pin means the city
@@ -12183,6 +12191,36 @@ async function loadChurches() {
   bkmShown = ""; bkmUpdate();   // the city's model leaves out the new churches' place
 }
 onViewIdle(loadChurches);
+
+/* ---------- landmarks as 3D models (site/landmarks.mjs, scripts/landmarks.py): the Parlament, the Rathaus, the
+   Hofburg and the government's buildings in Wien, from city zoom, in 3D and from above, with or without the detailed
+   buildings. Each model is loaded once it comes into view and takes the place of its plain blocks ---------- */
+function maybeLandmarks() {
+  if (landmarks || lmLoading || WORLD || map.getZoom() < 13 || !inWien(map.getCenter().toArray())) return;
+  lmLoading = true;
+  import(`./landmarks.mjs?v=${V}`).then((m) => {
+    landmarks = m.startLandmarks(map, maplibregl, {
+      index: `/data/wien/landmarks.json?v=${DV}`, file: (id) => `/data/wien/landmarks/${id}.bin?v=${DV}`,
+      // (with the vehicles' models: before them, both tested against the houses' depth)
+      beforeId: () => (map.getLayer("vehicles") ? "vehicles" : map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id),
+      // a model ready: the tiles' houses and the building model's parts it stands in for step aside
+      // (a model just loaded; without one, only more of the tiles' houses found under the models)
+      onReady: (lm) => { if (map.getLayer("haus-3d") && !bkmActive) map.setFilter("haus-3d", houseFilter()); if (lm) { bkmShown = ""; bkmUpdate(); } },
+      onTap: landmarkCard,
+      tiles: { source: "omt", layer: "building" },
+    });
+  }).catch(() => {}).finally(() => { lmLoading = false; });
+}
+onViewIdle(maybeLandmarks);
+// a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named
+// after it), else its name and address
+function landmarkCard(lm) {
+  const near = FEATS.find((f) => f.properties.name === lm.name && f.properties.k === (lm.kind || "sehenswert") && dist(f.geometry.coordinates[0], f.geometry.coordinates[1], lm.at[0], lm.at[1]) < 250);
+  if (near) return openCard(near);
+  const c = Math.max(0, CATS.findIndex((x) => x.key === (lm.kind || "sehenswert"))), key = "lm:" + lm.id;
+  if (lm.addr) DET.set(key, [null, lm.addr]);
+  openCard({ type: "Feature", geometry: { type: "Point", coordinates: lm.at.slice() }, properties: { c, d: lm.addr ? key : -1, k: CATS[c]?.key, name: lm.name } });
+}
 
 /* ---------- after the first picture: the coarse underlay for all Austria and the furthest zoom-out ring ---------- */
 // (these 25 tiles weigh about 5 MB: not on mobile data, and only once the flight has landed and its own tiles are in,

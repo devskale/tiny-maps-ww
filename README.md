@@ -356,6 +356,8 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 - Chargers' live status and prices: Datenquelle: E-Control ([Ladestellenverzeichnis](https://www.ladestellen.at)),
   under E-Control's terms of use for its API, not an open licence: shown on these maps only, never passed on. The
   E-Control logo (`site/e-control.png`) is theirs, shown as their terms ask.
+- The 3D landmarks (Parlament, Rathaus, Hofburg, Bundeskanzleramt) are built from Stadt Wien's building model (CC BY 4.0)
+  and OpenStreetMap (ODbL) plus published facts, no third-party 3D model: see [docs/landmarks.md](docs/landmarks.md).
 - Countries, coastlines and capitals: Natural Earth (public domain). Orthophoto for the pixel sample: basemap.at, CC BY 4.0.
 - The Realistisch look: the same aerial and satellite photos as Miniatur (below), and while flying along the land's
   height from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen's, on AWS Open Data;
