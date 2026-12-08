@@ -126,6 +126,19 @@ def main():
                     i = wdays.get(r["date"])
                     if i is not None:
                         (around.setdefault(r["service_id"], set()).add if r["exception_type"] == "1" else around.setdefault(r["service_id"], set()).discard)(i)
+        # a feed whose calendar names none of its trips' days (ZET's of 8 Dec 2026: calendar.txt with every day 0,
+        # calendar_dates.txt empty, the trips on services named nowhere else): the days per service from the feed
+        # table (feeds.json "serviceDays": service -> weekdays, 0 Monday; an empty list: a service of other days, its
+        # trip ids only for the real-time index). Only when the feed itself gives the week nothing; a service of the
+        # feed not in the table stops the build (a new feed names its services anew: the table is written again)
+        if feed.get("serviceDays") and not any(mask.values()):
+            sd = feed["serviceDays"]
+            unknown = sorted({r["service_id"] for r in rows(z, "trips.txt")} - set(sd))
+            if unknown:
+                raise SystemExit(f"{tag} services {unknown} not in feeds.json serviceDays: see which day each runs (docs/zagreb.md) and add them")
+            mask = {s: sum(1 << d for d in days) for s, days in sd.items()}
+            around = {s: {0} for s, days in sd.items() if not days}
+            print(tag, "no calendar of its own: the days of feeds.json serviceDays", flush=True)
         gstops = {}
         for r in rows(z, "stops.txt"):
             x, y = float(r["stop_lon"]), float(r["stop_lat"])
@@ -138,8 +151,9 @@ def main():
             kind = basic_type(int(r["route_type"]))
             if (MODES is not None and kind not in MODES) or agencies.get(r.get("agency_id", "")) in SKIP_AGENCIES:
                 continue
+            # (a feed that gives every line the same placeholder colour, ZET's white: none, the kind's colour instead)
             groutes[r["route_id"]] = (r["route_short_name"] or r["route_long_name"][:12], kind,
-                                      ("#" + r["route_color"]) if r.get("route_color") else "")
+                                      ("#" + r["route_color"]) if r.get("route_color") and not feed.get("noRouteColours") else "")
         trips = {}
         for r in rows(z, "trips.txt"):
             m = mask.get(r["service_id"], 0)
@@ -149,12 +163,18 @@ def main():
 
         # stream stop_times; a feed lists each trip's stops together
         cur, seq = None, []
-        shapes_needed, extra = {}, {}
+        shapes_needed, extra, missing = {}, {}, [0]
 
         def flush(tid, seq):
             if tid not in trips or len(seq) < 2:
                 return
             seq.sort()
+            # (a stop the feed's stops.txt does not know, as ten of ZET's of 8 Dec 2026: left out of the trip)
+            if any(x[1] not in gstops for x in seq):
+                missing[0] += 1
+                seq = [x for x in seq if x[1] in gstops]
+                if len(seq) < 2:
+                    return
             ids = [sid for _, sid, _ in seq]
             if not any(inside(gstops[i][1], gstops[i][2]) for i in ids if i in gstops):
                 return
@@ -203,6 +223,8 @@ def main():
             if cur is not None:
                 flush(cur, seq)
 
+        if missing[0]:
+            print(tag, missing[0], "trips with stops unknown to stops.txt (left out of them)", flush=True)
         for key, ids in extra.items():
             if key in patterns:
                 patterns[key]["ids"] += ids

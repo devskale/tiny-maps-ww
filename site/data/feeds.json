@@ -155,5 +155,69 @@
   ],
   "desc": "Central London as a 3D map with a video game look: the buses move by TfL's live arrival predictions. Places, routes and the whole world around it. A map from OpenStreetMap.",
   "source": "TfL"
+ },
+ "zagreb": {
+  "name": "Zagreb",
+  "tz": "Europe/Zagreb",
+  "page": "world",
+  "start": [
+   15.9772,
+   45.8131
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    15.85,
+    45.74
+   ],
+   [
+    16.2,
+    45.88
+   ]
+  ],
+  "gtfs": "https://www.zet.hr/gtfs-scheduled/latest",
+  "modes": [
+   0,
+   3
+  ],
+  "licence": "Otvorena dozvola / Open Licence – The Republic of Croatia",
+  "licenceUrl": "https://data.gov.hr/otvorena-dozvola",
+  "credit": "Zagrebački električni tramvaj d.o.o. (ZET), Otvorena dozvola, timetable of 2026-12-08, modified",
+  "creditUrl": "https://www.zet.hr/odredbe/datoteke-u-gtfs-formatu/669",
+  "colours": {
+   "bus": "#1264AB",
+   "tram": "#1264AB"
+  },
+  "noRouteColours": true,
+  "serviceDays": {
+   "0_20": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "0_22": [
+    5
+   ],
+   "0_23": [
+    6
+   ],
+   "0_21": [],
+   "0_24": [],
+   "0_25": [],
+   "0_26": [],
+   "0_27": []
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/hr-zet",
+   "every": 30,
+   "fresh": 15
+  },
+  "deps": true,
+  "desc": "Zagreb as a 3D map with a video game look: ZET's trams and buses move where they really are, live from ZET's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "ZET"
  }
 }
