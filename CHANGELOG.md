@@ -87,6 +87,9 @@ fixes. Releases from v1.0.67 on.
   that version being refused for good; a new install of the app no longer mixes in an update fetched for the one
   before; and a development build counts as old as the newest main commit it holds, so it no longer holds back
   later deploys
+- iOS app: updates of the map could not be fetched at all: the website answered the app's own pages with a
+  redirect and nothing in it. They are now published as plain files named by their content, which the website hands
+  out as they are, and the app follows no redirect for them
 
 ## 2026-12-07
 

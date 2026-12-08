@@ -47,7 +47,8 @@ final class UpdateManager {
         config.allowsExpensiveNetworkAccess = false
         config.allowsConstrainedNetworkAccess = false
         config.urlCache = nil
-        let session = URLSession(configuration: config)
+        // (no redirect is followed: an update's file comes from the address the signed manifest names, or not at all)
+        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         core = Updater(dir: dir, bundle: bundle, nativeLevel: Self.nativeLevel,
                        get: { url in
                            var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
@@ -61,8 +62,9 @@ final class UpdateManager {
                            }
                            let http = r as? HTTPURLResponse, code = http?.statusCode ?? 0
                            if code != 200 || r.url?.path != url.path {
-                               tmLog("tiny maps update: %@ answered %d from %@, %@, %d bytes", url.path, code, r.url?.path ?? "?",
-                                     http?.value(forHTTPHeaderField: "Content-Type") ?? "?", data.count)
+                               tmLog("tiny maps update: %@ answered %d from %@, %@, %d bytes%@", url.path, code, r.url?.path ?? "?",
+                                     http?.value(forHTTPHeaderField: "Content-Type") ?? "?", data.count,
+                                     http?.value(forHTTPHeaderField: "Location").map { ", redirect to " + $0 + " not followed" } ?? "")
                            }
                            guard code == 200 else { return nil }
                            return data
@@ -169,5 +171,13 @@ final class UpdateManager {
             if case .ready = outcome, !inFront { switchIfSafe() }
         }
     }
+}
+
+/// The updates' requests follow no redirect: a 3xx is the answer and fails the file (an update file is a blob the
+/// asset server must hand out as it is; on 2026-12-08 it answered every .html with a 307 and an empty body, and the
+/// next address is nothing the signed manifest names)
+final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? { nil }
 }
 #endif

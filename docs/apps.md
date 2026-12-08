@@ -771,9 +771,21 @@ need an App Store update.
 
 - **Each deploy** (`scripts/deploy.sh`) makes the apps' bundle from the stamped site (`scripts/app_bundle.py
   --stamped`) and `scripts/app_manifest.py` writes `site/app/`: `manifest.json` (every file of the bundle: SHA-256,
-  size and where to fetch it: the website's own address when the file is the website's byte for byte, else
-  `/app/f/<sha256>.<ext>`, the app's pages and `phone/*`), `manifest.sig` (Ed25519 over the manifest's bytes) and
-  `version.json` (the stamp). All static files, no Worker requests. `APP_UPDATE=off` leaves it out.
+  size and where to fetch it: the website's own address when the file is the website's byte for byte and that address
+  is a plain static file, else `/app/f/<sha256>.bin`, the app's pages and `phone/*`), `manifest.sig` (Ed25519 over
+  the manifest's bytes) and `version.json` (the stamp). All static files, no Worker requests. `APP_UPDATE=off` leaves
+  it out.
+- **Blobs, never pages:** Cloudflare's static assets rewrite page addresses (`html_handling`): `/x.html` and
+  `/x/index.html` answer `307` to `/x` and `/x/` with an empty body. Until 2026-12-08 the app's own pages were
+  published as `/app/f/<sha256>.html`, so every update failed on its first page with 0 bytes. Now every file the
+  website does not serve as it is goes to `/app/f/<sha256>.bin`, a name no rule for pages or folders applies to, served
+  as `application/octet-stream` with `Cache-Control: public, max-age=31536000, immutable, no-transform`
+  (`site/_headers`). The website's own address is used only for a file with an extension that is no `.html`, not
+  answered by the Worker first (`run_worker_first` in `wrangler.jsonc`) and not kept off the website
+  (`site/.assetsignore`): `website_ok` in `scripts/app_manifest.py`. The app follows no redirect for update files
+  (`NoRedirects` in `UpdateManager`): a 3xx fails the file and is logged with its `Location`. Checked locally with the
+  deploy's wrangler (4.169.1, `wrangler dev` with the same assets settings): `.html` and `/x/index.html` 307 with 0
+  bytes, `/app/f/<sha256>.bin` 200 with the immutable, no-transform header.
 - **The key:** the private key is `~/.config/tiny-maps/app-update.key` (PEM, mode 600, never in git), its backup
   `app-update-key.age` (age to both YubiKeys over FIDO2, as `updater-key.age`). Without the key the deploy writes no
   signature and the apps take no update. The public key is in `Info.plist` (`TinyMapsUpdateKey`):
