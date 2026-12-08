@@ -3687,6 +3687,7 @@ function neu() {
     m.setup({ makeSheet, tr, lang: LANG, locale: LOCALE, css: `/neu.css?v=${V}`, app: $("app"), been: BEEN_HERE,
       // (with the code's stamp: a new highlight leaves the map data's version as it is, scripts/stamp.py)
       data: `/data/whats-new.json?v=${V}`, changelog: "https://github.com/marselnenaj/tiny-maps/blob/main/CHANGELOG.md",
+      moving: () => nav.on || !!riding || !!flying,
       busy: () => nav.on || !!riding || !!flying || sheets.open.some((s) => s.kind === "top" && !s.el.hidden),
       focusMap: () => map.getCanvas().focus({ preventScroll: true }) });
     return m;

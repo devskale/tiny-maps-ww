@@ -39,8 +39,9 @@ stamp in it), so it is in the repository and a deploy that changes no highlight 
 it out of the data's version, and the page asks for it with the code's stamp (`?v=` of the deploy): a new highlight
 does not send every visitor's map data to be downloaded again. A block it cannot read is named on stderr and left
 out; the deploy goes on. `node scripts/test_whatsnew.mjs` checks the rules below, that the file matches CHANGELOG.md
-and that the note's words are in every language. For a local server, run `python3 -I scripts/whatsnew.py` after
-changing a block.
+and that the note's words are in every language. After changing a block, run `python3 -I scripts/whatsnew.py` and
+commit `site/data/whats-new.json` with CHANGELOG.md (else the deploy leaves it changed, and a local server shows the
+old lines).
 
 ## When the pill comes
 
@@ -54,8 +55,9 @@ changing a block.
 - Never while navigating, riding or flying along, with a question open or beside the update pill ("Neue Version
   da"): it waits and looks again every 20 seconds. Hidden too while the search is open, the planner on a computer or
   the legend on a phone.
-- Never twice: the device's entry is written as the pill appears. The pill goes with a tap, when a navigation, a ride
-  or a flight begins, when the update pill comes, or after two minutes.
+- Never twice: the device's entry is written once the pill is on the screen (where the search, the planner or the
+  legend hides its place, it waits). The pill goes with a tap, when a navigation, a ride or a flight begins, when
+  the update pill comes, or after two minutes on the screen; a question or a menu over it only makes it wait.
 - The switch "Hinweis auf große Neuerungen" in the settings (group "Karte") turns it off; the lines still count as
   seen, so switching it on again brings no pile of old ones. "Was ist neu" under it opens the recent days at any time.
 

@@ -21,7 +21,11 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 export function setup(ctx) {
   if (C) { Object.assign(C, ctx); return; }
   C = ctx;
-  if (typeof document !== "undefined" && ctx.css) document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css }));
+  if (typeof document === "undefined" || !ctx.css) return;
+  // (the pill is measured once it is up: only with its stylesheet loaded)
+  const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: ctx.css });
+  C.styled = new Promise((done) => { link.onload = link.onerror = done; });
+  document.head.append(link);
 }
 
 /* ---------- what is new for this visitor (pure: scripts/test_whatsnew.mjs) ---------- */
@@ -80,6 +84,7 @@ export async function check() {
   const mark = read();
   if (mark === undefined) return;
   const { days } = await load();
+  await C.styled;
   const r = decide(days, mark, C.been, !mark?.off);
   if (!r.show) { if (r.save) save(r.save); return; }
   pending = r;
@@ -100,13 +105,19 @@ function whenCalm() {
   pill.insertAdjacentHTML("beforeend", CHEV);
   pill.addEventListener("click", () => open(r.show, pill));
   C.app.append(pill);
+  // (hidden where it would stand, over the search, the planner on a computer or the legend on a phone: taken away
+  // again and asked later, nothing written)
+  if (!pill.getClientRects().length) { pill.remove(); pill = null; waiting = setTimeout(whenCalm, 20000); return; }
   save(r.save);
   pending = null;
   // it goes with a tap, when a navigation, a ride or a flight begins, when the update pill comes, or after two minutes
-  const t0 = Date.now();
+  // on the screen (a question or a menu over it only makes it wait)
+  let seen = 0;
   pillTimer = setInterval(() => {
     if (!pill || (sheet && !sheet.hidden && opener === pill)) return;
-    if (Date.now() - t0 > 120000 || C.busy() || document.querySelector(".update-pill")) dropPill();
+    if (C.moving() || document.querySelector(".update-pill")) { dropPill(); return; }
+    if (!document.hidden && pill.getClientRects().length && !C.busy()) seen += 3000;
+    if (seen >= 120000) dropPill();
   }, 3000);
 }
 function dropPill() {
