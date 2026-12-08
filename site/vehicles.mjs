@@ -2987,9 +2987,10 @@ const ulfBody = (len, o) => (G) => body(G, { len, ...ULF, camber: 0.04, roof: MT
 const ULF_1 = both("ulf1", (G) => { ulfBody(ULF_LEN.end, { doors: [0.95], front: ULF_NOSE, back: ULF_END })(G); sideSign(G, 0.35, 1.55, 2.67, 2.93, ULF.w / 2); box(G, 0.35, 1.6, -0.8, 0.8, ULF.H, ULF.H + 0.32, MT.METAL); }, (G) => pantograph(G, 1.0, ULF.H + 0.32, 2.0));
 const ULF_M = both("ulfM", (G) => { ulfBody(ULF_LEN.mid, { doors: [ULF_LEN.mid / 2], back: ULF_END, front: ULF_END })(G); box(G, 0.6, ULF_LEN.mid - 0.6, -0.85, 0.85, ULF.H, ULF.H + 0.3, MT.METAL); });
 const ULF_E = both("ulfE", (G) => { ulfBody(ULF_LEN.end, { doors: [ULF_LEN.end - 0.95], back: TAIL_NOSE(ULF.H), front: ULF_END })(G); box(G, 0.6, ULF_LEN.end - 0.4, -0.8, 0.8, ULF.H, ULF.H + 0.28, MT.METAL); });
-// the portal between two modules: full height and flush with them, light grey with a dark band at its foot over its
-// wheel pair, the motor and gear on its roof; 1.1 m long (scaled from Siemens' drawing), its sides flat over 1.0 m
-// (2.7 m high: room for a panel 1.0 x 2.7 m) and its ends drawn in to a point 5 cm further out in plan. Turned
+// the portal between two modules: full height and flush with them, light grey down to its foot (as on the photos:
+// only the dark of its wheel pair under it), the motor and gear on its roof; 1.1 m long (scaled from Siemens'
+// drawing), its sides flat over 1.0 m (2.8 m high: room for a panel 1.0 x 2.7 m) and its ends drawn in to a point
+// 5 cm further out in plan. Turned
 // radially (half the bend, see CAR_VS), the modules close against it with a dark seal 3 cm long between. A module
 // turns by half the bend against the portal about the portal's middle: its end drawn in to a point in plan (a shallow
 // wedge, painted as its sides, the window band graphite), as far as it must so that its corners pass the portal's in
@@ -3009,7 +3010,7 @@ const ULF_PORTAL = shape("ulfPortal", (G) => {
   const h = ULF_GAP / 2, P = ULF_PORTAL_LEN;
   shifted(G, -h - P / 2, () => {
     const pn = { len: ULF_PORTAL_IN, plan: 0.96, drop: 0, rake: 0, zw: 0, pow: 1, face: MT.PAINT2, mats: {} };
-    body(G, { len: P, ...ULF, w: ULF.w + 0.02, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.35, MT.DARK], [3.05, MT.PAINT2]], front: pn, back: pn, endMat: MT.PAINT2, shadow: false });
+    body(G, { len: P, ...ULF, w: ULF.w + 0.02, camber: 0.04, roof: MT.ROOF, shoulder: MT.PAINT2, strips: [[0.22, MT.DARK], [3.05, MT.PAINT2]], front: pn, back: pn, endMat: MT.PAINT2, shadow: false });
     box(G, 0.12, P - 0.12, -0.6, 0.6, ULF.H, ULF.H + 0.38, MT.METAL);
   });
   // the seals: close up a narrow dark plug in the middle, 4 cm into the module (the modules' and the portal's ends

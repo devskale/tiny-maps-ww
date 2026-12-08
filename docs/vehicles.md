@@ -112,9 +112,9 @@ modules, which close against them with only a narrow dark seal. Siemens' data sh
 of both types: a portal every 5.63 m and the noses 3.66 m from the outer portals' middles (24.21 and 35.47 m, the
 total the table rounds to 24.2 and 35.5 m). The portal's own length is not dimensioned; scaled off the drawing
 (pixel rows across the portals' tops, 50.8 mm a pixel) it is 21 to 22 pixels, about 1.1 m. The model: the portal
-1.10 m long, 2.42 m wide (flush, 1 cm proud each side), light grey from 0.35 m to the roof with the dark band at its
-foot over its wheels and the motor box on its roof as before, its sides flat over 1.0 m (a face of 1.0 x 2.7 m for a
-panel) and its ends drawn in 5 cm to a point in plan; a dark seal 3 cm long each side (a narrow plug close up, a
+1.10 m long, 2.42 m wide (flush, 1 cm proud each side), light grey from 0.22 m to the roof (a photo of car
+15 on line 30: grey down to its rounded foot, only the dark of its wheels under it; before 0.35 m) and the motor box
+on its roof as before, its sides flat over 1.0 m (a face of 1.0 x 2.8 m: room for a panel of 1.0 x 2.7 m) and its ends drawn in 5 cm to a point in plan; a dark seal 3 cm long each side (a narrow plug close up, a
 bellows the full width in the plainer shapes further out, whose ends are square). The modules then: 5.63 - 1.16 =
 4.47 m between two portals, 3.66 - 0.58 = 3.08 m at the ends, the cab's nose 1.45 m long in plan (was 1.7) so that
 the first door (1.3 m) fits between it and the joint. A module turns against the radial portal by half the bend,
@@ -129,7 +129,8 @@ overlap through all the curves, the seal's inner side at least 1.4 cm; the test 
 (0.8 cm deep, 17 frames) or a wedge sized for 12 degrees (4.7 cm, 380 frames). Not changed: the cab's own model
 (the driver's eye 1.75 m behind the nose, its back wall 0.8 m behind that), which is longer than the real cab (about
 1.5 m on the drawing [34]) and now reaches over the first door; it is drawn only in the driver's view, where the
-door is not seen. The modules' livery is as before (the photos show a dark band under the red on the modules too).
+door is not seen. The modules' livery is as before: the photo shows a dark grey skirt under the red on the modules (and light grey
+over their windows), which the model does not draw (red to the foot, graphite over the windows); open.
 
 ## Colours
 
@@ -412,7 +413,8 @@ seven in a B) gives its modules as a function of the module's place and length, 
 ULF, measured as the Flexity (headless Chromium, software GL, 390 x 844 at two device pixels, riding a ULF B on line
 31): the cab 2,257 triangles, 0.15 ms of JavaScript a frame; a quiet ride of 5 s drew it from its cache in every frame;
 a drag of 240 pointer moves drew it straight once a frame (240 in 242 frames) and into the cache once after. The ULF B's
-room (seven modules, six portals) 6,474 triangles, 0.03 ms of JavaScript a frame.
+room (seven modules, six portals) 6,474 triangles, 0.03 ms of JavaScript a frame (6,180 since its modules have their
+real lengths, 2026-12-08).
 
 U-Bahn V and X (December 2026): in the driver's view of a V or an X above ground (the U1 north of the Danube, the U2 on
 its viaduct, the U3 and U4 where they run in the open) the view is from the cab; underground it stays from above, the
