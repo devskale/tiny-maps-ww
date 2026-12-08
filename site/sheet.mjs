@@ -173,7 +173,8 @@ export function makeSheet(el, opts = {}) {
   });
   // the keyboard came, went or changed its height (app.js, "kbchange"): the sheet takes its new room at once, without
   // a glide (s.resized below), and the field with the focus stays in view
-  s.kb = document.documentElement.style.getPropertyValue("--kb");
+  const kbNow = () => parseFloat(document.documentElement.style.getPropertyValue("--kb")) || 0;
+  s.kb = kbNow();
   document.addEventListener("kbchange", () => requestAnimationFrame(() => s.reveal(document.activeElement)));
   // a change of state from code or a tap
   s.go = (target) => {
@@ -222,7 +223,7 @@ export function makeSheet(el, opts = {}) {
     const h = el.offsetHeight, dh = h - s.lastH;
     // (the keyboard: the sheet stands on it at once, at its new height; a glide would put its foot under the keyboard
     // for a moment, or its head above the screen)
-    const kb = document.documentElement.style.getPropertyValue("--kb");
+    const kb = kbNow();
     if (kb !== s.kb) { s.kb = kb; if (!s.busy && !s.dragging) { if (s.anims.length || el.style.translate) s.grab(); el.style.translate = ""; s.lastH = h; } return; }
     if (s.fixed || el.hidden || !h || s.busy || s.dragging || !sheetPhone.matches || sheetStill.matches || !el.animate || Math.abs(dh) <= 2 || !s.lastH) { if (!s.busy && !s.dragging) s.lastH = h; return; }
     if (dh < 0) { const h0 = s.lastH, off = s.grab(); s.shrink(off, h0, -dh); return; }
