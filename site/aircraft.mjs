@@ -130,20 +130,70 @@ export function useGround(g) { GROUND = g; }
 // (the layer sets it, see ride(); the checks too)
 export function useRide(hex) { RIDE = hex || null; }
 
-export function prepareRunways(list) {
-  return (list || []).map((a) => {
-    const kx = 111320 * Math.cos(a.lat * R), ky = 111320, dirs = [];
-    const ap = { icao: a.icao, lat: a.lat, lon: a.lon, kx, ky, m: a.m, dirs };
-    for (const [la1, lo1, la2, lo2, w, ref, e1 = 0, e2 = 0] of a.rw) {
-      const A = [(lo1 - a.lon) * kx, (la1 - a.lat) * ky], B = [(lo2 - a.lon) * kx, (la2 - a.lat) * ky], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-      // (pre: paving before the threshold it starts at, post: beyond the far end)
-      for (const [P, Q, pre, post] of [[A, B, e1, e2], [B, A, e2, e1]]) {
-        const ux = (Q[0] - P[0]) / L, uy = (Q[1] - P[1]) / L;
-        dirs.push({ ap, ref, ax: P[0], ay: P[1], ux, uy, vx: -uy, vy: ux, L, w, pre, post, hd: (Math.atan2(ux, uy) / R + 360) % 360 });
-      }
+// (one airport: the records of site/runways.mjs and of the world's, site/data/runways; flags (the runway's ninth value,
+// world's only): 1 unpaved (not drawn as paving, no lights), 2 without lights)
+function prepareAirport(a) {
+  const kx = 111320 * Math.cos(a.lat * R), ky = 111320, dirs = [];
+  const ap = { icao: a.icao, lat: a.lat, lon: a.lon, kx, ky, m: a.m ?? null, dirs };
+  for (const [la1, lo1, la2, lo2, w, ref, e1 = 0, e2 = 0, f = 0] of a.rw) {
+    const A = [(lo1 - a.lon) * kx, (la1 - a.lat) * ky], B = [(lo2 - a.lon) * kx, (la2 - a.lat) * ky], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    // (pre: paving before the threshold it starts at, post: beyond the far end)
+    for (const [P, Q, pre, post] of [[A, B, e1, e2], [B, A, e2, e1]]) {
+      const ux = (Q[0] - P[0]) / L, uy = (Q[1] - P[1]) / L;
+      dirs.push({ ap, ref, ax: P[0], ay: P[1], ux, uy, vx: -uy, vy: ux, L, w, pre, post, hd: (Math.atan2(ux, uy) / R + 360) % 360, paved: !(f & 1), lit: !(f & 3) });
     }
-    return ap;
-  });
+  }
+  return ap;
+}
+export function prepareRunways(list) {
+  const apts = [];
+  addRunways(apts, list);
+  return apts;
+}
+// more airports into a prepared list (the world's, as their squares load): each prepared once and kept, so a runway
+// that holds an aircraft stays the same object; an airport already in it is left as it is (the 46 from
+// OpenStreetMap come first and are more precise). Also into the list's index by whole degrees (apts.grid), which the
+// readings look airports up in. Returns the airports added
+export function addRunways(apts, list) {
+  const have = (apts.have ||= new Set()), grid = (apts.grid ||= new Map()), out = [];
+  for (const a of list || []) {
+    if (have.has(a.icao) || !Number.isFinite(a.lat) || !Number.isFinite(a.lon)) continue;
+    const ap = prepareAirport(a);
+    have.add(a.icao); apts.push(ap); out.push(ap);
+    const k = `${Math.floor(a.lat)},${Math.floor(a.lon)}`;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(ap);
+  }
+  return out;
+}
+// the airports of a prepared list within dLat and dLon degrees of a place (by the index: thousands of airports, only
+// a few looked at; a list without one, a plain array, gone through whole)
+function around(apts, lat, lon, dLat, dLon) {
+  const grid = apts?.grid;
+  if (!grid) return (apts || []).filter((ap) => Math.abs(ap.lat - lat) < dLat && Math.abs(ap.lon - lon) < dLon);
+  const out = [];
+  for (let i = Math.floor(lat - dLat); i <= Math.floor(lat + dLat); i++) {
+    for (let j = Math.floor(lon - dLon); j <= Math.floor(lon + dLon); j++) {
+      const c = grid.get(`${i},${((((j + 180) % 360) + 360) % 360) - 180}`);
+      if (c) for (const ap of c) if (Math.abs(ap.lat - lat) < dLat && Math.abs(ap.lon - lon) < dLon) out.push(ap);
+    }
+  }
+  return out;
+}
+// the height of the ground under a reading (m; the map is flat): the field of the runway whose approach or roll
+// holds the aircraft, else the nearest airport's within 40 km (the relay's rule, over every airport the page knows:
+// the relay knows only its 46 and sends 0, sea level, elsewhere), else what the relay sent
+export function groundAt(p, apts, lat, lon, relay) {
+  const w = p.rw?.target ? p.rw.r.ap : null;
+  if (w?.m != null && Math.abs(w.lat - lat) < 0.2 && Math.abs(w.lon - lon) < 0.3) return w.m;
+  const kx = 111320 * Math.cos(lat * R), dLon = Math.min(10, 0.37 / Math.max(0.05, Math.cos(lat * R)));
+  let best = null, bd = 40000 ** 2;
+  for (const ap of around(apts, lat, lon, 0.37, dLon)) {
+    if (ap.m == null) continue;
+    const d = ((ap.lon - lon) * kx) ** 2 + ((ap.lat - lat) * 111320) ** 2;
+    if (d < bd) { bd = d; best = ap; }
+  }
+  return best ? best.m : relay || 0;
 }
 
 // a new aircraft's state
@@ -243,6 +293,8 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   // (the same reading again: compared with what came, not with the base the noise filter below made of it)
   if (was && Math.abs(was.t0 - t0) < 0.05 && was.rlat === lat && was.rlon === lon) return false;
   if (was && t0 < was.t0 - 0.05) return false;   // (older than the one it has: from a lagging source, left out)
+  // (the ground under it: the relay's, or the field the page knows nearby, see groundAt)
+  const gnd = groundAt(p, apts, lat, lon, ground);
   // (around lift-off transponders often still say "on the ground" for a reading or two after the first in the air, and
   // the aircraft was put back on the runway, rolled and rose again: a ground reading at flying speed right after air
   // ones, while the height carried on from those is still well above the ground, is taken as in the air, its height and
@@ -254,8 +306,8 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   // transponders say once the take-off roll begins: still on the ground; a jet or airliner turboprop does not fly at
   // 78 kt. Only after a ground reading: one first seen low and slow is left as read)
   const big = p.spec?.kind === "jet" || (p.spec?.kind === "prop" && p.spec?.cls !== "S");
-  if (air && was && !was.air && big && (gs || 0) * KT < 40 && alt * FT - (ground || 0) < 30) air = false;
-  const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - (ground || 0)) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
+  if (air && was && !was.air && big && (gs || 0) * KT < 40 && alt * FT - gnd < 30) air = false;
+  const b = { lat, lon, h: held ? held.h : air ? Math.max(0, alt * FT - gnd) : 0, gs: (gs || 0) * KT, trk: trk ?? was?.trk ?? p.hdg ?? 0,
     vr: held ? was.vr : air ? ((vr || 0) * FT) / 60 : 0, t0, air, om: 0, acc: 0, rlat: lat, rlon: lon, rtrk: trk ?? null };
   // (on the ground: where it went since the last reading tells its course better than a track that may be stale)
   // (and standing, or barely moving, its heading stays as it was: a stale track or the scatter of positions is no turn)
@@ -334,7 +386,7 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
   p.base = b;
   (p.bh ||= []).push(b);
   while (p.bh.length > 1 && p.bh[0].t0 < b.t0 - 120) p.bh.shift();
-  p.gnd = ground || 0;
+  p.gnd = gnd;
   return true;
 }
 
@@ -343,8 +395,13 @@ function apply(p, row, Tans, T, nowMs, apts = []) {
 // not climbing), rolling on it ("out" after a landing, "to" taking off) or climbing out after lift-off ("climb").
 // Kept with looser limits once taken (parallel runways do not swap); none: the runway lets go of it (see advance)
 function near(p, b, apts) {
+  // (the nearest: with the world's airports two can lie that close, LaGuardia and JFK, Linate and its neighbours)
   p.near = null;
-  for (const ap of apts) if (Math.abs(ap.lat - b.lat) < 0.14 && Math.abs(ap.lon - b.lon) < 0.2) { p.near = ap; break; }
+  let bd = Infinity;
+  for (const ap of around(apts, b.lat, b.lon, 0.14, 0.2)) {
+    const d = ((ap.lon - b.lon) * ap.kx) ** 2 + ((ap.lat - b.lat) * ap.ky) ** 2;
+    if (d < bd) { bd = d; p.near = ap; }
+  }
 }
 function assoc(p, b, apts, nowMs) {
   const cur = p.rw?.target ? p.rw : null, was = p.base;
@@ -361,8 +418,7 @@ function assoc(p, b, apts, nowMs) {
   // begins, and it was taken for a landing: drawn braking as on a roll-out, the cabin's landing sounds, the strip's
   // "Landing roll". Its end, or no route, leaves the readings to decide as before)
   const [rtFrom, rtTo] = p.rt && p.rt !== "-" ? p.rt.split("-") : [];
-  for (const ap of apts) {
-    if (Math.abs(ap.lat - b.lat) > 0.2 || Math.abs(ap.lon - b.lon) > 0.3) continue;
+  for (const ap of around(apts, b.lat, b.lon, 0.2, 0.3)) {
     const e = (b.lon - ap.lon) * ap.kx, n = (b.lat - ap.lat) * ap.ky;
     for (const r of ap.dirs) {
       const dx = e - r.ax, dy = n - r.ay, s = dx * r.ux + dy * r.uy, x = Math.abs(dx * r.vx + dy * r.vy);
@@ -456,8 +512,7 @@ export function advance(p, T0, nowMs, dt, stats = null) {
     // even where the readings' heading (often still the taxiway's) gave it none)
     if (p.gr.handRoll && p.pose && !(p.rw?.target && p.rw.mode === "to")) {
       let best = null, bx = Infinity;
-      for (const ap of p.apts || []) {
-        if (Math.abs(ap.lat - p.pose.lat) > 0.1 || Math.abs(ap.lon - p.pose.lon) > 0.15) continue;
+      for (const ap of around(p.apts, p.pose.lat, p.pose.lon, 0.1, 0.15)) {
         const e0 = (p.pose.lon - ap.lon) * ap.kx, n0 = (p.pose.lat - ap.lat) * ap.ky;
         for (const r of ap.dirs) {
           const dx = e0 - r.ax, dy = n0 - r.ay, sA = dx * r.ux + dy * r.uy, xA = Math.abs(dx * r.vx + dy * r.vy);
@@ -928,55 +983,100 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
   const TEST = new URLSearchParams(location.search).has("test");
   const stats = { frames: 0, ms: 0, max: 0, drawn: 0, readings: 0, back: 0, verts: 0 };
   if (TEST) window.__airStats = stats;
-  // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file
-  import(new URL("./runways.mjs" + new URL(import.meta.url).search, import.meta.url).href).then((m) => { apts = prepareRunways(m.default); pavement(m.default); lights(apts); markings(); }).catch(() => {});
-  // their lights (site/runway-lights.mjs, the same version): the PAPI of each landing direction, and at dusk and night
-  // the edges and ends; a layer of their own under the aircraft, drawn with or without aircraft in view
-  function lights(list) {
-    import(new URL("./runway-lights.mjs" + new URL(import.meta.url).search, import.meta.url).href)
-      .then((m) => m.startRunwayLights(map, list, { paused, beforeId: modelLayer.id })).catch(() => {});
-  }
-  // the taxiway networks (OpenStreetMap, site/data/taxiways), an airport's when an aircraft is on the ground there
+  // the runways (OpenStreetMap, site/runways.mjs), with the same version as this file; then the world's beyond them
+  // (OurAirports, site/world-runways.mjs) as the squares near the view or the aircraft in focus come. All into one
+  // prepared list (apts, indexed by degrees): the readings' runway logic and ground height, the paving, the lights
   const ver = new URL(import.meta.url).search;
-  import(new URL("./ground.mjs" + ver, import.meta.url).href).then((m) => { useGround(m.createGround((icao) =>
+  apts = prepareRunways([]);
+  let osmApts = [], WR = null;
+  const worldIcao = new Set();
+  import(new URL("./runways.mjs" + ver, import.meta.url).href).then((m) => { osmApts = addRunways(apts, m.default); pavement(m.default); lights(osmApts); markings(); }).catch(() => {});
+  // (?test&airworld=0: without them, as before 2026-12-08, for comparing)
+  const noWorld = TEST && new URLSearchParams(location.search).get("airworld") === "0";
+  if (!noWorld) import(new URL("./world-runways.mjs" + ver, import.meta.url).href).then((m) => {
+    WR = m;
+    m.onAirports((list) => {
+      for (const a of list) worldIcao.add(a.icao);
+      const fresh = addRunways(apts, list);
+      pavement(list); lights(fresh);
+      if (TEST) window.__airApts = apts.length;
+    });
+    wantRunways();
+  }).catch(() => {});
+  // their lights (site/runway-lights.mjs, the same version): the PAPI of each landing direction, and at dusk and night
+  // the edges and ends; a layer of their own under the aircraft, drawn with or without aircraft in view; started with
+  // the first airports, given the others as they come
+  let lightsP = null;
+  function lights(list) {
+    if (!list.length) return;
+    if (!lightsP) {
+      lightsP = import(new URL("./runway-lights.mjs" + ver, import.meta.url).href)
+        .then((m) => m.startRunwayLights(map, list, { paused, beforeId: modelLayer.id })).catch(() => null);
+    } else lightsP.then((L) => L?.add?.(list));
+  }
+  // the taxiway networks (OpenStreetMap, site/data/taxiways), an airport's when an aircraft is on the ground there (the
+  // 46 only: the world's airports have none, and asking for one would be a request that fails at every airport)
+  import(new URL("./ground.mjs" + ver, import.meta.url).href).then((m) => { useGround(m.createGround((icao) => worldIcao.has(icao) ? null :
     fetch(new URL(`./data/taxiways/${icao}.json${ver}`, import.meta.url)).then((r) => (r.ok ? r.json() : null)))); markings(); }).catch(() => {});
   // the airports' surface close up (site/taxi-markings.mjs): the taxiways paved at their width, their yellow lines and
   // holding positions, the runways' edge lines; from the same networks, once both they and the runways are there
   let marked = false;
   function markings() {
-    if (marked || !GROUND || !apts.length) return;
+    if (marked || !GROUND || !osmApts.length) return;
     marked = true;
-    import(new URL("./taxi-markings.mjs" + ver, import.meta.url).href).then((m) => m.startTaxiMarkings(map, apts, GROUND, { beforeId: modelLayer.id, stackBefore: airportStackBefore })).catch(() => {});
+    import(new URL("./taxi-markings.mjs" + ver, import.meta.url).href).then((m) => m.startTaxiMarkings(map, osmApts, GROUND, { beforeId: modelLayer.id, stackBefore: airportStackBefore })).catch(() => {});
   }
+  // which of the world's squares to load: those round the view from zoom 5 (and 40 km more each way, so an aircraft
+  // coming in from beyond its edge has its field), and those round the aircraft followed, whose card is open or flown
+  // along with, and its route's two ends (the cockpit's approach and map need the destination's runways)
+  function wantRunways() {
+    if (!WR) return;
+    if (map.getZoom() >= 5) { const v = viewBox(0.25); WR.needBox(v[0] - 0.6, v[1] - 0.4, v[2] + 0.6, v[3] + 0.4); }
+    for (const hex of new Set([rideHex, selHex, xrayHex])) {
+      const p = hex && planes.get(hex), q = p?.pose || p?.base;
+      if (!q) continue;
+      WR.need(q.lat, q.lon, 0.5);
+      for (const icao of (p.rt && p.rt !== "-" ? p.rt.split("-") : [])) { const a = apInfo.get(icao); if (a) WR.need(a.lat, a.lon, 0.3); }
+    }
+  }
+  map.on("moveend", () => wantRunways());
   // the runways drawn on the map (the tiles have their aprons and taxiways but not the runways at most airports): the
   // paving in the aprons' colour over the roads (an airside road mapped across a runway does not run over it) and
   // under the labels, and close up the centreline the aircraft land on: ICAO's stripes, 30 m long with 20 m gaps, from
   // beyond the threshold markings and numbers (about 70 m from each threshold) on. Lines of their own, so they keep
   // their length in metres at every zoom (a dash pattern scales with the line's width and starts again on every tile:
   // its gaps came out uneven)
+  // (every runway's paving a polygon and its centreline's stripes one multi-line, gathered as airports come: the
+  // world's squares add theirs to the same source; unpaved ones, from the world's data, are not paved)
+  const paveFs = [];
+  let paveT = 0;
   function pavement(list) {
-    const fs = [];
-    for (const a of list) for (let [la1, lo1, la2, lo2, w, , e1 = 0, e2 = 0] of a.rw) {
+    for (const a of list) for (let [la1, lo1, la2, lo2, w, , e1 = 0, e2 = 0, f = 0] of a.rw) {
+      if (f & 1) continue;
       const kx = 111320 * Math.cos(a.lat * R), dx = (lo2 - lo1) * kx, dy = (la2 - la1) * 111320, L = Math.hypot(dx, dy);
       const ox = ((-dy / L) * w) / 2 / kx, oy = ((dx / L) * w) / 2 / 111320;
-      const at = (m) => [lo1 + ((dx / L) * m) / kx, la1 + ((dy / L) * m) / 111320];
-      for (let m = 70; m + 30 <= L - 70; m += 50) fs.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [at(m), at(m + 30)] } });
+      const at = (m) => [lo1 + ((dx / L) * m) / kx, la1 + ((dy / L) * m) / 111320], dash = [];
+      for (let m = 70; m + 30 <= L - 70; m += 50) dash.push([at(m), at(m + 30)]);
+      if (dash.length) paveFs.push({ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: dash } });
       // (the paving beyond the thresholds too)
       lo1 -= ((dx / L) * e1) / kx; la1 -= ((dy / L) * e1) / 111320; lo2 += ((dx / L) * e2) / kx; la2 += ((dy / L) * e2) / 111320;
-      fs.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lo1 + ox, la1 + oy], [lo2 + ox, la2 + oy], [lo2 - ox, la2 - oy], [lo1 - ox, la1 - oy], [lo1 + ox, la1 + oy]]] } });
+      paveFs.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[lo1 + ox, la1 + oy], [lo2 + ox, la2 + oy], [lo2 - ox, la2 - oy], [lo1 - ox, la1 - oy], [lo1 + ox, la1 + oy]]] } });
     }
+    const data = () => ({ type: "FeatureCollection", features: paveFs });
     const add = () => {
       // (cheap first: this runs on every change of the style, and reading the whole style is not)
       if (map.getSource("aircraft-runways") || !map.getLayer("piste")) return;
-      map.addSource("aircraft-runways", { type: "geojson", data: { type: "FeatureCollection", features: fs } });
+      map.addSource("aircraft-runways", { type: "geojson", data: data() });
       const before = airportStackBefore(map);
       const colour = (map.getLayer("piste") && map.getPaintProperty("piste", "fill-color")) || "#AEB6C3";
       map.addLayer({ id: "aircraft-runways", type: "fill", source: "aircraft-runways", minzoom: 9, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": colour } }, before);
-      map.addLayer({ id: "aircraft-runway-centre", type: "line", source: "aircraft-runways", minzoom: 14, filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "butt" },
+      map.addLayer({ id: "aircraft-runway-centre", type: "line", source: "aircraft-runways", minzoom: 14, filter: ["!=", ["geometry-type"], "Polygon"], layout: { "line-cap": "butt" },
         paint: { "line-color": "#FFFFFF", "line-opacity": 0.85, "line-width": ["interpolate", ["exponential", 2], ["zoom"], 14, 0.6, 20, 18] } }, before);
     };
+    // (more airports later: the source given them all once, a moment after the last square came)
+    if (map.getSource("aircraft-runways")) { clearTimeout(paveT); paveT = setTimeout(() => map.getSource("aircraft-runways")?.setData(data()), 150); return; }
     add();
-    map.on("styledata", add);
+    if (!pavement.on) { pavement.on = true; map.on("styledata", add); }
   }
 
   /* ---------- the readings ---------- */
@@ -1003,6 +1103,9 @@ export function startAircraft(map, maplibregl, { base, fps = "30", paused = () =
     if (!on || document.hidden || paused() || (map.getZoom() < minZoom && !selHex) || performance.now() - lastInput > 900000) { clear(); return; }
     if (busy) return schedule();
     busy = true;
+    // (the world's runways round the view and the aircraft in focus, asked for before the readings: their fields' heights
+    // are there by the time the answer is)
+    wantRunways();
     try {
       const z = Math.round(map.getZoom());
       // the view and a quarter more on each side, on a grid of a quarter degree: the same question for nearby views
