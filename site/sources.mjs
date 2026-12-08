@@ -152,9 +152,10 @@ export const SOURCES = [
     what: "Ankünfte in Norwegen", lic: NLOD, credit: "Flydata fra Avinor", when: [] },
   { id: "noaa", group: "flug", name: "aviationweather.gov (NOAA)", icon: "gauge", href: "https://aviationweather.gov/",
     what: "Luftdruck an den Flughäfen", lic: PD, credit: null, when: [] },
-  // >>> PLATZHALTER OurAirports: the worldwide runways and field heights come with another branch (scripts/air_airports.py
-  // there). Its row goes here once that branch is merged, with what it gives, its licence and credit as its data says
-  // (not written before: nothing on this branch uses it yet) <<<
+  // (the world's runways and field heights at every airport with scheduled service: scripts/world_runways.py,
+  // site/data/runways, docs/aircraft.md; public domain, as site/data/runways/index.json names it)
+  { id: "ourairports", group: "flug", name: "OurAirports", icon: "plane-landing", href: "https://ourairports.com/data/",
+    what: "Start- und Landebahnen und Höhen der Flughäfen weltweit", lic: PD, credit: null, when: ["air"] },
 
   /* ---------- Ladestationen ---------- */
   // (E-Control's terms: their logo as an image link to www.e-control.at and "Datenquelle: E-Control" next to the data;
@@ -274,7 +275,7 @@ export const EN = {
   "Busse in London": "Buses in London", "Alle Zugfahrpläne mit Zeitraum, die Strecken auf OpenStreetMap gelegt": "Every train timetable with its dates, the courses laid on OpenStreetMap",
   "Zugfahrpläne, verändert": "Train timetables, modified",
   "Positionen der Flugzeuge": "Aircraft positions", "Positionen und frühere Flüge": "Positions and earlier flights",
-  "Ankünfte in Norwegen": "Arrivals in Norway", "Luftdruck an den Flughäfen": "Air pressure at the airports",
+  "Start- und Landebahnen und Höhen der Flughäfen weltweit": "Runways and airport heights all over the world", "Ankünfte in Norwegen": "Arrivals in Norway", "Luftdruck an den Flughäfen": "Air pressure at the airports",
   "Status und Preise der Ladestationen in Österreich": "Status and prices of the charging stations in Austria", "E-Ladestellen in Wien": "EV chargers in Vienna",
   "Luftbilder von Österreich": "Aerial photos of Austria", "Das Luftbild von Wien, ganz nah": "Vienna's aerial photo, close up",
   "Satellitenbilder der ganzen Welt": "Satellite pictures of the whole world", "Die Erde von ganz weit oben": "The Earth from far above",

@@ -14,6 +14,15 @@ let C = null, S = null, sheet = null, body = null, tabs = null, nowPanel = null,
 const st = { css: null, data: null, tab: "now", open: new Set(), keyNow: "", keyAll: "", timer: 0, national: null };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const sr = (text) => el("span", "sr-only", text);
+// text whose hyphenated words never break at their hyphen ("Öffi-Routen" stays on one line): no word is split
+function words(node, text) {
+  for (const part of String(text).split(/(\S*\p{L}-\p{L}\S*)/u)) {
+    if (!part) continue;
+    if (/\p{L}-\p{L}/u.test(part)) node.append(el("span", "src-nw", part)); else node.append(part);
+  }
+  return node;
+}
+const txt = (tag, cls, text) => words(el(tag, cls), text);
 
 export function setup(ctx) {
   if (C) { Object.assign(C, ctx); return; }
@@ -109,7 +118,7 @@ function build() {
   // the end: improve the map, and the links that stood in the old sources line
   const end = el("footer", "src-end");
   const fix = linkOut("src-fix", "https://www.openstreetmap.org/fixthemap", t("Karte verbessern"));
-  const say = el("p", "src-fix-note", t("Ein Fehler in der Karte? Du behebst ihn direkt in OpenStreetMap, für alle."));
+  const say = txt("p", "src-fix-note", t("Ein Fehler in der Karte? Du behebst ihn direkt in OpenStreetMap, für alle."));
   const nav = el("nav", "src-links"); nav.setAttribute("aria-label", t("Quellen"));
   nav.append(linkOut("", "https://github.com/marselnenaj/tiny-maps/tree/main/site/licenses", t("Lizenztexte")));
   // (the legal pages and the rest as the footer and the old line have them: a copy without legal pages has none here)
@@ -171,7 +180,7 @@ function render() {
   const keyAll = list.map((s) => s.id).join(), keyNow = here.map((s) => s.id).join() + "|" + ctx.look + "|" + ctx.place;
   if (keyAll !== st.keyAll) {
     st.keyAll = keyAll;
-    document.getElementById("srcBuilt").textContent = t("Ich habe diese Karte aus {n} Quellen gebaut, die andere frei teilen.", { n: count(list.length) });
+    const built = document.getElementById("srcBuilt"); built.replaceChildren(); words(built, t("Ich habe diese Karte aus {n} Quellen gebaut, die andere frei teilen.", { n: count(list.length) }));
     for (const b of legend.querySelectorAll(".src-cell")) {
       const g = S.GROUPS.find((x) => x.id === b.dataset.group), n = list.filter((s) => s.group === g.id).length;
       b.querySelector(".src-cell-n").textContent = count(n);
@@ -207,7 +216,7 @@ function renderNow(here, ctx) {
   const t = C.tr;
   const why = ctx.voice ? t("{place} im {look}-Look, Ansagen auf {language}", { place: ctx.place, look: t(ctx.lookName), language: ctx.language })
     : t("{place} im {look}-Look", { place: ctx.place, look: t(ctx.lookName) });
-  const p = el("p", "src-why", why), h = el("h3", "sr-only", t("Jetzt auf der Karte")), ul = el("ul", "src-list");
+  const p = txt("p", "src-why", why), h = el("h3", "sr-only", t("Jetzt auf der Karte")), ul = el("ul", "src-list");
   for (const s of here) ul.append(row(s));
   nowPanel.replaceChildren(p, h, ul);
 }
@@ -221,8 +230,8 @@ function renderAll(list) {
     const h = el("h3", "src-grp-h"), b = el("button", "src-grp-btn"); b.type = "button";
     b.setAttribute("aria-expanded", String(open)); b.setAttribute("aria-controls", "srcGrp-" + g.id);
     const pic = el("span", "src-blip"); pic.innerHTML = S.blipSvg(g.id, g.icon);
-    const text = el("span", "src-grp-text"), name = el("span", "src-grp-name", t(g.name));
-    const names = mine.map(S.shortName), sum = el("span", "src-grp-sum", names.length > 3
+    const text = el("span", "src-grp-text"), name = txt("span", "src-grp-name", t(g.name));
+    const names = mine.map(S.shortName), sum = txt("span", "src-grp-sum", names.length > 3
       ? t("{a}, {b}, {c} und {n} weitere", { a: names[0], b: names[1], c: names[2], n: count(names.length - 3) }) : names.join(", "));
     sum.dir = "auto";
     text.append(name, sum);
@@ -254,18 +263,18 @@ function row(s) {
   const pic = el("span", "src-blip"); pic.innerHTML = S.blipSvg(s.group, s.icon);
   const main = el("div", "src-main");
   const a = linkOut("src-link", s.href, null);
-  const name = el("span", "src-name", s.name); name.dir = "auto";
-  const what = el("span", "src-what", t(s.what));
+  const name = txt("span", "src-name", s.name); name.dir = "auto";
+  const what = txt("span", "src-what", t(s.what));
   a.prepend(name, what);
   // (the credit word for word, never translated: only OpenStreetMap's is said in the reader's language, as it asks)
   const credit = s.creditKey ? "©︎ " + t(s.creditKey) : s.logo ? null : s.credit;
-  if (credit) { const c = el("span", "src-credit", credit); c.dir = "auto"; what.after(c); }
+  if (credit) { const c = txt("span", "src-credit", credit); c.dir = "auto"; what.after(c); }
   main.append(a);
   if (s.logo) {
     const line = el("span", "src-logo-line"), logo = linkOut("src-logo", s.href, null);
     const img = el("img"); img.src = s.logo.src; img.alt = s.logo.alt; img.width = s.logo.width; img.height = s.logo.height;
     logo.prepend(img);
-    const c = el("span", "src-credit", s.credit); c.dir = "auto";
+    const c = txt("span", "src-credit", s.credit); c.dir = "auto";
     line.append(logo, c);
     main.append(line);
   }

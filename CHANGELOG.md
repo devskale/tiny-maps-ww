@@ -26,6 +26,12 @@ Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 o
   ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
   the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
 
+**Everywhere**
+- "Sources" in the footer opens a panel of its own (a sheet on a phone): a thank-you with every group of sources and
+  how many there are, then the sources behind what is on the map now (by place, map style, zoom, the layers that are
+  on and the language), and all of them by group. Each source says what it gives the map, with the credit its licence
+  asks for word for word and a link to its licence; "Improve the map" and the legal links at the end
+
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
   levels finer, villages on final with their houses), the aerial photo of Miniatur no longer smeared, and on phones

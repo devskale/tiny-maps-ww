@@ -6,8 +6,11 @@
 .src { --font-read: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --src-sheet: rgb(9 15 26); --src-fill: rgb(255 255 255 / .06); --src-hover: rgb(255 255 255 / .06); --src-press: rgb(255 255 255 / .12);
   --src-sep: rgb(255 255 255 / .08); --src-dim: #AEBBCD; --src-keycap: rgb(255 255 255 / .25); --src-action: #FF3D8F; --src-action-ink: #0A121E;
-  position: absolute; left: calc(var(--edge-l) + var(--radar-w) + 12px); top: var(--top); bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); z-index: 6;
-  width: min(420px, calc(100% - var(--edge-l) - var(--radar-w) - 12px - var(--edge-r) - 56px));
+  /* (beside the legend and the minimap, over the footer; with larger text the panel is zoomed as a whole, so its
+     place is given in unzoomed lengths divided by the zoom, --src-k) */
+  --src-k: 1; --src-left: calc(var(--edge-l) + var(--radar-w) + 12px);
+  position: absolute; left: calc(var(--src-left) / var(--src-k)); top: calc(var(--top) / var(--src-k)); bottom: calc((var(--foot-b) + var(--foot-h, 22px) + 8px) / var(--src-k)); z-index: 6;
+  width: min(420px, calc((100vw - var(--src-left) - var(--edge-r) - 56px) / var(--src-k)));
   display: flex; flex-direction: column; background: var(--src-sheet); color: var(--fg); box-shadow: 0 12px 40px rgb(5 8 13 / .55);
   font: 400 15px/1.35 var(--font-read); letter-spacing: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; text-transform: none; }
 .src[hidden] { display: none; }
@@ -70,10 +73,11 @@
 .src-link { flex: 1 1 160px; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px; color: var(--fg); text-decoration: none; border-radius: 4px; }
 .src-name { font: 600 18px/1.2 var(--font-ui); letter-spacing: .01em; }
 .src-what { font: 400 15px/1.35 var(--font-read); color: var(--src-dim); }
+.src-nw { white-space: nowrap; }
 .src-credit { padding-top: 2px; font: 400 13px/1.4 var(--font-read); color: var(--fg); }
 .src-chip { flex: none; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; color: var(--fg); text-decoration: none; }
 .src-chip > span:first-child { padding: 4px 8px; border: 1px solid var(--src-keycap); border-radius: 0; font: 600 13px/18px var(--font-ui); letter-spacing: .04em; white-space: nowrap; }
-.src-logo-line { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; }
+.src-logo-line { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
 .src-logo { flex: none; min-width: 88px; min-height: 44px; display: grid; place-items: center; }
 .src-logo img { display: block; width: 76px; height: 20px; padding: 4px 6px; box-sizing: content-box; background: #fff; border-radius: 3px; }
 @media (hover: hover) {
@@ -122,8 +126,16 @@
 .sources-open #creditToggle { background: var(--route); }
 .navigating .src, .view-only .src, .photo-mode .src { display: none !important; }
 /* larger text, chosen in the settings: the panel grows as a whole, as the others */
-body[data-text="l"] .src { zoom: 1.15; }
-body[data-text="xl"] .src { zoom: 1.3; }
+body[data-text="l"] .src { zoom: 1.15; --src-k: 1.15; }
+body[data-text="xl"] .src { zoom: 1.3; --src-k: 1.3; }
+/* a computer's narrower windows: over the legend, at the left edge, where there is room for the whole width */
+@media (max-width: 900px), (max-height: 500px) { .src { --src-left: var(--edge-l); } }
+/* a narrow panel (a small phone with the largest text): the blips step aside for the text, so no word has to break */
+.src-body { container: src / inline-size; }
+@container src (max-width: 300px) {
+  .src-row { gap: 0; padding-inline: 10px; }
+  .src-row > .src-blip { display: none; }
+}
 
 @media (max-width: 640px) {
   .src { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 5; height: 62%; max-height: var(--sheet-full); padding-bottom: env(safe-area-inset-bottom, 0px);

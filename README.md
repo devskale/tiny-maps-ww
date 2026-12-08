@@ -312,6 +312,9 @@ build. Security issues go through [SECURITY.md](SECURITY.md).
 
 ## Credits and licences
 
+On every map, "Sources" in the footer lists them all with what each gives, its licence and the credit it asks for,
+the ones behind the current view first (the list is [`site/sources.mjs`](site/sources.mjs)).
+
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The files in `site/data/`
   derived from it are under the ODbL as well.
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
