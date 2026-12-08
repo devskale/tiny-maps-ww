@@ -258,9 +258,10 @@ export function createAircraftLights(geo, SPEC, { TEST = false } = {}) {
       }
       // the beacons
       if (L.bcn > 0) {
-        const bg = 2.8 + 2.8 * night;
-        if (bt > 0) put(a.top[0], 0, a.top[2], 0, 0, 1, BEACON, bt * L.bcn * kB * 1.5, sep ? OMNI : TOP, 0, 0.45, 2.1, bg);
-        if (bb > 0 && a.belly && !sep) put(a.bot[0], 0, a.bot[2], 0, 0, -1, BEACON, bb * L.bcn * kB * 1.5, BOTTOM, 0, 0.45, 2.1, bg);
+        // (a step below the first version, which read too bright: intensity 1.5 to 1.1, halo and least size smaller)
+        const bg = 2.3 + 2.3 * night;
+        if (bt > 0) put(a.top[0], 0, a.top[2], 0, 0, 1, BEACON, bt * L.bcn * kB * 1.1, sep ? OMNI : TOP, 0, 0.4, 1.8, bg);
+        if (bb > 0 && a.belly && !sep) put(a.bot[0], 0, a.bot[2], 0, 0, -1, BEACON, bb * L.bcn * kB * 1.1, BOTTOM, 0, 0.4, 1.8, bg);
       }
       // landing lights (both wing roots, or the nose), taxi and runway turn-off lights on the nose gear (gear down)
       if (L.land > 0) {
