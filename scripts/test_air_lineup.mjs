@@ -272,7 +272,7 @@ for (const [hex, d] of D) {
       return best && { th: best[6], x: best[1], y: best[2], v: best[3] };
     };
     const judge = (kind, i0, i1, r, dirKnown, iK = i0) => {
-      let noseAt = 0, nose = 0, noseS = 0, line = 0, lineS = 0, turn = 0, overS = 0, onLine = 0, standS = 0, tru = 0, truS = 0, truN = 0, off = 0, hop = 0;
+      let turn20 = 0, noseAt = 0, nose = 0, noseS = 0, line = 0, lineS = 0, turn = 0, overS = 0, onLine = 0, standS = 0, tru = 0, truS = 0, truN = 0, off = 0, hop = 0;
       const err = [];
       for (let i = Math.max(1, i0); i <= i1; i++) {
         const q = h[i], m = mv[i];
@@ -287,6 +287,12 @@ for (const [hex, d] of D) {
           const ot = onRw(r, tr.x, tr.y), od = onRw(r, q[1], q[2]);
           // (standing there: lined up, waiting; rolling the drawn turn off or onto it may begin a little before)
           if (Math.abs(ot.x) < 6 && ot.s > -r.e1 && ot.s < r.L + r.e2 && tr.v < 1 && m.v < 0.5) off = Math.max(off, Math.abs(od.x));
+        }
+        // (and by time: standing on the runway's paving while its reading at the drawn time stands on the line, however
+        // far along: lined up short of where it was read, or beside the line)
+        if (m.v < 0.5) {
+          const rt = R0.find((x) => Math.abs(x[0] - q[9]) < 2.5), od = onRw(r, q[1], q[2]);
+          if (rt && rt[3] < 1 && Math.abs(onRw(r, rt[1], rt[2]).x) < 6 && Math.abs(od.x) < r.w / 2 + 10) off = Math.max(off, Math.abs(od.x));
         }
         let eN = null, eL = null;
         if (m.v > 2 && m.brg != null) eN = Math.abs(wrap(q[4] - m.brg));
@@ -307,10 +313,11 @@ for (const [hex, d] of D) {
         if (eL != null) { line = Math.max(line, eL); if (eL > 10) lineS += step; }
         if ((eN ?? 0) > 10 || (eL ?? 0) > 10) overS += step;
         turn = Math.max(turn, rate[i]);
+        if (rate[i] > 20) turn20 += q[0] - h[i - 1][0];
         err.push([q[0], eN, eL, eT]);
       }
       const modes = [...new Set(h.slice(i0, i1 + 1).map((q) => (q[5] ? "net" : q[6])))].join(",");
-      events.push({ hex, cs: planes.get(hex)?.cs || hex, kind, ref: r.ref, t: h[i0][0] - T0, t1: h[i1][0] - T0, noseAt, nose, noseS, line, lineS, turn, overS, onLine, tru, truS, truN, off, hop, modes,
+      events.push({ hex, cs: planes.get(hex)?.cs || hex, kind, ref: r.ref, t: h[i0][0] - T0, t1: h[i1][0] - T0, turn20, noseAt, nose, noseS, line, lineS, turn, overS, onLine, tru, truS, truN, off, hop, modes,
         iK, why: h[i1][10] > h[i0][10] ? JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(h[i1][11])).map(([k, v]) => [k, v - (JSON.parse(h[i0][11])[k] || 0)]).filter((e) => e[1]))) : "", h, i0, i1, r, err,
         net: h.slice(i0, i1 + 1).some((q) => q[5]), reads: d.reads.filter((x) => x[0] > h[i0][0] - 30 && x[0] < h[i1][0] + 5) });
     };
@@ -361,7 +368,7 @@ const sum = (kinds) => {
   const L = events.filter((e) => kinds.some((k) => e.kind.startsWith(k)));
   if (!L.length) return "none";
   const mx = (f) => Math.max(...L.map(f)), sm = (f) => L.reduce((a, e) => a + f(e), 0);
-  return `${L.length}: nose max ${f1(mx((e) => e.nose))}, line max ${f1(mx((e) => e.line))}, over 10 deg ${f1(sm((e) => e.overS))} s in all (max ${f1(mx((e) => e.overS))} s), turn max ${f1(mx((e) => e.turn))} deg/s; against the readings' heading max ${f1(mx((e) => e.tru))}, ${f1(sm((e) => e.truS))} s over 10 in all; off the line max ${f1(mx((e) => e.off))} m; hops ${sm((e) => e.hop)}; ${L.filter(bad).length} over the limits`;
+  return `${L.length}: nose max ${f1(mx((e) => e.nose))}, line max ${f1(mx((e) => e.line))}, over 10 deg ${f1(sm((e) => e.overS))} s in all (max ${f1(mx((e) => e.overS))} s), turn max ${f1(mx((e) => e.turn))} deg/s (${f1(sm((e) => e.turn20))} s over 20 in all); against the readings' heading max ${f1(mx((e) => e.tru))}, ${f1(sm((e) => e.truS))} s over 10 in all; off the line max ${f1(mx((e) => e.off))} m; hops ${sm((e) => e.hop)}; ${L.filter(bad).length} over the limits`;
 };
 console.log(`  line-ups ${sum(["line-up", "takeoff"])}`);
 console.log(`  exits    ${sum(["exit", "landing"])}`);
