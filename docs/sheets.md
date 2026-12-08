@@ -27,9 +27,16 @@ On a phone (up to 640 px wide):
   marked `data-dims` go to 45 % and a `.sheet-spin` turns, `aria-busy` is set. When the new content stands, the lock
   goes and the sheet makes one glide to its height. Never hide the old content first and show the new one later:
   that is the sheet closing and opening.
-- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from the iOS app (apps/ios bridge.js,
-  `html[data-kb-native]`) or from `visualViewport` in app.js. A field that gets the focus is scrolled into view
-  inside the sheet's body. The page itself never scrolls.
+- **The keyboard.** `bottom: var(--kb)`; `--kb` and `body.kb-up` come from app.js: the visual viewport's shortfall
+  (Safari, the home-screen app, Android Chrome), or in the iOS app its reported height (apps/ios bridge.js,
+  `html[data-kb-native]`, `data-kb-h`) less what the layout viewport itself gave up, whichever is more; `--kb-top` is
+  how far the browser panned the page to show a field. A zoomed sheet (the settings' larger text, `--tz`) divides
+  these by its zoom. When the keyboard comes, goes or changes height (`kbchange` on document) a sheet takes its new
+  room at once, without a glide (a glide put its foot under the keyboard for a moment), and the field with the focus
+  is scrolled into view inside the sheet's body, or inside the sheet when it scrolls as a whole (the planner). The
+  planner's height with the keyboard up, half or full, is the room between the status bar and the keyboard: its
+  fields, suggestions and the voice panel stay on screen (`test_sheets.mjs`, "trip-keyboard"). The page itself
+  never scrolls.
 
 On a computer the same parts are a floating panel without stops. A panel with `drag: true` can be moved by its head
 and stays inside the window until it closes. (The place's card has its own, older moving and remembers its place.)
@@ -137,8 +144,11 @@ document not scrolling, `env(safe-area-inset-bottom)`. Nothing in the app has to
 side should know and check on a device (a desktop browser cannot show these):
 
 - **The keyboard.** Every sheet stands on `bottom: var(--kb)`; a sheet with a text field (the planner, "Stimmt etwas
-  nicht?") sizes itself against it. Set `--kb` and `body.kb-up` together, when the keyboard starts to move; a new
-  height while it is up (the suggestions bar) only needs `--kb` set again.
+  nicht?") sizes itself against it. Set `--kb`, `body.kb-up` and `html[data-kb-h]` (the height over the web view) together,
+  when the keyboard starts to move, then send `tinymaps-kb` on window: the page takes it from there (app.js, less what
+  its layout viewport gave up, never less than the visual viewport's shortfall) and tells its sheets (`kbchange`). A
+  new height while it is up (the suggestions bar) is sent the same way. An app without `data-kb-h` (before
+  2026-12-08) keeps setting `--kb` alone, and the page leaves that value as it is.
 - **Back.** A sheet now makes one step in the web view's history while it is open. A back swipe or a back button that
   calls the web view's `goBack` closes the sheet on top and stays on the page. A shell that handles back itself
   should ask `canGoBack` first.

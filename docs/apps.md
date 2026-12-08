@@ -266,6 +266,25 @@ Tested so far:
 - Only a phone can show: the music really ducking under the announcement (the emulator plays no music), the
   vibration, and on an iPhone everything of `RideController` (the virtual iPhone did not start on 2026-12-04).
 
+## Entdeckt (explored areas)
+
+The opt-in fog of war (`site/explored.mjs`, [explored.md](explored.md)). The page tells the app whether it is on with
+`window.__tinymaps.post({ op: "explored.state", on })` (at the start once it is on, and on every change), and takes
+positions from the app as a `tinymaps` event:
+
+```js
+{ kind: "explored.fixes", fixes: [{ lat, lon, acc, t }, ...] }   // acc in metres, t in ms since 1970, oldest first
+```
+
+The page applies its own rules (accuracy 30 m or better, its own times, jumps and trains left out), so the app may
+hand over a batch collected in the background when the page comes back. Not built natively yet. When it is: only
+while `explored.state` is on, and only with cheap sources: on iOS significant-location changes and visits
+(`startMonitoringSignificantLocationChanges`, `startMonitoringVisits`), not continuous background GPS; on Android a
+low-priority request (`PRIORITY_BALANCED_POWER_ACCURACY`) with batched updates. In front, the page needs nothing from
+the app: it records from the positions the map already has, and with "Unterwegs aufzeichnen" from its own
+`watchPosition` without high accuracy, which bridge.js answers from Core Location at 100 m accuracy. Check on a phone
+how many of those fixes come in at 30 m or better; if too few, that watch may need `enableHighAccuracy`.
+
 ## The Android app
 
 `apps/android`: Kotlin, one Activity with a WebView, built with the Gradle wrapper (Gradle 9.6.1 and the Android
@@ -385,7 +404,7 @@ what the app does:
 | --- | --- | --- |
 | `navigator.geolocation` | the location button, navigation | refused by WebKit: bridge.js answers it from Core Location |
 | `navigator.share`, `navigator.clipboard` | the share buttons, the photo mode, the favourites' file | not there: bridge.js opens the share sheet (links and files, files up to 25 MB as base64), or copies to the pasteboard; a page download (`<a download>`, blob:) also lands in the share sheet |
-| scrolling, zoom, tap flash, callouts | the page is one fixed screen | the web view neither scrolls nor zooms (a focused field cannot push the page up, the keyboard only shrinks the visual viewport the page measures as `--kb`); bridge.js turns off the tap flash, the long-press callout and text selection outside fields |
+| scrolling, zoom, tap flash, callouts | the page is one fixed screen | the web view neither scrolls nor zooms (a focused field cannot push the page up); the keyboard's height over the web view comes from `MapView.keyboard()` (bridge.js `answers.keyboard`: `--kb`, `data-kb-h`), the page takes the larger of it, less what its layout viewport gave up, and of the visual viewport's shortfall (app.js, docs/sheets.md); each change is one line in the phone's log, "tiny maps keyboard: ..." from the app and "tiny maps page kb: ..." from the page (the viewports, the planner's box, the focused field); bridge.js turns off the tap flash, the long-press callout and text selection outside fields |
 | `navigator.wakeLock` | navigation keeps the screen on | not there: bridge.js turns the idle timer off while a lock is held |
 | `crypto.subtle` | `worker.js`, only for the security policy of its HTML pages | not needed: the layer runs only `/api/` requests through `worker.js` |
 | service worker, Cache Storage | the website keeps its files on the device | not needed: the pages register none in the apps, the layer brings its own `caches.default` |
@@ -665,6 +684,8 @@ Cache Storage). The app records instead (`MicController`: `AVAudioEngine`, conve
 about every 64 ms) between `mic.start` and `mic.stop`, and bridge.js hands the blocks to the voice search
 (`window.__tinymaps.mic`; `site/voice-search.mjs` listen takes them as it takes the microphone's on the website).
 `NSMicrophoneUsageDescription` (German in `de.lproj`, English in `en.lproj`) is what iOS shows at the first tap.
+The route planner's start and goal have the same microphone (one recogniser and one model for all three fields,
+docs/voice-search.md "In the route planner"), so all of this serves them unchanged.
 
 On iOS 26 and newer the words come from Apple's own speech recognition on the iPhone (`SpeechController`:
 SpeechAnalyzer with SpeechTranscriber, on the device only, alternatives and confidence asked for), not from the

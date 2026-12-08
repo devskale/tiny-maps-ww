@@ -45,6 +45,8 @@ export const papiWhite = (el, set) => smooth(set - PAPI_EDGE, set + PAPI_EDGE, e
 export function lightsOf(ap) {
   const papi = [], edges = [], ends = [];
   ap.dirs.forEach((d, i) => {
+    // (none on a runway without lights or unpaved: the world's data says which, see site/aircraft.mjs)
+    if (d.lit === false) return;
     const at = Math.min(PAPI_AT, d.L * 0.3), side = d.w / 2 + 15;
     // (each unit: where it stands, the approach's direction, its setting)
     for (let k = 0; k < 4; k++) {
@@ -70,10 +72,13 @@ export function lightsOf(ap) {
 
 export function startRunwayLights(map, apts, { paused = () => false, beforeId } = {}) {
   const TEST = new URLSearchParams(location.search).has("test");
-  const all = apts.map((ap) => {
+  // (an airport's lights worked out the first time the camera comes near it: thousands of the world's airports, a few
+  // of them ever seen close)
+  const one = (ap) => {
     const [mx, my] = merc(ap.lon, ap.lat);
-    return { ap, mx, my, k: 1 / (EARTH * Math.cos(ap.lat * R)), L: lightsOf(ap), sun: 90, sunAt: -1e9 };
-  });
+    return { ap, mx, my, k: 1 / (EARTH * Math.cos(ap.lat * R)), L: null, sun: 90, sunAt: -1e9 };
+  };
+  const all = apts.map(one);
   let gl = null, prog = null, vao = null, meshBuf = null, instBuf = null, inst = new Float32Array(NF * 256);
   const stats = { frames: 0, ms: 0, drawn: 0 };
   let papiNow = [];
@@ -119,6 +124,7 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
         const k = A.k, de = (cx - A.mx) / k, dn = -(cy - A.my) / k, dist = Math.hypot(de, dn);
         const dm = Math.hypot((ox - A.mx) / k, (oy - A.my) / k);
         if (dist > 25000 && !(z >= 12.5 && dm < 8000)) continue;
+        A.L ||= lightsOf(A.ap);
         // (the camera's place in the airport's flat metres, and its height over the ground: no terrain, the field at 0)
         const ce = de, cn = dn, ch = cam[2] / k;
         if (now - A.sunAt > 60000) { A.sun = sunEl(A.ap.lat, A.ap.lon); A.sunAt = now; }
@@ -197,7 +203,8 @@ export function startRunwayLights(map, apts, { paused = () => false, beforeId } 
 
   map.addLayer(layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
   map.triggerRepaint();
-  return { layer };
+  // (more airports: the world's, as their squares come)
+  return { layer, add(list) { for (const ap of list) all.push(one(ap)); map.triggerRepaint(); } };
 }
 
 // the view's matrix with the middle of the view (Mercator ox, oy; on the globe its place on the sphere) moved into it,

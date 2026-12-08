@@ -4,10 +4,10 @@
 //   never a step backwards along its heading; no jump; the speed, climb, turn and their changes bounded; on a runway
 //   (drawn on the ground while the runway has it) within its width and between its ends.
 //
-//   deno run --allow-read scripts/test_air_motion.mjs recording.jsonl [--fps 30|60] [--drop HEX:FROM:TO]... [--trace HEX] [--late 0.3] [--repeat 2]
+//   deno run --allow-read scripts/test_air_motion.mjs recording.jsonl [--fps 30|60] [--drop HEX:FROM:TO]... [--trace HEX] [--late 0.3] [--repeat 2] [--world]
 // --drop leaves an aircraft's readings out from FROM to TO seconds into the recording (late or missing data);
 // --trace prints one aircraft frame by frame (CSV). Exits 1 if an invariant fails.
-import { ingest, advance, newPlane, prepareRunways } from "../site/aircraft.mjs";
+import { ingest, advance, newPlane, prepareRunways, addRunways } from "../site/aircraft.mjs";
 import RUNWAYS from "../site/runways.mjs";
 import AIRPORTS from "../relay/airports.json" with { type: "json" };
 import { normalise } from "../relay/air.mjs";
@@ -20,6 +20,11 @@ const R = Math.PI / 180, FT = 0.3048;
 const frames = (await Deno.readTextFile(file)).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l))
   .map((j) => ({ t: Number(j.now) > 1e12 ? Number(j.now) / 1000 : Number(j.now), ac: j.ac || j.aircraft || [] })).sort((a, b) => a.t - b.t);
 const apts = prepareRunways(RUNWAYS);
+// (--world: and the world's airports beyond the 46, site/data/runways, as a page that has loaded them all)
+if (args.includes("--world")) {
+  const dir = new URL("../site/data/runways/", import.meta.url);
+  for await (const f of Deno.readDir(dir)) if (/^-?\d+_-?\d+\.json$/.test(f.name)) addRunways(apts, JSON.parse(await Deno.readTextFile(new URL(f.name, dir))));
+}
 const t0 = frames[0].t, tEnd = frames.at(-1).t + 10;
 
 // a reading as the relay hands it on: [hex, callsign, type, registration, lat, lon, alt ft (null on the ground), speed

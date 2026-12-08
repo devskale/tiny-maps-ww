@@ -55,6 +55,14 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         }
         guard h != keyboardHeight else { return }
         keyboardHeight = h
+        // (one line per change in the phone's log: what the page is told and what it was measured from)
+        if let frame, let window = webView.window {
+            let mine = webView.convert(webView.bounds, to: window), s = webView.safeAreaInsets
+            tmLog("tiny maps keyboard: h %d, keyboard %@, web view %@, window %@, safe area top %.0f bottom %.0f", h,
+                  NSCoder.string(for: frame), NSCoder.string(for: mine), NSCoder.string(for: window.bounds), s.top, s.bottom)
+        } else {
+            tmLog("tiny maps keyboard: h %d (hidden)", h)
+        }
         bridge.send(["kind": "keyboard", "h": h])
         AccessoryFree.apply(to: webView)
     }
