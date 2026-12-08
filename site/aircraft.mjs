@@ -535,7 +535,7 @@ export function lineOff(p, r) {
   if (!p.pose) return {};
   const ap = r.ap, dx = (p.pose.lon - ap.lon) * ap.kx - r.ax, dy = (p.pose.lat - ap.lat) * ap.ky - r.ay;
   const xo = dx * r.vx + dy * r.vy;
-  return Math.abs(xo) < 5 ? { xo, so: dx * r.ux + dy * r.uy } : {};
+  return Math.abs(xo) < 5 ? { xo, so: dx * r.ux + dy * r.uy, ho: clamp(wrap(p.hdg - r.hd), -5, 5) } : {};
 }
 
 // Rolling out without the airport's network, the runway lets go as the readings turn off it: the free way takes it from
@@ -903,7 +903,9 @@ function onRunway(p, P, n, dt, nowMs) {
   // (lined up by the network on its runway's line, which lies up to a metre or two beside this runway's (OSM's runway
   // way and the runway file's thresholds): that difference kept at the hand-over and let go over the first 60 m of the
   // roll, not stepped across in one frame)
-  if (w.xo) { const f = 1 - smooth(0, 60, sR - w.so); x2 += w.xo * f * K; if (f <= 0) w.xo = 0; }
+  // (and the degree or two its nose was off the line's heading, let go the same way)
+  let hof = 0;
+  if (w.xo || w.ho) { const f = 1 - smooth(0, 60, sR - w.so); x2 += (w.xo || 0) * f * K; hof = (w.ho || 0) * f * K; if (f <= 0) w.xo = w.ho = 0; }
   // (on the approach: once the drawn way has come within 5 m of the centreline it stays on it, settling there over
   // 4 s: one capture, no S-turn across it as the readings scatter or the real aircraft corrects a little)
   // (and on through the touchdown and the roll-out)
@@ -917,7 +919,7 @@ function onRunway(p, P, n, dt, nowMs) {
   // (the heading on the approach: the drawn way's own direction, smoothed over a second (we cannot know the wind: the
   // nose along the track), not a blend of the reading's heading and the runway's, which crabbed it sideways onto the
   // line; elsewhere on the runway's line as before)
-  let hd = P.hdg + wrap(r.hd - P.hdg) * K * wl;
+  let hd = P.hdg + wrap(r.hd - P.hdg) * K * wl + hof;
   if (w.mode === "app" && w.ps2 != null && dt > 0) {
     const ds = s2 - w.ps2, dx = x2 - w.px2;
     if (ds > 0.5 * dt) {

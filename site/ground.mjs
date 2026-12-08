@@ -966,7 +966,7 @@ export function createGround(load) {
         if (st.handLined) {
           p.rw.K = 1; p.rw.wl = 1;
           const r = p.rw.r, ap = r.ap, pos = ll(st.G, [st.x, st.y]), dx = (pos.lon - ap.lon) * ap.kx - r.ax, dy = (pos.lat - ap.lat) * ap.ky - r.ay, xo = dx * r.vx + dy * r.vy;
-          if (Math.abs(xo) < 5) Object.assign(p.rw, { xo, so: dx * r.ux + dy * r.uy });
+          if (Math.abs(xo) < 5) Object.assign(p.rw, { xo, so: dx * r.ux + dy * r.uy, ho: clamp(wrap((st.hdg ?? r.hd) - r.hd), -5, 5) });
         }
       }
     }
