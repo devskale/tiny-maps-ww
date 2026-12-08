@@ -150,6 +150,9 @@ const MOVED_IN = (() => {
 // the city whose own data (districts, lines, street graph) is loaded: on a city page that city, on maps.nenaj.at the
 // one you fly into (no page change, see enterCity)
 let AC = CITY.mode ? null : CITY;
+// the timetable of the capital whose Öffis run on the map, kept for its stops' departures where it has them (feeds.json
+// "deps": Zagreb; see capitalVehicles and capitalDepartures)
+let capTT = null;
 const OG = ["==", ["get", "og"], 1];
 // the U-Bahn's coloured line; close up the track takes its place, all along the line
 // the coloured U-Bahn lines come in with the U-Bahn blips (zoom 10.5), not on the map of all Austria or the world
@@ -2821,6 +2824,8 @@ async function openCard(f) {
   if (cat.key === "flughafen") showAirBoard(cardPlace);
   // a charger: its plugs and power, and how many points are free when there is a live reading (site/charging.mjs)
   if (cat.key === "laden") charging().then((m) => m.showCard(me, f.properties.name)).catch(() => {});
+  // a stop of a capital whose departures come from its own timetable (Zagreb: feeds.json "deps")
+  if (f.properties.d < 0 && (cat.key === "tram" || cat.key === "bahnhof" || cat.key === "bus")) capitalDepartures(me, cat.key);
   if (f.properties.d < 0) return;
   let det = DET.get(f.properties.d);
   if (!det && DREF.has(f.properties.d)) {
@@ -3386,6 +3391,82 @@ async function showDepartures(diva, place, tapped) {
   }, 60000);
 }
 
+/* ---------- a capital's departures at a stop, from its own timetable (feeds.json "deps": Zagreb) ----------
+   The world page's stops are the tiles' points (a tram stop, a station), without a card of their own: here the
+   timetable's stops at the tapped one (the nearest within 80 m and those of its name within 200 m of it, its platforms)
+   give the next hour's departures per line and destination, each shifted by how late its trip runs where the map has
+   a real-time reading of it (then in green, as Wien's live ones). Worked out on the page, no request; again every 30 s
+   for three minutes while the card is open. Only while the capital's vehicles run (its timetable loaded) */
+function capitalDepartures(place, tapped) {
+  const C = capTT, p = place.pos;
+  if (!C || !vehicles || vehCity !== C.slug) return;
+  const [[w, s], [e, n]] = C.F.bounds;
+  if (!(p[0] > w && p[0] < e && p[1] > s && p[1] < n)) return;
+  const T = C.T, kx = 111320 * Math.cos((p[1] * Math.PI) / 180), m = (a, b) => Math.hypot((a[1] - b[0]) * kx, (a[2] - b[1]) * 110540);
+  // (per stop of the timetable the patterns calling there and where: [pattern, stop number, ...], made once)
+  if (!C.at) { C.at = T.stops.map(() => []); T.patterns.forEach((q, pi) => q.s.forEach((st, k) => { if (k < q.s.length - 1) C.at[st].push(pi, k); })); }
+  let near = -1, nd = 80;
+  T.stops.forEach((st, i) => { const d = m(st, p); if (d < nd) { nd = d; near = i; } });
+  if (near < 0) return;
+  const here = T.stops.map((st, i) => i).filter((i) => i === near || (T.stops[i][0] === T.stops[near][0] && m(T.stops[i], T.stops[near].slice(1)) < 200));
+  const box = $("cardDeps"), colour = (kind) => C.F.colours?.[kind === 0 ? "tram" : "bus"] || C.F.colours?.bus;
+  const render = () => {
+    if (cardPlace !== place || !vehicles || vehCity !== C.slug) return false;
+    const { day, sec } = cityClock(C.F.tz), rows = new Map();
+    // (today's trips, and yesterday's still out after midnight)
+    for (const st of here) for (let x = 0; x < C.at[st].length; x += 2) {
+      const pi = C.at[st][x], k = C.at[st][x + 1], q = T.patterns[pi], [line, kind] = T.routes[q.r];
+      const dest = T.stops[q.s[q.s.length - 1]][0];
+      if (T.stops[q.s[k]][0] === dest) continue;
+      for (const [d, now] of [[day, sec], [(day + 6) % 7, sec + 86400]]) q.t.forEach(([start, mask], j) => {
+        if (!(mask & (1 << d))) return;
+        const plan = start + q.o[k] - now;
+        if (plan < -600 || plan > 3600) return;
+        const late = vehicles.late?.((pi) * 1e6 + j * 8 + d), at = plan + (late ?? 0);
+        if (at < -30 || at > 3600) return;
+        const id = kind + "|" + line + "|" + dest, r = rows.get(id) || rows.set(id, { line, kind, dest, list: [] }).get(id);
+        r.list.push({ at, late, live: late != null });
+      });
+    }
+    const groups = [[0, "Straßenbahn"], [3, "Bus"]].map(([kind, head]) => [head, [...rows.values()].filter((r) => (kind === 0 ? r.kind === 0 : r.kind !== 0))]).filter(([, list]) => list.length);
+    // the kind tapped first: a tram stop's trams, then the buses
+    if (tapped === "bus") groups.reverse();
+    const kids = [];
+    for (const [head, list] of groups) {
+      kids.push(Object.assign(document.createElement("div"), { className: "deps-head", textContent: tr(head) }));
+      for (const r of list.map((r) => ({ ...r, list: r.list.sort((a, b) => a.at - b.at).slice(0, 3) })).sort((a, b) => a.list[0].at - b.list[0].at).slice(0, 8)) {
+        const row = document.createElement("div"); row.className = "dep";
+        const to = document.createElement("span"); to.className = "dep-to"; to.textContent = r.dest;
+        const mins = r.list.map((x) => Math.max(0, Math.round(x.at / 60)));
+        const t = document.createElement("span"); t.className = "dep-min" + (r.list[0].live ? " is-live" : "");
+        t.textContent = mins.map((v) => (v <= 0 ? (LANG === "de" ? "jetzt" : navText("now")) : v)).join(", ") + (mins.some((v) => v > 0) ? " min" : "");
+        const lateMin = r.list[0].live ? Math.round(r.list[0].late / 60) : 0;
+        if (lateMin >= 2) { to.append(Object.assign(document.createElement("small"), { className: "dep-late", textContent: tr("{n} min später", { n: lateMin }) })); to.title = tr("Die nächste fährt {n} Minuten später als geplant.", { n: lateMin }); }
+        row.append(badge(r.line, colour(r.kind)), to, t);
+        // (a row leads to its next vehicle, as in Wien: the map goes there and its card opens)
+        if (vehicles?.nextAt) {
+          row.classList.add("is-link"); row.tabIndex = 0; row.setAttribute("role", "button");
+          const go = () => goToVehicle(r.line, r.dest, place.pos);
+          row.addEventListener("click", go);
+          row.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
+        }
+        kids.push(row);
+      }
+    }
+    const lines = [...new Map([...rows.values()].map((r) => [r.line, r.kind])).entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0], "de", { numeric: true }));
+    if (lines.length) { $("cardLines").replaceChildren(...lines.map(([l, kind]) => badge(l, colour(kind)))); $("cardLines").hidden = false; }
+    // (the source under them: the operator's timetable and real time, without guarantee)
+    if (kids.length) kids.push(Object.assign(document.createElement("p"), { className: "dep-src", textContent: tr("{src}, ohne Gewähr.", { src: C.F.source || C.F.name }) }));
+    box.replaceChildren(...(kids.length ? kids : [Object.assign(document.createElement("div"), { className: "dep-none", textContent: tr("Gerade keine Abfahrten.") })]));
+    box.hidden = false;
+    return true;
+  };
+  if (!render()) return;
+  clearInterval(depTimer);
+  const until = Date.now() + 3 * 60000;
+  depTimer = setInterval(() => { if (Date.now() > until || !render()) clearInterval(depTimer); }, 30000);
+}
+
 /* ---------- live from Vienna: disruptions and lifts out of order (Wiener Linien), free bikes (WienMobil Rad), roadworks
    (Stadt Wien). Each comes through the Worker, a minute old at most (roadworks half an hour), and only for places in Wien. */
 const inWien = (p) => { const b = CITIES.wien?.bounds; return !!(b && p && p[0] > b[0][0] && p[0] < b[1][0] && p[1] > b[0][1] && p[1] < b[1][1]); };
@@ -3797,6 +3878,8 @@ async function capitalVehicles(slug) {
   vehLoading = false;
   if (!T || !idx || !mod || !rt || vehicles || vehCity !== slug || !vehOn()) { if (vehCity === slug && !vehicles) vehCity = null; return; }
   T.tunnels = tunnels;
+  // (its timetable kept for a stop's departures, where the city has them: F.deps, see capitalDepartures)
+  capTT = F.deps ? { slug, F, T, at: null } : null;
   const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "#6B7A90");
   vehicles = mod.startVehicles(map, maplibregl, T, {
     // (the operator's own line colour when its timetable has one, else the colour of the kind in that city)
@@ -12247,7 +12330,7 @@ const transitCredit = () => {
   const F = vehicles && vehOn() && vehCity && map.getZoom() >= 13 ? FEEDS[vehCity] : null;
   const rail = trains && trainsOn() && map.getZoom() >= 10 ? " " + trains.sources.map((s) => `${s.credit}, ${s.licence}.`).join(" ") : "";
   if (!F?.credit) return rail;
-  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.` + rail;
+  return ` ${F.credit}${/CC BY|NLOD|OGL|TfL|dozvola/.test(F.credit) || !F.licence ? "" : ", " + F.licence}.` + rail;
 };
 $("photoBtn")?.addEventListener("click", async () => {
   if (photo) { photo.close(); return; }

@@ -143,6 +143,12 @@ export const SOURCES = [
     when: ["city:london"] },
   { id: "bods", group: "oeffis", name: "Bus Open Data Service", icon: "bus", href: "https://www.bus-data.dft.gov.uk/",
     what: "Busse in London", lic: OGL3, credit: null, when: ["city:london"] },
+  // (ZET's GTFS and GTFS-Realtime under the Open Licence of the Republic of Croatia: the author, the licence, the date
+  // of the timetable and that it is changed (cut to Zagreb, the trips grouped); the same words as feeds.json "credit",
+  // checked by scripts/pages.py. href: ZET's page of the data sets, as the licence asks)
+  { id: "zet", group: "oeffis", name: "ZET", icon: "tram-front", href: "https://www.zet.hr/odredbe/datoteke-u-gtfs-formatu/669",
+    what: "Öffis in Zagreb, live", lic: { name: "Otvorena dozvola", href: "https://data.gov.hr/otvorena-dozvola" },
+    credit: "Zagrebački električni tramvaj d.o.o. (ZET), Otvorena dozvola, timetable of 2026-12-08, modified", when: ["city:zagreb"] },
   // (the train timetables: one row per feed of trains.sources at runtime, RAIL_FALLBACK before; and this one, the
   // whole set's own licence and list)
   { id: "rail-set", group: "oeffis", name: "SOURCES.txt", icon: "file-text", href: "/data/rail-eu/SOURCES.txt",
@@ -287,7 +293,7 @@ export const EN = {
   "Fuß- und Rollstuhlrouten und Tempolimits": "Walking and wheelchair routes and speed limits", "Ortssuche außerhalb Österreichs": "Place search outside Austria", "Adressen außerhalb Österreichs": "Addresses outside Austria",
   "Radarstandorte in Österreich": "Speed cameras in Austria",
   "Abfahrten, Störungen und Öffi-Routen in Wien": "Departures, disruptions and transit routes in Vienna", "Freie Leihräder in Wien": "Free bikes in Vienna",
-  "Öffis in Helsinki, live": "Live transit in Helsinki", "Öffis in Oslo, live": "Live transit in Oslo", "Öffis in London, live": "Live transit in London",
+  "Öffis in Helsinki, live": "Live transit in Helsinki", "Öffis in Oslo, live": "Live transit in Oslo", "Öffis in London, live": "Live transit in London", "Öffis in Zagreb, live": "Live transit in Zagreb",
   "Busse in London": "Buses in London", "Alle Zugfahrpläne mit Zeitraum, die Strecken auf OpenStreetMap gelegt": "Every train timetable with its dates, the courses laid on OpenStreetMap",
   "Zugfahrpläne, verändert": "Train timetables, modified",
   "Positionen der Flugzeuge": "Aircraft positions", "Positionen und frühere Flüge": "Positions and earlier flights",

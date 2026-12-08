@@ -2246,6 +2246,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       return n;
     },
     nextAt,
+    // how late a trip runs by its last real-time reading, in seconds; null where it has none (only its timetable)
+    late(key) { const L = lateness.get(key); return L && !L.plan ? L.eff ?? L.sec ?? 0 : null; },
     hasLine: (line) => P.some((p) => sameLine(p, line)),
     // a trip's key from a shared link names this line towards this destination (after a new timetable the same
     // number can be another line's trip, or none)
@@ -3521,7 +3523,12 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
      orange; the local trains white with purple; the buses HSL blue with a white roof
    - Oslo (Ruter): the trams blue with a blue-grey roof, as the CAF Urbos SL18; the buses Ruter red; the T-bane
      silver as Wien's (the MX3000 is too)
-   - London (TfL): every bus a red double-decker (most of its routes are; the few single-deck ones too) */
+   - London (TfL): every bus a red double-decker (most of its routes are; the few single-deck ones too)
+   - Zagreb (ZET): in ZET's blue (#1264AB, the blue of zet.hr's own pages; not measured on a vehicle), roofs light
+     grey. Trams: of ZET's 259 tram cars 165 are low-floor (its page "Vozni park", 8 Dec 2026), so about two in three
+     the low-floor FLEXP (standing in for ZET's low-floor trams, the TMK 2200 the most of them), the rest the
+     high-floor E2 with its trailer (standing in for ZET's high-floor cars): no ZET type is modelled on its own. Buses: the 12 m and the
+     articulated one, 60 to 40 (an estimate; ZET's page gives only the total, 482) */
 /* the ads (an easter egg, approved in Bogen: "tiny vienna", page "Bim-Werbung (Easter Egg)"): about one in ten of Wien's
    Flexity trams carries one of five campaigns for the maker's own free open-source projects, the same one for as long
    as its trip runs (see adOf). Per campaign its picture (site/ads/<file>.png) and, for the line in the tram's card
@@ -3548,6 +3555,10 @@ const LIVERY = {
     bus: { types: [["BUS12P", 0.65], ["BUSGP", 0.35]], c1: "#E60000", c2: "#D3D5D7", c3: "#E60000" },
   },
   london: { bus: { types: [["DD", 1]], c1: "#E1251B", c2: "#C81E17", c3: "#E1251B" } },
+  zagreb: {
+    tram: { types: [["FLEXP", 0.64], ["E2C5", 0.36]], c1: "#1264AB", c2: "#E4E7EA", c3: "#1264AB" },
+    bus: { types: [["BUS12P", 0.6], ["BUSGP", 0.4]], c1: "#1264AB", c2: "#E4E7EA", c3: "#1264AB" },
+  },
 };
 // (each of a fleet's types dressed in its colours: the same parts, so the same shapes on the GPU)
 for (const [city, kinds] of Object.entries(LIVERY)) for (const F of Object.values(kinds)) {

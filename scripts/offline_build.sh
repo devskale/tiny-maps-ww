@@ -87,7 +87,8 @@ if [ "$1" != "austria" ]; then
   tiles helsinki europe/finland-latest.osm.pbf --bounds=24.5,60.05,25.3,60.35
   tiles oslo europe/norway-latest.osm.pbf --bounds=10.4,59.75,11.1,60.1
   tiles london europe/united-kingdom/england/greater-london-latest.osm.pbf --bounds=-0.4,51.4,0.2,51.62
-  CAPITALS="--capital helsinki=$HOME_DIR/build/helsinki/helsinki.mbtiles --capital oslo=$HOME_DIR/build/oslo/oslo.mbtiles --capital london=$HOME_DIR/build/london/london.mbtiles"
+  tiles zagreb europe/croatia-latest.osm.pbf --bounds=15.75,45.7,16.3,45.95
+  CAPITALS="--capital helsinki=$HOME_DIR/build/helsinki/helsinki.mbtiles --capital oslo=$HOME_DIR/build/oslo/oslo.mbtiles --capital london=$HOME_DIR/build/london/london.mbtiles --capital zagreb=$HOME_DIR/build/zagreb/zagreb.mbtiles"
 fi
 # shellcheck disable=SC2086
 python3 -I scripts/offline_packs.py tiles --austria "$HOME_DIR/build/austria/austria.mbtiles" $CAPITALS $WORLD --fonts "$HOME_DIR/fonts/ofm"

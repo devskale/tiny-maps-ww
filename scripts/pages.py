@@ -35,6 +35,12 @@ RT_HOSTS = sorted({f["rt"]["url"].split("/")[0] + "//" + f["rt"]["url"].split("/
 for _f in ("../worker.js", "_headers"):
     _missing = [x for x in RT_HOSTS if x not in open(os.path.join(ROOT, _f)).read()]
     assert not _missing, f"{_f} lacks {_missing} in its connect-src"
+# a licence that asks for the timetable's date in the credit (Zagreb, the Croatian Open Licence): the sources panel's
+# credit and feeds.json's the same words, so a rebuild that changes the date in one changes it in both
+_src = open(os.path.join(ROOT, "sources.mjs")).read()
+for _s, _F in feeds.items():
+    if _F.get("licenceUrl") and _F.get("credit"):
+        assert json.dumps(_F["credit"], ensure_ascii=False) in _src, f"site/sources.mjs lacks {_s}'s credit as feeds.json has it"
 # Cloudflare Web Analytics (analytics.json): cookieless, described in site/datenschutz.html; empty token = no script
 _tok = json.load(open(os.path.join(ROOT, "..", "analytics.json"))).get("cfBeaconToken", "")
 BEACON = ('<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'' + json.dumps({"token": _tok, "spa": False}) + '\'></script>\n') if _tok else ""
