@@ -717,7 +717,7 @@
   "Nutzungshinweise und Haftung": "Правила использования и ответственность",
   "Verstanden": "Понятно",
   "Navigation mit dem Auto": "Навигация на машине",
-  "Die Karte sagt fixe Radarboxen nur in Österreich an. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten.": "Карта сообщает о стационарных камерах скорости только в Австрии. В Германии и Швейцарии такие предупреждения за рулём запрещены.",
+  "Die Karte sagt fixe Radarboxen nur in Österreich an.": "Карта сообщает о стационарных камерах скорости только в Австрии.",
   "An, wenn du mit dem Auto navigierst.": "Включено при навигации на машине.",
   "Immer aus.": "Всегда выключено.",
   "Nur fixe Standorte aus OpenStreetMap, keine mobilen Kontrollen. Die Liste kann Lücken haben.": "Только стационарные места из OpenStreetMap, без мобильного контроля. В списке могут быть пробелы.",

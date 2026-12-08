@@ -717,7 +717,7 @@
   "Nutzungshinweise und Haftung": "ข้อแนะนำการใช้งานและความรับผิด",
   "Verstanden": "เข้าใจแล้ว",
   "Navigation mit dem Auto": "การนำทางด้วยรถยนต์",
-  "Die Karte sagt fixe Radarboxen nur in Österreich an. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten.": "แผนที่แจ้งกล้องตรวจจับความเร็วแบบติดตั้งถาวรเฉพาะในออสเตรีย ในเยอรมนีและสวิตเซอร์แลนด์ห้ามใช้การแจ้งเตือนแบบนี้ขณะขับรถ",
+  "Die Karte sagt fixe Radarboxen nur in Österreich an.": "แผนที่แจ้งกล้องตรวจจับความเร็วแบบติดตั้งถาวรเฉพาะในออสเตรีย",
   "An, wenn du mit dem Auto navigierst.": "เปิดเมื่อคุณนำทางด้วยรถยนต์",
   "Immer aus.": "ปิดเสมอ",
   "Nur fixe Standorte aus OpenStreetMap, keine mobilen Kontrollen. Die Liste kann Lücken haben.": "เฉพาะตำแหน่งคงที่จาก OpenStreetMap ไม่รวมจุดตรวจเคลื่อนที่ รายการอาจไม่ครบ",
