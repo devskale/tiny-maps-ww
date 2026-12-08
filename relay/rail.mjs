@@ -178,9 +178,13 @@ export const FEEDS = {
 // buses, trams and T-bane (Entur's TripUpdates of Ruter, NLOD 2.0, about 200 KB, updated by Entur every 15 s). Each
 // open map read it every minute straight from Entur, every one under the same ET-Client-Name; here it is read once
 // every `every` ms for everyone, only while a map asked in the last minute and a half, and the maps read it here
+// Zagreb's trams and buses: ZET's GTFS-Realtime (TripUpdates and VehiclePositions in one reading, about 80 KB; ZET's
+// open data under the Open Licence of the Republic of Croatia, no key and no stated limit, its page marks the realtime
+// link as for testing). ZET's server answers no other page (no CORS): the maps read it only here
 export const RAW = {
   "no-rut": { credit: "Entur", licence: "NLOD 2.0", every: 30000,
     url: "https://api.entur.io/realtime/v1/gtfs-rt/trip-updates?datasource=RUT", headers: { "ET-Client-Name": ENTUR_CLIENT } },
+  "hr-zet": { credit: "ZET", licence: "Otvorena dozvola", every: 30000, url: "https://www.zet.hr/gtfs-rt-protobuf" },
 };
 // London's buses (site/data/feeds.json "london", site/rt.mjs tflFeed): TfL's arrival predictions at one stop a request
 // (Unified API, StopPoint/{id}/Arrivals, about 6 KB, every bus on its way there in the next half hour; TfL keeps each
@@ -201,7 +205,7 @@ export async function tflKey() {
   try { return (await Deno.readTextFile(file)).trim(); } catch { return ""; }
 }
 // the hosts the relay reads, for the unit's --allow-net
-export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk"];
+export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr"];
 
 export function createRailRelay(opts = {}) {
   const O = {

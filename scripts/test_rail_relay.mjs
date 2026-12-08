@@ -85,6 +85,56 @@ relay.close();
   check("an unknown feed: 404", unknown.status, 404);
   raw.close();
 }
+// Zagreb (/raw/hr-zet): ZET's reading (trip updates and positions together) once for every map, no header of ours
+// beyond the relay's name, read again only after its interval
+{
+  const rawAsked = [];
+  const zet = feed([tripUpdate("0_20_13901_141_10113", [["1877_24", -30]]), posTrip("0_20_13901_141_10113", "242", 15.9501, 45.8209)]);
+  const raw = createRailRelay({ origins: "https://maps.nenaj.at", sources: "fi", clock: () => now, tick: 5, quiet: true,
+    fetch: async (url, init) => { rawAsked.push([url, Object.keys(init.headers).sort()]); return new Response(zet); } });
+  const ask = (ip) => raw.handle(new Request("http://x/raw/hr-zet", { headers: { Origin: "https://maps.nenaj.at" } }), { remoteAddr: { hostname: ip } });
+  const many = await Promise.all(Array.from({ length: 10 }, (_, i) => ask("10.9.2." + i)));
+  const body = new Uint8Array(await many[0].arrayBuffer());
+  check("Zagreb: ten maps at once, one request to ZET, only the relay's name sent", rawAsked, [["https://www.zet.hr/gtfs-rt-protobuf", ["User-Agent"]]]);
+  check("Zagreb: each gets ZET's reading as it came", [many[0].status, body.length === zet.length && body.every((b, i) => b === zet[i])], [200, true]);
+  for (const r of many.slice(1)) await r.body?.cancel();
+  now += 20000; await new Promise((r) => setTimeout(r, 30));
+  check("Zagreb: not read again within 30 s", rawAsked.length, 1);
+  now += 200000; await new Promise((r) => setTimeout(r, 30));
+  const k = rawAsked.length;
+  now += 60000; await new Promise((r) => setTimeout(r, 30));
+  check("Zagreb: nobody asking for 90 s, not read", rawAsked.length, k);
+  raw.close();
+}
+// the page's side for Zagreb (site/rt.mjs "gtfsrt"): the reading only from the relay, never from ZET; a trip with a
+// position drawn there, one with only a delay by its delay; the relay unreachable or without Zagreb: no reading (the
+// timetable's vehicles), ZET not asked
+{
+  const T = { patterns: [{ o: [0, 60, 120] }, { o: [0, 60, 120] }] };
+  const idx = { sid: ["1_1", "1_2", "1_3"], pre: "0_2", p: [{ s: [0, 1, 2], t: [36000], i: ["0_100_1_10001"] }, { s: [0, 1, 2], t: [37000, 0], i: ["0_100_1_10002", "1_100_1_10002"] }] };
+  const F = (relayUrl) => ({ tz: "Europe/Zagreb", rt: { kind: "gtfsrt", relay: "/raw/hr-zet", relayUrl, every: 30 } });
+  const dayStart = 1765065600, stamp = dayStart + 36100;
+  const zet = new Uint8Array([...lenf(1, [...strf(1, "2.0"), ...varf(3, stamp)]),
+    ...posTrip("0_20_100_1_10001", "242", 15.95, 45.82),
+    ...tripUpdate("0_21_100_1_10002", [["1_2", 120], ["1_3", 150]])]);
+  const asked = [{ key: 1, pi: 0, k: 0, start: 36000, dayStart, line: "1" }, { key: 2, pi: 1, k: 0, start: 37000, dayStart, line: "1" }];
+  const own = globalThis.fetch, OrigWorker = globalThis.Worker;
+  globalThis.Worker = undefined;   // (decoded on the page's own thread here)
+  const run = async (relay, answer) => {
+    const got = [];
+    globalThis.fetch = async (url) => { got.push(String(url)); return answer(); };
+    try { const out = await rtFeedFor(F(relay), T, idx)(asked, {}); return { got, out }; } finally { globalThis.fetch = own; }
+  };
+  const live = await run("https://rail.example/raw/hr-zet", () => new Response(zet));
+  check("Zagreb page: one question to the relay, ZET not asked", live.got, ["https://rail.example/raw/hr-zet"]);
+  check("Zagreb page: the first trip where its tram is, the second (another service's id) 120 s late at its next stop",
+    live.out.map((x) => (x.at ? [x.key, +x.at[0].toFixed(2), +x.at[1].toFixed(2), x.ts] : [x.key, x.ki, x.sec])), [[1, 15.95, 45.82, stamp], [2, 1, 120]]);
+  const down = await run("https://rail.example/raw/hr-zet", () => Promise.reject(new TypeError("unreachable")));
+  check("Zagreb page: the relay unreachable, nothing else asked, no reading", [down.got.length, down.out], [1, null]);
+  const none = await run(undefined, () => new Response(zet));
+  check("Zagreb page: no relay, nothing asked, no reading", [none.got.length, none.out], [0, null]);
+  globalThis.Worker = OrigWorker;
+}
 // Entur refusing: the maps get "no reading" (503), and asking again does not ask Entur more often than the backoff
 {
   const rawAsked = [];

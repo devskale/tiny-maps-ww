@@ -2,6 +2,7 @@
 // city's source would be asked by every map on its own (Oslo, London: relay/rail.mjs reads it once for all; never the
 // Worker, so no visitor costs anything against its daily limit). Three kinds:
 // - "gtfsrt-tu": GTFS-Realtime TripUpdates (Oslo, Entur): how late each trip runs at each of its stops
+// - "gtfsrt": the same with VehiclePositions in one reading (Zagreb, ZET): where each vehicle is, else how late it runs
 // - "hfp": HSL's high-frequency positions over MQTT (Helsinki): every vehicle's GPS point about once a second
 // - "tfl": TfL's arrival predictions per stop (London buses): each bus's expected time at the stops ahead
 // Each adapter turns its readings into the one thing the map's vehicles know: how late a timetable trip runs at a
@@ -32,20 +33,39 @@ function* fields(b, i = 0, end = b.length) {
       let n = 0; s = 0;
       do { x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
       yield [f, w, i, i + n]; i += n;
-    } else if (w === 1) { i += 8; } else if (w === 5) { i += 4; } else throw new Error("protobuf wire type " + w);
+    // (fixed 64 and 32 bits, a double or a float: where they begin, read only where asked for, a position's latitude
+    // and longitude)
+    } else if (w === 1) { yield [f, w, i]; i += 8; } else if (w === 5) { yield [f, w, i]; i += 4; } else throw new Error("protobuf wire type " + w);
   }
 }
 const text = new TextDecoder();
 const str = (b, a, e) => text.decode(b.subarray(a, e));
+const f32 = (b, i) => new DataView(b.buffer, b.byteOffset + i, 4).getFloat32(0, true);
+const f64 = (b, i) => new DataView(b.buffer, b.byteOffset + i, 8).getFloat64(0, true);
 
-// TripUpdates: [[trip id, start date, [[stop id, delay seconds], ...]], ...]
+// TripUpdates: [[trip id, start date, [[stop id, delay seconds], ...]], ...]; and where a feed has them in the same
+// reading (ZET's), its VehiclePositions that name a trip: [[trip id, start date, lon, lat, seconds since 1970], ...]
 export function tripUpdates(buf) {
-  const b = new Uint8Array(buf), out = [];
+  const b = new Uint8Array(buf), out = [], vehicles = [];
   let stamp = 0;
   for (const [f, w, a, e] of fields(b)) {
     if (f === 1 && w === 2) for (const [g, w2, v] of fields(b, a, e)) if (g === 3 && w2 === 0) stamp = v;
     if (f !== 2 || w !== 2) continue;
     for (const [g, w2, a2, e2] of fields(b, a, e)) {
+      if (g === 4 && w2 === 2) {
+        // a VehiclePosition: trip (1: its id 1, start date 3), position (2: latitude 1, longitude 2, floats), timestamp (5)
+        let trip = "", date = "", lat = null, lon = null, ts = 0;
+        for (const [h, w3, a3, e3] of fields(b, a2, e2)) {
+          if (h === 1 && w3 === 2) for (const [k, w4, a4, e4] of fields(b, a3, e3)) { if (k === 1 && w4 === 2) trip = str(b, a4, e4); else if (k === 3 && w4 === 2) date = str(b, a4, e4); }
+          else if (h === 2 && w3 === 2) for (const [k, w4, a4] of fields(b, a3, e3)) {
+            if (k === 1) lat = w4 === 5 ? f32(b, a4) : w4 === 1 ? f64(b, a4) : lat;
+            else if (k === 2) lon = w4 === 5 ? f32(b, a4) : w4 === 1 ? f64(b, a4) : lon;
+          }
+          else if (h === 5 && w3 === 0) ts = a3;
+        }
+        if (trip && Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon)) vehicles.push([trip, date, lon, lat, ts || stamp]);
+        continue;
+      }
       if (g !== 3 || w2 !== 2) continue;
       let trip = "", date = "";
       const stops = [];
@@ -64,7 +84,7 @@ export function tripUpdates(buf) {
       if (trip && stops.length) out.push([trip, date, stops]);
     }
   }
-  return { stamp, trips: out };
+  return { stamp, trips: out, vehicles };
 }
 
 /* ---------- MQTT 3.1.1 over a WebSocket, subscribe only (HSL's positions) ---------- */
@@ -149,7 +169,7 @@ export function feedFor(F, T, idx, version = "") {
     (e.t || []).forEach((d, n) => { s = n ? s + d : d; const x = m.get(s) || m.set(s, { own: s + (e.o ? e.o[n] : 0), ids: [] }).get(s); if (e.i) x.ids.push(idx.pre + e.i[n]); });
     return m;
   });
-  if (rt.kind === "gtfsrt-tu") return tripUpdatesFeed(F, gids, trips, version);
+  if (rt.kind === "gtfsrt-tu" || rt.kind === "gtfsrt") return tripUpdatesFeed(F, gids, trips, version);
   if (rt.kind === "hfp") return hfpFeed(F, idx, trips);
   if (rt.kind === "tfl") return tflFeed(F, T, gids);
   return null;
@@ -160,10 +180,14 @@ export function feedFor(F, T, idx, version = "") {
 // Read from the train relay where the page has one (rt.relayUrl: relay/rail.mjs RAW, one request to Entur every 30 s
 // for every map together); straight from the operator (rt.url, with its headers) only when the relay cannot be reached
 // or does not know the feed (404). Any other answer of the relay stands (no reading now: the last one is kept): every
-// map asking Entur itself while Entur refuses the relay is what the relay is there to prevent
+// map asking Entur itself while Entur refuses the relay is what the relay is there to prevent.
+// Zagreb ("gtfsrt", ZET): one reading with both, TripUpdates and VehiclePositions (about 80 KB). A trip whose vehicle
+// has a position in it (under two minutes old) is drawn where it is, any other by how late it runs. Only through the
+// relay (no rt.url: ZET's server allows no other page to read it, and every map asking it is what the relay is there
+// to prevent): without the relay, no reading, the timetable's vehicles
 function tripUpdatesFeed(F, gids, trips, version) {
   const rt = F.rt;
-  let byId = new Map(), at = 0, pending = null, worker = null;
+  let byId = new Map(), posById = new Map(), at = 0, pending = null, worker = null;
   let closed = false;
   // (a request that never answers is given up after 10 s, with its body; a worker that never answers after 20 s. The
   // vehicles must never wait on a reading for good, see vehicles.mjs)
@@ -179,10 +203,16 @@ function tripUpdatesFeed(F, gids, trips, version) {
   });
   const read = async () => {
     let r = rt.relayUrl ? await fetch(rt.relayUrl, { signal: timeout(15000) }).catch(() => null) : null;
-    if (!rt.relayUrl || !r || r.status === 404) r = await fetch(rt.url, { headers: rt.headers || {}, signal: timeout(10000) });
+    if (!rt.relayUrl || !r || r.status === 404) {
+      if (!rt.url) throw new Error("no relay");
+      r = await fetch(rt.url, { headers: rt.headers || {}, signal: timeout(10000) });
+    }
     if (!r.ok) throw new Error("upstream " + r.status);
-    const { trips: list } = await decode(await r.arrayBuffer());
+    const { stamp, trips: list, vehicles = [] } = await decode(await r.arrayBuffer());
     byId = new Map(list.map(([id, , stops]) => [id, stops]));
+    // (a position more than two minutes older than the reading: the vehicle stood still or lost its signal, its
+    // trip runs by how late it was said to run instead)
+    posById = new Map(vehicles.filter((v) => !stamp || stamp - v[4] < 120).map(([id, , lon, lat, ts]) => [id, [lon, lat, ts]]));
     at = Date.now();
   };
   const feed = async (asked) => {
@@ -194,16 +224,18 @@ function tripUpdatesFeed(F, gids, trips, version) {
     const out = [];
     for (const a of asked) {
       const x = trips[a.pi]?.get(a.start);
+      const pos = x && posById.size ? x.ids.map((id) => posById.get(id)).find(Boolean) : null;
+      if (pos) { out.push({ key: a.key, at: [pos[0], pos[1]], ts: pos[2] }); continue; }
       const stops = x && x.ids.map((id) => byId.get(id)).find(Boolean);
       if (!stops) continue;
       // how late at the next stop it reaches (the reading lists every stop of the trip, also those behind it)
       const delay = new Map(stops), gs = gids[a.pi];
       for (let ki = Math.min(a.k + 1, gs.length - 1); ki < gs.length; ki++) if (delay.has(gs[ki])) { out.push({ key: a.key, ki, sec: delay.get(gs[ki]) }); break; }
     }
-    return unmatched(asked, out, byId.size > 50) ? null : out;
+    return unmatched(asked, out, byId.size + posById.size > 50) ? null : out;
   };
   // (the map moved on to another city: the decoding worker ends with it)
-  feed.close = () => { closed = true; worker?.terminate(); worker = null; byId = new Map(); };
+  feed.close = () => { closed = true; worker?.terminate(); worker = null; byId = new Map(); posById = new Map(); };
   return feed;
 }
 
