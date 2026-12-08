@@ -19,7 +19,12 @@ How to keep this file current:
 
 ## 2026-12-08
 
-Small fixes. Releases from v1.0.67 on.
+Miniatur's water, and small fixes. Releases from v1.0.67 on.
+
+**Maps**
+- Miniatur paints its water: rivers, lakes, harbours and the sea are one calm blue with lighter banks and soft
+  ripples close up, instead of the photo's brown or black water under a blue veil, which showed square patches in
+  the Elbe, the Alster and other dark water; bridges and piers over the water stay as the photo shows them
 
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two

@@ -5,6 +5,9 @@
    - "mini-paint", right over the photo and under every road, label and house: every colour of the photo moves to
      its pot in a small paint box (greens, terracotta, slate, sandstone...), the photo's hard shadows turn soft and
      bluish, flat patches flatten, edges get a fine line. Only the ground is painted, the map's own lines stay as drawn.
+     The water is not the photo's (brown, black or green, and its JPEG blocks read as roofs): where the map has water
+     the pass paints one surface of its own, with soft banks and, close up, ripples (see WATER_KEY); its bridges and
+     piers stay the photo's.
    - "mini-roof", over the houses: houses are toy blocks with light plaster walls and a roof lid, and every lid
      wears the painted photo of the roof straight under it (see ROOF).
    - "mini-lens", over the houses and under the labels, blips and vehicles: the warm grade of a photo of a
@@ -140,6 +143,14 @@ const WIEN_FROM = 18.6;   // the City's own photo from here (its tiles go to 21,
 // the paint box (the Bogen page "Miniatur" of the file tiny vienna)
 const PAL = { rasen: "#8DB255", tanne: "#3F7A3A", terra: "#C8643C", alt: "#8E4A36", schiefer: "#6F7F8E", patina: "#5DB3A0",
   gelb: "#F2D58A", sand: "#E8D6B0", grau: "#A19C94", see: "#3FA7C4", schatten: "#4B4E6D", licht: "#FFF4DC" };
+// the water's key colours: the map's water areas and streams are drawn in magenta between a copy of the ground
+// ("mini-ground") and the paint pass, its bridges and piers over them in cyan; the pass paints its own water where the
+// magenta is and the photo everywhere else (see PAINT, K). The photo's water under a 50 % blue fill, as it was, showed
+// the paint box's roof patches through it in blocks, and the rivers' centre lines ran across the lakes
+const WATER_KEY = "#FF00FF", BRIDGE_KEY = "#00FFFF";
+// the water's ripples in units of the map (0 to 1 around the world) times this: about a metre at Hamburg's latitude.
+// Their lengths (10, 25, 40, 50) all divide 1000, so the view's middle comes in as its place modulo 1000 (see wave)
+const WAVE = 24e6;
 const vec3 = (h) => `vec3(${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4)).join(",")})`;
 
 const VS = `#version 300 es
@@ -149,9 +160,15 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 const PAINT = `#version 300 es
 precision highp float;
 uniform sampler2D src; uniform vec2 px; uniform float r; uniform float cheap; uniform float amount; uniform float city; uniform float dk; uniform float line; uniform float rn; uniform float hz; uniform float mip;
+uniform sampler2D key; uniform float wr; uniform float tl; uniform float wv; uniform vec2 wo; uniform mat4 M;
 in vec2 uv; out vec4 o;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 float L(vec3 c) { return dot(c, LUMA); }
+// src: the ground as the photos left it; key: the screen a moment later, with the map's water drawn over it in the key
+// colour (magenta) and its bridges and piers over that (see WATER_KEY). How much of a pixel is water: nothing in a
+// photo is that magenta, and a smoothed edge (MSAA) mixes it with the ground and gives a part
+float Kc(vec3 c) { return smoothstep(0.35, 0.85, min(c.r, c.b) - c.g); }
+float K(vec2 p) { return Kc(texture(key, p).rgb); }
 float R;   // (the brush here: r far off, growing to rn at the bottom of the screen, see hz)
 // the brush's samples. A wide brush that picks single pixels so far apart lays copies of the photo's spots side by
 // side, a mosaic as if blurred out for privacy (the driver's view, at the bottom of the screen): there it reads the
@@ -169,6 +186,23 @@ void main() {
   if (c4.a < 0.004) { o = vec4(0.0); return; }
   vec3 c = c4.rgb / c4.a;
   vec3 a = T(vec2(1, 0)), b = T(vec2(-1, 0)), d = T(vec2(0, 1)), e = T(vec2(0, -1));
+  // (a soft bank: the pixel is water by its own share and its brush's, a few pixels of blend instead of a hard step)
+  vec2 rs = px * R;
+  vec3 kc = texture(key, uv).rgb;
+  float k0 = Kc(kc), kn = (K(uv + vec2(rs.x, 0.0)) + K(uv - vec2(rs.x, 0.0)) + K(uv + vec2(0.0, rs.y)) + K(uv - vec2(0.0, rs.y))) * 0.25;
+  float wet = clamp((2.0 * k0 + 4.0 * kn) / 6.0 * 1.4, 0.0, 1.0);
+  // a bridge's key is a line about its width: where the photo under it is the colour of the water around it (the
+  // photo's water at the water's key a little way off), it is the water beside the bridge or its shadow, and painted
+  // as water; the bridge itself stays the photo's
+  if (min(kc.g, kc.b) - kc.r > 0.5) {
+    vec3 ref = vec3(0.0); float n = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float an = float(i) * 1.0472 + (i < 6 ? 0.0 : 0.52);
+      vec2 q = uv + vec2(cos(an), sin(an)) * px * wr * (i < 6 ? 1.5 : 3.5);
+      float kq = K(q); ref += texture(src, q).rgb * kq; n += kq;
+    }
+    if (n > 0.5) wet = max(wet, 1.0 - smoothstep(0.07, 0.16, length(c - ref / n)));
+  }
   vec3 f = c, g = c, h = c, k = c;
   if (cheap < 0.5) { f = T(vec2(1, 1)); g = T(vec2(-1, 1)); h = T(vec2(1, -1)); k = T(vec2(-1, -1)); }
   vec3 avg = cheap < 0.5 ? (a + b + d + e + f + g + h + k + c) / 9.0 : (a + b + d + e + c) / 5.0;
@@ -198,7 +232,35 @@ void main() {
   vec3 col = target * pow(detail, 0.9 * dk);
   col = mix(col, s * 1.15, 0.17);
   col = mix(col, ${vec3(PAL.schatten)} * 0.6, smoothstep(0.10, 0.32, edge) * line);
-  o = vec4(mix(c, clamp(col, 0.0, 1.0), amount) * c4.a, c4.a);
+  vec3 outc = mix(c, clamp(col, 0.0, 1.0), amount);
+  // the water: not the photo's (brown in the Elbe, black in the Alster, and the paint box read its JPEG blocks as
+  // patches of roof), one painted surface like the resin water of a model: deeper blue in open water, lighter and a
+  // little greener towards the banks (how much water lies wr pixels around), a fine light line right at the bank, and
+  // tilted the far water a little lighter, the sky in it
+  if (wet > 0.0) {
+    float open = 0.0;
+    for (int i = 0; i < 6; i++) { float an = float(i) * 1.0472 + 0.4; open += K(uv + vec2(cos(an), sin(an)) * px * wr); }
+    open /= 6.0;
+    vec3 wc = mix(mix(${vec3(PAL.see)}, ${vec3(PAL.patina)}, 0.3) * 1.04, mix(${vec3(PAL.see)}, ${vec3(PAL.schatten)}, 0.28), smoothstep(0.3, 1.0, open));
+    wc = mix(wc, ${vec3(PAL.licht)}, 0.4 * (1.0 - kn) * k0);
+    wc = mix(wc, mix(${vec3(PAL.see)}, ${vec3(PAL.licht)}, 0.45), 0.35 * tl * smoothstep(0.35, 1.0, uv.y));
+    // close up a few soft ripples, fixed to the ground (the point under the pixel, as the roofs find theirs: the view's
+    // matrix solved for the ground; q about a metre a unit, wo the view's middle there, see WAVE), out in open water
+    // only, and none where they would be finer than a few pixels (wv: from the zoom; tilted, the far half)
+    float amp = wv * open * (1.0 - tl * smoothstep(0.35, 0.85, uv.y));
+    if (amp > 0.01) {
+      vec2 n = uv * 2.0 - 1.0;
+      vec4 r0 = vec4(M[0][0], M[1][0], M[2][0], M[3][0]), r1 = vec4(M[0][1], M[1][1], M[2][1], M[3][1]), r3 = vec4(M[0][3], M[1][3], M[2][3], M[3][3]);
+      vec4 A = r0 - n.x * r3, B = r1 - n.y * r3;
+      vec2 q = vec2(-A.w * B.y + A.y * B.w, -A.x * B.w + A.w * B.x) / (A.x * B.y - A.y * B.x) * ${WAVE.toFixed(1)} + wo;
+      // (low wavy crests across the water, broken into short pieces)
+      float rp = sin(6.2832 * (q.y / 8.0 + 0.35 * sin(6.2832 * q.x / 40.0))) * smoothstep(-0.3, 0.8, sin(6.2832 * (q.x / 25.0 + 0.2 * sin(6.2832 * q.y / 50.0))));
+      wc = mix(wc, ${vec3(PAL.licht)}, 0.11 * amp * smoothstep(0.55, 0.95, rp));
+      wc *= 1.0 - 0.04 * amp * smoothstep(0.55, 0.95, -rp);
+    }
+    outc = mix(outc, wc, wet);
+  }
+  o = vec4(outc * c4.a, c4.a);
 }`;
 
 const LENS = `#version 300 es
@@ -312,6 +374,10 @@ void main() {
   // (the key's green on a side face is good to a few metres only), so the band at the top of every wall flickered as
   // the camera moved. From below every edge is one roof tone. (eye: the camera's height in metres)
   col = mix(col, mix(${vec3(PAL.terra)}, ${vec3(PAL.alt)}, 0.55), smoothstep(-1.0, 2.0, hm - eye));
+  // a pixel on the lid's rim, mixed with the wall or the ground beside it (red and blue apart: the key has them equal),
+  // carries a wrong height, so the photo "under" it came from somewhere else, often the bright water by the house: a
+  // thin line of it ran round the roofs. The rim is a dark eave
+  col = mix(col, mix(${vec3(PAL.grau)}, ${vec3(PAL.schatten)}, 0.4) * 0.9, smoothstep(0.012, 0.05, abs(c.r - c.b)));
   // the lid's thin edge (its walls, lit less than its top) a little darker, as an eave
   o = vec4(col * mix(0.8, 1.0, smoothstep(0.72, 0.9, c.r)), 1.0);
 }`;
@@ -333,7 +399,7 @@ function program(gl, fs) {
   // (the shaders go with the program: deleted with it in onRemove)
   gl.deleteShader(v); gl.deleteShader(f);
   const u = {};
-  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz", "mip"]) u[n] = gl.getUniformLocation(p, n);
+  for (const n of ["src", "px", "r", "cheap", "amount", "lod", "band", "focus", "taps", "ground", "M", "mz", "city", "dk", "line", "rn", "hz", "mip", "wr", "tl", "wv", "wo", "key"]) u[n] = gl.getUniformLocation(p, n);
   return { p, u };
 }
 
@@ -563,21 +629,52 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     } catch { /* as the map has it */ }
     return z;
   };
-  const st1 = {};
+  const st0 = {}, st1 = {};
   const st3 = {}, st4 = {};
   // (only while lids are on the screen: the blocks are put away when the map looks straight down)
   const shown = (id) => map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") === "visible";
   const roofsOn = () => map.getZoom() >= 13.6 && Object.keys(HOUSES).some((id) => shown(id + "-dach"));
+  // the view's matrix around the middle of the view (single precision on the GPU: small numbers stay exact), with
+  // that middle in the map's units (cx, cy)
+  const centred = (o) => {
+    const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o, c = map.getCenter();
+    const cx = (c.lng + 180) / 360, cy = (1 - Math.log(Math.tan(Math.PI / 4 + (c.lat * Math.PI) / 360)) / Math.PI) / 2;
+    const m = new Float64Array(M);
+    for (let i = 0; i < 4; i++) m[12 + i] = M[i] * cx + M[4 + i] * cy + M[12 + i];
+    return { m, c, cx, cy };
+  };
+  // whether the paint pass runs in this frame (and the ground's copy for it): all Austria from afar is the map's own
+  // picture, nothing to paint; the world's satellite picture at every zoom. Flying along, the ground can be that far
+  // while the map's zoom is close: then the pass runs for the water only (far), whose key is on the screen from the
+  // map's zoom 8, see WATER_KEY. (The driver's view: pitch past the map's usual 62; there the brush reads the screen's
+  // smaller copies, see T)
+  const passes = () => {
+    const far = !world && zoomNow() < 8, pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14));
+    return { skip: far && map.getZoom() < 8, far, pov, mips: pov > 0 && !low() };
+  };
+  // the ground as the photos left it, before the water's key is drawn over it: what the paint pass paints
+  const groundLayer = { id: "mini-ground", type: "custom", renderingMode: "2d",
+    onAdd() { forget(st0); },
+    render(gl) {
+      const p = passes();
+      if (p.skip) return;
+      grab(gl, st0, p.mips); gl.bindTexture(gl.TEXTURE_2D, null);
+      st0.fresh = true;
+    },
+    onRemove(_, gl) { if (st0.tex) gl.deleteTexture(st0.tex); forget(st0); } };
   const paintLayer = { id: "mini-paint", type: "custom", renderingMode: "2d",
     // (added again after the WebGL context was lost: the old textures are void, new ones are made on first use)
     onAdd(_, gl) { paint = program(gl, PAINT); forget(st1); forget(st3); },
-    render(gl) {
-      // (all Austria from afar: the map's own picture, nothing to paint. The world's satellite picture at every zoom)
-      if (!world && zoomNow() < 8) return;
-      // (the driver's view: pitch past the map's usual 62; there the brush reads the screen's smaller copies, see T)
-      const pov = Math.min(1, Math.max(0, (map.getPitch() - 62) / 14)), mips = pov > 0 && !low();
-      const [w, h] = grab(gl, st1, mips);
+    render(gl, o) {
+      const { skip, far, pov, mips } = passes();
+      if (skip) return;
+      // the screen with the water's key; the ground under it from the pass before (or, had that not run, from here)
+      const ground = st0.fresh && st0.tex;
+      st0.fresh = false;
+      const [w, h] = grab(gl, st1, !ground && mips);
       quad(gl, paint);
+      gl.uniform1i(paint.u.key, 0);
+      if (ground) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, st0.tex); gl.uniform1i(paint.u.src, 1); gl.activeTexture(gl.TEXTURE0); }
       gl.uniform2f(paint.u.px, 1 / w, 1 / h);
       gl.uniform1f(paint.u.mip, mips ? 1 : 0);
       const z = zoomNow(), pr = Math.min(3, pixelRatio());   // (to 3: the driver's view is drawn finer than the screen, see egoSharp in app.js)
@@ -597,8 +694,21 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       // far out (all Austria) the photo is a patchwork of flights: there the map keeps its own picture; red rock is no roof
       gl.uniform1f(paint.u.city, Math.min(1, Math.max(0, (z - 11.5) / 2)));
       gl.uniform1f(paint.u.cheap, low() ? 1 : 0);
-      gl.uniform1f(paint.u.amount, world ? 1 : Math.min(1, Math.max(0, (z - 8) / 1.5)));
+      gl.uniform1f(paint.u.amount, world ? 1 : far ? 0 : Math.min(1, Math.max(0, (z - 8) / 1.5)));
+      // the water's bank, wider close up, and its sky when tilted
+      gl.uniform1f(paint.u.wr, pr * (6 + 8 * Math.min(1, Math.max(0, (z - 12) / 5))));
+      gl.uniform1f(paint.u.tl, Math.min(1, tilt / 60));
+      // the ripples: from where a ripple of 10 units is some 6 pixels long (about zoom 15.5 at Hamburg), not in the
+      // driver's view (its near water would need them finer, its far water coarser) nor on the globe
+      const upp = WAVE / (512 * 2 ** z * pr), wv = (1 - Math.min(1, Math.max(0, (upp - 0.9) / 0.9))) * (1 - pov);
+      gl.uniform1f(paint.u.wv, map.getProjection?.()?.type === "globe" && z < 12 ? 0 : wv);
+      if (wv > 0) {
+        const { m, cx, cy } = centred(o), mod = (v) => ((v * WAVE) % 1000 + 1000) % 1000;
+        gl.uniformMatrix4fv(paint.u.M, false, new Float32Array(m));
+        gl.uniform2f(paint.u.wo, mod(cx), mod(cy));
+      }
       done(gl);
+      if (ground) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
       // the painted ground, for the roofs to take theirs from
       if (roofsOn()) { grab(gl, st3, false); gl.bindTexture(gl.TEXTURE_2D, null); }
     },
@@ -611,11 +721,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
       quad(gl, roof);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, st3.tex);
       gl.uniform1i(roof.u.ground, 1);
-      // the view's matrix around the middle of the view (single precision on the GPU: small numbers stay exact)
-      const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o, c = map.getCenter();
-      const cx = (c.lng + 180) / 360, cy = (1 - Math.log(Math.tan(Math.PI / 4 + (c.lat * Math.PI) / 360)) / Math.PI) / 2;
-      const m = new Float64Array(M);
-      for (let i = 0; i < 4; i++) m[12 + i] = M[i] * cx + M[4 + i] * cy + M[12 + i];
+      const { m, c } = centred(o);
       gl.uniformMatrix4fv(roof.u.M, false, new Float32Array(m));
       const mz = 1 / (40075016.686 * Math.cos((c.lat * Math.PI) / 180));
       gl.uniform1f(roof.u.mz, mz);
@@ -665,10 +771,14 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     // (the sea outside Austria is an opaque fill: MapLibre draws those before everything else, so the paint pass would
     // take it in too and turn it green; just under full opacity it is drawn in order, after the paint)
     keep("aussen", "paint", "fill-opacity", 0.999);
+    // the water is painted by the paint pass from its key (see WATER_KEY); the map's own water only where that pass
+    // does not run, on Austria's pages from afar (half see-through over the map's own picture, as before)
+    const near = (a) => (world ? 0 : ["step", ["zoom"], a, 8, 0]);
     keep("wasser", "paint", "fill-color", PAL.see);
-    keep("wasser", "paint", "fill-opacity", 0.5);
+    keep("wasser", "paint", "fill-opacity", near(0.5));
     keep("bach", "paint", "line-color", PAL.see);
-    keep("bach", "paint", "line-opacity", 0.55);
+    keep("bach", "paint", "line-opacity", near(0.55));
+    for (const id of ["wasser", "bach"]) keep(id, "layout", "visibility", world ? "none" : "visible");
     // the big roads stay as soft painted lines from afar; up close the photo's own streets are the streets
     // (flying along: at one strength, see fly)
     keep("strasse", "paint", "line-opacity", fly ? 0 : fade(13, 0.35, 15.5));
@@ -781,7 +891,31 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
     put({ id: "ortho-far", type: "raster", source: "ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { "raster-fade-duration": 0, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
     put({ id: "ortho", type: "raster", source: "ortho", minzoom: NEAR, paint: { "raster-fade-duration": 0, "raster-resampling": "linear" } }, before);
     put({ id: "ortho-wien", type: "raster", source: "ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
+    put(groundLayer, before);
     put(paintLayer, before);
+    // the water's key, between the ground's copy and the paint pass: the map's water areas and streams in magenta,
+    // which the pass turns into painted water (see PAINT), and over them the bridges and piers in another colour, which
+    // the pass reads as dry: there it paints the photo's own bridge. (Just under full opacity, as "aussen": an opaque
+    // layer is drawn before everything else)
+    const keyed = (id, of, type, paint, o = {}) => {
+      const l = map.getLayer(of);
+      if (!l) return;
+      // (already there, as after a lost WebGL context: kept right under the paint pass, over the ground's copy)
+      if (map.getLayer(id)) { map.moveLayer(id, "mini-paint"); return; }
+      map.addLayer({ id, type, source: l.source, "source-layer": o.layer || l.sourceLayer, filter: o.filter || map.getFilter(of) || true,
+        minzoom: o.minzoom ?? (world ? 0 : 8), ...(type === "line" ? { layout: { "line-join": "round", "line-cap": o.cap || "round" } } : {}), paint }, "mini-paint");
+    };
+    keyed("mini-wasser", "wasser", "fill", { "fill-color": WATER_KEY, "fill-opacity": 0.999 });
+    keyed("mini-bach", "bach", "line", { "line-color": WATER_KEY, "line-opacity": 0.999, "line-width": map.getPaintProperty("bach", "line-width") });
+    // (a bridge about as wide as it is, in metres by its class, rather more than less: past its edge the photo's own
+    // water is told apart by its colour, see PAINT. In points of the map at about 50 degrees north: 50300 m a point at
+    // zoom 0)
+    const cls = ["get", "class"], metres = (m) => ["interpolate", ["exponential", 2], ["zoom"], 12, ["*", m, 4096 / 50300], 22, ["*", m, 4194304 / 50300]];
+    const wide = ["match", cls, ["motorway", "trunk"], 26, "primary", 20, ["secondary", "tertiary"], 16, ["rail", "transit"], 11, ["minor", "service"], 12, ["track", "path"], 6, 10];
+    keyed("mini-bruecke", "wasser", "line", { "line-color": BRIDGE_KEY, "line-opacity": 0.999, "line-width": metres(wide) },
+      { layer: "transportation", minzoom: 12, cap: "butt", filter: ["all", ["==", ["get", "brunnel"], "bridge"], ["!=", cls, "ferry"]] });
+    keyed("mini-steg", "wasser", "line", { "line-color": BRIDGE_KEY, "line-opacity": 0.999, "line-width": metres(4) },
+      { layer: "transportation", minzoom: 14, cap: "butt", filter: ["all", ["==", cls, "pier"], ["==", ["geometry-type"], "LineString"]] });
     if (outside) {
       if (!map.getSource("mini-mask")) map.addSource("mini-mask", { type: "geojson", data: outside.data });
       // (just under full opacity, as "aussen" above: an opaque fill would be drawn before the paint pass and painted)
@@ -797,7 +931,7 @@ export function startMiniatur(map, { tier = () => "30", pixelRatio = () => devic
   }
   function remove() {
     map.off("styledata", onStyle); map.off("moveend", onMove);
-    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "ortho-wien", "ortho", "ortho-far", ...nat.map((r) => "nat-" + r.id), "sat-s2", "sat-bm", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["mini-lens", "mini-roof", "mini-aussen", "mini-paint", "mini-wasser", "mini-bach", "mini-bruecke", "mini-steg", "mini-ground", "ortho-wien", "ortho", "ortho-far", ...nat.map((r) => "nat-" + r.id), "sat-s2", "sat-bm", ...Object.keys(HOUSES).map((h) => h + "-dach")]) if (map.getLayer(id)) map.removeLayer(id);
     restore();
     tell({ at: false, wien: false, s2: false, bm: false, nat: [] });
   }
