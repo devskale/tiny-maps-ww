@@ -18,7 +18,10 @@ const TRAINS = await import(new URL("./trains.mjs" + new URL(import.meta.url).se
 // paceEvery/paceFresh/paceMin: how often it asks, in ms)
 export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId, paused, liveFor, feed = null, byTimetable = () => false, fps = "30", lifted = () => true,
   lat = 48.2, anyLine = false, city = null, paceEvery: pace0 = 120000, paceFresh: fresh0 = 25000, paceMin = 30000,
-  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false, keep: drawnAt = null, nowMs = Date.now }) {
+  layer = "vehicles", keyBase = 0, minZoom = 13, farZoom = minZoom, trains = false, keep: drawnAt = null, nowMs = Date.now,
+  dayBit = (d) => 1 << d }) {
+  // (dayBit: the bit a trip's mask must have on the day d, today's or yesterday's weekday; the page gives Sunday's on a
+  // public holiday, see svcBit in app.js. The day itself stays the weekday in the trips' keys)
   // (layer: the names of its map layers, layer, layer-top and layer-badges, so a second set can run beside the first:
   // the trains (site/rail.mjs) beside a city's Öffis; keyBase: added to the pattern's number in its trips' keys, so the
   // keys of the two never meet; minZoom: from which zoom it draws, the trains from further out; farZoom: from which
@@ -345,7 +348,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       };
       // trips of today, and of yesterday still running after midnight
       for (const [d, t] of [[day, sec], [(day + 6) % 7, sec + 86400]]) {
-        const bit = 1 << d;
+        const bit = dayBit(d);
         let lo = 0, hi = p.starts.length;
         // (a trip may run up to half an hour late, see lateness)
         while (lo < hi) { const mid = (lo + hi) >> 1; if (p.starts[mid] < t - p.span - 1800) lo = mid + 1; else hi = mid; }
@@ -464,7 +467,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     couples.clear();
     let at = null;
     for (let i = 0; i < list.length; i++) {
-      const q = list[i], p = P[q.pi], bit = 1 << q.day, c = leadOf(p, q.j, bit);
+      const q = list[i], p = P[q.pi], bit = dayBit(q.day), c = leadOf(p, q.j, bit);
       if (!c) continue;
       const F = P[c[0]], fj = c[1], [, , r0, r1, f0] = c, f1 = f0 + (r1 - r0);
       // (seconds since each one's start, by the timetable: the trains have no real times)
@@ -1965,7 +1968,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
     let best = null;
     // (today's trips and yesterday's still running after midnight, as in vehicles())
     for (const [day, sec] of [[clk.day, clk.sec], [(clk.day + 6) % 7, clk.sec + 86400]]) {
-    const bit = 1 << day;
+    const bit = dayBit(day);
     for (let pi = 0; pi < P.length; pi++) {
       const p = P[pi];
       if (!p || !sameLine(p, line)) continue;
@@ -2258,7 +2261,7 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
       const p = P[piOf(key)], j = Math.floor((key % 1e6) / 8), d = key % 8, { day } = clock();
       if (!p || j >= p.starts.length || !sameLine(p, line)) return false;
       // (today's trip, or yesterday's still out after midnight, and running on that day)
-      if ((d !== day && d !== (day + 6) % 7) || !(p.t[j][1] & (1 << d))) return false;
+      if ((d !== day && d !== (day + 6) % 7) || !(p.t[j][1] & dayBit(d))) return false;
       const goal = words(towards);
       return !goal.length || words(p.dest).some((w) => goal.includes(w));
     },

@@ -1632,6 +1632,8 @@ function setRoute(r) {
   // (the roadworks: some tens of milliseconds on a phone for a long route, after the flight in)
   const line = r && mode === "auto" ? r.line : null;
   worksReady = new Promise((done) => whenLanded(() => showRoadworks(line).catch(() => {}).then(done)));
+  // (a weather warning on the way, every way of travelling: site/live-at.mjs)
+  whenLanded(() => liveAtRoute(r));
 }
 let worksReady = Promise.resolve();   // (the roadworks on the route on screen are looked up)
 // Car routes: the city's own street graph when both ends lie on it; otherwise (all of maps.nenaj.at, a point
@@ -1789,6 +1791,8 @@ map.on("click", (e) => {
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
   // a landmark's model (the Parlament, the Rathaus...): its card, unless a blip was tapped
   if (!f && landmarks?.hit(e.point)) { cardTapCam(); return; }
+  // a river gauge's dot (site/live-at.mjs): its sheet, unless a blip was tapped
+  if (!f && liveAt.m?.hit(e.point, lastPointer === "touch")) return;
   if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
   else if (!$("card").hidden) closeCard();
   else if (nearCity(e.point)) cmGo(nearCity(e.point)); // a click just beside a city pin means the city
@@ -2661,6 +2665,49 @@ function viennaNow() {
   const get = (t) => parts.find((p) => p.type === t)?.value;
   return { day: DAY[get("weekday").slice(0, 2)], min: +get("hour") * 60 + +get("minute") };
 }
+/* ---------- public holidays (worker.js /api/feiertage, from the OpenHolidays API, docs/live-at.md). The timetables in
+   the browser know weekdays only (each trip's mask from one ordinary week, scripts/transit.py), and on a public holiday
+   kept nationwide the operators run a Sunday's trips: Wiener Linien's GTFS for 2026-12-08, Mariä Empfängnis, takes
+   its weekday services off (64,217 trips) and puts its Sunday services on. So on such a day a trip must have Sunday's
+   bit. For the timetables' countries OpenHolidays covers: Austria (every Austrian page) and Croatia (Zagreb); Helsinki,
+   Oslo and London keep their weekdays. The list stays on this device for a week; until it is there, the weekday.
+   Opening hours read it too: "PH off" on a holiday in Austria. Declarations: safe at any moment of the start ---------- */
+const HOLIDAY_LAND = { "Europe/Vienna": "AT", "Europe/Zagreb": "HR" };
+function holidaySet(land) {
+  const H = (holidaySet.h ||= {});
+  if (H[land]) return H[land].days;
+  H[land] = { days: null };
+  const key = "tv-feiertage-" + land, y = new Date(nowMs()).getUTCFullYear();
+  try { const c = JSON.parse(localStorage.getItem(key) || "null"); if (c?.y === y && Date.now() - c.t < 7 * 864e5 && Array.isArray(c.days)) H[land].days = new Set(c.days); } catch {}
+  if (!H[land].days) api(`/api/feiertage?land=${land}`, 864e5, true).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!Array.isArray(j?.days) || !j.days.length) return;
+    H[land].days = new Set(j.days);
+    try { localStorage.setItem(key, JSON.stringify({ y, t: Date.now(), days: j.days })); } catch {}
+  }).catch(() => {});
+  return H[land].days;
+}
+function holidaysUsed() { return !!holidaySet.h && Object.values(holidaySet.h).some((x) => x.days?.size); }
+// today's and yesterday's date where tz is, and today's weekday (0 Monday): worked out once a minute
+function svcDates(tz) {
+  const m = Math.floor(nowMs() / 60000), c = (svcDates.c ||= {});
+  if (c[tz]?.m !== m) {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" }).formatToParts(new Date(nowMs()));
+    const g = (t) => parts.find((x) => x.type === t)?.value;
+    const today = `${g("year")}-${g("month")}-${g("day")}`;
+    c[tz] = { m, wd: DAY[g("weekday").slice(0, 2)], today, yday: new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10) };
+  }
+  return c[tz];
+}
+// the bit a trip's mask must have on the day d (0 Monday .. 6 Sunday, today's or yesterday's weekday where tz is):
+// Sunday's when that day is a public holiday there
+function svcBit(d, tz = "Europe/Vienna") {
+  const land = HOLIDAY_LAND[tz], days = land ? holidaySet(land) : null;
+  if (!days?.size) return 1 << d;
+  const k = svcDates(tz), date = d === k.wd ? k.today : d === (k.wd + 6) % 7 ? k.yday : null;
+  return date && days.has(date) ? 1 << 6 : 1 << d;
+}
+// is today a public holiday in Austria (for opening hours' "PH")
+function holidayToday() { const days = holidaySet("AT"); return !!days?.has(svcDates("Europe/Vienna").today); }
 // Reads the common forms of OSM opening_hours ("Mo-Fr 08:00-18:00; Sa 09:00-13:00", "24/7", "off") into the week:
 // for every day Monday to Sunday its spans in minutes [[from, to]], "to" past 1440 when it runs over midnight.
 // null when the rule is beyond this small reader (then the card shows the text as it is).
@@ -2668,6 +2715,7 @@ function parseWeek(spec) {
   const s = spec.trim();
   if (s === "24/7") return Array.from({ length: 7 }, () => [[0, 1440]]);
   const week = Array.from({ length: 7 }, () => []);
+  // (week.ph: the spans of a rule naming PH, the public holidays; undefined when none does)
   // rules are split by ";" and also by "," when a new day range follows ("Mo-Fr 08:00-18:00, Sa 09:00-12:00")
   for (const rule of s.replace(/(\d|off),\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/g, "$1;").split(/\s*;\s*/)) {
     if (!rule) continue;
@@ -2677,12 +2725,14 @@ function parseWeek(spec) {
     let days = [0, 1, 2, 3, 4, 5, 6];
     if (m[1]) {
       days = [];
+      let ph = false;
       for (const chunk of m[1].split(/\s*,\s*/)) {
         const [a, b] = chunk.split(/\s*-\s*/);
-        if (a === "PH" || b === "PH") continue;
+        if (a === "PH" || b === "PH") { ph = true; continue; }
         if (b) { for (let d = DAY[a]; ; d = (d + 1) % 7) { days.push(d); if (d === DAY[b]) break; } } else days.push(DAY[a]);
       }
-      if (!days.length) continue; // a holiday rule
+      if (ph) days.ph = true;
+      if (!days.length && !ph) continue;
     }
     const off = /^(off|closed)$/i.test(rest);
     if (!off && !/^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?(\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\+?)*$/.test(rest)) return null;
@@ -2691,6 +2741,7 @@ function parseWeek(spec) {
       return [a, b <= a ? b + 1440 : b];
     });
     for (const d of days) week[d] = spans; // a later rule for the same day replaces an earlier one, as in OSM
+    if (days.ph) week.ph = spans;
   }
   return week;
 }
@@ -2699,6 +2750,8 @@ function openNow(spec) {
   const week = parseWeek(spec);
   if (!week) return null;
   const { day, min } = viennaNow(), yday = (day + 6) % 7;
+  // (a public holiday in Austria with a rule for it: that rule's hours today; the world's places keep their weekday)
+  if (!WORLD && week.ph && holidayToday()) return week.ph.some(([a, e]) => min >= a && min < e) || week[yday].some(([, e]) => e > 1440 && min < e - 1440);
   return week[day].some(([a, e]) => min >= a && min < e) || week[yday].some(([, e]) => e > 1440 && min < e - 1440);
 }
 // the week as rows for the card: days with the same hours together ("Mon–Thu", "14:00–01:00"), day names in the
@@ -2799,6 +2852,7 @@ function selMark(f) {
   map.getSource("sel-place").setData(data);
 }
 async function openCard(f) {
+  liveAt.m?.closeSheet();
   plainCardHead();
   selMark(f);
   const cat = CATS[f.properties.c], card = $("card");
@@ -3421,7 +3475,7 @@ function capitalDepartures(place, tapped) {
       const dest = T.stops[q.s[q.s.length - 1]][0];
       if (T.stops[q.s[k]][0] === dest) continue;
       for (const [d, now] of [[day, sec], [(day + 6) % 7, sec + 86400]]) q.t.forEach(([start, mask], j) => {
-        if (!(mask & (1 << d))) return;
+        if (!(mask & svcBit(d, C.F.tz))) return;
         const plan = start + q.o[k] - now;
         if (plan < -600 || plan > 3600) return;
         const late = vehicles.late?.((pi) * 1e6 + j * 8 + d), at = plan + (late ?? 0);
@@ -3690,6 +3744,50 @@ function maybeBlitzer() {
 }
 map.on("moveend", maybeBlitzer);
 map.once("idle", maybeBlitzer);
+
+/* ---------- Austria's live data (site/live-at.mjs, docs/live-at.md): GeoSphere's weather warnings (the areas, a pill
+   while the view's middle lies in one, a line in the route planner) and eHYD's river gauges (dots, a sheet). Both from
+   our API, never from the services themselves. Loaded the first time the view reaches Austria with a switch on; the
+   state on the function itself (a declaration: safe at any moment of the start) ---------- */
+function warnOn() { try { return localStorage.getItem("tv-warn") !== "off"; } catch { return true; } }
+function gaugeOn() { try { return localStorage.getItem("tv-pegel") !== "off"; } catch { return true; } }
+function liveAt() {
+  return (liveAt.p ??= import(`./live-at.mjs?v=${V}`).then((m) => {
+    m.setup({ map, tr, locale: LOCALE, makeSheet, css: `/live-at.css?v=${V}`, app: $("app"), nowMs, warnOn, gaugeOn,
+      navOn: () => nav.on, still: () => reduceMotion,
+      // (the answers through the API and its memo: asked again only when older than the server keeps them)
+      json: async (path, ttl) => { try { const r = await api(path, ttl, true); return r.ok ? await r.json() : null; } catch { return null; } },
+      cardOff: () => { if (!$("card").hidden) closeCard(); },
+      credit: (kind, on) => { const a = $(kind === "warn" ? "warnCredit" : "pegelCredit"); if (a) a.hidden = !on; } });
+    liveAt.m = m;
+    return m;
+  }).catch((e) => { liveAt.p = null; console.warn("live-at", e); return null; }));
+}
+function maybeLiveAt() {
+  if (flying || (!warnOn() && !gaugeOn() && !liveAt.m)) return;
+  const b = map.getBounds();
+  if (map.getZoom() < 5 || b.getEast() < AT_BOX[0][0] || b.getWest() > AT_BOX[1][0] || b.getNorth() < AT_BOX[0][1] || b.getSouth() > AT_BOX[1][1]) {
+    if (liveAt.m) liveAt.m.update();
+    return;
+  }
+  liveAt().then((m) => m?.update());
+}
+map.on("moveend", maybeLiveAt);
+map.once("idle", maybeLiveAt);
+// (back on the page after a while: the warnings and levels may have changed)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && liveAt.m) maybeLiveAt(); });
+// a route on screen: the warning it meets before it arrives, as a line under its length and time (after the flight in)
+function liveAtRoute(r) {
+  if (!r || !warnOn()) { liveAt.m?.routeNote(null); return; }
+  const out = r.line.every(([x, y]) => x < AT_BOX[0][0] || x > AT_BOX[1][0] || y < AT_BOX[0][1] || y > AT_BOX[1][1]);
+  if (out) { liveAt.m?.routeNote(null); return; }
+  const line = r.line, seconds = r.seconds || 0;
+  liveAt().then(async (m) => {
+    if (!m || routeLine !== line) return;
+    await m.update();
+    if (routeLine === line) m.routeNote({ line, seconds }, $("tripDist"));
+  });
+}
 // the cameras along the planned route: those within 25 m of its line, by their distance from the start; a section
 // control where both its ends lie on the route, start before end
 async function routeCams() {
@@ -3836,7 +3934,7 @@ async function maybeVehicles() {
   if (vehicles || vehCity !== "wien" || !vehOn()) { if (!vehicles && vehCity === "wien") vehCity = null; return; }
   vehicles = mod.startVehicles(map, maplibregl, T, {
     colour: (line, own) => hex(lineColour(line) || own),
-    now: viennaClock, nowMs,
+    now: viennaClock, nowMs, dayBit: (d) => svcBit(d),
     // below the blips: the first of the map's own symbol layers for places
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     // none while navigating: the road ahead matters then, and the phone's battery
@@ -3888,7 +3986,7 @@ async function capitalVehicles(slug) {
   vehicles = mod.startVehicles(map, maplibregl, T, {
     // (the operator's own line colour when its timetable has one, else the colour of the kind in that city)
     colour: (line, own, kind) => hex(own || F.colours?.[kind] || F.colours?.bus),
-    now: () => cityClock(F.tz), nowMs,
+    now: () => cityClock(F.tz), nowMs, dayBit: (d) => svcBit(d, F.tz),
     beforeId: map.getStyle().layers.find((l) => /^(pois-|flughafen-w)/.test(l.id))?.id,
     paused: () => nav.on,
     feed,
@@ -7220,7 +7318,7 @@ function flyBlips(on) {
   try {
     if (on && !flyBlips.was) {
       flyBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer|stands$)/.test(l.id)) {
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer|stands$|at-pegel)/.test(l.id)) {
         flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
@@ -8647,7 +8745,7 @@ function viennaClock() {
 }
 const hhmm = (sec) => { const m = ((Math.floor(sec / 60) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
 function plan(T, from, to, dep, day) {
-  const n = T.stops.length, K = 5, INF = 1e9, bit = 1 << day, CHANGE = 60;
+  const n = T.stops.length, K = 5, INF = 1e9, bit = svcBit(day), CHANGE = 60;
   const best = new Float64Array(n).fill(INF);
   const arr = [], parent = [];
   const access = stopsNear(T, from, 1000), egress = stopsNear(T, to, 1000);
@@ -11819,6 +11917,14 @@ async function previewVoice(id, btn) {
     localStorage.setItem("tv-boden", e.target.checked ? "on" : "off");
     if (!bodenOn()) boden?.off(); else if (boden) boden.apply(); else maybeBoden();
   });
+  // Austria's warnings and river levels (site/live-at.mjs): on by default, a switch each
+  $("setWarn").checked = warnOn();
+  $("setPegel").checked = gaugeOn();
+  for (const [id, key] of [["setWarn", "tv-warn"], ["setPegel", "tv-pegel"]]) $(id).addEventListener("change", (e) => {
+    try { localStorage.setItem(key, e.target.checked ? "on" : "off"); } catch {}
+    if (liveAt.m) { liveAt.m.apply(); if (id === "setWarn") liveAtRoute(routeLine ? { line: routeLine, seconds: routeFacts?.seconds || 0 } : null); }
+    else maybeLiveAt();
+  });
   $("setRadar").checked = radarShown();
   $("setRadar").addEventListener("change", (e) => {
     localStorage.setItem("tv-radar", e.target.checked ? "on" : "off");
@@ -13007,6 +13113,7 @@ function sourcesNow() {
     trains: !!trains && trainsOn() && z >= TRAINS_FAR, rail: trains?.sources || null,
     air: !!AIR_BASE && !!air && airOn(), charge: !!document.getElementById("chargeCredit") && !$("chargeCredit").hidden,
     radar: !!map.getLayer("blitzer") && radarShown() && z >= 12.5, bkm: bkmActive, route: !!routeLine || nav.on,
+    warn: !!$("warnCredit") && !$("warnCredit").hidden, pegel: !!$("pegelCredit") && !$("pegelCredit").hidden, feiertage: holidaysUsed(),
     lang: LANG, voice: HAS_VOICE, asr: !!asrModel(),
     look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch" }[look] || "Spiel",
     place: FOCUS ? placeName(FOCUS.name) : CITY.name, language,

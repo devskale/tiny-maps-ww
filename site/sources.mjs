@@ -29,6 +29,8 @@
 //             "trains", "air", "charge", "radar", "bkm"   that layer is on the map (charge: E-Control's status dots,
 //                                charging.mjs mapCredit; bkm: Vienna's building model)
 //             "route"            a route is planned or a navigation runs
+//             "warn", "pegel"    GeoSphere's warnings, eHYD's gauges are drawn in the view (live-at.mjs, the footer's credits)
+//             "feiertage"        the timetables know this year's public holidays (app.js svcBit)
 //             "lang:<code>"      the page's language (its voice)
 //             "voice"            spoken announcements exist for the page's language (i18n.js HAS_VOICE)
 //             "asr"              the voice search has a model for the page's language (app.js asrModel)
@@ -125,12 +127,21 @@ export const SOURCES = [
   // (FOSSGIS's Valhalla server, valhalla1.openstreetmap.de, through worker.js /api/route: docs/api-relay.md)
   { id: "valhalla", group: "routen", name: "FOSSGIS Valhalla", icon: "route", href: "https://github.com/valhalla/valhalla",
     what: "Fuß- und Rollstuhlrouten und Tempolimits", lic: ODBL, credit: null, when: ["route"] },
+  // (GeoSphere's Data Hub asks for exactly this credit, data.hub.geosphere.at/de/legal; eHYD's metadata for
+  // "Datenquelle: ehyd.gv.at" linked to ehyd.gv.at; docs/live-at.md)
+  { id: "geosphere", group: "karte", name: "GeoSphere Austria", icon: "triangle-alert", href: "https://data.hub.geosphere.at/",
+    what: "Unwetterwarnungen in Österreich", lic: CC_BY, credit: "Datenquelle: GeoSphere Austria - https://data.hub.geosphere.at", when: ["warn"], only: "austria" },
+  { id: "ehyd", group: "karte", name: "eHYD (BMLUK und Länder)", icon: "waves-horizontal", href: "https://ehyd.gv.at/",
+    what: "Pegelstände an Österreichs Flüssen", lic: CC_BY, credit: "Datenquelle: ehyd.gv.at", when: ["pegel"], only: "austria" },
   { id: "radar", group: "routen", name: "OpenStreetMap", icon: "radar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py",
     what: "Radarstandorte in Österreich", lic: ODBL, credit: null, when: ["radar"], only: "austria" },
 
   /* ---------- Öffis und Züge ---------- */
   { id: "wl", group: "oeffis", name: "Wiener Linien", icon: "tram-front", href: "https://www.wienerlinien.at/open-data",
     what: "Abfahrten, Störungen und Öffi-Routen in Wien", lic: CC_BY, credit: "Wiener Linien Open Data", when: ["city:wien"] },
+  // (OpenHolidays' data is under the ODbL; the days only, nationwide, worker.js /api/feiertage)
+  { id: "openholidays", group: "oeffis", name: "OpenHolidays API", icon: "calendar", href: "https://www.openholidaysapi.org/",
+    what: "Feiertage für die Fahrpläne", lic: ODBL, credit: null, when: ["feiertage"] },
   { id: "wmr", group: "oeffis", name: "WienMobil Rad", icon: "bike", href: "https://www.wienmobilrad.at/",
     what: "Freie Leihräder in Wien", lic: CC0, credit: null, when: ["city:wien"] },
   { id: "hsl", group: "oeffis", name: "HSL", icon: "tram-front", href: "https://www.hsl.fi/en/hsl/open-data",
@@ -292,6 +303,8 @@ export const EN = {
   "Adressen in Österreich, Koordinaten umgerechnet und ausgewählt": "Addresses in Austria, coordinates converted and selected",
   "Fuß- und Rollstuhlrouten und Tempolimits": "Walking and wheelchair routes and speed limits", "Ortssuche außerhalb Österreichs": "Place search outside Austria", "Adressen außerhalb Österreichs": "Addresses outside Austria",
   "Radarstandorte in Österreich": "Speed cameras in Austria",
+  "Unwetterwarnungen in Österreich": "Weather warnings in Austria", "Pegelstände an Österreichs Flüssen": "River levels in Austria",
+  "Feiertage für die Fahrpläne": "Public holidays for the timetables",
   "Abfahrten, Störungen und Öffi-Routen in Wien": "Departures, disruptions and transit routes in Vienna", "Freie Leihräder in Wien": "Free bikes in Vienna",
   "Öffis in Helsinki, live": "Live transit in Helsinki", "Öffis in Oslo, live": "Live transit in Oslo", "Öffis in London, live": "Live transit in London", "Öffis in Zagreb, live": "Live transit in Zagreb",
   "Busse in London": "Buses in London", "Alle Zugfahrpläne mit Zeitraum, die Strecken auf OpenStreetMap gelegt": "Every train timetable with its dates, the courses laid on OpenStreetMap",
@@ -324,7 +337,8 @@ export const EN = {
 export function relevant(s, ctx) {
   return s.when.some((w) => {
     if (w === "always") return true;
-    if (w === "world" || w === "austria" || w === "trains" || w === "air" || w === "charge" || w === "radar" || w === "bkm" || w === "route" || w === "voice" || w === "asr") return !!ctx[w];
+    if (w === "world" || w === "austria" || w === "trains" || w === "air" || w === "charge" || w === "radar" || w === "bkm" || w === "route" || w === "voice" || w === "asr"
+      || w === "warn" || w === "pegel" || w === "feiertage") return !!ctx[w];
     if (w.startsWith("city:")) return ctx.city === w.slice(5) || ctx.vehCity === w.slice(5);
     if (w.startsWith("lang:")) return ctx.lang === w.slice(5);
     if (w === "mini") return !!ctx.mini?.on;
@@ -362,6 +376,8 @@ const ICON_PATHS = {
   "file-text": "<path d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z'/><path d='M14 2v5a1 1 0 0 0 1 1h5'/><path d='M10 9H8'/><path d='M16 13H8'/><path d='M16 17H8'/>",
   "plane": "<path d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/>",
   "plane-landing": "<path d='M2 22h20'/><path d='M3.77 10.77 2 9l2-4.5 1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6 1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38Z'/>",
+  "triangle-alert": "<path d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/><path d='M12 9v4'/><path d='M12 17h.01'/>",
+  "calendar": "<path d='M8 2v4'/><path d='M16 2v4'/><rect width='18' height='18' x='3' y='4' rx='2'/><path d='M3 10h18'/>",
   "gauge": "<path d='m12 14 4-4'/><path d='M3.34 19a10 10 0 1 1 17.32 0'/>",
   "plug-zap": "<path d='M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z'/><path d='m2 22 3-3'/><path d='M7.5 13.5 10 11'/><path d='M10.5 16.5 13 14'/><path d='m18 3-4 4h6l-4 4'/>",
   "image": "<rect width='18' height='18' x='3' y='3' rx='2' ry='2'/><circle cx='9' cy='9' r='2'/><path d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/>",

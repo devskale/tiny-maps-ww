@@ -27,6 +27,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /quellen.css
   Cache-Control: public, max-age=31536000, immutable
+/live-at.css
+  Cache-Control: public, max-age=31536000, immutable
 /index.html
   Cache-Control: no-cache
 /
