@@ -189,6 +189,8 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
             self.webView.reload()
         }
         updates.note = { [weak self] text in self?.notice(text) }
+        // (the look for an update: each time the app comes to the front, TinyMapsApp; this one in case the first
+        // active phase came before this view)
         Task { try? await Task.sleep(for: .seconds(10)); updates.check() }
     }
 
@@ -345,7 +347,6 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         if webView.url != nil { webView.reload() } else { webView.load(URLRequest(url: Self.start)) }
     }
 }
-#endif
 
 /// WebKit puts a bar with arrows and "Done" over the keyboard of a web page's field (its content view's
 /// inputAccessoryView). The content view gets a subclass of its own class once, whose inputAccessoryView is nil
@@ -369,3 +370,4 @@ enum AccessoryFree {
         if let sub { object_setClass(content, sub) }
     }
 }
+#endif

@@ -694,6 +694,14 @@ page's model: the voice search asks a "native recogniser" for each listening tur
 page's model gives them, `cancel()`), and the recording above goes to it as well, so the page's meter, its end of
 speech, the matching (`match.mjs`) and the list stay as they are. No download question then: when iOS does not have
 the language yet, the app asks once in a sheet of its own and iOS fetches it (AssetInventory).
+Every turn gets its own analyzer and its own recognisers (new SpeechTranscriber and DictationTranscriber objects):
+an analyzer that takes over a module another analyzer had stops the app (a trap in `SpeechAnalyzer.setWorkers`,
+`TranscriberCommon.worker.setter`; the crash of the second tap on the microphone, 2026-12-08). The page's messages
+run one at a time (`SerialOps` in AppCore), so rapid taps never start a turn beside another; the readings are
+waited for 5 s at most. `MicController` numbers each start and stop: a stop that comes while iOS still answers the
+permission ends that start, and there is never a second engine. Each turn is in the log (`tiny maps speech: turn N
+begins / finished / cancelled`). `scripts/test_voice_search.mjs` taps the microphone in a stand-in for the app 24
+times in a row (`RAPID_ONLY=1` for that part alone) and checks the page never overlaps them.
 `NSSpeechRecognitionUsageDescription` beside the microphone's text. Languages: de (de-AT, de-DE), en, es-MX, ja,
 zh-CN, zh-TW, vi, ar, fil, each where Apple has it on the device; otherwise, and before iOS 26, the page's own model:
 
@@ -769,15 +777,29 @@ need an App Store update.
   `app-update-key.age` (age to both YubiKeys over FIDO2, as `updater-key.age`). Without the key the deploy writes no
   signature and the apps take no update. The public key is in `Info.plist` (`TinyMapsUpdateKey`):
   `2HABYJHNzYRGr6W3ovEUtafMv+TwC0nKUsrJw5tAv7o=`.
-- **The app** (`UpdateManager`, the logic in AppCore `Updater` and `WebUpdate`, tested with `swift test`) looks at
-  launch and at most every 6 h while in front, only over Wi-Fi or a network without a data cap. A newer stamp, not
+- **The app** (`UpdateManager`, the logic in AppCore `Updater` and `WebUpdate`, tested with `swift test`) looks each
+  time it comes to the front (scenePhase active, at launch too), at most every 3 minutes, only over Wi-Fi or a network
+  without a data cap. (Until 2026-12-08 it was at most every 6 h, and that time outlived reinstalls: a deploy could
+  wait hours for the app.) Each launch logs what it serves (`tiny maps update: serving <stamp> (bundle <stamp>)`),
+  each look its outcome and the stamp it had. A newer stamp, not
   marked bad, whose signature holds: only the files whose content differs from the bundle's (`phone/files.json`) or the
   update in use are fetched, each checked against its SHA-256, into Application Support/web/<stamp> (out of the
   backup). A file that does not match, or an interrupted download, leaves everything as it was.
-- **Switching:** at the next launch, or when the app goes to the background with no navigation or ride along running;
-  never in the middle of one. The scheme handler then serves the update's files first, the bundle's for the rest.
+- **Switching:** at the next launch, or when the app goes to the background with no navigation or ride along running
+  (at once if the fetch ends after the app went there); never in the middle of one. The scheme handler then serves
+  the update's files first, the bundle's for the rest.
 - **Rollback:** after a switch the page must report its map ready (`data-map="ready"`, bridge op `page.ready`) within
-  30 s; else the app goes back to what it had, marks that stamp as bad and never takes it again.
+  30 s of time in front (a reload begun in the background waits for the app to come back: the clock stands while the
+  app is not in front); else the app goes back to what it had. The first time the stamp waits for one more try at the
+  next switch or launch; the second time it is marked bad and never taken again.
+- **A new install** (an App Store update, a development build): an update holds only the files that differed from
+  the bundle it was fetched against (`bundle` in its `index.json`). After an install with another bundle, updates not
+  newer than the bundle or fetched against another one are dropped, with the last look's time and the bad stamps not
+  newer than the bundle, and the next look fetches anew against this bundle.
+- **Development builds:** `scripts/app_bundle.py` stamps a bundle from a checkout with the commit time of the newest
+  commit of `main` it holds (`git merge-base HEAD main`), not the build time nor a branch's own later commits:
+  every deploy from main after that is newer and reaches the build over the air (and replaces the branch's own web
+  changes; merge before deploying).
 - **Native too old:** `MIN_NATIVE` in `scripts/app_manifest.py` (raised with page code that needs something new from
   the app) against `TinyMapsNativeLevel` in `Info.plist`: an app below it keeps its web part and says once, natively,
   that the map needs an app update.

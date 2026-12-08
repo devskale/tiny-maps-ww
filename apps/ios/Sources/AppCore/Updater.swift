@@ -16,7 +16,26 @@ public final class Updater: @unchecked Sendable {
         public var bad: [String] = []
         public var noticedNative: String?
         public var lastCheck: Date?
+        /// how often each stamp's map did not get ready on trial: the first time it is tried once more, the second
+        /// time it is bad (a start that was merely slow, a phone busy with something else, is not the end of it)
+        public var strikes: [String: Int] = [:]
+        /// the bundle's stamp these updates were fetched against (a new install of the app brings another bundle)
+        public var bundle: String?
         public init() {}
+
+        // (every field may be missing: a state.json written by an older app keeps what it has)
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            active = try c.decodeIfPresent(String.self, forKey: .active)
+            previous = try c.decodeIfPresent(String.self, forKey: .previous)
+            pending = try c.decodeIfPresent(String.self, forKey: .pending)
+            trial = try c.decodeIfPresent(Bool.self, forKey: .trial) ?? false
+            bad = try c.decodeIfPresent([String].self, forKey: .bad) ?? []
+            noticedNative = try c.decodeIfPresent(String.self, forKey: .noticedNative)
+            lastCheck = try c.decodeIfPresent(Date.self, forKey: .lastCheck)
+            strikes = try c.decodeIfPresent([String: Int].self, forKey: .strikes) ?? [:]
+            bundle = try c.decodeIfPresent(String.self, forKey: .bundle)
+        }
     }
 
     public enum Outcome: Equatable, Sendable {
@@ -31,6 +50,8 @@ public final class Updater: @unchecked Sendable {
         var own: [String]
         var removed: [String]
         var files: [String: String]
+        /// the bundle's stamp the update was fetched against: its own files are those that differ from that bundle
+        var bundle: String?
     }
 
     public let dir: URL
@@ -50,7 +71,45 @@ public final class Updater: @unchecked Sendable {
         self.get = get; self.verify = verify; self.hash = hash
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: dir.appendingPathComponent("state.json")), let s = try? JSONDecoder().decode(State.self, from: data) { state = s }
+        fitBundle()
     }
+
+    /// The app was installed again (an App Store update, a development build): an update fetched for the bundle before
+    /// holds only the files that differed from that bundle, so over another bundle it would mix two versions. Updates
+    /// not newer than the bundle, or fetched against another one, go; the next look fetches what is newer again (at
+    /// once: the last look's time goes too). Stamps marked bad that are not newer than the bundle are forgotten.
+    func fitBundle() {
+        let b = baseline.stamp
+        let fits = { (s: String?) -> Bool in
+            guard let s else { return true }
+            return WebUpdate.newer(s, than: b) && self.index(s)?.bundle == b
+        }
+        var changed = false
+        if !fits(state.active) { state.active = nil; state.trial = false; changed = true }
+        if !fits(state.previous) { state.previous = nil; changed = true }
+        if !fits(state.pending) { state.pending = nil; changed = true }
+        if state.bundle != b {
+            state.bundle = b
+            state.lastCheck = nil
+            state.bad = state.bad.filter { WebUpdate.newer($0, than: b) }
+            state.strikes = state.strikes.filter { WebUpdate.newer($0.key, than: b) }
+            changed = true
+        }
+        guard changed else { return }
+        save()
+        prune()
+    }
+
+    /// the folders of updates no longer named in the state go
+    func prune() {
+        let keep = Set([state.active, state.previous, state.pending].compactMap { $0 })
+        for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name != "state.json" && !keep.contains(name) {
+            try? fm.removeItem(at: dir.appendingPathComponent(name))
+        }
+    }
+
+    /// the stamp of the bundle inside the app
+    public var bundleStamp: String { baseline.stamp }
 
     func save() {
         if let data = try? JSONEncoder().encode(state) { try? data.write(to: dir.appendingPathComponent("state.json"), options: .atomic) }
@@ -87,18 +146,25 @@ public final class Updater: @unchecked Sendable {
     public func confirm() {
         guard state.trial else { return }
         state.trial = false
+        if let a = state.active { state.strikes[a] = nil }
         save()
-        let keep = Set([state.active, state.previous, state.pending].compactMap { $0 })
-        for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name != "state.json" && !keep.contains(name) {
-            try? fm.removeItem(at: dir.appendingPathComponent(name))
-        }
+        prune()
     }
 
-    /// the map did not get ready on an update on trial: back to what was there, that stamp never again
+    /// The map did not get ready on an update on trial: back to what was there. The first time the stamp waits to be
+    /// switched on once more (pending again, at the next safe moment or launch); the second time it is bad, never
+    /// taken again
     @discardableResult
     public func rollBack() -> FileView? {
         guard state.trial, let stamp = state.active else { return nil }
-        state.bad.append(stamp)
+        let n = (state.strikes[stamp] ?? 0) + 1
+        state.strikes[stamp] = n
+        if n >= 2 {
+            state.bad.append(stamp)
+            state.strikes[stamp] = nil
+        } else if state.pending == nil {
+            state.pending = stamp
+        }
         state.active = state.previous
         state.previous = nil
         state.trial = false
@@ -162,7 +228,7 @@ public final class Updater: @unchecked Sendable {
             var own: [String: String] = [:]
             for (path, f) in m.files where baseline.files[path] != f.sha256 { own[path] = f.sha256 }
             try fm.createDirectory(at: partial, withIntermediateDirectories: true)
-            try JSONEncoder().encode(Index(own: Array(own.keys).sorted(), removed: Array(plan.removed).sorted(), files: own))
+            try JSONEncoder().encode(Index(own: Array(own.keys).sorted(), removed: Array(plan.removed).sorted(), files: own, bundle: baseline.stamp))
                 .write(to: partial.appendingPathComponent("index.json"))
             try? fm.removeItem(at: target)
             try fm.moveItem(at: partial, to: target)

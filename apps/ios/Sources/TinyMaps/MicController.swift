@@ -6,7 +6,8 @@ import Foundation
 /// so WebKit gives it no getUserMedia; the app records instead and hands the page the samples at 16 kHz, mono,
 /// Float32, about every 64 ms (bridge.js window.__tinymaps.mic). The speech is recognised in the page, on the phone;
 /// nothing is kept here. Recording runs only between mic.start and mic.stop (the page ends it after the speech, at
-/// a tap, or after 15 s at most).
+/// a tap, or after 15 s at most). Rapid taps: each start and stop takes a new number (turn), and a start whose
+/// permission answer comes after a later stop or start does nothing; there is never more than one engine.
 @MainActor
 final class MicController {
     static let shared = MicController()
@@ -16,6 +17,8 @@ final class MicController {
 
     private var engine: AVAudioEngine?
     private static let rate = 16_000.0
+    /// the latest start or stop: a start goes on only while it is still the latest
+    private var turn = 0
 
     func fromPage(_ m: [String: Any]) {
         switch m["op"] as? String {
@@ -27,8 +30,11 @@ final class MicController {
 
     private func start() {
         stop()
+        let mine = turn
         AVAudioApplication.requestRecordPermission { ok in
             Task { @MainActor in
+                // (stopped, or started again, while iOS answered: this start is over)
+                guard mine == self.turn else { return }
                 guard ok else {
                     self.toPage?(["kind": "mic.error", "code": 1, "message": "microphone not allowed"])
                     return
@@ -42,6 +48,7 @@ final class MicController {
     }
 
     private func record() throws {
+        if engine != nil { stop() }
         let session = AVAudioSession.sharedInstance()
         // (others' music pauses while the person speaks and comes back after)
         try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothHFP])
@@ -49,6 +56,8 @@ final class MicController {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let from = input.outputFormat(forBus: 0)
+        // (no input at all, as for a moment while another app holds the microphone: a tap would stop the app)
+        guard from.sampleRate > 0, from.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
         guard let to = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.rate, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: from, to: to) else { throw CocoaError(.featureUnsupported) }
         let send: @Sendable (Data) -> Void = { [weak self] data in
@@ -77,6 +86,7 @@ final class MicController {
     }
 
     func stop() {
+        turn += 1
         guard let engine else { return }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()

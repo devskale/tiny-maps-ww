@@ -58,6 +58,15 @@ Entdeckt, Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from
 - On a phone the route planner stays above the keyboard: pulled up, its fields no longer slid above the top of the
   screen while typing, it no longer dipped under the keyboard for a moment as the keyboard came, and with a larger
   text size it stands right on the keyboard instead of leaving a gap
+- iOS app: tapping the microphone a second time no longer closes the app. Each listening turn now gets its own
+  recognisers from Apple's speech recognition (the second turn took over the first turn's, which iOS stops the app
+  for), the app takes the page's start, stop and end messages one at a time, and taps closer than 0.3 s count once
+- iOS app: a new version of the map reaches the app within minutes instead of hours. The app looks each time it
+  comes to the front (at most every 3 minutes, before at most every 6 hours, also across reinstalls) and switches
+  over when it goes to the background; a map that is slow to start after the switch gets a second chance instead of
+  that version being refused for good; a new install of the app no longer mixes in an update fetched for the one
+  before; and a development build counts as old as the newest main commit it holds, so it no longer holds back
+  later deploys
 
 ## 2026-12-07
 

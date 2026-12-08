@@ -14,6 +14,7 @@ const { TEXT } = await import(new URL("./voice-search-text.mjs" + Q, import.meta
 const SR = 16000, FRAME = 320;            // 20 ms frames at 16 kHz
 const QUIET_END = 40, NO_SPEECH = 350, MAX_FRAMES = 750;   // 0.8 s of quiet after speech; 7 s without any; 15 s at most
 const PAD = 15;                           // 0.3 s kept around the speech
+const TAP_GAP = 300;                      // ms: taps on a microphone closer than this count once
 const MIC = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const MIC_OFF = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5M3 3l14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -288,6 +289,9 @@ export function setup(o) {
       const unlocked = talkOk;
       if (unlocked) g.talk.audio();
       busy = true; cur = me;
+      // (the phone's recogniser begun for this turn and not yet finished or cancelled: cancelled at the end whatever
+      // happened, so it never runs on into the next turn)
+      let nativeOpen = false;
       // (what the field said before: back in it when nothing comes of this turn, "Mein Standort" or the goal's name)
       const prev = g.input.value;
       for (const x of targets) if (x !== me) x.quiet();
@@ -305,14 +309,14 @@ export function setup(o) {
         const loading = own ? null : engine();
         // (the phone's recogniser is told the names near the map to expect, where it can use them: docs/apps.md; those
         // found when the search opened, never waited for)
-        if (own) native.begin(o.lang, near || undefined);
+        if (own) { native.begin(o.lang, near || undefined); nativeOpen = true; }
         quiet(); g.onStart?.();
         say("", t(11), t(13), true); meter.classList.remove("is-still");
         ph ??= g.input.placeholder;
         mic.classList.add("is-live"); mic.setAttribute("aria-label", t(23)); mic.title = t(23); g.input.value = ""; g.input.placeholder = t(11);
         try { rec = await listen(ctx, { keep: true, bars: [...meter.children], big: true }); } catch (err) {
           ctx.close().catch(() => {});
-          if (own) native.cancel();
+          if (own) { native.cancel(); nativeOpen = false; }
           if (err?.name === "NotAllowedError" || err?.name === "SecurityError") { blocked = true; say("error", t(17), t(24)); }
           else say("error", t(18));
           return;
@@ -321,10 +325,11 @@ export function setup(o) {
         say("", t(12), t(13), true);
         const r = await rec.done; rec = null;
         resetMic();
-        if (r.why === "cancel") { if (own) native.cancel(); quiet(); return; }
+        if (r.why === "cancel") { if (own) { native.cancel(); nativeOpen = false; } quiet(); return; }
         lastAudio = r;
-        if (!r.speech || r.speechFrames < 8) { if (own) native.cancel(); say("info", "", t(16)); return; }
+        if (!r.speech || r.speechFrames < 8) { if (own) { native.cancel(); nativeOpen = false; } say("info", "", t(16)); return; }
         say("", t(14), "", true); meter.classList.add("is-still");
+        if (own) nativeOpen = false;
         const res = own ? await native.finish() : (await loading, await recognize(r.speech, 4));
         // (a reading the model itself barely believes is noise made into words: in the bench below -1.25 per token for
         // 1 % of speech and most of the noise that got through the gate)
@@ -354,6 +359,7 @@ export function setup(o) {
       } catch (err) {
         if (err !== ENDED) { console.warn("voice search", err); say("error", t(19)); }
       } finally {
+        if (nativeOpen) native.cancel();
         busy = false; rec = null; cur = null; resetMic(); rest(); endTalk();
         if (!g.input.value && prev) g.input.value = prev;
         if (ctx.state !== "closed") ctx.close().catch(() => {});
@@ -577,7 +583,17 @@ export function setup(o) {
         return h;
       }
     }
-    mic.addEventListener("click", () => { if (talking) { endTalk("cancel"); return; } if (rec && cur === me) rec.stop(); else if (rec) rec.cancel(); else turn(); });
+    // (taps closer than 0.3 s are one: a double tap or a shaky finger must not start and end a turn at once. A tap
+    // while a turn starts or ends is not taken either, turn() returns while busy; the app takes the messages one at a
+    // time on its side as well)
+    let lastTap = -1e9;
+    mic.addEventListener("click", () => {
+      const now = performance.now();
+      if (now - lastTap < TAP_GAP) return;
+      lastTap = now;
+      if (talking) { endTalk("cancel"); return; }
+      if (rec && cur === me) rec.stop(); else if (rec) rec.cancel(); else turn();
+    });
     // closing the search ends listening, and nothing is left on screen; a tap on a row of the list ends the dialog
     // the names near the map for the phone's recogniser, looked up whenever the search opens (o.context)
     let near = null;
