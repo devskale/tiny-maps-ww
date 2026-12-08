@@ -52,11 +52,33 @@ def note(title, message):
 
 def download(url, out, headers=None):
     out.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=900) as r, open(str(out) + ".part", "wb") as f:
+    # (asked only whether it changed, when the last copy is still here: the server's ETag and Last-Modified of that copy
+    # are kept beside it, a 304 leaves it as it is and nothing is sent; the feeds' servers are spared a full download
+    # twice a week of a file that changes far less often)
+    meta = Path(str(out) + ".http.json")
+    cond = {}
+    if out.exists() and meta.exists():
+        try:
+            m = json.loads(meta.read_text())
+            if m.get("url") == url:
+                if m.get("etag"): cond["If-None-Match"] = m["etag"]
+                if m.get("modified"): cond["If-Modified-Since"] = m["modified"]
+        except ValueError:
+            pass
+    req = urllib.request.Request(url, headers={**UA, **(headers or {}), **cond})
+    try:
+        r = urllib.request.urlopen(req, timeout=900)
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            log("unchanged", url)
+            return
+        raise
+    with r, open(str(out) + ".part", "wb") as f:
         while chunk := r.read(1 << 20):
             f.write(chunk)
+        tag = {"url": url, "etag": r.headers.get("ETag"), "modified": r.headers.get("Last-Modified")}
     os.replace(str(out) + ".part", out)
+    meta.write_text(json.dumps(tag))
     log("downloaded", url, out.stat().st_size // 1000, "KB")
 
 

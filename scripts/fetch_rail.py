@@ -50,15 +50,30 @@ def dataset_url():
 
 
 def download(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "tiny-maps-build/1.0"})
+    # (asked only whether it changed when the last copy is still here, see scripts/rail_europe.py download: a 304 keeps it)
+    meta, cond = out + ".http.json", {}
+    if os.path.exists(out) and os.path.exists(meta):
+        try:
+            m = json.load(open(meta))
+            if m.get("url") == url:
+                if m.get("etag"): cond["If-None-Match"] = m["etag"]
+                if m.get("modified"): cond["If-Modified-Since"] = m["modified"]
+        except ValueError:
+            pass
+    req = urllib.request.Request(url, headers={"User-Agent": "tiny-maps-build/1.0", **cond})
     try:
         with urllib.request.urlopen(req, timeout=900) as r, open(out + ".part", "wb") as f:
             while chunk := r.read(1 << 20):
                 f.write(chunk)
+            tag = {"url": url, "etag": r.headers.get("ETag"), "modified": r.headers.get("Last-Modified")}
     except urllib.error.HTTPError as e:
+        if e.code == 304:
+            print("timetable", url, "unchanged")
+            return True
         print("timetable", url, e.code, file=sys.stderr)
         return False
     os.replace(out + ".part", out)
+    json.dump(tag, open(meta, "w"))
     print("timetable", url, os.path.getsize(out) // 1000000, "MB")
     return True
 
