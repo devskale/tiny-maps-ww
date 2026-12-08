@@ -84,6 +84,7 @@ its trams and buses live, and small fixes. Releases from v1.0.67 on.
 - The route planner's microphone asks for a place or an address while it listens, not for a flight
 
 **Fixes**
+- A train's or tram's card says its terminus and when it gets there at the top, also when the list of stops is long
 - The ULF trams' portals are wide light grey shells again that reach over the ends of the modules, so the tram's
   body line stays closed from every side, also from the tilted map view and in Wien's tightest curves (no dark gaps
   beside the portals); the ULF's modules have their real lengths now (A 24.21 m, B 35.47 m, a portal every 5.63 m)

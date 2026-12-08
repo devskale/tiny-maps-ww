@@ -5048,7 +5048,13 @@ function showVehicle(v) {
       }
       // (a train going on abroad has no terminus here: its last stop in Austria, or one past the border, is not its end)
       if (ahead.length <= 1 && !v.beyond) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: v.towards }) }));
-      else if (choosing) notes.push(Object.assign(document.createElement("p"), { className: "ride-hint", textContent: tr("Wo steigst du aus? Tippe auf deine Haltestelle.") }));
+      else {
+        // (the terminus and its arrival always in view at the top, also when the list is long and the card half open;
+        // not for one going on abroad, whose end is not in this timetable)
+        const end = stops[stops.length - 1];
+        if (!v.beyond && end && !end.past) notes.push(Object.assign(document.createElement("p"), { className: "stop-end", textContent: tr("Endstation {stop}", { stop: end.name }) + " · " + hhmm(end.sec) }));
+        if (choosing) notes.push(Object.assign(document.createElement("p"), { className: "ride-hint", textContent: tr("Wo steigst du aus? Tippe auf deine Haltestelle.") }));
+      }
       // (a train: whose timetable it is, as its licence asks)
       const src = [];
       if (train && trains) {
