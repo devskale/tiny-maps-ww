@@ -1072,6 +1072,82 @@ reading every 2 s) and 182 to 171 m (LOWW 29). In the browser (local replay, pho
 drawn roll-out, B6, the stop 106 m off the centreline, the arrival's sounds and the note after them, 438 s after the
 start; 45 to 65 frames a second.
 
+### Runways and field heights worldwide (2026-12-08)
+
+Reported: at many airports the aircraft did not land but passed over the runway in the air, and the runways were
+missing. Two causes, both from the map knowing only the relay's 46 airports (`site/runways.mjs`):
+
+- **The ground.** The relay's ground column (`groundOf`, the nearest of its 46 airports within 40 km, else 0) is sea
+  level everywhere else, so an aircraft's height over the map was its height above the sea: at Stuttgart (389 m) it
+  crossed the threshold at 404 m and was still 393 m up 400 m past it, at Denver (1,655 m) 1,588 m and 1,570 m (23
+  real landings recorded 2026-12-08 from adsb.fi round KDEN, 15 minutes: 1,576 to 1,599 m over the threshold). The
+  first "on the ground" reading then took it down over half a minute, 1.5 to 3.9 km along the runway.
+- **No runways.** Without one the runway logic (approach, flare, touchdown, roll-out) never ran, and nothing was
+  drawn where the tiles have the runways only as lines.
+
+Now:
+
+- **Data**: `scripts/world_runways.py` (OurAirports, public domain: `airports.csv` and `runways.csv`) takes the
+  airports of `relay/world-airports.json` (`scripts/air_airports.py`'s choice: large and medium, scheduled service,
+  an IATA code) less the 46, and writes them in the shape of `site/runways.mjs` into squares of 15 degrees,
+  `site/data/runways/<south>_<west>.json`, with `index.json` naming the 153 squares that have any. 3,161 airports,
+  2,789 with runways (3,807 runways), 372 with their field height only; 400 KB in all (133 KB gzipped), the largest
+  square 27 KB (the south of the USA), Europe's 12 and 10 KB. Per runway: both thresholds, width, numbers, the
+  paving beyond each threshold, and flags (1 unpaved, 2 without lights). OurAirports' ends are the paving's ends
+  (against OpenStreetMap at the 46: thresholds within 4 m at the median); the displaced thresholds are moved in from
+  them, the displacement kept as paving beyond, unless the ends' distance fits the length less the displacements
+  better (70 runways, whose places are the thresholds already). Left out: closed (274), without places (416), not
+  numbered 01 to 36 (15), water (13), under 400 m, over 8 km from the airport, a length that fits neither (52), and
+  unpaved ones where the airport has a paved one (156). Widths outside 15 to 100 m are 45 m (over 2 km) or 30 m.
+- **Loading** (`site/world-runways.mjs`, one instance for the page): the squares round the view from zoom 5 (the view
+  and a quarter more each side, and 40 km beyond, at most 12 squares, those nearest the middle), asked for before
+  each reading and after every move; and round the aircraft followed, whose card is open or flown along with, and
+  both ends of its route, at any zoom. Each square once, kept.
+- **The aircraft module** prepares each airport once (`addRunways`: the same objects stay, a held runway is never
+  replaced), indexed by whole degrees: the readings look up the runways (`near`, now the nearest airport, not the
+  first in the list; `assoc`; the take-off hand-over) only in the squares round them. The paving and centreline of
+  every paved runway go into the same source as the 46's (the stripes as one multi-line per runway), the lights get
+  the new airports (`add`) and work out an airport's lights the first time the camera comes near it; none for a
+  runway without lights or unpaved. The taxiway networks are asked for only at the 46 (a world airport would be a
+  404). The cockpit's approach and navigation display find the destination's runways there too.
+- **Ground** (`groundAt`): the field of the runway holding the aircraft on an approach or roll, else the nearest
+  airport the page knows within 40 km, its whole height from 25 km in and less and less out to 40 km, else the
+  relay's. That is the relay's rule over all the airports, so at the 46 the same height within 25 km; the taper
+  replaced the relay's step at 40 km, which was blended in as a climb or dive (`test_air_motion.mjs` on the
+  2026-12-06 recording, code before: vertical speed changes of 460 to 490 m/s2 for 440605, 46b826, 501c08; now 5 to
+  11). A square that comes after an aircraft's readings (zoomed in from far out) moves its heights at once
+  (`reground`), rather than letting the next reading blend 1,655 m in over two minutes.
+
+| Airport (field) | before: over the threshold / 400 m past / first drawn on the ground | after |
+|---|---|---|
+| EDDS 07 (389 m) | 403.9 / 393.4 m / 1,654 m past | 15.0 / 0.0 m / 342 m past |
+| LSGG 22 (430 m) | 445.0 / 434.4 m / 1,685 m | 15.0 / 0.0 m / 342 m |
+| EDDH 23 (16 m) | 31.0 / 20.4 m / 1,338 m | 15.0 / 0.0 m / 342 m |
+| LEPA 24R (8 m) | 22.9 / 12.4 m / 761 m | 15.0 / 0.0 m / 342 m |
+| KDEN 16R (1,655 m) | 1,670.0 / 1,659.4 m / 2,609 m | 15.0 / 0.0 m / 341 m |
+| VHHH 07R (9 m) | 24.1 / 13.5 m / 1,278 m | 15.0 / 0.0 m / 342 m |
+| SKBO 14L (2,548 m) | 2,563.1 / 2,552.5 m / never | 15.0 / 0.0 m / 342 m |
+| KDEN, 23 real landings | 1,576 to 1,599 / 1,559 to 1,580 m / 1,544 to 3,940 m, 4 not within the recording | 15.0 / 0.0 m / 341 to 343 m, all 23 on the approach logic |
+
+`scripts/test_air_world.mjs` (the made-up approaches, a reading every 2 s, the relay's ground 0; `WORLD=0` as before,
+`LATE=60` the square coming 60 s before the threshold): all pass. Heights are the drawn ones before the 40 % above
+1,000 m. `test_air_motion.mjs` (now `--world` too) on the 2026-12-06 recording: the same jumps as the code before
+(3004ed, 31d8d9 at 19.5 s), no new failure with the world's runways. Cost: all 3,207 airports prepared in 6 ms and
+3.8 MB of heap (Deno); taking in an answer of 903 aircraft 2.2 ms with or without them.
+
+In the browser (local replay of made-up landings, `?test&airworld=0` for the code without the world's runways; two
+pages side by side, headless Chromium on the GPU): over the threshold and 400 m past it 404 and 396 m before, 14.7
+and 0 m after at EDDS (seen from the side at zoom 15), 493 and 478 against 14.8 and 0 at LSGG, 31 and 19 against
+14.7 and 0 at EDDH, 23 and 14 against 14.8 and 0 at LEPA (chase view), 1,670 and 1,662 against 15 and 0 at KDEN
+(cockpit), 24 and 15 against 14.7 and 0 at VHHH (chase); the runway logic holding the approach in every "after",
+none before. At LEPA the tiles have no runway surface: before, the chase view showed the aircraft over grass. The
+squares asked for at zoom 5 to 7 (1440 and 2560 wide, flat and tilted 60 degrees, over Europe and the USA): 204 to
+678 airports. Every square loaded at once: 5 ms to ask, the page's heap after a collection 66 to 89 MB (a page that
+only waited: 66 to 66); at EDDS at night with all of them, zoom 13.5, 60 frames a second, the lights 0.12 ms a frame
+(144 drawn), the aircraft layer 0.07 ms. Note: close up (a view's radius under about 150 km) at Palma, Denver or
+Hong Kong the relay reads no circle of its grid (none has its middle within the view's radius plus half its own,
+the nearest 352 to 378 km off); the pictures there were taken flying along, which reads the nearest circle.
+
 ### Cockpits in 3D (2026-12-06)
 
 The fly-along cockpit view (`&cockpit`) draws the aircraft's own flight deck in 3D from the captain's seat, the map
@@ -1649,6 +1725,13 @@ the session's scratch folder (`a380fix`), not in the repository.
   then brakes harder than it did; a take-off whose readings stop at rotation climbs by a profile, not by its own rate.
 - The aircraft code costs about 1.5 to 2.5 times the CPU per frame of 2026-12-05 (more per aircraft: turn, blend,
   runway, attitude).
+- The world's runways are OurAirports' places: at the 46 where both exist, thresholds within 4 m of OpenStreetMap's
+  at the median but a tenth of them over 100 m off (Skopje 519 m, Sofia 409 m at one end): there the aircraft lands
+  beside or short of the tiles' runway. Its field heights are the airport's, not each threshold's.
+- A close view (its radius under about 150 km) far from the middle of every circle of the relay's grid asks none: at
+  2,148 of the 3,242 airports with scheduled service no circle's middle lies within 20 km plus half its radius (1,930
+  of them also outside every fast region), so close up there no aircraft come unless the view was wider in the last
+  minute or one is flown along with. The relay would need to ask the circles whose whole disc reaches the view.
 - Ground height is the nearest airport's, so over the Alps planes are drawn above a flat map at their height above
   the sea.
 - Far from the fast regions an aircraft is read every one to five minutes and flown on in between: a turn made
