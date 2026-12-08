@@ -717,7 +717,7 @@
   "Nutzungshinweise und Haftung": "ব্যবহারের নির্দেশিকা ও দায়",
   "Verstanden": "বুঝেছি",
   "Navigation mit dem Auto": "গাড়িতে নেভিগেশন",
-  "Die Karte sagt fixe Radarboxen nur in Österreich an. In Deutschland und der Schweiz sind solche Warnungen beim Fahren verboten.": "মানচিত্রটি শুধু অস্ট্রিয়ায় স্থির স্পিড ক্যামেরার ঘোষণা দেয়। জার্মানি ও সুইজারল্যান্ডে গাড়ি চালানোর সময় এমন সতর্কবার্তা নিষিদ্ধ।",
+  "Die Karte sagt fixe Radarboxen nur in Österreich an.": "মানচিত্রটি শুধু অস্ট্রিয়ায় স্থির স্পিড ক্যামেরার ঘোষণা দেয়।",
   "An, wenn du mit dem Auto navigierst.": "গাড়িতে নেভিগেট করার সময় চালু।",
   "Immer aus.": "সবসময় বন্ধ।",
   "Nur fixe Standorte aus OpenStreetMap, keine mobilen Kontrollen. Die Liste kann Lücken haben.": "শুধু OpenStreetMap থেকে স্থির অবস্থান, কোনো ভ্রাম্যমাণ চেক নয়। তালিকায় ফাঁক থাকতে পারে।",

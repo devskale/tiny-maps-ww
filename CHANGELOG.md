@@ -64,6 +64,7 @@ fixes. Releases from v1.0.67 on.
 
 **Fixes**
 - A tap on the map during a navigation no longer sets a new destination
+- The speed camera question says only what the map does (announcements in Austria only), no statements about the law
 - "In der Nähe" has a location button: one tap finds you and the list shows what is around you
 - A place picked in "In der Nähe" comes to the middle of the map, and the place whose card is open is marked with a
   pink ring, its blip drawn on top a little larger (also where other blips would have hidden it)
