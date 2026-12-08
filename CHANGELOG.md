@@ -38,6 +38,12 @@ Miniatur's water, a sharper 3D cockpit, and small fixes. Releases from v1.0.67 o
   another field's microphone, leaves the field as it was
 
 **Fixes**
+- Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
+  the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam
+  round the coasts any more (the map's water only close up, the game look's shallow-water band off)
+- A city's or capital's marker fades while an aircraft flies under it, instead of hiding the aircraft
+- The aircraft's red beacons a step less bright, with a smaller halo; zoomed far out the lights fade and stop
+  flashing, so a sky full of aircraft over a country is no longer a field of blinks
 - On a phone, a long line of photo sources (Hamburg's, for one) wraps inside its box instead of running under the
   buttons on the right
 - On a phone the route planner stays above the keyboard: pulled up, its fields no longer slid above the top of the
