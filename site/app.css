@@ -684,7 +684,7 @@ body.look-mini .nav-bottom:has(.nav-voice[data-state="loading"], .nav-voice[aria
 /* the same on a phone while a sheet (a place, a trip, the settings) hides the footer: under the title, at the top */
 .mini-compact { display: none; position: absolute; left: var(--edge-l); right: calc(var(--edge-r) + 58px); width: max-content; max-width: calc(100% - var(--edge-l) - var(--edge-r) - 58px); top: calc(var(--top) + 44px); z-index: 3; padding: 3px 6px; background: rgb(9 15 26 / .62); color: var(--fg); font: 600 10px/1.2 var(--font-ui); letter-spacing: .04em; text-transform: uppercase; white-space: normal; text-wrap: pretty; overflow-wrap: normal; hyphens: manual; pointer-events: none; }
 /* (a long line of sources, e.g. Hamburg's, wraps inside its box instead of running under the buttons on the right) */
-@media (max-width: 640px) { body.look-photo:is(.card-open, .trip-open, .settings-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; } }
+@media (max-width: 640px) { body.look-photo:is(.card-open, .trip-open, .settings-open, .sources-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; } }
 .credits-open .credit { display: block; }
 .credits-open #creditToggle { background: var(--route); }
 

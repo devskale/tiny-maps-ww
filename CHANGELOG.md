@@ -44,6 +44,12 @@ fixes. Releases from v1.0.67 on.
   runways are not in the data, aircraft at least come down to their airport's height
 - Those airports' runways are drawn on the map, with their centreline close up and their lights at dusk
 
+**Everywhere**
+- "Sources" in the footer opens a panel of its own (a sheet on a phone): a thank-you with every group of sources and
+  how many there are, then the sources behind what is on the map now (by place, map style, zoom, the layers that are
+  on and the language), and all of them by group. Each source says what it gives the map, with the credit its licence
+  asks for word for word and a link to its licence; "Improve the map" and the legal links at the end
+
 **Cockpits**
 - The world seen from the 3D cockpit is much sharper: the land ahead comes in finer detail (at cruise about two
   levels finer, villages on final with their houses), the aerial photo of Miniatur no longer smeared, and on phones
@@ -59,6 +65,8 @@ fixes. Releases from v1.0.67 on.
 **Fixes**
 - A tap on the map during a navigation no longer sets a new destination
 - "In der Nähe" has a location button: one tap finds you and the list shows what is around you
+- A place picked in "In der Nähe" comes to the middle of the map, and the place whose card is open is marked with a
+  pink ring, its blip drawn on top a little larger (also where other blips would have hidden it)
 - Realistisch zoomed out: day where it is day and night where it is night, with the dusk in between, instead of
   the whole earth as dark as the hour at the view's middle; the light follows the view as it moves; no blue seam
   round the coasts any more (the map's water only close up, the game look's shallow-water band off)
