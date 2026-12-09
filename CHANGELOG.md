@@ -57,6 +57,8 @@ Events on the map. Releases from v1.0.86 on.
 - Sources: updated Austria's terrain model licence to CC BY 4.0 and added the maps.eox.at link for EOxCloudless 2016
 
 **Fixes**
+- Tapping a place or event blip now always centres it cleanly in the free map area above or beside the open detail card, staying centred as details load
+- Route planner (including public transport): swiping down from full or half height always folds cleanly into the compact bar instead of closing and clearing the route, and a fold button now minimizes and expands the route details on both phones and computers
 - 3D landmarks in the default map look: brighter stone and slate tones harmonized with surrounding 3D buildings, and smooth fade-out at the same zoom level as regular 3D buildings instead of lingering solid while zooming out
 - Location button without GPS: the internet-location fallback now frames known cities cleanly centered in the free map area instead of landing off-center behind the legend or controls
 - Large text on narrow phones (320 px, largest text): fixed horizontal overflow in "In der Nähe" and fixed zoomed width measurement so hyphenated place card titles no longer shrink or break prematurely

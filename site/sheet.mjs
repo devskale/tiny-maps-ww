@@ -21,7 +21,7 @@ export function makeSheet(el, opts = {}) {
   const { states = ["open"], close, get = () => states[0], set = () => {} } = opts;
   const headSel = opts.head || ".sheet-head", footSel = opts.foot || ".sheet-foot", scrollSel = opts.scrollers || ".sheet-body";
   const s = { el, opts, states, close, get, set, anims: [], busy: false, lastH: 0, shown: !el.hidden, v: 0, visibleH: null,
-    kind: opts.kind || "base", rank: opts.rank ?? (opts.kind === "top" ? 10 : 0), fixed: !!opts.fixed };
+    kind: opts.kind || "base", rank: opts.rank ?? (opts.kind === "top" ? 10 : 0), fixed: !!opts.fixed, keepPeek: !!opts.keepPeek };
   // the foot (the route button, the ride row): it stays on the screen's bottom edge, as it is drawn now
   s.docks = () => [...el.querySelectorAll(footSel)].filter((d) => d.offsetParent && (d.matches(".sheet-foot") || getComputedStyle(d).position === "sticky"));
   s.k = () => el.getBoundingClientRect().height / (el.offsetHeight || 1) || 1;   // (the text size zooms the sheet)
@@ -299,6 +299,8 @@ export function makeSheet(el, opts = {}) {
       const next = v > 0 ? ahead[0] : ahead.at(-1);
       target = !next ? (v > 0 ? order.at(-1) : order[0]) : (v > 0 ? o - gg.snaps[next] > 24 : gg.snaps[next] - o > 24) ? near(ahead) : next;
     }
+    // a sheet whose peek keeps an active route on the map never skips straight from full/half to closed on one downward swipe
+    if (s.keepPeek && gg.from !== "peek" && target === "closed" && order.includes("peek")) target = "peek";
     if (window.__tv) window.__sheetLast = { v, k: gg.m.k, o, target, snaps: gg.snaps };   // (?test: what the last release did)
     s.settle(gg, o, target, v);
   };

@@ -1599,6 +1599,8 @@ function clearWaypoint() {
   wpMarker.remove();
   setRoute(null);
   $("trip").hidden = true;
+  $("trip").classList.remove("peek", "expanded");
+  syncTripFold();
   syncRadar();
 }
 async function setWaypoint(pos, name) {
@@ -1814,7 +1816,7 @@ map.on("click", (e) => {
   if (ev) { openEvent(ev); cardTapCam(); return; }
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
-  if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
+  if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); cardTapCam(); return; } }
   // a landmark's model (the Parlament, the Rathaus...): its card, unless a blip was tapped
   if (!f && landmarks?.hit(e.point)) { cardTapCam(); return; }
   // a river gauge's dot (site/live-at.mjs): its sheet, unless a blip was tapped
@@ -2542,12 +2544,12 @@ function openSharedPlace({ pos, name }) {
     }
     // the world outside Austria: the blips of the map's own tiles, at that point
     if (!best && map.loaded()) { const f = blipAt(map.project(pos)); if (f && (!name || f.properties.name === name)) best = f; }
-    if (best) { openCard(best); return; }
+    if (best) { openCard(best); cardTapCam(); return; }
     // an event shared from its card: its card again, as long as the list has it (site/events.mjs)
     const ev = name ? evM?.at(pos, name) : null;
-    if (ev) { openEvent(ev); return; }
+    if (ev) { openEvent(ev); cardTapCam(); return; }
     if (Date.now() < until) { setTimeout(look, 400); return; }
-    showAddress({ pos, name: name || tr("Punkt auf der Karte") });
+    showAddress({ pos, name: name || tr("Punkt auf der Karte") }); cardTapCam();
   };
   look();
 }
@@ -5400,7 +5402,7 @@ function cardRoom(rest = false, bare = false) {
   if (innerWidth <= 640 && !bare) {
     if (rest && r && card._sheetTop == null) {
       const m = /\S+\s+(-?[\d.]+)px/.exec(getComputedStyle(card).translate || ""), k = r.height / (card.offsetHeight || 1) || 1;
-      room.bottom = Math.max(0, Math.round(Math.min(innerHeight * 0.6, innerHeight - (r.top - (m ? +m[1] : 0) * k))));
+      room.bottom = Math.max(0, Math.round(Math.min(innerHeight * 0.65, innerHeight - (r.top - (m ? +m[1] : 0) * k) + 16)));
     } else room.bottom = cardPad();
   }
   const top = box.top, bottom = box.bottom - room.bottom;
@@ -5411,9 +5413,12 @@ function cardRoom(rest = false, bare = false) {
       if (q.left + q.width / 2 < box.left + W / 2) room.left = Math.max(room.left, q.right - box.left + 8); else room.right = Math.max(room.right, box.right - q.left + 8);
     } else if (q.top - top < 80) room.top = Math.max(room.top, q.bottom - top + 8);
   }
-  // (on a computer the free part on the side of the card with more room: a place's card stands in the middle)
+  // on a computer: a bottom-centred place card leaves the whole upper map free (pad bottom, not 800 px on one side);
+  // a side-docked card (vehicle, station, or dragged aside) leaves the opposite side free
   if (innerWidth > 640 && r) {
-    if (r.left - box.left - room.left >= box.right - room.right - r.right) room.right = Math.max(room.right, box.right - r.left + 16);
+    const bottomCentred = r.top > box.top + H * 0.35 && r.bottom > box.bottom - 90 && Math.abs((r.left + r.right) / 2 - (box.left + W / 2)) < W * 0.22;
+    if (bottomCentred) room.bottom = Math.max(room.bottom, box.bottom - r.top + 24);
+    else if (r.left - box.left - room.left >= box.right - room.right - r.right) room.right = Math.max(room.right, box.right - r.left + 16);
     else room.left = Math.max(room.left, r.right - box.left + 16);
   }
   for (const [a, b, size] of [["left", "right", W], ["top", "bottom", H]]) {
@@ -5446,22 +5451,15 @@ function cardTapCam(centre = false) {
   else at = cardPlace?.pos;
   if (!at) return;
   const room = cardRoom(true);
-  // (a place: when the bar or the buttons hide it, or the card does or will once its details are in: on a phone below
-  // the top 40 % of the map, the most the card takes, on a computer in the card's column)
-  if (kind !== "flugzeug" && kind !== "fahrzeug") {
-    const p = map.project(at), c = map.getContainer(), b = c.getBoundingClientRect(), cr = card.getBoundingClientRect(), free = cardRoom(true, true), m = 24;
-    const seen = p.x > free.left + m && p.x < c.clientWidth - free.right - m && p.y > free.top + m && p.y < c.clientHeight - free.bottom - m;
-    const under = innerWidth <= 640 ? p.y > c.clientHeight * 0.4 - m : p.x > cr.left - b.left - m && p.x < cr.right - b.left + m;
-    // (the card before it eased the map: its padding goes back, the picture stays, nothing follows this card)
-    if (seen && !under && !centre) { cardTapCam.on = false; if (followPad) { restorePadding(followPad); followPad = null; } return; }
-  }
+  // always ease the tapped blip cleanly into the middle of the unobstructed map area, so it never lands behind or
+  // right against the card edge (and cardCamCheck keeps it centred as async details grow the card)
   followPad ??= map.getPadding();
   cardTapCam.on = true;
   map.easeTo({ center: followSight(at[0], at[1], h, map.getPitch(), map.getBearing()), padding: room, duration: ms });
 }
 // the card come to rest at another height (another snap, content that changed its size, a card put elsewhere on a
 // computer, the window resized): the padding eases to the new room once, keeping the middle where it is, when a side
-// changed by more than 24 px. Not after the map was moved by hand (cardTapCam.on is cleared then)
+// changed by more than 10 px. Not after the map was moved by hand (cardTapCam.on is cleared then)
 let cardCamT = 0;
 function cardCamCheck() {
   clearTimeout(cardCamT);
@@ -5471,7 +5469,7 @@ function cardCamCheck() {
     if (!cardTapCam.on || card.hidden || following || riding || flying || nav.on) return;
     if (map.isMoving() || (s && (s.busy || s.dragging || s.frozen || s.anims.length))) { cardCamCheck(); return; }
     const room = cardRoom(true), cur = map.getPadding();
-    if (Object.keys(room).some((k) => Math.abs(room[k] - (cur[k] || 0)) > 24)) map.easeTo({ padding: room, duration: reduceMotion ? 0 : 450 });
+    if (Object.keys(room).some((k) => Math.abs(room[k] - (cur[k] || 0)) > 10)) map.easeTo({ padding: room, duration: reduceMotion ? 0 : 450 });
   }, 150);
 }
 new MutationObserver(cardCamCheck).observe($("card"), { attributes: true, attributeFilter: ["class", "style"] });
@@ -8699,24 +8697,42 @@ const cardSheet = makeSheet($("card"), {
   set: (st) => { const c = $("card"); if (st === "peek" && !c.classList.contains("peek")) peekSize(); c.classList.toggle("peek", st === "peek"); c.classList.toggle("expanded", st === "full"); },
 });
 // (folded down like a place's card: only the row with the ways and the time stays, the map above is free; a tap on it
-// unfolds it again. --peek is that row's bottom edge, measured once the start and goal fields are out of the way)
+// unfolds it again. keepPeek keeps a downward swipe from full/half on peek instead of clearing the route. --peek is
+// measured after resetting scrollTop so scrolled transit legs never produce a negative height)
+function syncTripFold() {
+  const folded = $("trip").classList.contains("peek"), b = $("tripFold");
+  if (!b) return;
+  b.setAttribute("aria-expanded", String(!folded));
+  const lab = tr(folded ? "Details" : "Nur die Route ansehen");
+  b.setAttribute("aria-label", lab); b.title = lab;
+}
 const tripSheet = makeSheet($("trip"), {
-  states: ["full", "half", "peek"], close: () => clearWaypoint(), scrollers: ".trip-legs",
+  states: ["full", "half", "peek"], keepPeek: true, close: () => clearWaypoint(), scrollers: ".trip-legs",
   get: () => ($("trip").classList.contains("peek") ? "peek" : $("trip").classList.contains("expanded") ? "full" : "half"),
   set: (st) => {
     const t = $("trip");
     if (st === "peek" && !t.classList.contains("peek")) { document.activeElement?.blur?.(); t.classList.add("peek"); tripPeekSize(); }
     else if (st !== "peek") t.classList.remove("peek");
     t.classList.toggle("expanded", st === "full");
+    syncTripFold();
   },
 });
 function tripPeekSize() {
   const t = $("trip"), row = t.querySelector(".trip-row");
-  if (row) t.style.setProperty("--peek", Math.ceil((row.getBoundingClientRect().bottom - t.getBoundingClientRect().top) / (tripSheet?.k?.() || 1)) + "px");
+  t.scrollTop = 0;
+  if (row) {
+    const h = Math.ceil((row.getBoundingClientRect().bottom - t.getBoundingClientRect().top) / (tripSheet?.k?.() || 1));
+    t.style.setProperty("--peek", Math.max(88, h) + "px");
+  }
 }
+$("tripFold")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const folded = $("trip").classList.contains("peek");
+  tripSheet.go(folded ? "half" : "peek");
+});
 $("trip").addEventListener("click", (e) => {
   // (the ways switch where they are: folded, a tap on Auto or Öffis changes the route and the row's time, nothing more)
-  if (!$("trip").classList.contains("peek") || e.target.closest("#tripClose, #tripModes button")) return;
+  if (!$("trip").classList.contains("peek") || e.target.closest("#tripClose, #tripFold, #tripModes button")) return;
   e.preventDefault(); e.stopPropagation();
   tripSheet.go("half");
 }, true);

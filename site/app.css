@@ -542,7 +542,17 @@ body.taking .trip { display: none !important; }
 .ctx-addr[data-done="true"] .ctx-done { visibility: visible; }
 .start-mark { cursor: grab; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px #fff, 0 2px 6px rgb(10 18 30 / .5); }
 .trip-dist { flex: none; font: 600 17px/1.1 var(--font-ui); letter-spacing: .04em; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trip-fold { margin-left: auto; width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; background: rgb(255 255 255 / .08); color: var(--fg); cursor: pointer; }
+.trip-fold:hover { background: rgb(255 255 255 / .16); }
+.trip-fold svg { width: 12px; height: 12px; transition: transform .18s; }
+.trip.peek .trip-fold svg { transform: rotate(180deg); }
+/* desktop minimize: collapse planner to the compact mode/time bar so the full route stays visible on the map */
+@media (min-width: 641px) {
+  .trip.peek > :not(.trip-row) { display: none !important; }
+  .trip.peek .trip-row { padding: 8px 10px; }
+}
 .trip svg { width: 16px; height: 16px; }
+.trip-fold svg { width: 12px; height: 12px; }
 .trip-close { display: none; }
 
 .trip-modes { display: flex; flex: none; background: rgb(255 255 255 / .08); }
@@ -773,6 +783,9 @@ noscript .notice { z-index: 9; }
   .trip-close svg { width: 18px; height: 18px; }
   #tripClear { display: none; }
   .trip-row { flex-wrap: wrap; gap: 8px 10px; padding: 2px 12px 10px; }
+  .trip-fold { background: none; color: var(--dim); }
+  .trip-fold svg { transform: rotate(0deg); }
+  .trip.peek .trip-fold svg { transform: rotate(180deg); }
   .trip-dist { font-size: 18px; color: var(--fg); }
   .ends { padding: 4px 12px 8px; }
   .end input { height: 44px; font-size: 17px; }
