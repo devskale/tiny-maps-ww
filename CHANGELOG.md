@@ -26,15 +26,6 @@ How to keep this file current:
 
 ## 2026-12-09
 
-<<<<<<< HEAD
-**Everywhere**
-- The apps ask my server first for routes, search, departures and live times (including background ride-along checks and locked-screen rerouting), and the open services themselves only while it cannot be reached; address lookups of a Google import go through my server only
-- Fairer to the open services: no Wiener Linien stop is asked more often than every 20 seconds, the world map's search asks komoot's Photon at most once a second, and the Google import never asks Nominatim
-- OpenStreetMap attribution stays visible above the navigation bar in every map style and under an open place card or route on phones
-
-**Fixes**
-- Apps: the vehicles on the map move by their real times again when our server answers, instead of by the timetable
-=======
 <!-- highlights
 de: Events auf der Karte: Weihnachtsmärkte, Silvesterpfad und große Termine, solange sie laufen
 en: Events on the map: Christmas markets, the New Year's Eve trail and big dates while they are on
@@ -52,9 +43,18 @@ Events on the map. Releases from v1.0.86 on.
   a switch in the settings, on by default
 - "In der Nähe" keeps a hyphenated name ("Maria-Theresien-Platz") whole on its line
 
+**Everywhere**
+- The apps ask my server first for routes, search, departures and live times (including background ride-along checks
+  and locked-screen rerouting), and the open services themselves only while it cannot be reached; address lookups of a
+  Google import go through my server only
+- Fairer to the open services: no Wiener Linien stop is asked more often than every 20 seconds, the world map's search
+  asks komoot's Photon at most once a second, and the Google import never asks Nominatim
+- OpenStreetMap attribution stays visible above the navigation bar in every map style and under an open place card or
+  route on phones
+
 **Fixes**
+- Apps: the vehicles on the map move by their real times again when my server answers, instead of by the timetable
 - The weather warning pill steps aside while flying or riding along, where it lay behind their bar
->>>>>>> main
 - iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
 
 ## 2026-12-08
