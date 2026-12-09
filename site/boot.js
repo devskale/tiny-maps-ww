@@ -33,16 +33,34 @@ const TIP = (() => {
 // iOS home-screen apps: the status bar is see-through (black-translucent, every page since 2026-12-09), so the map
 // runs up under the clock as in the iPhone app. iOS sizes such an app short by the status bar (WebKit bugs 313800,
 // 301994); app.css lays it out absolutely at the large viewport's height under data-bar="clear", which reaches the
-// screen's edge (measured on iOS 27.2). Marked only where iOS really gives the page a top inset in a home-screen app:
-// an app added with the old "default" bar keeps that bar (iOS fixes the style when it is added) and gets no inset, so
-// it keeps the old layout. Not in the phone apps (data-app), which lay themselves out. Bogen: page PWA Statusleiste
+// screen's edge (measured on iOS 27.2). Re-checked after load/resize because iOS can report env(safe-area-inset-top)
+// as 0 synchronously during initial script parse; an old "default"-bar home-screen app has neither a top inset nor
+// lvh > innerHeight and keeps its old layout. Not in the phone apps (data-app), which lay themselves out.
+// Bogen: page PWA Statusleiste
 { const el = document.documentElement;
-  if (!el.dataset.app && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) {
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px)";
-    document.body.append(probe);
-    if (parseFloat(getComputedStyle(probe).paddingTop) > 0) el.dataset.bar = "clear";
-    probe.remove();
+  if (!el.dataset.app && (navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) {
+    const syncBar = () => {
+      if (el.dataset.bar === "clear") return;
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;padding-top:env(safe-area-inset-top,0px)";
+      document.body.append(probe);
+      const top = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+      const lvh = probe.getBoundingClientRect().height || 0;
+      probe.remove();
+      if (el.dataset.barTest || top > 0 || lvh - innerHeight > 20) {
+        el.dataset.bar = "clear";
+        // drop sea-blue theme-color in standalone clear mode so iOS 26/27 does not tint its top Liquid Glass blur teal
+        for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.remove();
+        requestAnimationFrame(() => dispatchEvent(new Event("resize")));
+      }
+    };
+    syncBar();
+    requestAnimationFrame(syncBar);
+    addEventListener("load", syncBar, { once: true });
+    addEventListener("resize", syncBar);
+    window.visualViewport?.addEventListener("resize", syncBar);
+    setTimeout(syncBar, 250);
+    setTimeout(syncBar, 800);
   } }
 // after the keyboard closes iOS can leave the whole page scrolled up: put it back
 const unshift = () => { if (!(document.activeElement instanceof HTMLInputElement)) { scrollTo(0, 0); document.body.scrollTop = 0; } };

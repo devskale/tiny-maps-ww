@@ -196,18 +196,18 @@ html[data-city="welt"] .top-tint { background: #110B2B; } /* the world: the nigh
 html:is([data-bar="clear"], [data-app="phone"]) .top-tint { display: none; }
 /* (iOS lays the app's window out short by the status bar's height (measured on an iPhone with iOS 27.2: window 844, screen
    and 100lvh 912): in the home-screen app the page and the map are the large viewport's height, down to the screen's
-   edge; behind the clock the HUD's dark, never the sea blue, as in the iPhone app) */
+   edge; behind the clock the HUD's dark, never the sea blue, as in the iPhone app. boot.js only sets data-bar="clear"
+   in standalone/fullscreen home-screen apps where the bar is see-through, so laid out directly without relying solely
+   on @media (display-mode: standalone)) */
 html[data-bar="clear"], html[data-bar="clear"] body { background: #0A121E; }
-@media (display-mode: standalone) {
-  /* (measured on the iPhone: with #app fixed and 100lvh tall it reached 912, but iOS clips what is fixed at the short
-     window's foot, 844; laid out absolutely in a body as tall as the screen it is drawn down to the edge. html does not
-     scroll, boot.js puts back any shift the keyboard leaves) */
-  html[data-bar="clear"] { height: 100lvh; overflow: hidden; }
-  html[data-bar="clear"] body { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
-  html[data-bar="clear"] #app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
-  /* (what is fixed to the window's foot: laid out the same way, at the body's foot) */
-  html[data-bar="clear"] :is(.share-menu, .ride-explain, .legal-ask, .sheet-scrim) { position: absolute; bottom: 0; }
-}
+/* (measured on the iPhone: with #app fixed and 100lvh tall it reached 912, but iOS clips what is fixed at the short
+   window's foot, 844; laid out absolutely in a body as tall as the screen it is drawn down to the edge. html does not
+   scroll, boot.js puts back any shift the keyboard leaves) */
+html[data-bar="clear"] { height: 100lvh; overflow: hidden; }
+html[data-bar="clear"] body { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
+html[data-bar="clear"] #app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
+/* (what is fixed to the window's foot: laid out the same way, at the body's foot) */
+html[data-bar="clear"] :is(.share-menu, .ride-explain, .legal-ask, .sheet-scrim, .polar, .vs-sheet, .ex-shade) { position: absolute; bottom: 0; }
 /* the wanted level: five Wiener Würstel top right (app.js WURST). An earned one in colour with a dark rim, so it holds
    on the light map and on water alike; one not earned yet is a grey silhouette with a faint light rim. The one just
    earned wobbles once. Bogen: page Fahndungsstufe */

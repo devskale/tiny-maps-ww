@@ -3438,8 +3438,8 @@ function setEvents(on) {
   if (!on && $("card").dataset.kind === "event") closeCard();
   if (on || evM) events().then((m) => m?.apply());
 }
-// the festival tent icon of the legend's row (the module draws each event kind's own blip on the map)
-const EV_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><g transform="translate(4 4)" fill="none" stroke="#0A121E" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.2v4.6M12 2.4l5.2 1.8L12 6"/><path d="M12 6.8 20.6 12.6H3.4Z"/><path d="M4.8 12.6v8.2h14.4v-8.2Z"/></g><g transform="translate(4 4)"><path d="M12 2.2v4.8" fill="none" stroke="#FFD23F" stroke-width="1.8" stroke-linecap="round"/><path d="M12 2.3l5.4 1.8L12 5.9Z" fill="#FF4D79" stroke="#FF4D79" stroke-width=".8" stroke-linejoin="round"/><path d="M4.8 12.4h14.4v8.4H4.8Z" fill="#FFA23D" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 6.6 20.6 12.6H3.4Z" fill="#FFD23F" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 6.6 15.2 12.6H8.8Z" fill="#FF5A5F"/><path d="M9.6 20.8v-4.8a2.4 2.4 0 0 1 4.8 0v4.8Z" fill="#0A121E"/></g></svg>');
+// the calendar icon of the legend's row (Lucide calendar-days, same 2-pass outline style as iconSvg)
+const EV_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><g transform="translate(4 4)" fill="none" stroke="#0A121E" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></g><g transform="translate(4 4)" fill="none" stroke="#FFCC3D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></g></svg>');
 function eventsLegend() {
   const li = document.createElement("li"), b = document.createElement("button");
   b.type = "button"; b.className = "kind ev-head"; b.id = "evHead";
@@ -13244,7 +13244,7 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
       // (Safari 26 and later name iOS 18.6 in the user agent whatever the version: its own version is nearer the truth)
       const vv = window.visualViewport, ios = navigator.userAgent.match(/Version\/(\d+)\.(\d+)(?:\.(\d+))?/) || navigator.userAgent.match(/OS (\d+)_(\d+)(?:_(\d+))? like Mac OS X/);
       const style = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.content || "-";
-      line.textContent += `; Test: Leiste ${style}, Sichtfenster ${vv ? Math.round(vv.height) + " ab " + Math.round(vv.offsetTop) : "-"}, ` +
+      line.textContent += `; Test: Leiste ${style}, bar ${document.documentElement.dataset.bar || "-"}, Sichtfenster ${vv ? Math.round(vv.height) + " ab " + Math.round(vv.offsetTop) : "-"}, ` +
         `lvh ${h("100lvh")} dvh ${h("100dvh")} svh ${h("100svh")}, standalone ${navigator.standalone ? "ja" : "nein"}, Version ${ios ? ios.slice(1).filter(Boolean).join(".") : "-"}`;
     }
   };

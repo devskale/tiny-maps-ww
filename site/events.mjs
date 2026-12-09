@@ -8,48 +8,24 @@
 //   soon   opens within the hour: "ab 19:30"
 //   later  its first opening within a day ("heute ab 21:00", "morgen ab 10:00"), or a later day of a market within
 //          three hours of opening
-// otherwise it is not on the map. Each kind has its own illustrated silhouette blip (24-grid in 32x32, thick ink
-// outline like the map's custom blips; Bogen "tiny vienna", page "Events"), with a small dark pill under it from
-// zoom 13; both drawn into one picture in the browser's own fonts, so every language's words show.
+// otherwise it is not on the map. Each kind has its own Lucide-style line-art blip (24-grid in 32x32, 6.4 px ink
+// outline and 2.4 px coloured stroke, identical to iconSvg in site/app.js; Bogen "tiny vienna", page "Events",
+// Runde 3), with a small dark pill under it from zoom 13; both drawn into one picture in the browser's own fonts, so
+// every language's words show.
 
-const CHRISTMAS_TREE = {
-  outline: '<path d="M12 1.8 13.1 4.1 15.6 4.4 13.8 6.1 14.3 8.5 12 7.3 9.7 8.5 10.2 6.1 8.4 4.4 10.9 4.1Z"/><path d="M12 6.2 17.6 11.8H14.8L19.4 16.4H15.8L20.6 20.6H3.4L8.2 16.4H4.6L9.2 11.8H6.4Z"/><path d="M10.2 20.6H13.8V23H10.2Z"/>',
-  live: '<path d="M10.2 20.4H13.8V23H10.2Z" fill="#9E5E2A" stroke="#9E5E2A" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 6.2 17.6 11.8H14.8L19.4 16.4H15.8L20.6 20.6H3.4L8.2 16.4H4.6L9.2 11.8H6.4Z" fill="#2A9D54" stroke="#36BA66" stroke-width="1.4" stroke-linejoin="round"/><circle cx="9.6" cy="14.2" r="1.25" fill="#FF5A5F"/><circle cx="14.5" cy="15.2" r="1.2" fill="#FFD23F"/><circle cx="11.2" cy="18.3" r="1.25" fill="#FF5A5F"/><circle cx="15.6" cy="18.6" r="1.15" fill="#FFD23F"/><path d="M12 1.2 13.2 3.7 16 4.1 14 6 14.5 8.7 12 7.4 9.5 8.7 10 6 8 4.1 10.8 3.7Z" fill="#FFD23F" stroke="#FFA23D" stroke-width=".9" stroke-linejoin="round"/>',
-  later: '<path d="M10.2 20.4H13.8V23H10.2Z" fill="#162234" stroke="#FFA23D" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.2 17.6 11.8H14.8L19.4 16.4H15.8L20.6 20.6H3.4L8.2 16.4H4.6L9.2 11.8H6.4Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/><path d="M12 1.5 13.1 3.8 15.6 4.1 13.8 5.9 14.2 8.4 12 7.2 9.8 8.4 10.2 5.9 8.4 4.1 10.9 3.8Z" fill="#FFA23D"/>',
+const TREE_PINE = {
+  path: '<path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7z"/><path d="M12 22v-3"/>',
+  col: "#7FE0B0",
 };
 const KIND_BLIP = {
-  advent: CHRISTMAS_TREE,
-  markt: CHRISTMAS_TREE,
-  silvester: {
-    outline: '<path d="M12 2.2v19.6M2.2 12h19.6M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"/><circle cx="12" cy="12" r="3"/>',
-    live: '<path d="M5.4 5.4l13.2 13.2M18.6 5.4 5.4 18.6" fill="none" stroke="#FF4D8D" stroke-width="2.4" stroke-linecap="round"/><path d="M12 2.2v19.6M2.2 12h19.6" fill="none" stroke="#FFD23F" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.8" fill="#FFF4C2" stroke="#FFA23D" stroke-width="1.2"/><circle cx="12" cy="2.2" r="1.4" fill="#FFD23F"/><circle cx="21.8" cy="12" r="1.4" fill="#FFD23F"/><circle cx="12" cy="21.8" r="1.4" fill="#FFD23F"/><circle cx="2.2" cy="12" r="1.4" fill="#FFD23F"/><circle cx="5.2" cy="5.2" r="1.2" fill="#FF79AA"/><circle cx="18.8" cy="5.2" r="1.2" fill="#FF79AA"/><circle cx="18.8" cy="18.8" r="1.2" fill="#FF79AA"/><circle cx="5.2" cy="18.8" r="1.2" fill="#FF79AA"/>',
-    later: '<path d="M12 2.4v19.2M2.4 12h19.2M5.4 5.4l13.2 13.2M18.6 5.4 5.4 18.6" fill="none" stroke="#FFA23D" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#162234" stroke="#FFA23D" stroke-width="1.8"/>',
-  },
-  eis: {
-    outline: '<path d="M6.4 3.6h6v7.4c0 1.4 1.3 2 3.6 2.3 2.3.3 3.8 1.5 3.8 3.2v1.2H5.2v-4.2L6.4 3.6Z"/><path d="M8.4 17.7v2.8M16.4 17.7v2.8M3.8 20.5h15.6c1.6 0 2.5-.9 2.8-2.2"/>',
-    live: '<path d="M8.4 17.4v3.1M16.4 17.4v3.1M3.8 20.5h15.6c1.6 0 2.5-.9 2.8-2.2" fill="none" stroke="#9BD8FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 3.6h6v7.4c0 1.4 1.3 2 3.6 2.3 2.3.3 3.8 1.5 3.8 3.2v1.2H5.2v-4.2L6.4 3.6Z" fill="#EDF6FF" stroke="#7CCBFF" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.3 5.2h6.1" fill="none" stroke="#45B4FF" stroke-width="2.2" stroke-linecap="round"/><path d="M12.2 8.2h2.2M12.4 10.6h2.2" fill="none" stroke="#45B4FF" stroke-width="1.5" stroke-linecap="round"/>',
-    later: '<path d="M8.4 17.4v3.1M16.4 17.4v3.1M3.8 20.5h15.6c1.6 0 2.5-.9 2.8-2.2" fill="none" stroke="#FFA23D" stroke-width="2" stroke-linecap="round"/><path d="M6.4 3.6h6v7.4c0 1.4 1.3 2 3.6 2.3 2.3.3 3.8 1.5 3.8 3.2v1.2H5.2v-4.2L6.4 3.6Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/>',
-  },
-  ball: {
-    outline: '<path d="M3.6 18.8 2.4 8.2 8.2 12.2 12 4.8 15.8 12.2 21.6 8.2 20.4 18.8Z"/><path d="M3.8 19.2h16.4"/>',
-    live: '<path d="M3.6 18.8 2.4 8.2 8.2 12.2 12 4.8 15.8 12.2 21.6 8.2 20.4 18.8Z" fill="#FFD23F" stroke="#FFA23D" stroke-width="1.5" stroke-linejoin="round"/><rect x="3.8" y="16.2" width="16.4" height="3" rx="1" fill="#FFA23D"/><circle cx="12" cy="14.5" r="1.7" fill="#FF3D77"/><circle cx="12" cy="4.8" r="1.4" fill="#FFF3B0"/><circle cx="2.5" cy="8.2" r="1.2" fill="#FFF3B0"/><circle cx="21.5" cy="8.2" r="1.2" fill="#FFF3B0"/>',
-    later: '<path d="M3.6 18.8 2.4 8.2 8.2 12.2 12 4.8 15.8 12.2 21.6 8.2 20.4 18.8Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="1.3" fill="#FFA23D"/>',
-  },
-  lauf: {
-    outline: '<path d="M5.2 21.8 7.6 3.2"/><path d="M7.6 4.2c3.2-1.4 6.6 1.6 12 .2l-1.5 10c-5.4 1.4-8.8-1.6-12-.2Z"/>',
-    live: '<path d="M7.6 4.2c3.2-1.4 6.6 1.6 12 .2l-1.5 10c-5.4 1.4-8.8-1.6-12-.2Z" fill="#F5F8FC" stroke="#F5F8FC" stroke-width="1.2" stroke-linejoin="round"/><path d="M7.5 4.4l3.8.2-.7 4.6-3.7-.2zM14.9 4.8l4.1-.2-.7 4.7-4 .2zM10.6 9.2l4 .3-.7 4.8-4-.3z" fill="#0A121E"/><path d="M5.2 21.8 7.6 3.2" fill="none" stroke="#FFA23D" stroke-width="2.4" stroke-linecap="round"/>',
-    later: '<path d="M7.6 4.2c3.2-1.4 6.6 1.6 12 .2l-1.5 10c-5.4 1.4-8.8-1.6-12-.2Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/><path d="M5.2 21.8 7.6 3.2" fill="none" stroke="#FFA23D" stroke-width="2.4" stroke-linecap="round"/>',
-  },
-  floh: {
-    outline: '<path d="M2.6 10.2 5.2 4.2h13.6l2.6 6Z"/><path d="M5 10.2v10.2M19 10.2v10.2M3.6 15.2h16.8v5.2H3.6Z"/>',
-    live: '<path d="M5 10v10.2M19 10v10.2" fill="none" stroke="#D98B38" stroke-width="2.2" stroke-linecap="round"/><rect x="3.8" y="15.2" width="16.4" height="5.2" rx=".8" fill="#FFA23D" stroke="#D98B38" stroke-width="1.2"/><path d="M2.6 10.2 5.2 4.2h13.6l2.6 6Z" fill="#FF6647" stroke="#FF6647" stroke-width="1.2" stroke-linejoin="round"/><path d="M8.8 4.2 7.8 10.2h3.4l.4-6zM15.2 4.2l1 6h-3.4l-.4-6z" fill="#FFF3D6"/>',
-    later: '<path d="M5 10v10.2M19 10v10.2" fill="none" stroke="#FFA23D" stroke-width="2" stroke-linecap="round"/><rect x="3.8" y="15.2" width="16.4" height="5.2" rx=".8" fill="#162234" stroke="#FFA23D" stroke-width="1.8"/><path d="M2.6 10.2 5.2 4.2h13.6l2.6 6Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/>',
-  },
-  fest: {
-    outline: '<path d="M12 2.2v4.6M12 2.4l5.2 1.8L12 6"/><path d="M12 6.8 20.6 12.6H3.4Z"/><path d="M4.8 12.6v8.2h14.4v-8.2Z"/>',
-    live: '<path d="M12 2.2v4.8" fill="none" stroke="#FFD23F" stroke-width="1.8" stroke-linecap="round"/><path d="M12 2.3l5.4 1.8L12 5.9Z" fill="#FF4D79" stroke="#FF4D79" stroke-width=".8" stroke-linejoin="round"/><path d="M4.8 12.4h14.4v8.4H4.8Z" fill="#FFA23D" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 6.6 20.6 12.6H3.4Z" fill="#FFD23F" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 6.6 15.2 12.6H8.8Z" fill="#FF5A5F"/><path d="M9.6 20.8v-4.8a2.4 2.4 0 0 1 4.8 0v4.8Z" fill="#0A121E"/>',
-    later: '<path d="M12 2.4v4.4M12 2.4l5 1.7L12 5.8Z" fill="#FFA23D" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M4.8 12.4h14.4v8.4H4.8Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.6 20.6 12.6H3.4Z" fill="#162234" stroke="#FFA23D" stroke-width="2" stroke-linejoin="round"/>',
-  },
+  advent: TREE_PINE,
+  markt: TREE_PINE,
+  silvester: { path: '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>', col: "#FFCC3D" },
+  eis: { path: '<path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/>', col: "#7EDCFF" },
+  ball: { path: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>', col: "#FFCC3D" },
+  lauf: { path: '<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>', col: "#FFFFFF" },
+  floh: { path: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>', col: "#FF86B0" },
+  fest: { path: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>', col: "#FFB45E" },
 };
 // the card's kind line (German keys of the translation tables)
 const KIND_LABEL = { advent: "Weihnachtsmarkt", markt: "Weihnachtsmarkt", silvester: "Silvester", eis: "Eislaufen", ball: "Ball", lauf: "Lauf", floh: "Flohmarkt", fest: "Festival" };
@@ -152,13 +128,13 @@ export function stateOf(e, ms = C.nowMs()) {
 /* ---------- the pictures ---------- */
 function blipSvg(k, st) {
   const b = KIND_BLIP[k] || KIND_BLIP.fest;
+  const col = st === "later" ? DIM : b.col;
   const ring = st === "soon"
-    ? `<circle cx="16" cy="16" r="14.6" fill="none" stroke="${INK}" stroke-width="3.4" stroke-dasharray="3.2 2.8" stroke-linecap="round" opacity=".55"/><circle cx="16" cy="16" r="14.6" fill="none" stroke="${GOLD}" stroke-width="1.8" stroke-dasharray="3.2 2.8" stroke-linecap="round"/>`
+    ? `<circle cx="16" cy="16" r="14.6" fill="none" stroke="${INK}" stroke-width="3.2" stroke-dasharray="3.2 2.8" stroke-linecap="round" opacity=".55"/><circle cx="16" cy="16" r="14.6" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-dasharray="3.2 2.8" stroke-linecap="round"/>`
     : "";
   const tf = st === "soon" ? "translate(6.64 6.64) scale(.78)" : "translate(4 4)";
-  const outline = `<g transform="${tf}" fill="none" stroke="${INK}" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round">${b.outline}</g>`;
-  const inner = `<g transform="${tf}">${st === "later" ? b.later : b.live}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">${ring}${outline}${inner}</svg>`;
+  const g = (stroke, width) => `<g transform="${tf}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" color="${stroke}">${b.path}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">${ring}${g(INK, 6.4)}${g(col, 2.4)}</svg>`;
 }
 export const iconUrl = (k, st = "live") => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(blipSvg(k, st));
 const pics = new Map();   // the diamonds as images, for the labelled pictures

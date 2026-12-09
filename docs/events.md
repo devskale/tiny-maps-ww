@@ -8,9 +8,9 @@ Silvesterpfad, the flea market, big dates of the year. Design: Bogen file "tiny 
 
 | State | When | Blip | Label |
 |---|---|---|---|
-| live | open now | illustrated silhouette per kind (Christmas tree, fireworks, ice skate, crown, finish flag, market stall, festival tent), dark ink outline | "bis 21:00" (after midnight "bis 02:00"), green dot; "seit 14:00" where no end is published; "bis 23. Dez." for a run of whole days |
-| soon | opens within the hour | same silhouette with a dashed gold ring | "ab 19:30" in gold |
-| later | its first opening within a day, or a later day of a market within three hours of opening | same silhouette in dark navy with a gold outline | "Heute ab 21:00", "Morgen ab 10:00" in grey |
+| live | open now | Lucide-style line-art pictogram per kind (pine tree, sparkles, snowflake, crown, flag, price tag, tent), 6.4 px dark ink outline and 2.4 px coloured stroke matching all other map blips | "bis 21:00" (after midnight "bis 02:00"), green dot; "seit 14:00" where no end is published; "bis 23. Dez." for a run of whole days |
+| soon | opens within the hour | same line-art pictogram with a dashed gold ring | "ab 19:30" in gold |
+| later | its first opening within a day, or a later day of a market within three hours of opening | same line-art pictogram in muted silver-grey (`#AEBBCD`) with dark ink outline | "Heute ab 21:00", "Morgen ab 10:00" in grey |
 
 Closed days and nights have no blip. The blips show from zoom 11, the labels from zoom 13, over the place blips
 without pushing any away. The label is drawn into the blip's picture in the browser (`site/events.mjs`, `labelled`),

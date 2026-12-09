@@ -37,8 +37,8 @@ Events on the map. Releases from v1.0.86 on.
 - Events: Vienna's Christmas and New Year's Eve markets and the Silvesterpfad's stages (Stadt Wien's open data), the
   flea market at the Naschmarkt and a short list of big dates (Christmas markets in Salzburg, Innsbruck and Linz, the
   Wiener Eistraum, the Opernball, the Vienna City Marathon, the Donauinselfest, the Salzburg and Bregenz festivals) each
-  with their own illustrated map blip (Christmas tree, fireworks, ice skate, crown, finish flag, market stall, festival
-  tent), only while they are on or about to begin: "bis 21:00" while open, "ab 19:30" within the hour, "Morgen
+  with their own map blip in the same line-art style as the rest of the map (pine tree, sparkles, snowflake, crown,
+  flag, tag, tent), only while they are on or about to begin: "bis 21:00" while open, "ab 19:30" within the hour, "Morgen
   ab 10:00" the day before. A tap shows today's hours, the dates, the place and the organiser's page, with the route
   there and sharing; the search finds them by name, "In der Nähe" lists them first. A row "Events" in the legend and
   a switch in the settings, on by default
@@ -67,7 +67,7 @@ Events on the map. Releases from v1.0.86 on.
 - 2D top-down view: Vienna's 3D landmarks and detailed building models step aside like the rest of the 3D buildings, leaving uniform flat footprints
 - Apps: the vehicles on the map move by their real times again when my server answers, instead of by the timetable
 - The weather warning pill steps aside while flying or riding along, where it lay behind their bar
-- iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
+- iPhone home-screen apps: the map reaches cleanly to the bottom screen edge (re-checks safe-area inset and large viewport height after launch, works in both standalone and fullscreen modes, and drops the sea-blue theme-color tint behind the status bar so the map runs crisp under the clock as in the iPhone app)
 
 ## 2026-12-08
 

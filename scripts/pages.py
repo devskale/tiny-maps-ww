@@ -153,9 +153,10 @@ for a, b in (('<html lang="de-AT" data-city="wien">', '<html lang="de-AT" data-c
              ('<link rel="manifest" href="/m/wien.webmanifest">', f'<link rel="manifest" href="/m/{TEST}.webmanifest">')):
     assert h.count(a) == 1, a
     h = h.replace(a, b)
+h = re.sub(r'<meta name="theme-color"[^>]*>\n?', "", h)
 man = json.load(open(os.path.join(ROOT, "m", "wien.webmanifest")))
 # (display standalone alone, as in the setups that reached the edge in the WebKit reports; the real apps also name fullscreen)
-man.update({"id": f"/?app={TEST}", "name": "tiny maps test", "short_name": "tiny maps test", "start_url": f"/{TEST}?source=app", "display": "standalone"})
+man.update({"id": f"/?app={TEST}", "name": "tiny maps test", "short_name": "tiny maps test", "start_url": f"/{TEST}?source=app", "display": "standalone", "background_color": "#0A121E", "theme_color": "#0A121E"})
 man.pop("display_override", None)
 json.dump(man, open(os.path.join(ROOT, "m", f"{TEST}.webmanifest"), "w"), ensure_ascii=False)
 open(os.path.join(ROOT, f"{TEST}.html"), "w").write(h)
