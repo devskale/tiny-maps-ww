@@ -2839,7 +2839,7 @@ let goSeq = 0;   // (a vehicle asked for from a station's departures is still wa
 function plainCardHead() {
   // (an aircraft's day open: another card in its place takes its lines off the map, see showDay)
   if ($("card").dataset.kind === "tagesverlauf") dayClear();
-  $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status"; adLine(null);
+  $("card").querySelector(".card-badge")?.remove(); $("cardIcon").hidden = false; $("cardStatus").className = "card-status";
   $("card").classList.remove("is-livery"); $("card").style.removeProperty("--livery"); $("card").style.removeProperty("--livery-ink");
   // (riding along belongs to a vehicle's card only: a place opened from it ends the ride and has no such button)
   if (typeof riding !== "undefined" && riding) stopRide();
@@ -5178,25 +5178,6 @@ function markStop(pos) {
   stopMark.setLngLat(pos).addTo(map);
 }
 let shownVehicle = null;   // the vehicle whose card is open (riding along takes it over when the vehicle turns)
-// a tram that carries an ad (an easter egg, vehicles.mjs ADS: the maker's own open-source projects): one quiet line
-// under its card's chips, a square in the campaign's colour and its name. No link, no button. (The words joined by a
-// non-breaking hyphen, U+2011, never break; the card's font has no such glyph, so they are shown with a plain hyphen
-// in a piece that does not wrap)
-function adLine(ad) {
-  let el = $("cardAd");
-  // (no line on the card any more: the livery itself says what it is, and the legal notice names it as my own
-  // advertising for my own projects; kept here in case a campaign ever needs its words)
-  if (!ad || !adLine.show) { if (el) el.hidden = true; return; }
-  if (!el) { el = Object.assign(document.createElement("p"), { id: "cardAd", className: "card-ad" }); $("cardStatus").after(el); }
-  const text = document.createElement("span");
-  for (const bit of tr("Auf dieser Bim fährt {name} mit, eines meiner Open\u2011Source\u2011Projekte.", { name: ad.name }).split(/(\S*\u2011\S*)/)) {
-    if (bit.includes("\u2011")) text.append(Object.assign(document.createElement("span"), { className: "nowrap", textContent: bit.replaceAll("\u2011", "-") }));
-    else if (bit) text.append(bit);
-  }
-  const sq = document.createElement("i"); sq.style.background = ad.colour; sq.setAttribute("aria-hidden", "true");
-  el.replaceChildren(sq, text);
-  el.hidden = false;
-}
 let stopTapAt = 0;         // when a finger last picked a stop to get off at (its click after it does nothing)
 let cardRedraw = null;     // draws that card's list again at once (the apps: the stop to get off at was chosen)
 function showVehicle(v) {
@@ -5218,7 +5199,6 @@ function showVehicle(v) {
   const veh = vehOf(v.key), train = v.train;
   for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc"]) $(id).hidden = true;
   $("cardRoute").hidden = true;
-  adLine(v.ad);
   // the course as a line in the line's colour: the last two stops behind it faint, the next one marked, then every
   // stop still ahead, the time on the right; at the end of the line it says so. It runs on with the vehicle: every
   // few seconds the stop it passed, its times (a live vehicle's from its real place) and whether it is live

@@ -1250,22 +1250,8 @@ export function startVehicles(map, maplibregl, T, { colour, now, onTap, beforeId
   }
   // which vehicle a trip runs with (see pickType)
   const typeOf = (pi, key) => pickType(P[pi], key);
-  // the ad a trip's tram carries (see ADS): its campaign, or -1. Only Wien's own Flexity trams (not a capital's, not
-  // another city's), about one in ten, the five campaigns evenly. There is no vehicle number in the timetable or the
-  // readings, so it goes by the trip (its key): the same tram keeps it until its terminus, where it becomes another
-  // trip. A hash of its own (pickType's decides the type, and a tram of a mixed line is a Flexity for the low part of
-  // that one: reused, the ads would follow it)
-  // (?test: window.__forceAd: -1 none, -2 every Flexity one by its key, 0-4 every Flexity that one)
-  const adOf = (pi, key) => {
-    const p = P[pi];
-    if (p.anyLine || p.fleet || typeOf(pi, key) !== TYPES.FLEX) return -1;
-    const f = TEST ? window.__forceAd : null;
-    if (f != null) return f === -2 ? key % ADS.length : f;
-    let h = Math.imul((key | 0) ^ 0x5bd1e995, 3266489917) >>> 0;
-    h = (Math.imul(h ^ (h >>> 13), 668265263) >>> 0) ^ (h >>> 16);
-    const x = (h >>> 0) / 4294967296;
-    return x < AD_SHARE ? Math.floor((x / AD_SHARE) * ADS.length) : -1;
-  };
+  // tram ads are off: every tram runs in its plain fleet livery
+  const adOf = () => -1;
   // the destination displays on the vehicles' cabs: the line and where it goes, amber on black as on the real ones.
   // One slot each in a texture of 2 x 32 slots of 256 x 32 px, written when a new one is needed (the one used least
   // recently gives way)
@@ -3542,18 +3528,8 @@ const KIND_TYPES = { bus: [["BUS12", 1]], tram: [["ULFB", 1]], metro: [["V", 1]]
      Outlook cars, its few old high-floor M8 are not modelled). Buses: the 12 m and the articulated one, 70 to 30 (an
      estimate). The U70 and U76 are Rheinbahn's Stadtbahn from Düsseldorf: the high-floor E2 with its trailer standing
      in for its cars, in Rheinbahn's red (#E10025, the theme colour of rheinbahn.de) */
-/* the ads (an easter egg, approved in Bogen: "tiny vienna", page "Bim-Werbung (Easter Egg)"): about one in ten of Wien's
-   Flexity trams carries one of five campaigns for the maker's own free open-source projects, the same one for as long
-   as its trip runs (see adOf). Per campaign its picture (site/ads/<file>.png) and, for the line in the tram's card
-   (app.js), its name and colour */
-export const ADS = [
-  { file: "bogen", name: "Bogen", colour: "#2b3df2" },
-  { file: "tomacco", name: "Tomacco", colour: "#f2361f" },
-  { file: "flightdeck", name: "Flightdeck", colour: "#72ebee" },
-  { file: "tinyvoca", name: "tiny‑voca‑de", colour: "#ff7a3d" },
-  { file: "console", name: "Console", colour: "#9ece6a" },
-];
-const AD_SHARE = 0.1;
+export const ADS = [];
+const AD_SHARE = 0;
 // (their destination displays' light: Wien's amber LEDs by default, London's white blinds)
 const SIGN_INK = { london: "#F3F1E8", oslo: "#FFB238", helsinki: "#FFC94A" };
 const LIVERY = {

@@ -13,8 +13,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /underlay/*
   Cache-Control: public, max-age=31536000, immutable
-/ads/*
-  Cache-Control: public, max-age=31536000, immutable
 /app.css
   Cache-Control: public, max-age=31536000, immutable
 /sheet.css

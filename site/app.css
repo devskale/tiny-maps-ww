@@ -1223,11 +1223,6 @@ body[data-text="xl"] :is(.legend, .card, .trip, .settings, .foot, .credit, .tip,
 
 /* a vehicle's card: live facts as small chips, its course as a line with a dot per stop */
 .card[data-kind="fahrzeug"] .card-status, .card[data-kind="flugzeug"] .card-status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; text-transform: none; letter-spacing: .02em; }
-/* (a tram with an ad on it: one quiet line under the chips, a square in the campaign's colour; see adLine in app.js) */
-.card-ad { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; color: var(--dim); font: 500 14px/1.35 var(--font-ui); letter-spacing: .02em; }
-.card-ad[hidden] { display: none; }
-.card-ad i { flex: none; width: 10px; height: 10px; margin-top: 4px; }
-.card-ad .nowrap { white-space: nowrap; }
 /* a place's card: save it as home, as work, or mark it; the pressed ones in the route colour */
 .card-save { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .save-btn { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border: 0; background: rgb(255 255 255 / .08); color: var(--dim); font: 600 15px/1 var(--font-ui); letter-spacing: .03em; }
