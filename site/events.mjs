@@ -31,7 +31,7 @@ const KIND_BLIP = {
 const KIND_LABEL = { advent: "Weihnachtsmarkt", markt: "Weihnachtsmarkt", silvester: "Silvester", eis: "Eislaufen", ball: "Ball", lauf: "Lauf", floh: "Flohmarkt", fest: "Festival" };
 const GOLD = "#FFA23D", INK = "#0A121E", LIVE = "#7CE6A2", DIM = "#AEBBCD", FG = "#F5F8FC";
 const SOON = 60, NEAR_OPEN = 180, FIRST = 24 * 60;
-const FROM_ZOOM = 11, LABEL_ZOOM = 13;
+const FROM_ZOOM = 11.5, LABEL_ZOOM = 15.8;
 const AT = [9.4, 46.3, 17.3, 49.1];
 
 let C = null, data = null, loading = null, timer = 0, lastSig = "", shownNow = [];
@@ -183,13 +183,14 @@ function ensureLayers() {
   const map = C.map;
   if (map.getSource("events")) return;
   map.addSource("events", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  const common = { "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["get", "o"] };
-  // (over the place blips without pushing any away: there are few, and each is there for a while only)
-  const before = map.getLayer("sel-ring") ? "sel-ring" : map.getLayer("player-shadow") ? "player-shadow" : undefined;
+  // place events below pois-1 (U-Bahn / S-Bahn / landmarks / museums) and above everyday POIs (pois-2, pois-3),
+  // with collision enabled so event blips and their opening-time pills never stack over stations or other blips
+  const common = { "icon-allow-overlap": false, "icon-ignore-placement": false, "icon-padding": 4, "symbol-sort-key": ["get", "o"] };
+  const before = map.getLayer("pois-1") ? "pois-1" : map.getLayer("pois-0") ? "pois-0" : map.getLayer("sel-ring") ? "sel-ring" : map.getLayer("player-shadow") ? "player-shadow" : undefined;
   map.addLayer({ id: "events", type: "symbol", source: "events", minzoom: FROM_ZOOM, maxzoom: LABEL_ZOOM,
     layout: { ...common, "icon-image": ["get", "img"], "icon-size": ["interpolate", ["linear"], ["zoom"], FROM_ZOOM, 0.72, LABEL_ZOOM, 0.86] } }, before);
   map.addLayer({ id: "events-l", type: "symbol", source: "events", minzoom: LABEL_ZOOM,
-    layout: { ...common, "icon-image": ["get", "imgl"], "icon-size": ["interpolate", ["linear"], ["zoom"], LABEL_ZOOM, 0.92, 16, 1] } }, before);
+    layout: { ...common, "icon-image": ["get", "imgl"], "icon-size": ["interpolate", ["linear"], ["zoom"], LABEL_ZOOM, 0.92, 17, 1] } }, before);
 }
 export const LAYERS = ["events", "events-l"];
 // the diamond as a place blip's picture ("cat-ev-<kind>"), for the selected marker (app.js selMark)

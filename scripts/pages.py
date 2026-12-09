@@ -103,8 +103,9 @@ for slug, c in cities.items():
     # (Austria's own app opens its island, maps.nenaj.at/oesterreich; the world's opens the world, "/")
     start = "/" if c.get("mode") == "world" else f"/{slug}"
     man = {"id": f"/?app={slug}", "name": f"{name}, Karte", "short_name": short, "start_url": f"{start}?source=app", "scope": "/",
-           "display": "standalone", "display_override": ["fullscreen", "standalone"], "orientation": "any",
-           "background_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "theme_color": "#110B2B" if c.get("mode") == "world" else "#2E91B0", "lang": "de-AT",
+           "display": "standalone", "orientation": "any",
+           "background_color": "#110B2B" if c.get("mode") == "world" else "#0A121E",
+           "theme_color": "#110B2B" if c.get("mode") == "world" else "#0A121E", "lang": "de-AT",
            "icons": [{"src": f"/icons/{slug}-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                      {"src": f"/icons/{slug}-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
                      {"src": f"/icons/{slug}-192.png", "sizes": "192x192", "type": "image/png"},
@@ -148,7 +149,7 @@ TEST = "pwa-test"
 h = wien_page
 for a, b in (('<html lang="de-AT" data-city="wien">', '<html lang="de-AT" data-city="wien" data-bar-test="1">'),
              ('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
-              '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="robots" content="noindex">'),
+              '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="robots" content="noindex">'),
              ('<meta name="apple-mobile-web-app-title" content="Wien">', '<meta name="apple-mobile-web-app-title" content="tiny maps test">'),
              ('<link rel="manifest" href="/m/wien.webmanifest">', f'<link rel="manifest" href="/m/{TEST}.webmanifest">')):
     assert h.count(a) == 1, a

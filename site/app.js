@@ -123,8 +123,9 @@ let nearRails = null;   // (the rails from the cab, see railsNear)
 // handed to it through exploredFix, so it never needs a GPS of its own)
 let exploredMod = null;
 function exploredFix(pos) { exploredMod?.then((m) => m?.fromMap(pos)); }
-// (the look Realistisch has them always: its streets close up are these, over the photo, see site/realistisch.mjs)
-function bodenOn() { return localStorage.getItem("tv-boden") === "on" || (!UNDERLAY_MODE && localStorage.getItem("tv-look") === "real"); }
+// (Realistisch keeps the real aerial orthophoto as the ground without overlaying procedural vector streets or unmipped
+// facade patterns; boden applies to Spiel and Miniatur when switched on)
+function bodenOn() { return localStorage.getItem("tv-boden") === "on" && localStorage.getItem("tv-look") !== "real"; }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];

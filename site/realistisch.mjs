@@ -21,7 +21,7 @@
 export const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const DEM_MAX = 12, DEM_MAX_ECO = 10;   // about 30 m a pixel in Austria; coarser to save power
 const AT = [9.4, 46.3, 17.3, 49.1], WB = [16.17, 48.1, 16.58, 48.33];
-const NEAR = 15, WIEN_FROM = 18.6, S2_MAX = 13;
+const NEAR = 15, WIEN_FROM = 16.2, S2_MAX = 13;
 const R = Math.PI / 180, EARTH = 40075016.686;
 
 /* where the sun stands: its height over the horizon and its bearing from north, degrees (the low-precision formulas
@@ -136,105 +136,6 @@ function treeMesh() {
   return { v: new Float32Array(v), ix: new Uint16Array(ix) };
 }
 
-/* ---------- real-time directional sun shadows on streets & plazas: 1 batched WebGL2 draw call projecting nearby
-   building silhouettes along the sun vector onto flat ground, using Early-Z (depthFunc LESS at z=0.008 m) so
-   overlapping shadows never double-darken and MapLibre's stencil masks are untouched ---------- */
-const SHAD_VS = `#version 300 es
-uniform mat4 u_m; uniform float u_mpm; uniform vec2 u_eye; uniform float u_r; uniform float u_z;
-in vec2 a_p; out float v_fade;
-void main() {
-  float d = length(a_p - u_eye);
-  v_fade = 1.0 - smoothstep(u_r * 0.62, u_r, d);
-  gl_Position = u_m * vec4(a_p.x * u_mpm, -a_p.y * u_mpm, u_z * u_mpm, 1.0);
-}`;
-const SHAD_FS = `#version 300 es
-precision mediump float; uniform vec4 u_col; in float v_fade; out vec4 o;
-void main() { o = vec4(u_col.rgb, u_col.a * v_fade); }`;
-const SHAD_R = { 60: 340, 30: 230 };
-function makeShadows(map, { tier, state }) {
-  let gl, prog, vao, vbo, count = 0, anchor = null, builtAt = [1e9, 1e9], builtSun = -999, builtR = 0, lastTry = 0;
-  const m64 = new Float64Array(16), m32 = new Float32Array(16);
-  const wanted = () => { const r = SHAD_R[tier()]; return r && state.on && !state.fly && !state.cool() && state.sun.el > 5 && map.getZoom() >= 14.5 && map.getPitch() >= 12 ? r : 0; };
-  function rebuild() {
-    const radius = wanted();
-    if (!radius || !gl) { count = 0; return; }
-    const c = map.getCenter(), cl = Math.cos(c.lat * R), kx = 111320 * cl, ky = 110540;
-    const sunKey = Math.round(state.sun.az) * 100 + Math.round(state.sun.el);
-    if (anchor && builtR === radius && builtSun === sunKey && !state.freshShad && Math.hypot((c.lng - builtAt[0]) * kx, (c.lat - builtAt[1]) * ky) < radius * 0.25) return;
-    builtAt = [c.lng, c.lat]; builtSun = sunKey; builtR = radius; state.freshShad = false;
-    const el = Math.max(14, state.sun.el) * R, az = state.sun.az * R;
-    const scale = 1 / Math.tan(el), sxU = -Math.sin(az) * scale, syU = -Math.cos(az) * scale;
-    let fs = [];
-    try { fs = map.querySourceFeatures("omt", { sourceLayer: "building" }); } catch {}
-    const verts = [];
-    const seen = new Set();
-    for (const f of fs) {
-      if (f.id != null) { if (seen.has(f.id)) continue; seen.add(f.id); }
-      const h = Math.max(3, Math.min(80, Number(f.properties?.render_height ?? 12)));
-      const len = Math.min(42, h * scale), k = len / (h * scale || 1);
-      const dx = sxU * h * k, dy = syU * h * k;
-      const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
-      for (const poly of polys) {
-        const ring = poly[0];
-        if (!ring || ring.length < 4) continue;
-        const p0x = (ring[0][0] - c.lng) * kx, p0y = (ring[0][1] - c.lat) * ky;
-        if (Math.abs(p0x) > radius + 50 || Math.abs(p0y) > radius + 50) continue;
-        for (let i = 1; i < ring.length; i++) {
-          const ax = (ring[i - 1][0] - c.lng) * kx, ay = (ring[i - 1][1] - c.lat) * ky;
-          const bx = (ring[i][0] - c.lng) * kx, by = (ring[i][1] - c.lat) * ky;
-          verts.push(ax, ay, bx, by, bx + dx, by + dy, ax, ay, bx + dx, by + dy, ax + dx, ay + dy);
-        }
-      }
-      if (verts.length > 260000) break;
-    }
-    count = verts.length / 2;
-    anchor = { x: (c.lng + 180) / 360, y: (1 - Math.log(Math.tan(Math.PI / 4 + (c.lat * R) / 2)) / Math.PI) / 2, lng: c.lng, lat: c.lat, mpm: 1 / (EARTH * cl), kx, ky, radius };
-    gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
-  const layer = { id: "real-shadows", type: "custom", renderingMode: "3d",
-    onAdd(_, g) {
-      gl = g; count = 0; anchor = null; builtR = 0;
-      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("realistisch shadow", gl.getShaderInfoLog(s)); return s; };
-      const p = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, SHAD_VS), fs = sh(gl.FRAGMENT_SHADER, SHAD_FS);
-      gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p); gl.deleteShader(vs); gl.deleteShader(fs);
-      prog = { p, u: Object.fromEntries(["u_m", "u_mpm", "u_eye", "u_r", "u_z", "u_col"].map((n) => [n, gl.getUniformLocation(p, n)])) };
-      vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-      vbo = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, 16, gl.DYNAMIC_DRAW);
-      const loc = gl.getAttribLocation(p, "a_p");
-      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    },
-    render(g, o) {
-      const now = performance.now();
-      if (now - lastTry > 360) { lastTry = now; rebuild(); }
-      if (!count || !anchor || !wanted()) return;
-      const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
-      for (let i = 0; i < 16; i++) m64[i] = M[i];
-      for (let i = 0; i < 4; i++) m64[12 + i] = M[i] * anchor.x + M[4 + i] * anchor.y + M[12 + i];
-      m32.set(m64);
-      const c = map.getCenter(), a = Math.min(0.32, Math.max(0, (state.sun.el - 4) / 14) * 0.32);
-      gl.useProgram(prog.p);
-      gl.uniformMatrix4fv(prog.u.u_m, false, m32);
-      gl.uniform1f(prog.u.u_mpm, anchor.mpm);
-      gl.uniform2f(prog.u.u_eye, (c.lng - anchor.lng) * anchor.kx, (c.lat - anchor.lat) * anchor.ky);
-      gl.uniform1f(prog.u.u_r, anchor.radius);
-      gl.uniform1f(prog.u.u_z, 0.008);
-      gl.uniform4f(prog.u.u_col, 0.05, 0.09, 0.19, a);
-      gl.bindVertexArray(vao);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
-      gl.drawArrays(gl.TRIANGLES, 0, count);
-      gl.bindVertexArray(null); gl.depthFunc(gl.LEQUAL);
-    },
-    onRemove() { if (prog) gl.deleteProgram(prog.p); if (vao) gl.deleteVertexArray(vao); if (vbo) gl.deleteBuffer(vbo); prog = vao = vbo = null; count = 0; },
-  };
-  return { layer, rebuild() { builtR = 0; } };
-}
 const hash = (x, y, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // the kinds of ground that carry trees: the map's layer, the grid's cell in metres, how many cells keep their tree
 const TREED = [["wald", 8.5, 0.8, null], ["wiese", 15, 0.5, /^(park|garden|village_green|recreation_ground)$/], ["friedhof", 14, 0.45, null]];
@@ -370,12 +271,13 @@ void main() {
   vec2 p = vec2(ca * B.y - A.y * cb, A.x * cb - ca * B.x) / det;
   vec4 q = M * vec4(p, 0.0, 1.0);
   vec2 g = q.xy / q.w * 0.5 + 0.5;
-  // (the ground under a near roof can lie off the screen: such a roof keeps a plain tone, tile, slate or sheet by its height)
-  vec2 out2 = max(-g, g - 1.0);
-  float off = q.w > 0.0 ? smoothstep(0.0, 0.04, max(out2.x, out2.y)) : 1.0;
+  // (the ground under a near roof can lie off the screen: fade to a plain roof tone cleanly BEFORE hitting the edge so
+  // clamped border pixels never smear across foreground roofs)
+  vec2 out2 = max(vec2(0.006) - g, g - vec2(0.994));
+  float off = q.w > 0.0 ? smoothstep(-0.012, 0.0, max(out2.x, out2.y)) : 1.0;
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 own = (pick < 1.0 ? vec3(0.50, 0.30, 0.24) : pick < 2.0 ? vec3(0.40, 0.42, 0.45) : pick < 3.0 ? vec3(0.45, 0.28, 0.23) : vec3(0.49, 0.47, 0.45)) * dim;
-  vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.0, 1.0)).rgb : own, own, off);
+  vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.006, 0.994)).rgb : own, own, off);
   // a pixel on a roof's rim, mixed with the wall beside it in the smoothed edges (red and blue apart: the key has them
   // equal), carries a wrong height, so the photo "under" it came from somewhere else (red and green specks along the
   // landmarks' roofs): the rim is a dark eave, as in Miniatur
@@ -442,7 +344,6 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   const low = () => tier() === "eco" || cool();
   const state = { on: false, fly: false, view: null, cool, sun: { el: 45, az: 180 }, hour: hourOf(45), lit: 1, trees: 0, terrain: false, lift: 0 };
   const trees = makeTrees(map, { tier: () => (low() ? "eco" : tier()), state });
-  const shadows = makeShadows(map, { tier: () => (low() ? "eco" : tier()), state });
   // the roofs wear the photo from above (see makeRoofs): not in the cab or beside a vehicle, not while flying along,
   // not to save power; and only while lids are on the screen
   const keyed = () => !state.fly && state.view !== "ego" && state.view !== "side" && !low();
@@ -477,14 +378,15 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   // (in the day's light: the drawn colours as bright as the photo is at this hour, in a few steps, and a little
   // toward blue as it darkens; state.lit is the step)
   const tone = (c) => (state.lit >= 1 ? c : hex(rgb(c).map((v, j) => v * state.lit * (j === 0 ? 0.96 : j === 2 ? 1.06 : 1))));
-  const walls = (h) => ["match", pick(h), 0, tone("#E2D5B8"), 1, tone("#D8CDBC"), 2, tone("#E9E2D2"), 3, tone("#CDBFA6"), tone("#DCC7A8")];
+  const walls = (h) => ["match", pick(h), 0, tone("#DDD4C3"), 1, tone("#D1C9BD"), 2, tone("#E5DFD0"), 3, tone("#C9C0B2"), tone("#D7CBB8")];
   const roofs = (h) => ["match", pick(h), 0, tone("#80503F"), 1, tone("#676B72"), 2, tone("#734A3E"), 3, tone("#7D7974"), tone("#86594A")];
   // (the key colour of a lid that wears the photo: red and blue equal, green its height, as Miniatur's)
   const key = (h) => ["rgb", 229.5, ["+", 76.5, ["*", 0.3825, ["min", ["max", h, 0], 300]]], 229.5];
-  const lidColor = (id, h) => (keyed() ? key(h) : id === "kirchen" ? tone("#6E7A74") : roofs(h));
-  const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"], kirchen: ["get", "h"] };
-  const BASES = { "haus-3d": ["coalesce", ["get", "render_min_height"], 0], "haus-wien": ["get", "b"], kirchen: ["get", "b"] };
-  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.5]];
+  const lidColor = (id, h) => (keyed() ? key(h) : roofs(h));
+  // churches (Stephansdom etc.) keep clean architectural limestone instead of photo-keying stepped Gothic spires
+  const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"] };
+  const BASES = { "haus-3d": ["coalesce", ["get", "render_min_height"], 0], "haus-wien": ["get", "b"] };
+  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.35]];
   const capOf = (id) => "real-" + id + "-dach";
   function restyle() {
     if (!state.on) return;
@@ -503,9 +405,10 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     keep("ubahn-bett", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", og, 0.9, 0]]);
     keep("ubahn-schwellen", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 0.9, 0]]);
     for (const s of ["-1", "1"]) keep("ubahn-schiene" + s, "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 1, 0]]);
+    if (map.getLayer("kirchen")) keep("kirchen", "paint", "fill-extrusion-color", tone("#A8A295"));
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
-      if (id !== "kirchen") keep(id, "paint", "fill-extrusion-color", walls(h));
+      keep(id, "paint", "fill-extrusion-color", walls(h));
       if (low()) continue;
       // (the house ends under its lid, as in Miniatur: two tops in one plane fight over their pixels)
       keep(id, "paint", "fill-extrusion-height", lidBase(id));
@@ -530,11 +433,8 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       if (JSON.stringify(map.getFilter(cap) ?? null) !== JSON.stringify(f ?? null)) map.setFilter(cap, f);
       if ((map.getLayoutProperty(cap, "visibility") || "visible") !== vis) map.setLayoutProperty(cap, "visibility", vis);
     }
-    // (keep real-shadows directly under the 3D houses so it sits above boden streets/sidewalks and under walls;
-    // keep trees and roofs over the houses and under the route, also after Vienna's model or boden came in)
+    // (keep trees and roofs over the houses and under the route, also after Vienna's model came in)
     const order = map.getLayersOrder(), rc = order.indexOf("route-casing");
-    const firstHouse = ["haus-wien-eg", "haus-wien", "haus-3d-eg", "haus-3d"].find((id) => map.getLayer(id));
-    if (firstHouse && map.getLayer("real-shadows") && order.indexOf("real-shadows") !== order.indexOf(firstHouse) - 1) map.moveLayer("real-shadows", firstHouse);
     if (rc > 1 && map.getLayer("real-trees") && map.getLayer("real-roof") && (order[rc - 1] !== "real-trees" || order[rc - 2] !== "real-roof")) { map.moveLayer("real-roof", "route-casing"); map.moveLayer("real-trees", "route-casing"); }
   }
   const onStyle = () => {
@@ -648,8 +548,8 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     syncHouses();
   };
 
-  // (more of the map's tiles arrived: the woods and parks get their trees, buildings get their sun shadows)
-  const onTile = (e) => { if (e.tile && e.sourceId !== "real-dem" && !String(e.sourceId).startsWith("real-")) { state.fresh = true; state.freshShad = true; } };
+  // (more of the map's tiles arrived: the woods and parks get their trees)
+  const onTile = (e) => { if (e.tile && e.sourceId !== "real-dem" && !String(e.sourceId).startsWith("real-")) state.fresh = true; };
   function add() {
     sky0 = map.getSky?.() ?? null; light0 = map.getLight?.() ?? null;
     if (world && !map.getSource("real-bm")) {
@@ -680,7 +580,6 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     if (!map.getSource("real-night")) map.addSource("real-night", { type: "geojson", data: nightData(new Date(now())) });
     for (const [h, a] of NIGHT_BANDS) put({ id: "real-night" + h, type: "fill", source: "real-night", maxzoom: 8.5, filter: ["==", ["get", "h"], h],
       paint: { "fill-color": "#070A18", "fill-antialias": false, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, a, 8.5, 0] } }, before);
-    put(shadows.layer, map.getLayer("haus-3d") ? "haus-3d" : map.getLayer("route-casing") ? "route-casing" : undefined);
     put(roofsPass.roof, map.getLayer("route-casing") ? "route-casing" : undefined);
     put(trees.layer, map.getLayer("route-casing") ? "route-casing" : undefined);
     restyle(); terrain(); onMove(); daylight();
@@ -696,7 +595,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     map.off("styledata", onStyle); map.off("moveend", onMove); map.off("moveend", daylight); map.off("sourcedata", onTile);
     if (state.terrain) { try { map.setTerrain(null); } catch { /* gone already */ } state.terrain = false; state.lift = 0; }
     lidsKeyed = null;
-    for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-shadows", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource("real-dem")) map.removeSource("real-dem");
     if (map.getSource("real-night")) map.removeSource("real-night");
     restore();
@@ -747,6 +646,6 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       return true;
     },
     // (the power setting or the cool mode changed)
-    refresh() { if (!state.on) return; restyle(); terrain(); onMove(); trees.replant(); shadows.rebuild(); map.triggerRepaint(); },
+    refresh() { if (!state.on) return; restyle(); terrain(); onMove(); trees.replant(); map.triggerRepaint(); },
   };
 }

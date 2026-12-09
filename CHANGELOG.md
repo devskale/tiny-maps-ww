@@ -57,10 +57,10 @@ Events on the map. Releases from v1.0.86 on.
 - Sources: updated Austria's terrain model licence to CC BY 4.0 and added the maps.eox.at link for EOxCloudless 2016
 
 **Fixes**
-- Events: events opening later today (such as Christmas markets when checking in the early morning) now show on the map as "Heute ab ..." instead of disappearing until 3 hours before opening
+- Events: events opening later today (such as Christmas markets when checking in the early morning) now show on the map as "Heute ab ...", keep their opening-time pill to street zoom so it disappears cleanly when zooming out, and respect map collision so event blips never stack over U-Bahn, S-Bahn or other blips
 - Public transport routes on the map now label boarding, transfer (larger ring) and alighting stops with stop names, times and line badges
 - Zooming and navigation start: larger multi-zoom tile cache, continuous tile streaming while zooming, cached close-up textures and deferred building re-tesselation keep rapid zoom-in/out and navigation start animations smooth
-- Realistic look: flicker-free anti-aliased asphalt, granite slabs and sidewalks, real-time directional sun shadows on streets and plazas, true sun-coloured lighting and sky-reflecting water, richer window reflections and multi-cluster 3D trees
+- Realistic look: shows the real aerial orthophoto unobstructed on the ground (Vienna's 15 cm imagery from zoom 16.2) with calm shaded limestone/plaster walls, clean photo roofs without screen-edge smearing or church-spire keying speckles, dynamic sky-reflecting water and multi-cluster 3D trees — no overlapping vector streets, no ground shadow flicker and no shimmering window patterns
 - Desktop place cards: by default, a clicked place or event card opens right beside the blip without moving the map when both fit cleanly; dragging the card saves your preferred spot as before, and double-clicking its header resets back to beside the blip
 - Tapping a place or event blip now always centres it cleanly in the free map area above or beside the open detail card, staying centred as details load
 - Route planner (including public transport): swiping down from full or half height always folds cleanly into the compact bar instead of closing and clearing the route, and a fold button now minimizes and expands the route details on both phones and computers
@@ -72,7 +72,7 @@ Events on the map. Releases from v1.0.86 on.
 - 2D top-down view: Vienna's 3D landmarks and detailed building models step aside like the rest of the 3D buildings, leaving uniform flat footprints
 - Apps: the vehicles on the map move by their real times again when my server answers, instead of by the timetable
 - The weather warning pill steps aside while flying or riding along, where it lay behind their bar
-- iPhone home-screen apps: the map reaches cleanly to the bottom screen edge (re-checks safe-area inset and large viewport height after launch, works in both standalone and fullscreen modes, and drops the sea-blue theme-color tint behind the status bar so the map runs crisp under the clock as in the iPhone app)
+- iPhone home-screen apps: rolled out the fullscreen standalone fix across all city, Austria and world pages (standalone manifest, no sea-blue theme-color tint, safe top clearance below the status-bar edge so the city badge and 3D button stay sharp)
 
 ## 2026-12-08
 

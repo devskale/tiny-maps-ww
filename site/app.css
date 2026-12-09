@@ -206,8 +206,9 @@ html:is([data-bar="clear"], [data-app="phone"]) .top-tint { display: none; }
 html[data-bar="clear"], html[data-bar="clear"] body { background: #0A121E; }
 /* (measured on the iPhone: with #app fixed and 100lvh tall it reached 912, but iOS clips what is fixed at the short
    window's foot, 844; laid out absolutely in a body as tall as the screen it is drawn down to the edge. html does not
-   scroll, boot.js puts back any shift the keyboard leaves) */
-html[data-bar="clear"] { height: 100lvh; overflow: hidden; }
+   scroll, boot.js puts back any shift the keyboard leaves. Keep --top 12 px below the top safe area so top HUD pills
+   sit cleanly below iOS 26/27's native status-bar edge effect) */
+html[data-bar="clear"] { height: 100lvh; overflow: hidden; --top: calc(env(safe-area-inset-top, 0px) + 12px); }
 html[data-bar="clear"] body { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
 html[data-bar="clear"] #app { position: absolute; top: 0; left: 0; right: 0; bottom: auto; height: 100lvh; }
 /* (what is fixed to the window's foot: laid out the same way, at the body's foot) */
