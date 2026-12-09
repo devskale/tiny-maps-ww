@@ -123,17 +123,21 @@ const RAIL = Deno.env.get("RAIL_RT") !== "off" && Deno.env.get("AIR") !== "off"
 // (CHARGE_KEY_FILE; E-Control binds a key to the domains it was registered for), or for trying it the made-up E-Control
 // of scripts/fake_econtrol.mjs (CHARGE_API=http://127.0.0.1:8799 and a file holding its fake key). Without: unknown
 const CHARGE = Deno.env.get("CHARGE_KEY_FILE") ? createChargeRelay({ origins: "", base: "/ev", stateDir: "" }) : null;
-// Routes, search, departures and live times: this program answers /api/ itself with the same worker.js as online,
-// asking the open services directly (you are the only one asking, nothing is shared, it works on its own). API= names
-// a server running relay/api.mjs instead, yours or api.nenaj.at (docs/api-relay.md): the pages then ask it first and this
-// program's own /api/ only when it fails, as the website does with its Worker. API_ONLINE=1 is API=https://api.nenaj.at
+// Routes, search, departures and live times: by default the pages ask api.nenaj.at first (relay/api.mjs, shared cache
+// and shared rate limits across all users), and fall back to this program's own worker.js only when api.nenaj.at cannot
+// be reached (then spaced politely as in the phone apps, never asking Nominatim). API=<url> names another relay, and
+// API=off (or API_ONLINE=0) runs directly against the open services without a relay.
 const API = (() => {
-  const v = (Deno.env.get("API_ONLINE") === "1" ? "https://api.nenaj.at" : Deno.env.get("API") || "").replace(/\/+$/, "");
+  const raw = Deno.env.get("API");
+  const v = (Deno.env.get("API_ONLINE") === "0" || raw === "off" || raw === "none" ? ""
+    : Deno.env.get("API_ONLINE") === "1" ? "https://api.nenaj.at"
+    : raw || "https://api.nenaj.at").replace(/\/+$/, "");
   if (!v) return "";
   try { const u = new URL(v); if ((u.protocol === "https:" || u.protocol === "http:") && !u.search && !u.hash && !u.username) return u.origin + u.pathname.replace(/\/+$/, ""); } catch {}
   console.error(`API=${v}: not an http(s) address, ignored`);
   return "";
 })();
+if (API) ENV.API_GATE = "app";
 const API_ORIGIN = API ? new URL(API).origin : "";
 function serve(port, sub) {
   const origin = `http://localhost:${port}`;

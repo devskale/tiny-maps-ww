@@ -81,7 +81,7 @@ if [ "$SMOKE" != "off" ]; then
   DENO="${DENO:-$HOME/.local/share/mise/installs/deno/2.9.8/bin/deno}"
   PW="${PLAYWRIGHT_CORE:-$HOME/Work/vienna-sandbox/node_modules/playwright-core/index.mjs}"
   SMOKE_PORT="${SMOKE_PORT:-9799}"
-  DENO_DIR="${DENO_DIR:-$HOME/.cache/deno}" NO_BROWSER=1 AIR=off PORT="$SMOKE_PORT" "$DENO" run -A local/serve.mjs >/dev/null 2>&1 &
+  DENO_DIR="${DENO_DIR:-$HOME/.cache/deno}" NO_BROWSER=1 AIR=off API=off PORT="$SMOKE_PORT" "$DENO" run -A local/serve.mjs >/dev/null 2>&1 &
   SMOKE_PID=$!
   trap 'kill "$SMOKE_PID" 2>/dev/null || true' EXIT
   i=0; until curl -s -o /dev/null "http://127.0.0.1:$SMOKE_PORT/" || [ $i -ge 60 ]; do sleep 1; i=$((i + 1)); done

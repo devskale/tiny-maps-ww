@@ -238,8 +238,9 @@ Unzip the download and start `tiny-maps`. Your browser opens the world over Aust
 `/wien`; `COUNTRY=DE` opens it over another country); closing the window stops it. The program is not signed with a paid certificate,
 so Windows and macOS ask once before the first start (Windows: More info, Run anyway; macOS: System Settings,
 Privacy & Security, Open Anyway). The map tiles, departures, routes and the address search still
-need the internet: they come from the same open services as online, asked by the program itself (`API_ONLINE=1`
-asks [api.nenaj.at](docs/api-relay.md) first instead, `API=<address>` your own server running `relay/api.mjs`).
+need the internet: by default the program asks [api.nenaj.at](docs/api-relay.md) first (shared cache and polite rate
+limits) and falls back to the open services itself only while it cannot be reached (`API=<address>` uses your own
+server running `relay/api.mjs`, `API=off` asks the open services directly).
 
 ## Run it from the source
 

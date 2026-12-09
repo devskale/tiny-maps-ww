@@ -45,10 +45,11 @@ ask it first:
 - **In the apps** (branch `ios-app`): the page carries `data-api="/__up/api.nenaj.at"`, the app asks the relay with
   the website's `Origin`, and the app's own `/api/` (`worker.js` inside the page, asking the services through
   `/__up/`) is the fallback. See "The apps" below.
-- **On your own computer** (`local/serve.mjs`, the program from the releases): the program answers `/api/` itself
-  with its own `worker.js`, asking the services directly, as before. It is one person's program, has no shared
-  limit and keeps working on its own. `API=<address>` names a relay instead (your own, or `API_ONLINE=1` for
-  `https://api.nenaj.at`): the pages then ask it first and the program's own `/api/` when it fails, as online.
+- **On your own computer** (`local/serve.mjs`, the desktop launcher and portable zips): by default the pages ask
+  `https://api.nenaj.at` first (shared cache and shared upstream rate limits; `API_ALLOW_LOCAL=1` accepts
+  `http://localhost:<port>`), and fall back to the program's own `/api/` (`worker.js`, `API_GATE=app`, never asking
+  Nominatim) only when `api.nenaj.at` cannot be reached. `API=<address>` names your own relay instead, `API=off`
+  (or `API_ONLINE=0`) asks the open services directly without a relay.
 - A page can name the server itself with `data-api` on `<html>` (an empty value: none, only `/api/`).
 
 The state lives in the page (per tab) and is gone with a reload.
@@ -249,16 +250,17 @@ and `AppServer.kt`). The relay fits that as it is:
 - Fair use: an app on a phone then asks Nominatim, Photon, FOSSGIS and the Wiener Linien only when api.nenaj.at
   fails, and the relay's cache answers the same questions for every phone.
 
-## On your own computer (local/serve.mjs, the portable app)
+## On your own computer (local/serve.mjs, the desktop launcher and portable zips)
 
-Default: unchanged. The program answers `/api/` with its own `worker.js` against the services (one person asking, no
-shared limit, nothing between you and the services but your own computer), with the faster local pace (30/10).
+Default (since 2026-12-09): `https://api.nenaj.at` first (`API_ALLOW_LOCAL=1` accepts `http://localhost:<port>`), with
+the program's own `/api/` (`worker.js` with `API_GATE=app`, never asking Nominatim) as the fallback when `api.nenaj.at`
+cannot be reached.
 
 - `API=https://your.server` uses your own relay (run `relay/api.mjs` with `API_ALLOW_LOCAL=1` or your page's origin
-  in `API_ORIGINS`); `API_ONLINE=1` uses `https://api.nenaj.at` (it accepts `http://localhost:<port>` pages). The
-  program's own `/api/` stays the fallback, and the pages' security policy gets the address added.
-- The desktop launcher (`desktop/`) has no button for it: start it with the variable in its environment. Its own
-  check of the pace (`/api/live2` on the local server) is unchanged.
+  in `API_ORIGINS`); `API=off` (or `API_ONLINE=0`) turns the relay off and asks the open services directly (also used
+  by local smoke tests). The pages' security policy gets the chosen address added.
+- The desktop launcher (`desktop/`) inherits the default (`https://api.nenaj.at`) automatically. Its own check of the
+  pace (`/api/live2` on the local server) is unchanged.
 
 ## Privacy text
 

@@ -55,12 +55,14 @@ Transit updates / Öffis aktualisieren
   (Windows PowerShell: $env:LIVE_EVERY=60; $env:LIVE_FRESH=20; .\tiny-maps.exe)
 
 Routes and search through a server / Routen und Suche über einen Server
-  By default this program asks the open services itself (above). API_ONLINE=1 ./tiny-maps asks maps.nenaj.at's own
-  server, api.nenaj.at, first instead; API=https://your.server ./tiny-maps your own server running relay/api.mjs. When
-  that server does not answer, the program asks the services itself again.
-  Standardmäßig fragt das Programm die offenen Dienste selbst (siehe oben). API_ONLINE=1 ./tiny-maps fragt stattdessen
-  zuerst den Server von maps.nenaj.at, api.nenaj.at; API=https://dein.server ./tiny-maps deinen eigenen Server mit
-  relay/api.mjs. Antwortet er nicht, fragt das Programm die Dienste wieder selbst.
+  By default this program asks maps.nenaj.at's own server, api.nenaj.at, first (shared cache and rate limits for the
+  open services), and falls back to asking the services itself only when api.nenaj.at cannot be reached (never
+  Nominatim). API=https://your.server ./tiny-maps uses your own server running relay/api.mjs; API=off ./tiny-maps asks
+  the open services directly without a relay.
+  Standardmäßig fragt das Programm zuerst den Server von maps.nenaj.at, api.nenaj.at (gemeinsamer Cache und faire
+  Limits gegenüber den offenen Diensten), und fragt die Dienste nur selbst, wenn api.nenaj.at nicht erreichbar ist (nie
+  Nominatim). API=https://dein.server ./tiny-maps nutzt deinen eigenen Server mit relay/api.mjs; API=off ./tiny-maps
+  fragt die offenen Dienste direkt ohne Relay.
 
 Another port / Ein anderer Port
   When 8787 or 8788 is taken, it says so and stops; start it on another pair:
