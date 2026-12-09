@@ -1679,6 +1679,19 @@ const fmtTime = (sec) => { const m = Math.max(1, Math.round(sec / 60)); return m
 // is, dimmed, and the sheet keeps its height until the answer is in; then the new content stands at once and the
 // sheet moves once (site/sheet.mjs loading). Never hidden first and shown again: that was the sheet closing and opening
 function tripBusy(on) { if (!on || (waypoint && !nav.on)) $("trip")._sheet?.loading(on); }
+// the world and all Austria: Öffis where the Wiener Linien planner answers (Wien). Without GPS/origin yet, show the
+// Öffis tab whenever the chosen goal, start or map centre lies in Wien so visitors without GPS can pick Öffis right away
+function syncOeffiMode() {
+  if (!(WORLD || TILE_MODE)) return;
+  const wb = CITIES.wien.bounds, inW = (p) => p && p[0] > wb[0][0] && p[0] < wb[1][0] && p[1] > wb[0][1] && p[1] < wb[1][1];
+  const o = origin(), g = waypoint?.pos;
+  const ok = o && g ? inW(o) && inW(g) : g ? inW(g) : o ? inW(o) : inW(map.getCenter().toArray());
+  const ob = modeBox.querySelector('[data-mode="oeffi"]');
+  ob.hidden = !ok;
+  if (!ok && tripMode === "oeffi") modeBox.querySelector('[data-mode="auto"]')?.click();
+  syncAccess();
+  syncWhen();
+}
 async function updateRoute() {
   if (!waypoint || nav.on) return;
   tripBusy(true);
@@ -1686,17 +1699,10 @@ async function updateRoute() {
   $("trip").hidden = false;
   setGoalField(waypoint.name || tr("Punkt auf der Karte"));
   $("tripCharge").hidden = WORLD || tripMode !== "auto";
+  syncOeffiMode();
   if (!origin()) { askStart(); return; }
   $("tripAsk").hidden = true;
   $("navGo").hidden = true;
-  // the world and all Austria: Öffis where the Wiener Linien planner answers, so when start and goal are both in Wien
-  if (WORLD || TILE_MODE) {
-    const wb = CITIES.wien.bounds, inWien = (p) => p && p[0] > wb[0][0] && p[0] < wb[1][0] && p[1] > wb[0][1] && p[1] < wb[1][1];
-    const ok = inWien(origin()) && inWien(waypoint.pos), ob = modeBox.querySelector('[data-mode="oeffi"]');
-    ob.hidden = !ok;
-    if (!ok && tripMode === "oeffi") modeBox.querySelector('[data-mode="auto"]')?.click();
-    syncWhen();
-  }
   if (tripMode === "oeffi") { transitRoute(); return; }
   const seq = ++carSeq, wp = waypoint;
   const label = wpEl.querySelector(".wp-label");
@@ -8381,12 +8387,13 @@ locBtn.addEventListener("click", () => {
     if (rough && await roughPlace(err.code === 1)) { delete locBtn.dataset.busy; return; }
     delete locBtn.dataset.busy;
     // inside the apps the permission belongs to the app, not to a browser, and the phone asks only once
+    const locMsg = (k) => { const s = tr(k); return player.pos ? s : s.replace(/ oder zieh den Pfeil(?=\.)| Den Pfeil kannst du auch ziehen\./g, ""); };
     if (err.code === 1) flash(PHONE_APP
-      ? tr("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
+      ? locMsg("Standort ist blockiert. Erlaube ihn für tiny maps in den Einstellungen deines Telefons oder zieh den Pfeil.")
       : isIOS
-      ? tr("Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.")
-      : tr("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil."));
-    else flash(tr("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil."));
+      ? locMsg("Standort ist blockiert. Am iPhone: Einstellungen, dann Chrome bzw. Safari, dann Standort auf „Beim Verwenden“ und die Seite neu laden. Den Pfeil kannst du auch ziehen.")
+      : locMsg("Standort nicht freigegeben. Erlaube ihn in den Website-Einstellungen deines Browsers oder zieh den Pfeil."));
+    else flash(locMsg("Standort gerade nicht verfügbar. Versuch es draußen noch einmal oder zieh den Pfeil."));
   };
   // a quick coarse fix first, then the precise one if it arrives
   let got = false;
@@ -9138,6 +9145,7 @@ function openPlanner(focus) {
   $("trip").hidden = false;
   if (!origin()) $("startInput").value = "";
   if (!waypoint) $("tripDist").textContent = "";
+  syncOeffiMode();
   syncWhen();
   (focus === "start" ? $("startInput") : $("goalInput")).focus({ preventScroll: true });
 }

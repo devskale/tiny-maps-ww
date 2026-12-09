@@ -57,7 +57,7 @@ Events on the map. Releases from v1.0.86 on.
 
 **Fixes**
 - Events: events opening later today (such as Christmas markets when checking in the early morning) now show on the map as "Heute ab ...", keep their opening-time pill to street zoom so it disappears cleanly when zooming out, and respect map collision so event blips never stack over U-Bahn, S-Bahn or other blips
-- Public transport routes on the map now label boarding, transfer (larger ring) and alighting stops with stop names, times and line badges
+- Public transport routes on the map now label boarding, transfer (larger ring) and alighting stops with stop names, times and line badges; on the world and Austria pages, the public transport mode now appears immediately without GPS whenever the destination, start or map view is in Vienna
 - Zooming and navigation start: larger multi-zoom tile cache, continuous tile streaming while zooming, cached close-up textures and deferred building re-tesselation keep rapid zoom-in/out and navigation start animations smooth
 - Realistic look: shows the real aerial orthophoto unobstructed on the ground (Vienna's 15 cm imagery from zoom 16.2) with calm shaded limestone/plaster walls, clean photo roofs without screen-edge smearing or church-spire keying speckles, dynamic sky-reflecting water and multi-cluster 3D trees — no overlapping vector streets, no ground shadow flicker and no shimmering window patterns
 - Desktop place cards: by default, a clicked place or event card opens right beside the blip without moving the map when both fit cleanly; dragging the card saves your preferred spot as before, and double-clicking its header resets back to beside the blip
