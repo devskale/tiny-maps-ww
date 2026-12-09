@@ -24,6 +24,11 @@ How to keep this file current:
   deploy.
 -->
 
+## 2026-12-09
+
+**Fixes**
+- iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
+
 ## 2026-12-08
 
 <!-- highlights

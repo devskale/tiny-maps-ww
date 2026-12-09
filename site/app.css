@@ -190,14 +190,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
    the loading screen included, so the bar is blue from the first frame */
 .top-tint { position: fixed; left: 0; right: 0; top: 0; height: 2px; background: #2E91B0; z-index: 30; pointer-events: none; }
 html[data-city="welt"] .top-tint { background: #110B2B; } /* the world: the night sky under the status bar, no blue seam */
-/* the see-through status bar (black-translucent), tried on the test page maps.nenaj.at/pwa-test only (scripts/pages.py
-   marks it data-bar="clear"): the map runs up under the clock, which iOS draws in white, so the hairline becomes a
-   veil of the HUD's black over the status bar's height and a little more (59 px there: 83 px of veil), fading in
-   with the finished map (the loading screen's sea blue carries white well). Where iOS gives no top inset (a
-   browser tab, landscape, an iOS that draws its own bar) the veil has no height. Bogen: page PWA Statusleiste */
-html[data-bar="clear"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
-  background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
-html[data-bar="clear"][data-map="ready"] .top-tint { opacity: 1; }
+/* the see-through status bar (black-translucent: the home-screen apps, marked data-bar="clear" by boot.js; the phone
+   apps, data-app="phone"): the map runs up sharp under the clock, which iOS draws in white, as in the iPhone app; no
+   hairline, no veil (a dark veil there read as a blur over the map). Bogen: page PWA Statusleiste */
+html:is([data-bar="clear"], [data-app="phone"]) .top-tint { display: none; }
 /* (iOS lays the app's window out short by the status bar's height (measured on an iPhone with iOS 27.2: window 844, screen
    and 100lvh 912): in the home-screen app the page and the map are the large viewport's height, down to the screen's
    edge; behind the clock the HUD's dark, never the sea blue, as in the iPhone app) */
@@ -212,11 +208,6 @@ html[data-bar="clear"], html[data-bar="clear"] body { background: #0A121E; }
   /* (what is fixed to the window's foot: laid out the same way, at the body's foot) */
   html[data-bar="clear"] :is(.share-menu, .ride-explain, .legal-ask, .sheet-scrim) { position: absolute; bottom: 0; }
 }
-/* the same veil in the phone apps, where the page always runs up under the clock (the iOS app draws the clock in white) */
-html[data-app="phone"] .top-tint { height: calc(env(safe-area-inset-top, 0px) * 1.4); opacity: 0; transition: opacity .6s;
-  background: linear-gradient(rgb(9 15 26 / .5), rgb(9 15 26 / .3) 45%, rgb(9 15 26 / 0)); }
-html[data-app="phone"][data-map="ready"] .top-tint { opacity: 1; }
-
 /* the wanted level: five Wiener Würstel top right (app.js WURST). An earned one in colour with a dark rim, so it holds
    on the light map and on water alike; one not earned yet is a grey silhouette with a faint light rim. The one just
    earned wobbles once. Bogen: page Fahndungsstufe */

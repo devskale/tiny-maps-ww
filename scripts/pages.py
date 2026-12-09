@@ -146,8 +146,8 @@ for slug, c in cities.items():
 # (boot.js says why). Not in the sitemap (scripts/seo.py lists the maps by their data), noindex. Bogen: PWA Statusleiste
 TEST = "pwa-test"
 h = wien_page
-for a, b in (('<html lang="de-AT" data-city="wien">', '<html lang="de-AT" data-city="wien" data-bar="clear">'),
-             ('<meta name="apple-mobile-web-app-status-bar-style" content="default">',
+for a, b in (('<html lang="de-AT" data-city="wien">', '<html lang="de-AT" data-city="wien" data-bar-test="1">'),
+             ('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
               '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="robots" content="noindex">'),
              ('<meta name="apple-mobile-web-app-title" content="Wien">', '<meta name="apple-mobile-web-app-title" content="tiny maps test">'),
              ('<link rel="manifest" href="/m/wien.webmanifest">', f'<link rel="manifest" href="/m/{TEST}.webmanifest">')):

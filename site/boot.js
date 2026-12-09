@@ -30,15 +30,20 @@ const TIP = (() => {
 { const t = document.getElementById("introTip"); const list = EN ? TIPS_EN : TIPS; if (t) t.textContent = (EN ? "Tip: " : "Tipp: ") + list[TIP];
   if (EN) { document.documentElement.lang = "en"; const sub = document.querySelector(".intro-sub"); if (sub && sub.textContent === "Karte") sub.textContent = "Map";
     const c = document.querySelector(".intro-city"); if (c) c.dataset.de = c.textContent; if (c && c.textContent === "Wien") c.textContent = "Vienna"; if (c && c.textContent === "Österreich") c.textContent = "Austria"; if (c && c.textContent === "Welt") c.textContent = "World"; } }
-// iOS home-screen apps: the status bar is drawn by the system ("default" style). Its colour follows the top of the
-// page while the app starts, the loading screen (app.css .poster: sea blue, night sky on the world). The see-through
-// style would let the map run under it, but iOS then sizes the app short by the status bar and leaves a band at the
-// bottom (WebKit bugs 313800, 301994), so it is not used. It is tried on one test page, maps.nenaj.at/pwa-test (its
-// own home-screen app, see scripts/pages.py), marked data-bar="clear" (app.css). iOS keeps the bar style the app was
-// added with, so inside that app a reload after the address moved on to a city (/graz) keeps the mark for this session
+// iOS home-screen apps: the status bar is see-through (black-translucent, every page since 2026-12-09), so the map
+// runs up under the clock as in the iPhone app. iOS sizes such an app short by the status bar (WebKit bugs 313800,
+// 301994); app.css lays it out absolutely at the large viewport's height under data-bar="clear", which reaches the
+// screen's edge (measured on iOS 27.2). Marked only where iOS really gives the page a top inset in a home-screen app:
+// an app added with the old "default" bar keeps that bar (iOS fixes the style when it is added) and gets no inset, so
+// it keeps the old layout. Not in the phone apps (data-app), which lay themselves out. Bogen: page PWA Statusleiste
 { const el = document.documentElement;
-  try { if (el.dataset.bar) sessionStorage.setItem("tv-bar", el.dataset.bar);
-    else if (sessionStorage.getItem("tv-bar") === "clear" && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) el.dataset.bar = "clear"; } catch {} }
+  if (!el.dataset.app && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px)";
+    document.body.append(probe);
+    if (parseFloat(getComputedStyle(probe).paddingTop) > 0) el.dataset.bar = "clear";
+    probe.remove();
+  } }
 // after the keyboard closes iOS can leave the whole page scrolled up: put it back
 const unshift = () => { if (!(document.activeElement instanceof HTMLInputElement)) { scrollTo(0, 0); document.body.scrollTop = 0; } };
 addEventListener("focusout", () => setTimeout(unshift, 60));
@@ -46,8 +51,8 @@ window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 60))
 window.visualViewport?.addEventListener("scroll", () => setTimeout(unshift, 60));
 // Safari: a pinch on the panels would zoom the whole page (the map handles its own pinch on its canvas)
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-const V = "20261208193307";
-const DV = "8a1e44e66a58";
+const V = "20261209010526";
+const DV = "9cae75ae9072";
 // any other language: the same tip and the city name once its small language file is here
 if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || KEPT_LANG || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
   import(`/i18n.js?v=${V}`).then((m) => {

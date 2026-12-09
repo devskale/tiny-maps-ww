@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261208234643";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261208234643";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261208234643";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261208234643";
-const V = "20261208234643"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261209010526";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261209010526";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261209010526";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261209010526";
+const V = "20261209010526"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "9cae75ae9072";
@@ -13140,7 +13140,7 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
       `Rand oben ${parseInt(cs.paddingTop)} unten ${parseInt(cs.paddingBottom)}, ${IN_APP ? "App" : "Browser"}, verschoben ${Math.round(scrollY)}`;
     // the status bar test page (data-bar, see boot.js) says a little more, so one screenshot tells which of the ways
     // iOS sizes such an app this phone took (Bogen: page PWA Statusleiste)
-    if (document.documentElement.dataset.bar) {
+    if (document.documentElement.dataset.barTest) {
       const h = (v) => { probe.style.height = v; const x = Math.round(probe.getBoundingClientRect().height); probe.style.height = "0"; return x; };
       // (Safari 26 and later name iOS 18.6 in the user agent whatever the version: its own version is nearer the truth)
       const vv = window.visualViewport, ios = navigator.userAgent.match(/Version\/(\d+)\.(\d+)(?:\.(\d+))?/) || navigator.userAgent.match(/OS (\d+)_(\d+)(?:_(\d+))? like Mac OS X/);
@@ -13151,7 +13151,7 @@ map.on("moveend", () => { if (wanted) checkEvade(); });
   };
   // (the test page shows its measures on the map itself, small, under the clock's band: one screenshot of the app tells
   // how iOS sized it; the real pages keep them in the sources line only)
-  if (document.documentElement.dataset.bar) {
+  if (document.documentElement.dataset.barTest) {
     line.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:40;padding:4px 6px;background:rgb(9 15 26 / .75);color:#fff;font:500 11px/1.35 system-ui,sans-serif;pointer-events:none";
     document.body.append(line);
     addEventListener("resize", () => setTimeout(show, 300));
