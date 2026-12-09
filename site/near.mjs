@@ -297,7 +297,13 @@ function row(r) {
   const dir = el("span", "near-dir"); dir.innerHTML = ARROW; dir.dataset.b = String(r.b);
   turn(dir, r.b - C.map.getBearing());
   const main = el("span", "near-main");
-  main.append(el("span", "near-name", r.name || r.cat.label));
+  // (a name with a hyphen, "Maria-Theresien-Platz", stays whole on its line: the line breaks only between words)
+  const nm = el("span", "near-name");
+  for (const part of (r.name || r.cat.label).split(/(\s+)/)) {
+    if (!part.includes("-")) { nm.append(part); continue; }
+    const w = el("span", "", part); w.style.whiteSpace = "nowrap"; nm.append(w);
+  }
+  main.append(nm);
   const sub = el("span", "near-sub");
   if (r.name) sub.append(el("span", "", r.cat.label));
   main.append(sub);

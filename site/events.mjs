@@ -287,7 +287,7 @@ export function showCard(e) {
   const src = $("cardSrc");
   src.hidden = false;
   src.replaceChildren();
-  if (e.g === "wien") { const c = el("span", "", data?.src?.wien || "Datenquelle: Stadt Wien – data.wien.gv.at"); c.lang = "de"; src.append(c, " ", t("Ohne Gewähr, es gilt die Seite des Veranstalters.")); }
+  if (e.g === "wien") { const c = el("span", "", data?.src?.wien || "Datenquelle: Stadt Wien – data.wien.gv.at"); c.lang = "de"; src.append(c, document.createElement("br"), t("Ohne Gewähr, es gilt die Seite des Veranstalters.")); }
   else src.textContent = t("Ohne Gewähr, es gilt die Seite des Veranstalters.");
 }
 // the rows of "In der Nähe": the events shown now within reach of a point
