@@ -23,6 +23,9 @@ python3 -I scripts/build.py "${LUCIDE:-$TMPDIR/lucide/package}" "$@"
 # the names of each city for the search's matching (site/match.mjs), from this deploy's data and addresses
 python3 -I scripts/names.py
 python3 -I scripts/charging.py
+# the events' blips (docs/events.md): Stadt Wien's markets and the hand-kept data/events.json; a source that cannot be
+# fetched keeps its last download, and a failing step keeps the last site/data/events.json: the deploy goes on
+python3 -I scripts/events.py || echo "events not rebuilt: the map keeps the last list" >&2
 # the pages' own link-preview pictures, drawn as the relay draws shared links (docs/link-previews.md); a file changes
 # only when its picture does, and without the renderer or the map tiles they stay as they are
 python3 -I scripts/og_pages.py || echo "link-preview pictures of the pages not redrawn" >&2

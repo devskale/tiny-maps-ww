@@ -1,0 +1,119 @@
+{
+  "about": "Big recurring events without a feed, for the map's layer Events (scripts/events.py, docs/events.md). Only what the organiser's own page says (src, read on the date in checked); no date until it is published there. hours: [[from, to, days (Mo-Su, Sa, ...), span (10:00-22:00; 14:00- when no end is published; closed)]], null when the page gives no hours. at: from data, never guessed (at_src). text: always empty here (no wording is copied from organisers' pages; the card says the hours from the hours field). places wien:silvesterpfad: one blip per stage from Stadt Wien's open data.",
+  "events": [
+    {
+      "id": "flohmarkt-naschmarkt", "name": "Flohmarkt am Naschmarkt", "kind": "floh", "source": "wien",
+      "from": "2026-12-12", "to": "2027-12-31",
+      "hours": [["2026-12-12", "2027-12-31", "Sa", "06:30-15:00"], ["2026-12-26", "2026-12-26", "Sa", "closed"], ["2027-12-25", "2027-12-25", "Sa", "closed"]],
+      "text": "",
+      "place": "6., Naschmarkt, an der Linken Wienzeile bei der Kettenbrücke", "at": [16.35791, 48.19682],
+      "at_src": "Stadt Wien open data, ogdwien:MARKTOGD, MARKT_TXT Flohmarkt",
+      "desc": "Wöchentlicher Flohmarkt neben dem Naschmarkt.",
+      "url": "https://www.wien.gv.at/freizeit/einkaufen/maerkte/flohmarkt/",
+      "src": "https://www.wien.gv.at/freizeit/einkaufen/maerkte/flohmarkt/", "checked": "2026-12-09",
+      "note": "weekly and open-ended: renew the range and the closed Saturdays every December"
+    },
+    {
+      "id": "christkindlmarkt-salzburg-2026", "name": "Salzburger Christkindlmarkt", "kind": "advent",
+      "from": "2026-11-19", "to": "2027-01-01",
+      "hours": [["2026-11-19", "2027-01-01", "Mo-Th", "10:00-20:30"], ["2026-11-19", "2027-01-01", "Fr", "10:00-21:00"],
+                ["2026-11-19", "2027-01-01", "Sa", "09:00-21:00"], ["2026-11-19", "2027-01-01", "Su", "09:00-20:30"],
+                ["2026-12-07", "2026-12-07", "Mo", "10:00-21:00"], ["2026-12-08", "2026-12-08", "Tu", "09:00-20:30"],
+                ["2026-12-24", "2026-12-24", "Mo-Su", "09:00-15:00"], ["2026-12-25", "2026-12-26", "Mo-Su", "11:00-18:00"],
+                ["2026-12-31", "2026-12-31", "Mo-Su", "10:00-18:00"], ["2027-01-01", "2027-01-01", "Mo-Su", "11:00-18:00"]],
+      "text": "",
+      "place": "Dom- und Residenzplatz", "at": [13.0466, 47.79785], "at_src": "site/data/salzburg/pois.json, Salzburger Dom",
+      "desc": "Christkindlmarkt rund um den Salzburger Dom.",
+      "url": "https://www.christkindlmarkt.co.at/", "src": "https://www.christkindlmarkt.co.at/", "checked": "2026-12-09"
+    },
+    {
+      "id": "christkindlmarkt-innsbruck-altstadt-2026", "name": "Christkindlmarkt Altstadt Innsbruck", "kind": "advent",
+      "from": "2026-11-13", "to": "2026-12-23",
+      "hours": [["2026-11-13", "2026-12-23", "Mo-Su", "11:00-21:00"]],
+      "text": "",
+      "place": "Altstadt, beim Goldenen Dachl", "at": [11.39327, 47.26866], "at_src": "site/data/at/c, Museum Goldenes Dachl",
+      "desc": "Christkindlmarkt in der Innsbrucker Altstadt.",
+      "url": "https://www.christkindlmarkt.cc/", "src": "https://www.christkindlmarkt.cc/de/info/öffnungszeiten/121-0.html", "checked": "2026-12-09"
+    },
+    {
+      "id": "christkindlmarkt-linz-hauptplatz-2026", "name": "Christkindlmarkt am Linzer Hauptplatz", "kind": "advent",
+      "from": "2026-11-21", "to": "2026-12-23",
+      "hours": [["2026-11-21", "2026-12-23", "Mo-Su", "11:00-19:00"]],
+      "text": "",
+      "place": "Hauptplatz", "at": [14.28584, 48.30639], "at_src": "site/data/at/c, Hauptplatz (Linz)",
+      "desc": "Weihnachtsmarkt auf dem Linzer Hauptplatz.",
+      "url": "https://www.christkindlmarkt-linz.at/christkindlmarkt-linz", "src": "https://www.christkindlmarkt-linz.at/christkindlmarkt-linz", "checked": "2026-12-09",
+      "note": "hours: the hours the page guarantees (11 to 19); the optional 24.12. left out"
+    },
+    {
+      "id": "weihnachtsmarkt-linz-volksgarten-2026", "name": "Weihnachtsmarkt im Linzer Volksgarten", "kind": "advent",
+      "from": "2026-11-21", "to": "2026-12-23",
+      "hours": [["2026-11-21", "2026-12-23", "Mo-Su", "11:00-19:00"]],
+      "text": "",
+      "place": "Volksgarten, beim Hauptbahnhof", "at": [14.29313, 48.29474], "at_src": "site/data/at/c, Volksgarten café (in the park)",
+      "desc": "Weihnachtsmarkt im Volksgarten beim Hauptbahnhof.",
+      "url": "https://www.christkindlmarkt-linz.at/linz-weihnachtsmarkt", "src": "https://www.christkindlmarkt-linz.at/linz-weihnachtsmarkt", "checked": "2026-12-09",
+      "note": "hours: the hours the page guarantees (11 to 19); the optional 24.12. left out"
+    },
+    {
+      "id": "silvesterpfad-2026", "name": "Silvesterpfad", "kind": "silvester", "places": "wien:silvesterpfad",
+      "from": "2026-12-31", "to": "2026-12-31",
+      "hours": [["2026-12-31", "2026-12-31", "Mo-Su", "14:00-"]],
+      "text": "",
+      "desc": "Silvesterfeier mit Bühnen entlang eines Pfades durch die Innenstadt.",
+      "url": "https://wienersilvesterpfad.at/", "src": "https://wienersilvesterpfad.at/ (countdown to 2026-12-31 14:00)", "checked": "2026-12-09",
+      "note": "end time to confirm (last year's FAQ: until about 2:00)"
+    },
+    {
+      "id": "eistraum-2027", "name": "Wiener Eistraum", "kind": "eis",
+      "from": "2027-01-22", "to": "2027-03-07",
+      "hours": [["2027-01-22", "2027-03-07", "Mo-Su", "10:00-22:00"]],
+      "text": "",
+      "place": "1., Rathausplatz", "at": [16.35936, 48.21057], "at_src": "Stadt Wien open data, ogdwien:ADVENTMARKTOGD, Rathausplatz",
+      "desc": "Eislaufen auf dem Rathausplatz.",
+      "url": "https://www.wienereistraum.com/", "src": "https://www.wienereistraum.com/", "checked": "2026-12-09"
+    },
+    {
+      "id": "opernball-2027", "name": "Wiener Opernball", "kind": "ball",
+      "from": "2027-02-04", "to": "2027-02-04",
+      "hours": [["2027-02-04", "2027-02-04", "Mo-Su", "20:15-"]],
+      "text": "",
+      "place": "1., Wiener Staatsoper", "at": [16.36921, 48.20327], "at_src": "site/data/wien/pois.json, Wiener Staatsoper",
+      "desc": "Ball der Wiener Staatsoper.",
+      "url": "https://www.opernball.at/", "src": "https://www.opernball.at/", "checked": "2026-12-09",
+      "note": "end: the schedule page (opernball.at/ballabend) names no year, so no end is used"
+    },
+    {
+      "id": "vienna-city-marathon-2027", "name": "Vienna City Marathon", "kind": "lauf",
+      "from": "2027-04-18", "to": "2027-04-18",
+      "hours": [["2027-04-18", "2027-04-18", "Mo-Su", "09:00-15:30"]],
+      "text": "",
+      "place": "Start: Wagramer Straße/Reichsbrücke, Ziel: Ringstraße/Burgtheater", "at": [16.41821, 48.23278],
+      "at_src": "Stadt Wien open data, ogdwien:MARATHONOGD (2026 route), its start on the Wagramer Straße",
+      "desc": "Marathon durch Wien mit Ziel an der Ringstraße.",
+      "url": "https://www.vienna-marathon.com/", "src": "https://www.vienna-marathon.com/?go=marathon", "checked": "2026-12-09"
+    },
+    {
+      "id": "donauinselfest-2027", "name": "Donauinselfest", "kind": "fest",
+      "from": "2027-06-25", "to": "2027-06-27", "hours": null, "text": "",
+      "place": "Donauinsel", "at": [16.41139, 48.22922], "at_src": "site/data/wien/pois.json, Donauinsel",
+      "desc": "Open-Air-Musikfest auf der Donauinsel.",
+      "url": "https://donauinselfest.at/", "src": "https://donauinselfest.at/", "checked": "2026-12-09",
+      "note": "hours to confirm (not published yet)"
+    },
+    {
+      "id": "salzburger-festspiele-2027", "name": "Salzburger Festspiele", "kind": "fest",
+      "from": "2027-07-16", "to": "2027-08-29", "hours": null, "text": "",
+      "place": "Festspielhäuser und weitere Spielstätten", "at": [13.04116, 47.79873], "at_src": "site/data/at/c, Großes Festspielhaus",
+      "desc": "Sommerfestival für Oper, Schauspiel und Konzert.",
+      "url": "https://www.salzburgerfestspiele.at/", "src": "https://www.salzburgerfestspiele.at/", "checked": "2026-12-09"
+    },
+    {
+      "id": "bregenzer-festspiele-2027", "name": "Bregenzer Festspiele", "kind": "fest",
+      "from": "2027-07-21", "to": "2027-08-23", "hours": null, "text": "",
+      "place": "Seebühne", "at": [9.73811, 47.50567], "at_src": "site/data/at/c, Seebühne Bregenz",
+      "desc": "Opernfestival mit Aufführungen auf der Seebühne.",
+      "url": "https://bregenzerfestspiele.com/de", "src": "https://bregenzerfestspiele.com/de", "checked": "2026-12-09"
+    }
+  ]
+}

@@ -127,7 +127,7 @@ function exploredFix(pos) { exploredMod?.then((m) => m?.fromMap(pos)); }
 function bodenOn() { return localStorage.getItem("tv-boden") === "on" || (!UNDERLAY_MODE && localStorage.getItem("tv-look") === "real"); }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -1196,6 +1196,7 @@ map.on("load", async () => {
   }
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
   setupFavs();   // the saved places over the blips (see "the saved places on the map")
+  startEvents();   // the events over them (see "events")
   // place names from the map tiles, for the readout outside the city districts we know
   map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",
     filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
@@ -1269,7 +1270,7 @@ function buildLegend() {
   };
   const all = row(null, tr("Alle"), 0, null);
   all.className = "list-all";
-  list.append(all, favLegend());
+  list.append(all, favLegend(), eventsLegend());
   renderFavList();
   const cityLinks = () => {
     const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
@@ -1791,6 +1792,9 @@ map.on("click", (e) => {
   if (vehicles?.hit(e.point) || trains?.veh.hit(e.point)) { cardTapCam(); return; }
   // (an aircraft too, over the blips: it may fly right over an airport)
   if (air?.hit(e.point)) { cardTapCam(); return; }
+  // an event's diamond sits over the blips and the saved places (site/events.mjs)
+  const ev = evM?.hit(e.point, lastPointer === "touch");
+  if (ev) { openEvent(ev); cardTapCam(); return; }
   // a saved place's heart sits over the blips, so it comes first
   const fav = favAt(e.point);
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); return; } }
@@ -2521,6 +2525,9 @@ function openSharedPlace({ pos, name }) {
     // the world outside Austria: the blips of the map's own tiles, at that point
     if (!best && map.loaded()) { const f = blipAt(map.project(pos)); if (f && (!name || f.properties.name === name)) best = f; }
     if (best) { openCard(best); return; }
+    // an event shared from its card: its card again, as long as the list has it (site/events.mjs)
+    const ev = name ? evM?.at(pos, name) : null;
+    if (ev) { openEvent(ev); return; }
     if (Date.now() < until) { setTimeout(look, 400); return; }
     showAddress({ pos, name: name || tr("Punkt auf der Karte") });
   };
@@ -2822,6 +2829,8 @@ function plainCardHead() {
   if (typeof following !== "undefined" && following) stopFollow();
   goSeq++;   // (another card, or this one closed: a vehicle still waited for does not open over it later)
   chargeMod?.cardOff();
+  // (an event's card marks the source's German words as German: not a place's)
+  $("cardAccess").removeAttribute("lang"); $("cardCuisine").removeAttribute("lang");
   $("cardRide").hidden = true; $("cardEgo").hidden = true; $("cardSide").hidden = true; $("cardShare").hidden = false;
   $("cardFollow").hidden = true; $("cardFollow").setAttribute("aria-pressed", "false");
   $("cardReport").hidden = true; reportMod?.close();
@@ -3139,7 +3148,9 @@ function nearLoad() {
         return DET.get(d) || null;
       },
       // (the card takes the focus from the row at once: the row stays on screen beside it on a computer)
-      open: (f) => { openCard(f); cardTapCam(true); $("card").focus({ preventScroll: true }); },
+      open: (f) => { if (f.ev) openEvent(f.ev); else openCard(f); cardTapCam(true); $("card").focus({ preventScroll: true }); },
+      // (the events shown now within reach, site/events.mjs: a group of their own at the top)
+      events: (pos, reach) => (evM && eventsOn() ? evM.near(pos, reach).map(({ e, s, d }) => ({ e, s, d, kind: evM.kindLabel(e), icon: evM.iconUrl(e.k, s.st) })) : []),
       departures: (diva) => api(`/api/departures?diva=${diva}`, 45000, true).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       nowWord: () => (LANG === "de" ? "jetzt" : navText("now")),
       chargers: (items) => (chargeBase() && !WORLD ? charging().then((m) => m.statusAt(items)) : Promise.resolve(null)),
@@ -3381,6 +3392,62 @@ map.on("moveend", chargeBlips);
   n.append(Object.assign(document.createElement("span"), { className: "nav-label", textContent: tr("Freie Ladestation in der Nähe") }));
   n.addEventListener("click", () => charging().then((m) => (m.listOpen() ? m.closeList() : m.openList(waypoint ? "route" : "me"))));
   $("navExtra").append(n);
+}
+
+/* ---------- events (site/events.mjs, docs/events.md, Bogen "tiny vienna", page "Events"): markets, festivals and big
+   dates as diamonds on the map while they are on or about to begin. A layer of its own with a switch in the settings
+   and a row in the legend ("tv-events", on unless switched off); the card is the place card. Function declarations
+   and a var: the map's start calls them ---------- */
+var evM = null, evLoad = null;
+function eventsOn() { try { return localStorage.getItem("tv-events") !== "off"; } catch { return true; } }
+function events() {
+  return evLoad ??= import(`./events.mjs?v=${V}`).then((m) => {
+    m.setup({ map, tr, locale: LOCALE, nowMs, url: `/data/events.json?v=${V}`, on: eventsOn, count: eventsCount });
+    evM = m;
+    return m;
+  }).catch(() => { evLoad = null; return null; });
+}
+function startEvents() { if (eventsOn() && !ISLE) events().then((m) => m?.update()); }
+function eventsCount(n) { const c = $("evCount"); if (c) c.textContent = n == null ? "" : fmt(n); }
+function setEvents(on) {
+  try { localStorage.setItem("tv-events", on ? "on" : "off"); } catch {}
+  $("setEvents").checked = on;
+  $("evHead")?.setAttribute("aria-pressed", String(on));
+  if (!on && $("card").dataset.kind === "event") closeCard();
+  if (on || evM) events().then((m) => m?.apply());
+}
+// the diamond of the legend's row (the module draws the map's own)
+const EV_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><path d="M16 2.5 29.5 16 16 29.5 2.5 16Z" fill="#FFA23D" stroke="#0A121E" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke="#0A121E" stroke-width="1.9" stroke-linecap="round"><rect x="10.5" y="11" width="11" height="10" rx="1.5"/><path d="M10.5 14.5h11M13.5 9.5v3M18.5 9.5v3"/></g></svg>');
+function eventsLegend() {
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.type = "button"; b.className = "kind ev-head"; b.id = "evHead";
+  b.setAttribute("aria-pressed", String(eventsOn()));
+  b.append(Object.assign(document.createElement("img"), { src: EV_ICON, alt: "" }),
+    Object.assign(document.createElement("span"), { className: "label", textContent: tr("Events") }),
+    Object.assign(document.createElement("span"), { className: "n", id: "evCount" }));
+  b.addEventListener("click", () => setEvents(!eventsOn()));
+  li.append(b);
+  return li;
+}
+// an event's card: the place card with its dates and today's hours (events.mjs showCard), the route there and sharing
+function openEvent(ev) {
+  if (!evM || !ev) return;
+  liveAt.m?.closeSheet();
+  plainCardHead();
+  const card = $("card");
+  card.dataset.kind = "event";
+  map.doubleClickZoom.disable();
+  cardPlace = { pos: ev.p.slice(), name: ev.n, ev: ev.id };
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardAir"]) $(id).hidden = true;
+  clearInterval(depTimer); clearInterval(airTimer);
+  evM.showCard(ev);
+  // (the selected marker as for a place: the pink ring and the diamond on top)
+  evM.selIcon(ev.k).then(() => { if (cardPlace?.ev === ev.id) selMark({ geometry: { type: "Point", coordinates: ev.p.slice() }, properties: { k: "ev-" + ev.k } }); });
+  $("cardRoute").hidden = false;
+  card.hidden = false;
+  placeCard();
+  renderSave();
+  document.body.classList.add("card-open");
 }
 
 /* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
@@ -6338,7 +6405,7 @@ function rideBlips(on) {
   try {
     if (on && !rideBlips.was) {
       rideBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops"].includes(l.source)) {
+      for (const l of map.getStyle().layers) if (l.type === "symbol" && ["pois", "favs", "transit-stops", "events"].includes(l.source)) {
         rideBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
@@ -7376,7 +7443,7 @@ function flyBlips(on) {
   try {
     if (on && !flyBlips.was) {
       flyBlips.was = new Map();
-      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln"].includes(l.source) || /^(ampel|signals|blitzer|stands$|at-pegel)/.test(l.id)) {
+      for (const l of map.getStyle().layers) if (["pois", "favs", "transit-stops", "ampeln", "events"].includes(l.source) || /^(ampel|signals|blitzer|stands$|at-pegel)/.test(l.id)) {
         flyBlips.was.set(l.id, map.getLayoutProperty(l.id, "visibility") || "visible");
         map.setLayoutProperty(l.id, "visibility", "none");
       }
@@ -8749,7 +8816,7 @@ function dimForTrip(on) {
   set("ubahn", "paint", "line-opacity", on ? 0.18 : UBAHN_OPACITY);
   for (const id of ["ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1"]) set(id, "layout", "visibility", on ? "none" : "visible");
   if (map.getLayer("bezirk-grenze")) map.setPaintProperty("bezirk-grenze", "line-opacity", on ? 0.08 : 0.32);
-  for (const id of [...POI_LAYERS, "pois-hover", "favs"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
+  for (const id of [...POI_LAYERS, "pois-hover", "favs", "events", "events-l"]) if (map.getLayer(id)) map.setPaintProperty(id, "icon-opacity", on ? 0.28 : 1);
   if (map.getLayer("route")) map.setPaintProperty("route", "line-opacity", on ? 0 : 1);
   if (map.getLayer("route-fuss")) map.setPaintProperty("route-fuss", "icon-opacity", on ? 0 : 1);
 }
@@ -9158,6 +9225,12 @@ function openFav(x) {
     favCityCounts();
     for (const m of [map, radar]) if (m?.getLayer("favs")) m.setLayoutProperty("favs", "visibility", e.target.checked ? "visible" : "none");
   });
+}
+// the events' switch, the same as their row in the legend (see "events")
+{
+  const set = $("setEvents");
+  set.checked = eventsOn();
+  set.addEventListener("change", (e) => setEvents(e.target.checked));
 }
 
 /* ---------- street names, a setting ("tv-names", off: the map stays as clean as it was). From the map tiles: the
@@ -9903,7 +9976,7 @@ function recentList() {
   try { const l = JSON.parse(localStorage.getItem("tv-recent") || "[]"); return Array.isArray(l) ? l.filter((x) => x && typeof x.name === "string" && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite)).slice(0, 5) : []; } catch { return []; }
 }
 function recentAdd(it) {
-  if (!it?.pos || !it.name || it.plane || it.day || it.city || it.saved || it.parked) return;
+  if (!it?.pos || !it.name || it.plane || it.day || it.city || it.saved || it.parked || it.ev) return;
   const x = { name: String(it.real || it.name).slice(0, 120), pos: it.pos.map((v) => +(+v).toFixed(6)) };
   if (it.cat?.key) x.k = it.cat.key;
   try { localStorage.setItem("tv-recent", JSON.stringify([x, ...recentList().filter((q) => !(q.name === x.name && samePlace(q.pos, x.pos)))].slice(0, 5))); } catch {}
@@ -9954,7 +10027,7 @@ function findEmpty() {
 }
 function suggestWhileTyping(el, field) {
   if (field === "find" && !el.value.trim()) { clearTimeout(typeTimer); typeSeq++; findEmpty(); return; }
-  const q = el.value.trim(), mine = savedMatches(q), local = [...mine, ...localMatches(el.value)].slice(0, 8);
+  const q = el.value.trim(), mine = savedMatches(q), local = [...mine, ...(evM ? evM.find(q, norm) : []), ...localMatches(el.value)].slice(0, 8);
   clearTimeout(typeTimer);
   const seq = ++typeSeq;
   if (q.length < 3) { showSuggest(field, local, ""); return; }
@@ -10279,6 +10352,7 @@ function found(it) {
   const z = Math.max(map.getZoom(), it.f ? 16.5 : 16);
   // a saved place opens as its own blip's card (hours, departures), as from the map or the legend
   if (it.saved) openFav(it.saved);
+  else if (it.ev && evM?.byId(it.ev)) openEvent(evM.byId(it.ev));
   else if (it.f) openCard(it.f);
   else showAddress(it);
   // the card first, then the flight: the place lands in the middle of the part of the map the card leaves free (as a
@@ -13193,6 +13267,7 @@ function sourcesNow() {
     air: !!AIR_BASE && !!air && airOn(), charge: !!document.getElementById("chargeCredit") && !$("chargeCredit").hidden,
     radar: !!map.getLayer("blitzer") && radarShown() && z >= 12.5, bkm: bkmActive, route: !!routeLine || nav.on,
     warn: !!$("warnCredit") && !$("warnCredit").hidden, pegel: !!$("pegelCredit") && !$("pegelCredit").hidden, feiertage: holidaysUsed(),
+    events: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "wien"), eventsorg: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "org"),
     lang: LANG, voice: HAS_VOICE, asr: !!asrModel(),
     look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch" }[look] || "Spiel",
     place: FOCUS ? placeName(FOCUS.name) : CITY.name, language,
