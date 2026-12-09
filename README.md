@@ -44,6 +44,11 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
   you arrive; eHYD's river gauges as dots in their class (raised water and flood stages from far out), each with its
   level, trend and the Land's own page. Both are switches in the settings
   (see [docs/live-at.md](docs/live-at.md), also why fuel prices are not on the map).
+- **Events.** Christmas markets, the Silvesterpfad's stages, the flea market and a short list of big dates (the
+  Eistraum, the Opernball, the Vienna City Marathon, festivals in Salzburg and Bregenz) as gold diamonds, only while
+  they are on or about to begin, with a small label ("bis 21:00", "ab 19:30"). A tap shows today's hours, the dates,
+  the place and the organiser's page; the search finds them by name and "In der Nähe" lists them first. A row in the
+  legend and a switch in the settings (see [docs/events.md](docs/events.md)).
 - **What's new, once.** After an update with something big, a small note at the top of the map opens the big new
   things first; never on a first visit or on the move, never twice. "Was ist neu" in the settings lists the recent
   days quietly, and the note can be switched off (see [docs/whats-new.md](docs/whats-new.md)).
@@ -343,6 +348,10 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
 - Weather warnings: Datenquelle: GeoSphere Austria - [https://data.hub.geosphere.at](https://data.hub.geosphere.at),
   CC BY 4.0. River levels: Datenquelle: [ehyd.gv.at](https://ehyd.gv.at) (BMLUK and the Länder), CC BY 4.0. Public
   holidays for the timetables: [OpenHolidays API](https://www.openholidaysapi.org/), ODbL.
+- Events: the Christmas and New Year's Eve markets ("Weihnachtsmärkte und Silvesterstände Standorte Wien") and the
+  Silvesterpfad's stages, in `site/data/events.json`: Datenquelle: Stadt Wien – data.wien.gv.at, CC BY 4.0. The other
+  dates are facts from each organiser's own page, kept by hand in [`data/events.json`](data/events.json) with the page
+  and the day it was read.
 - Vienna's districts, its building model (Baukörpermodell) and the EVSE ids of Wien Energie's chargers
   ("Elektroladestationen Standorte Wien", in `site/data/at/laden.json`): Stadt Wien, CC BY 4.0. Departures, trips and the
   live vehicles: Wiener Linien open data, CC BY 4.0. Helsinki: © HSL, CC BY 4.0. Oslo: Entur, NLOD. London: Powered

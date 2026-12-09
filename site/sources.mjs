@@ -49,6 +49,7 @@ export const GROUPS = [
   { id: "oeffis", name: "Öffis und Züge", short: "Öffis", icon: "tram-front", color: "#D7141A" },
   { id: "flug", name: "Flugzeuge", short: "Flug", icon: "plane", color: "#4B3FB8" },
   { id: "laden", name: "Ladestationen", short: "Laden", icon: "plug-zap", color: "#2F8F45" },
+  { id: "events", name: "Events", short: "Events", icon: "calendar", color: "#B35F00" },
   { id: "luft", name: "Luftbilder", short: "Luftbild", icon: "image", color: "#A4502F" },
   { id: "stimme", name: "Stimmen und Sprache", short: "Stimmen", icon: "audio-lines", color: "#A762A3" },
   { id: "schrift", name: "Schriften und Icons", short: "Schrift", icon: "type", color: "#4A5A75" },
@@ -199,6 +200,14 @@ export const SOURCES = [
     logo: { src: "/e-control.png", alt: "E-Control", width: 76, height: 20 }, when: ["charge"], only: "austria" },
   { id: "wien-laden", group: "laden", name: "Stadt Wien", icon: "plug-zap", href: "https://data.wien.gv.at/",
     what: "E-Ladestellen in Wien", lic: CC_BY, credit: WIEN, when: ["charge"], only: "austria" },
+  // (the events' layer, site/events.mjs, docs/events.md: the markets and the Silvesterpfad's stages from Stadt Wien's
+  // open data, the flea market's hours from its page on wien.gv.at; the other events' dates are facts from the
+  // organisers' own pages, linked on each card)
+  { id: "wien-events", group: "events", name: "Stadt Wien", icon: "calendar", href: "https://data.wien.gv.at/",
+    what: "Weihnachtsmärkte, Silvesterpfad und Flohmarkt in Wien", lic: CC_BY, credit: WIEN, when: ["events"], only: "austria" },
+  // (the hand-kept list, data/events.json: the dates as facts from each organiser's own page, linked on its card)
+  { id: "events-list", group: "events", name: "tiny maps", icon: "calendar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/data/events.json",
+    what: "Termine großer Veranstaltungen, von den Seiten der Veranstalter", lic: null, credit: null, when: ["eventsorg"], only: "austria" },
 
   /* ---------- Luftbilder (Miniatur, Realistisch) ---------- */
   { id: "basemap", group: "luft", name: "basemap.at", icon: "image", href: "https://basemap.at/",
@@ -302,7 +311,7 @@ export const KEYS = [...new Set([...GROUPS.flatMap((g) => [g.name, g.short]), ..
 export const EN = {
   "Adressen und Suche": "Addresses and search", "Routen": "Routes", "Öffis und Züge": "Transit and trains", "Ladestationen": "Charging stations",
   "Luftbilder": "Aerial photos", "Stimmen und Sprache": "Voices and speech", "Schriften und Icons": "Fonts and icons", "Idee": "Idea",
-  "Flug": "Aircraft", "Laden": "Charging", "Luftbild": "Aerial", "Stimmen": "Voices", "Schrift": "Fonts",
+  "Flug": "Aircraft", "Laden": "Charging", "Events": "Events", "Weihnachtsmärkte, Silvesterpfad und Flohmarkt in Wien": "Christmas markets, the New Year's Eve trail and the flea market in Vienna", "Termine großer Veranstaltungen, von den Seiten der Veranstalter": "Dates of big events, from the organisers' own pages", "Luftbild": "Aerial", "Stimmen": "Voices", "Schrift": "Fonts",
   "Straßen, Gebäude, Orte und Haltestellen": "Streets, buildings, places and stops", "Die Kartenkacheln": "The map tiles",
   "Zeichnet die Karte im Browser": "Draws the map in the browser", "Länder, Küsten und Städte der Weltkarte": "Countries, coasts and cities of the world map",
   "Bezirke, Baustellen und Baukörpermodell in Wien": "Districts, roadworks and building model in Vienna",
@@ -347,7 +356,7 @@ export function relevant(s, ctx) {
   return s.when.some((w) => {
     if (w === "always") return true;
     if (w === "world" || w === "austria" || w === "trains" || w === "air" || w === "charge" || w === "radar" || w === "bkm" || w === "route" || w === "voice" || w === "asr"
-      || w === "warn" || w === "pegel" || w === "feiertage") return !!ctx[w];
+      || w === "warn" || w === "pegel" || w === "feiertage" || w === "events" || w === "eventsorg") return !!ctx[w];
     if (w.startsWith("city:")) return ctx.city === w.slice(5) || ctx.vehCity === w.slice(5);
     if (w.startsWith("lang:")) return ctx.lang === w.slice(5);
     if (w === "mini") return !!ctx.mini?.on;

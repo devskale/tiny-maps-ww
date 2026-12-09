@@ -26,6 +26,7 @@ How to keep this file current:
 
 ## 2026-12-09
 
+<<<<<<< HEAD
 **Everywhere**
 - The apps ask my server first for routes, search, departures and live times (including background ride-along checks and locked-screen rerouting), and the open services themselves only while it cannot be reached; address lookups of a Google import go through my server only
 - Fairer to the open services: no Wiener Linien stop is asked more often than every 20 seconds, the world map's search asks komoot's Photon at most once a second, and the Google import never asks Nominatim
@@ -33,6 +34,27 @@ How to keep this file current:
 
 **Fixes**
 - Apps: the vehicles on the map move by their real times again when our server answers, instead of by the timetable
+=======
+<!-- highlights
+de: Events auf der Karte: Weihnachtsmärkte, Silvesterpfad und große Termine, solange sie laufen
+en: Events on the map: Christmas markets, the New Year's Eve trail and big dates while they are on
+-->
+
+Events on the map. Releases from v1.0.86 on.
+
+**Maps**
+- Events: Vienna's Christmas and New Year's Eve markets and the Silvesterpfad's stages (Stadt Wien's open data), the
+  flea market at the Naschmarkt and a short list of big dates (Christmas markets in Salzburg, Innsbruck and Linz, the
+  Wiener Eistraum, the Opernball, the Vienna City Marathon, the Donauinselfest, the Salzburg and Bregenz festivals) as
+  gold diamonds, only while they are on or about to begin: "bis 21:00" while open, "ab 19:30" within the hour, "Morgen
+  ab 10:00" the day before. A tap shows today's hours, the dates, the place and the organiser's page, with the route
+  there and sharing; the search finds them by name, "In der Nähe" lists them first. A row "Events" in the legend and
+  a switch in the settings, on by default
+- "In der Nähe" keeps a hyphenated name ("Maria-Theresien-Platz") whole on its line
+
+**Fixes**
+- The weather warning pill steps aside while flying or riding along, where it lay behind their bar
+>>>>>>> main
 - iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
 
 ## 2026-12-08
@@ -53,7 +75,7 @@ en: Vienna's Parliament, City Hall and Hofburg as 3D models of their own
 -->
 
 Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, Zagreb with
-its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
+its trams and buses live, Krefeld, and small fixes. Releases v1.0.67 to v1.0.85.
 
 **Public transport**
 - On a public holiday Vienna's Öffis (and Zagreb's) run the Sunday timetable on the map, as Wiener Linien do that day:

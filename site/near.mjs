@@ -15,6 +15,8 @@ const SETTLE = 1500, QUIET = 10000, DEPS_FOR = 3 * 60e3;
 // the kinds as the list groups them; a group without a name takes its one kind's name. "more": every other kind
 // (the diet kinds repeat places that have a blip of their own and are left out)
 const GROUPS = [
+  // (the events on now or soon, site/events.mjs: not a kind of place, they come from app.js events)
+  { id: "events", name: "Events", kinds: [] },
   { id: "stops", name: "Haltestellen", kinds: ["ubahn", "fernbahnhof", "bahnhof", "tram", "bus", "flughafen"] },
   { id: "sights", name: "Sehenswertes", kinds: ["sehenswert", "aussicht", "museum", "theater", "kirche"] },
   { id: "food", name: "Essen", kinds: ["restaurant", "wirtshaus", "kaffeehaus", "heuriger", "wuerstel", "kebab", "pizza", "fastfood", "eis", "baeckerei"] },
@@ -177,10 +179,16 @@ function around(ref, reach) {
 }
 // the groups to show, each with its nearest rows (one per kind and name where a place is mapped twice close by: only
 // against the few rows kept, so a far view with thousands of places stays quick) and how many it has in reach
-function grouped(all) {
+function grouped(all, ref, reach) {
   const limit = st.group === "all" ? EACH : ONE;
   const groups = (st.group === "all" ? GROUPS : GROUPS.filter((g) => g.id === st.group)).map((g) => ({ g, rows: [], n: 0 }));
   const byId = new Map(groups.map((x) => [x.g.id, x]));
+  // the events, nearest first, as rows like a place's: their kind, how far, and what they say on the map
+  const ev = byId.get("events");
+  if (ev && C.events) for (const { e, s, d, kind, icon } of C.events(ref.pos, reach)) {
+    ev.n++;
+    if (ev.rows.length < limit) ev.rows.push({ f: { ev: e, properties: { i: "ev:" + e.id, d: -1 }, geometry: { coordinates: e.p } }, cat: { key: "event", label: kind, icon }, g: "events", d, b: bearing(ref.pos, e.p), name: e.n, ev: e, evState: s });
+  }
   for (const r of all) {
     const x = byId.get(r.g);
     if (!x) continue;
@@ -209,7 +217,7 @@ function update(first) {
   const view = meters(C.map.getCenter().toArray(), C.map.getBounds().getNorthEast().toArray()) * 0.6;
   const reach = Math.max(st.group === "all" ? NEAR : FAR, Math.min(WIDE, view)), k = 111320 * Math.cos((ref.pos[1] * Math.PI) / 180);
   if (reach <= FAR) C.loadAround([ref.pos[0] - reach / k, ref.pos[1] - reach / 110540, ref.pos[0] + reach / k, ref.pos[1] + reach / 110540]);
-  const groups = grouped(around(ref, reach));
+  const groups = grouped(around(ref, reach), ref, reach);
   const shown = groups.flatMap((x) => x.rows);
   const key = `${st.group}|${shown.map((r) => keyOf(r) + ":" + Math.round(r.d / 10)).join(",")}`;
   where.textContent = C.tr(ref.mine ? "Rund um deinen Standort" : "Rund um die Kartenmitte");
@@ -263,6 +271,8 @@ function render(groups) {
   // what only the details or a live reading know, row by row as it comes
   const divas = new Set();
   for (const [r, li] of live) {
+    // (an event: what it says on the map, "bis 21:00", "ab 19:30")
+    if (r.ev) { addBits(r, li, [[r.evState.label, r.evState.st === "live" ? "is-open" : "is-soon"]]); continue; }
     C.details(r.f).then((det) => {
       if (seq !== st.seq || !det) return;
       const [hours, , , , , wheel, lines, diva, buses] = det;
@@ -287,7 +297,13 @@ function row(r) {
   const dir = el("span", "near-dir"); dir.innerHTML = ARROW; dir.dataset.b = String(r.b);
   turn(dir, r.b - C.map.getBearing());
   const main = el("span", "near-main");
-  main.append(el("span", "near-name", r.name || r.cat.label));
+  // (a name with a hyphen, "Maria-Theresien-Platz", stays whole on its line: the line breaks only between words)
+  const nm = el("span", "near-name");
+  for (const part of (r.name || r.cat.label).split(/(\s+)/)) {
+    if (!part.includes("-")) { nm.append(part); continue; }
+    const w = el("span", "", part); w.style.whiteSpace = "nowrap"; nm.append(w);
+  }
+  main.append(nm);
   const sub = el("span", "near-sub");
   if (r.name) sub.append(el("span", "", r.cat.label));
   main.append(sub);

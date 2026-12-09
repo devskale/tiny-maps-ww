@@ -15,7 +15,8 @@ for top in ("data", "underlay", "sfx", "tts"):
             path = os.path.join(d, f)
             # (what's new, data/whats-new.json, changes with nearly every CHANGELOG.md: the page asks for it with the
             # code's stamp, so a new highlight does not send every visitor's map data to be downloaded again)
-            if os.path.relpath(path, ROOT) == os.path.join("data", "whats-new.json"):
+            # (the events, data/events.json, the same: they change with the season and every new date of a market)
+            if os.path.relpath(path, ROOT) in (os.path.join("data", "whats-new.json"), os.path.join("data", "events.json")):
                 continue
             h.update(os.path.relpath(path, ROOT).encode()); h.update(open(path, "rb").read())
 data_stamp = h.hexdigest()[:12]
