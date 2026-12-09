@@ -556,8 +556,9 @@ Messages (`window.__tinymaps.post`, and `tinymaps` events back):
 - `nav.need` asks the page for the sentences of the route, nearest first; the page renders them with its own voice
   and answers each with `nav.clip` (text and WAV). A sentence without its clip is said by the phone's speech engine.
 - The page's other words while navigating (a speed camera, the bike pushed) go to the app as `nav.say`.
-- Off the route while the page sleeps, the app asks FOSSGIS OSRM itself (`routing.openstreetmap.de`, the app's user
-  agent) and hands the route to the page as `nav.rerouted` when it is back; the page in front plans again itself.
+- Off the route while the page sleeps, the app asks `api.nenaj.at/api/route` (with `Origin: https://maps.nenaj.at` and
+  the app's user agent) and hands the route to the page as `nav.rerouted` when it is back; the page in front plans again
+  itself.
 - `nav.ended` (arrived, or Siri ended it).
 
 Core Location runs in the background for it (`allowsBackgroundLocationUpdates`, no automatic pause, the blue
@@ -838,7 +839,8 @@ need an App Store update.
 - **Native too old:** `MIN_NATIVE` in `scripts/app_manifest.py` (raised with page code that needs something new from
   the app) against `TinyMapsNativeLevel` in `Info.plist`: an app below it keeps its web part and says once, natively,
   that the map needs an app update.
-- **App Review:** guideline 2.5.2 allows code that is downloaded and run by WebKit or JavaScriptCore as long as it does
+- **App Review:** Apple Developer Program License Agreement section 3.3.1(B) allows interpreted code downloaded and run
+  by WebKit or JavaScriptCore as long as it does
   not change the app's main purpose; these updates are the same map's pages, code and data, checked by signature.
   The review notes say so (`apps/store/review-notes.md`).
 

@@ -695,6 +695,8 @@ body.look-mini .nav-bottom::before { content: var(--mini-credit, "\00A9\FE0E" " 
 @media (max-width: 640px) {
   body:not(.look-photo):is(.card-open, .trip-open):not(.navigating):not(.photo-mode) .mini-compact { display: block; font-size: 0; }
   body:not(.look-photo) .mini-compact::before { content: "\00A9\FE0E" " OpenStreetMap"; font-size: 10px; }
+  body[data-text="l"] .mini-compact { left: calc(var(--edge-l) * 1.15); top: calc(var(--top) * 1.15 + 50px); }
+  body[data-text="xl"] .mini-compact { left: calc(var(--edge-l) * 1.3); top: calc(var(--top) * 1.3 + 56px); }
 }
 .credits-open .credit { display: block; }
 .credits-open #creditToggle { background: var(--route); }

@@ -24,7 +24,7 @@ import kotlin.math.abs
  * the announcements), the engine that says when which stop is due, and the announcer. It ticks every second on the
  * main thread for as long as the ride lasts. With the location allowed, RideService keeps the app running in the
  * background with its notification and hands in the positions; without, the ride is announced while the app is open.
- * While the page sleeps, the next two stops' real times are asked of the Wiener Linien every 30 s.
+ * While the page sleeps, the next two stops' real times are asked via api.nenaj.at every 30 s.
  */
 object RideHub {
     class Labels(o: JSONObject) {
@@ -218,8 +218,8 @@ object RideHub {
         val line = r.line
         thread(name = "ride-live") {
             for (i in ask) {
-                val ids = r.rbl[i].joinToString("&") { "stopId=$it" }
-                val times = try { departures("https://www.wienerlinien.at/ogd_realtime/monitor?$ids", line) } catch (ex: Exception) { null } ?: continue
+                val ids = r.rbl[i].joinToString(",")
+                val times = try { departures("https://api.nenaj.at/api/live?rbl=$ids", line) } catch (ex: Exception) { null } ?: continue
                 main.post {
                     if (ride !== r) return@post
                     val eta = e.stops[i].eta ?: return@post
@@ -235,30 +235,24 @@ object RideHub {
         }
     }
 
-    // the departures of the line at those platforms, as milliseconds since 1970 (real where known, else planned)
+    // the departures of the line at those platforms via api.nenaj.at/api/live ([rbl, line, plannedSec, realSec, ...]),
+    // as milliseconds since 1970 (real where known, else planned)
     private fun departures(url: String, line: String): List<Long> {
         val c = URL(url).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", USER_AGENT)
+        c.setRequestProperty("Origin", API_ORIGIN)
         c.connectTimeout = 10_000
         c.readTimeout = 10_000
         c.useCaches = false
         try {
             if (c.responseCode != 200) return emptyList()
-            val d = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-            val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.ROOT)
+            val rows = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
             val out = mutableListOf<Long>()
-            val monitors = d.optJSONObject("data")?.optJSONArray("monitors") ?: return out
-            for (m in 0 until monitors.length()) {
-                val lines = monitors.getJSONObject(m).optJSONArray("lines") ?: continue
-                for (l in 0 until lines.length()) {
-                    val lo = lines.getJSONObject(l)
-                    if (lo.optString("name") != line) continue
-                    val deps = lo.optJSONObject("departures")?.optJSONArray("departure") ?: continue
-                    for (k in 0 until deps.length()) {
-                        val t = deps.getJSONObject(k).optJSONObject("departureTime") ?: continue
-                        val s = t.optString("timeReal").ifEmpty { t.optString("timePlanned") }
-                        runCatching { fmt.parse(s)?.time }.getOrNull()?.let { out += it }
-                    }
+            for (k in 0 until rows.length()) {
+                val row = rows.optJSONArray(k) ?: continue
+                if (row.length() >= 4 && row.optString(1) == line) {
+                    val sec = row.optLong(3, -1L)
+                    if (sec > 0L) out += sec * 1000L
                 }
             }
             return out
@@ -269,4 +263,5 @@ object RideHub {
 
     // the same name towards the services as the page's /__up/ (scripts/app_bundle.py USER_AGENT)
     private const val USER_AGENT = "nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)"
+    private const val API_ORIGIN = "https://maps.nenaj.at"
 }

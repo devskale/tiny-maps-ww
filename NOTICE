@@ -1,0 +1,18 @@
+tiny maps — Licence notice
+
+The source code in this repository is licensed under the MIT License (see LICENSE).
+
+Map data, timetables, address data, fonts, icons, voices and speech models keep
+their own licences and are NOT covered by the MIT License:
+
+- Data in site/data/ derived from OpenStreetMap is licensed under the Open
+  Database License (ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/),
+  (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright).
+  See site/data/LICENSE.txt.
+- Public transport timetables and derived files under site/data/ (including
+  site/data/rail-eu/SOURCES.txt and site/data/feeds.json), the Austrian address
+  register (BEV, CC BY 4.0), City of Vienna open data (CC BY 4.0) and other
+  third-party datasets remain under the licences of their respective sources.
+- Third-party libraries, fonts, icons, voices and models carry their licence
+  texts in site/licenses/ and are listed under "Credits and licences" in
+  README.md.

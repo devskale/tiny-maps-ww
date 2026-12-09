@@ -27,8 +27,9 @@ How to keep this file current:
 ## 2026-12-09
 
 **Everywhere**
-- The apps ask our own server first for routes, search, departures and live times, and the open services themselves only while it cannot be reached; address lookups of a Google import go through our server only
+- The apps ask my server first for routes, search, departures and live times (including background ride-along checks and locked-screen rerouting), and the open services themselves only while it cannot be reached; address lookups of a Google import go through my server only
 - Fairer to the open services: no Wiener Linien stop is asked more often than every 20 seconds, the world map's search asks komoot's Photon at most once a second, and the Google import never asks Nominatim
+- OpenStreetMap attribution stays visible above the navigation bar in every map style and under an open place card or route on phones
 
 **Fixes**
 - Apps: the vehicles on the map move by their real times again when our server answers, instead of by the timetable

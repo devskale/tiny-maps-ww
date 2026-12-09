@@ -15,7 +15,7 @@ import UIKit
 ///   announcement plays, then deactivated with .notifyOthersOnDeactivation, so the music comes back up;
 /// - the page's clip, or the phone's own speech from its text when no clip came; three vibrations at the stop to get
 ///   off at; RideEngine (AppCore, the same rules and tests as Android) says when;
-/// - while the page sleeps, the next two stops' real times from the Wiener Linien every 30 s.
+/// - while the page sleeps, the next two stops' real times via api.nenaj.at every 30 s.
 @MainActor
 final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
     static let shared = RideController()
@@ -391,11 +391,12 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
         lastPoll = Date()
         let e = r.engine
         guard let i = (e.next...min(e.next + 1, e.stops.count - 1)).first(where: { !r.rbl[$0].isEmpty && e.stops[$0].eta != nil }) else { return }
-        var c = URLComponents(string: "https://www.wienerlinien.at/ogd_realtime/monitor")!
-        c.queryItems = r.rbl[i].map { URLQueryItem(name: "stopId", value: $0) }
+        var c = URLComponents(string: "https://api.nenaj.at/api/live")!
+        c.queryItems = [URLQueryItem(name: "rbl", value: r.rbl[i].joined(separator: ","))]
         guard let url = c.url else { return }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue(NavEngine.apiOrigin, forHTTPHeaderField: "Origin")
         let line = r.line, key = r.key
         Self.session.dataTask(with: req) { data, _, _ in
             let times = data.map { Self.departures($0, line: line) } ?? []
@@ -409,21 +410,13 @@ final class RideController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDe
         r.engine.shift(from: i, eta: best)
     }
 
+    /// api.nenaj.at/api/live rows: [rbl, line, plannedSec, realSec, dir, towards, isReal]
     nonisolated static func departures(_ data: Data, line: String) -> [Double] {
-        guard let d = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let monitors = (d["data"] as? [String: Any])?["monitors"] as? [[String: Any]] else { return [] }
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+        guard let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]] else { return [] }
         var out: [Double] = []
-        for m in monitors {
-            for l in m["lines"] as? [[String: Any]] ?? [] where l["name"] as? String == line {
-                for dep in (l["departures"] as? [String: Any])?["departure"] as? [[String: Any]] ?? [] {
-                    let t = dep["departureTime"] as? [String: Any]
-                    if let s = (t?["timeReal"] as? String) ?? (t?["timePlanned"] as? String), let date = fmt.date(from: s) {
-                        out.append(date.timeIntervalSince1970 * 1000)
-                    }
-                }
+        for row in rows where row.count >= 4 {
+            if row[1] as? String == line, let sec = (row[3] as? NSNumber)?.doubleValue {
+                out.append(sec * 1000)
             }
         }
         return out

@@ -1,0 +1,29 @@
+Data licences for site/data/
+
+The files in this directory are NOT under the MIT License of the repository code.
+
+1. OpenStreetMap-derived data (places, streets, buildings, stops, railways,
+   speed camera locations, landmarks, borders, land polygons, address indexes):
+   Licensed under the Open Database License (ODbL 1.0):
+   https://opendatacommons.org/licenses/odbl/1-0/
+   Map data (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright).
+   The build scripts that produce these files are in scripts/ in the repository.
+
+2. Austrian address register (site/data/at/a/, when built):
+   (c) Oesterreichisches Adressregister, BEV, CC BY 4.0 (coordinates converted
+   and selected).
+
+3. City of Vienna open data (districts, Vienna building model when built):
+   Datenquelle: Stadt Wien - data.wien.gv.at, CC BY 4.0.
+
+4. Public transport timetables and real-time feed indexes:
+   Each operator's attribution, licence and update date is listed in
+   site/data/feeds.json and, for European rail timetables, in
+   site/data/rail-eu/SOURCES.txt (built from feeds including SNCF Voyageurs
+   under ODbL 1.0; those derived timetable files are available under ODbL 1.0).
+
+5. Airport runways and natural earth outlines:
+   OurAirports and Natural Earth (public domain).
+
+Full attribution and licence texts are in README.md ("Credits and licences")
+and in site/licenses/.

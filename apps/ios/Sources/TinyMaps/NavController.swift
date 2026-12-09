@@ -228,18 +228,19 @@ final class NavController: NSObject, CLLocationManagerDelegate, AVAudioPlayerDel
         // the page in front plans again itself (and sends nav.route); the app does it only while the page sleeps
         guard UIApplication.shared.applicationState != .active, !routing, Date().timeIntervalSince(lastReroute) > 20,
               let engine, goal.count == 2,
-              let url = NavEngine.osrmURL(profile: engine.profile, from: [fix.coordinate.longitude, fix.coordinate.latitude], to: goal) else { return }
+              let url = NavEngine.routeURL(profile: engine.profile, from: [fix.coordinate.longitude, fix.coordinate.latitude], to: goal) else { return }
         routing = true
         lastReroute = Date()
         say(engine.phrases.rerouting, url: clips[engine.phrases.rerouting], cue: false, why: "rerouting while the page sleeps")
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue(NavEngine.apiOrigin, forHTTPHeaderField: "Origin")
         Task { [weak self] in
             let data = try? await URLSession.shared.data(for: req).0
             await MainActor.run {
                 guard let self else { return }
                 self.routing = false
-                guard let data, let r = NavEngine.route(fromOSRM: data), let engine = self.engine else { return }
+                guard let data, let r = NavEngine.route(fromAPI: data), let engine = self.engine else { return }
                 engine.load(r)
                 self.rerouted = r
             }

@@ -256,25 +256,25 @@ public final class NavEngine {
 
     /* ---------- a new route without the page (it sleeps while the screen is locked) ---------- */
 
-    /// The routing service's address for a new route from here (FOSSGIS OSRM, as worker.js asks it)
-    public static func osrmURL(profile: Profile, from: [Double], to: [Double]) -> URL? {
-        let name = ["car": "routed-car", "bike": "routed-bike", "foot": "routed-foot"][profile.rawValue]!
+    /// Origin header expected by api.nenaj.at (relay/api.mjs API_ORIGINS)
+    public static let apiOrigin = "https://maps.nenaj.at"
+
+    /// The API relay's address for a new route from here (api.nenaj.at asks FOSSGIS OSRM/Valhalla for everyone together)
+    public static func routeURL(profile: Profile, from: [Double], to: [Double]) -> URL? {
         let f = { (p: [Double]) in String(format: "%.5f,%.5f", p[0], p[1]) }
-        return URL(string: "https://routing.openstreetmap.de/\(name)/route/v1/driving/\(f(from));\(f(to))?overview=full&geometries=geojson&steps=true")
+        return URL(string: "https://api.nenaj.at/api/route?profile=\(profile.rawValue)&from=\(f(from))&to=\(f(to))&steps=1&scope=world")
     }
 
-    /// OSRM's answer as the page's route (worker.js carRoute with steps=1), or nil
-    public static func route(fromOSRM data: Data) -> NavRoute? {
-        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], o["code"] as? String == "Ok",
-              let r = (o["routes"] as? [[String: Any]])?.first,
-              let coords = (r["geometry"] as? [String: Any])?["coordinates"] as? [[Double]], coords.count >= 2 else { return nil }
+    /// api.nenaj.at/api/route's answer (worker.js carRoute with steps=1), or nil
+    public static func route(fromAPI data: Data) -> NavRoute? {
+        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let coords = o["line"] as? [[Double]], coords.count >= 2 else { return nil }
         let round5 = { (v: Double) in (v * 100_000).rounded() / 100_000 }
-        let legs = r["legs"] as? [[String: Any]] ?? []
-        let steps: [NavStep] = (legs.first?["steps"] as? [[String: Any]] ?? []).compactMap { s in
-            guard let m = s["maneuver"] as? [String: Any], let type = m["type"] as? String, let loc = m["location"] as? [Double] else { return nil }
-            let name = (s["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (s["ref"] as? String) ?? ""
-            return NavStep(type: type, mod: m["modifier"] as? String ?? "", exit: (m["exit"] as? NSNumber)?.intValue ?? 0, name: name, loc: loc.map(round5))
+        let steps: [NavStep] = (o["steps"] as? [[String: Any]] ?? []).compactMap { s in
+            guard let type = s["type"] as? String, let loc = s["loc"] as? [Double] else { return nil }
+            return NavStep(type: type, mod: s["mod"] as? String ?? "", exit: (s["exit"] as? NSNumber)?.intValue ?? 0,
+                           name: s["name"] as? String ?? "", loc: loc.map(round5))
         }
-        return NavRoute(line: coords.map { $0.map(round5) }, steps: steps, seconds: (r["duration"] as? NSNumber)?.doubleValue ?? 0)
+        return NavRoute(line: coords.map { $0.map(round5) }, steps: steps, seconds: (o["seconds"] as? NSNumber)?.doubleValue ?? 0)
     }
 }

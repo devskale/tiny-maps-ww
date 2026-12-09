@@ -90,17 +90,19 @@ final class NavEngineTests: XCTestCase {
                                        "Jetzt links abbiegen in Hauptstraße.", "In 200 Metern ist dein Ziel.", "Du hast dein Ziel erreicht."])
     }
 
-    func testOSRMAnswer() throws {
+    func testAPIRouteAnswer() throws {
+        let url = try XCTUnwrap(NavEngine.routeURL(profile: .car, from: [16.37, 48.2], to: [16.371, 48.2]))
+        XCTAssertEqual(url.absoluteString, "https://api.nenaj.at/api/route?profile=car&from=16.37000,48.20000&to=16.37100,48.20000&steps=1&scope=world")
         let json = """
-        {"code":"Ok","routes":[{"duration":95.4,"geometry":{"coordinates":[[16.37,48.2],[16.371234567,48.2]]},
-         "legs":[{"steps":[{"name":"","ref":"B1","maneuver":{"type":"depart","location":[16.37,48.2]}},
-          {"name":"Ring","maneuver":{"type":"roundabout","modifier":"right","exit":2,"location":[16.371,48.2]}}]}]}]}
+        {"metres":120,"seconds":95,"line":[[16.37,48.2],[16.371234567,48.2]],"walk":[],
+         "steps":[{"type":"depart","mod":"","exit":0,"name":"B1","metres":40,"loc":[16.37,48.2]},
+          {"type":"roundabout","mod":"right","exit":2,"name":"Ring","metres":80,"loc":[16.371,48.2]}]}
         """
-        let r = try XCTUnwrap(NavEngine.route(fromOSRM: Data(json.utf8)))
+        let r = try XCTUnwrap(NavEngine.route(fromAPI: Data(json.utf8)))
         XCTAssertEqual(r.line[1], [16.37123, 48.2])
         XCTAssertEqual(r.steps, [NavStep(type: "depart", name: "B1", loc: [16.37, 48.2]),
                                  NavStep(type: "roundabout", mod: "right", exit: 2, name: "Ring", loc: [16.371, 48.2])])
-        XCTAssertEqual(r.seconds, 95.4)
-        XCTAssertNil(NavEngine.route(fromOSRM: Data(#"{"code":"NoRoute"}"#.utf8)))
+        XCTAssertEqual(r.seconds, 95)
+        XCTAssertNil(NavEngine.route(fromAPI: Data(#"{"line":[]}"#.utf8)))
     }
 }
