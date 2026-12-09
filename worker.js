@@ -26,7 +26,7 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
@@ -251,8 +251,10 @@ export default {
       const site = request.headers.get("Sec-Fetch-Site");
       if (site ? site !== "same-origin" : !fromHere(request, url)) return new Response("not here", { status: 403 });
       if (tooMany(request, url.pathname)) return slowDown();
+      // (the Google import's lookups, bulk=1: a limit of their own on top, see geocode)
+      if (url.pathname === "/api/geocode" && url.searchParams.get("bulk") === "1" && tooMany(request, "/api/geocode#bulk")) return slowDown();
       // where this runs (see "towards the services"): the relay says so, Cloudflare's runtime names itself
-      MODE = env?.API_GATE === "relay" ? "relay"
+      MODE = env?.API_GATE === "relay" ? "relay" : env?.API_GATE === "app" ? "app"
         : env?.API_GATE === "edge" || globalThis.navigator?.userAgent === "Cloudflare-Workers" ? "edge" : "own";
       // the city your internet connection belongs to, for the location button when the browser has no position
       if (url.pathname === "/api/where") return whereFrom(request, env);
@@ -377,7 +379,7 @@ export default {
    else 404, and the map says the position is not available, as before. */
 function whereFrom(request, env) {
   const no = () => new Response("not here", { status: 404, headers: { "Cache-Control": "no-store, private" } });
-  if (MODE === "relay" || (MODE === "own" && env?.WHERE_TEST !== "1")) return no();
+  if (MODE === "relay" || MODE === "app" || (MODE === "own" && env?.WHERE_TEST !== "1")) return no();
   const cf = request.cf || {};
   const text = (v) => String(v ?? "").replace(/[\u0000-\u001f<>"&]/g, "").trim().slice(0, 60);
   const cc = text(cf.country).toUpperCase();
@@ -474,14 +476,18 @@ async function trip(url, ctx) {
      question goes to the relay (env.API_RELAY, viaRelay below), and the services are asked from here only while the
      relay cannot be reached. Then spaced wider than anywhere else, and never Nominatim: its "absolute maximum of 1
      request per second" is for the whole application, which many isolates could not keep.
-   - "own": the program on your own computer and the apps (worker.js in the page): one person, the spacing below.
+   - "app": the Android and iOS apps (worker.js in the page, local/phone/layer.mjs sets API_GATE=app). The page asks
+     api.nenaj.at first and comes here only while it cannot be reached (site/app.js apiFetch): then spaced as on
+     Cloudflare, per phone. Nominatim is not on the apps' list of services at all (scripts/app_bundle.py), so it is
+     never asked from a phone.
+   - "own": the program on your own computer: one person, the spacing below.
    Each request books its own time slot, a set gap after the last one; when the queue is longer than `wait` ms it is
    turned away (Busy) instead of piling up. A service that answers 429 (or 503 with a Retry-After) is not asked again
    for as long as it says (10 s to 10 minutes, a minute when it does not say); the Wiener Linien's "Abfragelimit
    erreicht" (messageCode 316) counts as such an answer. A Busy is answered 429 {"error":"busy"}, never 502: a 502
    makes the map try the Worker instead (site/app.js apiFetch), which would ask the service once more. */
 let MODE = "own";
-// ms between two requests to the service from this process: [own, edge] (Infinity: not from here)
+// ms between two requests to the service from this process: [own, edge and app] (Infinity: not from here)
 const GAP = {
   "nominatim.openstreetmap.org": [1100, Infinity],
   "photon.komoot.io": [250, 1000],
@@ -495,13 +501,15 @@ const GAP = {
   "openholidaysapi.org": [0, 1000],
 };
 const UA = { "User-Agent": "nenaj-maps/1.0 (+https://maps.nenaj.at)", Referer: "https://maps.nenaj.at/" };
+// (FOSSGIS's Valhalla asks published applications for a header that names them, X-Client-Id: its README)
+const VALHALLA_ID = { "X-Client-Id": "tiny-maps" };
 const GATES = new Map();   // host -> { next: the next free slot (ms), paused: not before (ms) }
 class Busy extends Error {}
 const gateOf = (host) => GATES.get(host) || (GATES.set(host, { next: 0, paused: 0 }), GATES.get(host));
 function slot(host, wait = 5000) {
   const g = gateOf(host), now = Date.now();
   if (g.paused > now) throw new Busy();
-  const gap = MODE === "relay" ? 0 : GAP[host]?.[MODE === "edge" ? 1 : 0] ?? 0;
+  const gap = MODE === "relay" ? 0 : GAP[host]?.[MODE === "edge" || MODE === "app" ? 1 : 0] ?? 0;
   if (gap === Infinity) throw new Busy();
   if (!gap) return null;
   const at = Math.max(now, g.next);
@@ -540,8 +548,8 @@ async function wlJson(res, host = "www.wienerlinien.at") {
   return j;
 }
 const busyOr = (fallback) => (e) => { if (e instanceof Busy) throw e; return fallback; };
-// how long a live answer is kept: on Cloudflare, asking the services itself, a little longer
-const liveAge = (s) => (MODE === "edge" ? Math.max(s, 30) : s);
+// how long a live answer is kept: on Cloudflare and in the apps, asking the services itself, a little longer
+const liveAge = (s) => (MODE === "edge" || MODE === "app" ? Math.max(s, 30) : s);
 
 /* The Worker's /api/ on Cloudflare: every question to the relay first (env.API_RELAY, api.nenaj.at: relay/api.mjs,
    the same file with caps for everyone together), its answer kept in this data centre's cache as long as it says.
@@ -591,7 +599,7 @@ const WALK = { walkway_factor: 1, sidewalk_factor: 0.9, alley_factor: 3, drivewa
 async function valhalla(a, b, wheelchair) {
   const body = { locations: [{ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] }], costing: "pedestrian", directions_type: "maneuvers",
     costing_options: { pedestrian: wheelchair ? { ...WALK, type: "wheelchair", max_grade: 8 } : { ...WALK, type: "foot" } } };
-  const up = await ask("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)));
+  const up = await ask("https://valhalla1.openstreetmap.de/route?json=" + encodeURIComponent(JSON.stringify(body)), { headers: VALHALLA_ID });
   if (!up?.ok) return null;
   const legv = (await up.json().catch(() => null))?.trip?.legs?.[0];
   if (!legv?.shape) return null;
@@ -643,7 +651,7 @@ async function speedLimits(line, metres) {
   const body = { encoded_polyline: encode6(line), costing: "auto", shape_match: "map_snap",
     filters: { attributes: ["edge.speed_limit", "edge.length"], action: "include" } };
   const up = await ask("https://valhalla1.openstreetmap.de/trace_attributes", { method: "POST", body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" } });
+    headers: { "Content-Type": "application/json", ...VALHALLA_ID } });
   if (!up?.ok) return null;
   const edges = (await up.json()).edges || [];
   const total = edges.reduce((n, e) => n + (e.length || 0) * 1000, 0);
@@ -740,7 +748,13 @@ async function carRouteInner(url, ctx) {
 // so only for a search on Enter; one request a second for the whole application, a real user agent, attribution,
 // results cached). Not when Photon is only busy: its load never moves onto Nominatim. Either way the server asks,
 // never the visitor's browser.
+// A lookup of the Google import (bulk=1, site/app.js giSearch: the places of a list one after another) is bulk
+// geocoding: Photon only, never Nominatim, and at most one that is not in the cache every two seconds from this process
+// (BULK; a busy answer otherwise, the import waits and tries again). In the API relay that holds for every visitor
+// together, and the apps send these lookups to the relay only (site/app.js apiFetch). On top, at most 40 a minute per
+// address (LIMITS).
 const AUSTRIA_BOX = "9.5,46.3,17.2,49.1";
+const BULK = { next: 0, gap: 2000 };
 async function geocode(url, ctx) {
   const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
   if (q.length < 3) return new Response("[]", { headers: { "Content-Type": "application/json" } });
@@ -749,13 +763,18 @@ async function geocode(url, ctx) {
   const box = vb.length === 4 && vb.every((v) => Number.isFinite(v) && Math.abs(v) <= 180) ? vb.map((v) => v.toFixed(1)).join(",") : "";
   const world = worldScope(url); // the whole planet only for the world map
   const typing = url.searchParams.get("ac") === "1";
+  const bulk = url.searchParams.get("bulk") === "1";
   const lang = url.searchParams.get("lang") === "en" ? "en" : "de";
   const key = new Request(`https://cache.local/geocode3/${world ? "w/" : ""}${lang}/${box}/${encodeURIComponent(q.toLowerCase())}`);
   const hit = await caches.default.match(key);
   if (hit) return hit;
+  if (bulk) {
+    if (Date.now() < BULK.next) return slowDown();
+    BULK.next = Date.now() + BULK.gap;
+  }
   let list = null, busy = false;
   try { list = await photon(q, box, world, lang); } catch (e) { if (!(e instanceof Busy)) throw e; busy = true; }
-  if (!list && !typing && !busy) {
+  if (!list && !typing && !bulk && !busy) {
     try { list = await nominatim(q, box, world, lang); } catch (e) { if (!(e instanceof Busy)) throw e; busy = true; }
   }
   if (!list) return busy ? slowDown() : new Response("[]", { status: 502, headers: { "Content-Type": "application/json" } });
@@ -1105,18 +1124,54 @@ function holidays(url, ctx) {
   }, ctx);
 }
 
+/* The Wiener Linien's real-time monitor, platform by platform. Their fair-use rule for it (in the dataset's description
+   on data.gv.at): ask only the stops needed, and no more often than every 15 seconds. So the live times and a vehicle's
+   stop (liveTimes, vehicleAt) never ask a platform whose answer is younger than WL_STOP_MS: each platform's monitors
+   are kept that long in this process's memory, one request asks only the platforms not kept (stopId=..., at most the
+   120 of one view), a platform being asked is not asked again meanwhile (the request is shared), and a platform asked
+   without an answer (an error, no monitor for it) also waits out its time. A request the cap turned away (Busy) asked
+   nothing and holds nothing. In the API relay (relay/api.mjs) one process answers every visitor, so this holds for all
+   of them together; on Cloudflare per isolate, only while the relay is down; in the apps per phone, likewise. (A
+   station's departures, departures() above, ask by the station's number, diva=, kept 20 s per station.) */
+const WL_STOP_MS = 20000;
+const STOPS = new Map();   // platform (rbl) -> { at: asked (ms), monitors: [...] | null, error, wait: the request under way }
+async function wlStops(ids) {
+  const now = Date.now();
+  if (STOPS.size > 5000) for (const [k, e] of STOPS) if (!e.wait && now - e.at >= WL_STOP_MS) STOPS.delete(k);
+  const need = ids.filter((id) => { const e = STOPS.get(id); return !e || (!e.wait && now - e.at >= WL_STOP_MS); });
+  if (need.length) {
+    const wait = getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + need.map((id) => "stopId=" + id).join("&")).then((d) => {
+      const by = new Map(need.map((id) => [id, []]));
+      for (const m of d?.data?.monitors || []) by.get(String(m.locationStop?.properties?.attributes?.rbl ?? ""))?.push(m);
+      for (const [id, monitors] of by) STOPS.set(id, { at: now, monitors });
+    }, (e) => {
+      for (const id of need) if (e instanceof Busy) STOPS.delete(id); else STOPS.set(id, { at: now, monitors: null, error: e });
+    });
+    for (const id of need) STOPS.set(id, { at: now, wait });
+  }
+  await Promise.all([...new Set(ids.map((id) => STOPS.get(id)?.wait).filter(Boolean))]);
+  const out = [];
+  let error = null, got = false;
+  for (const id of ids) {
+    const e = STOPS.get(id);
+    if (e?.monitors) { got = true; out.push(...e.monitors); } else if (!e) error ||= new Busy(); else error ||= e.error || null;
+  }
+  // (nothing at all and a reason: the reason, so the map hears "busy" or a failing service; some platforms answered:
+  // those)
+  if (!got && error) throw error;
+  return out;
+}
+
 // The vehicles coming to one stop (Wiener Linien real-time monitor, CC BY 4.0): per departure the line, its direction,
 // planned and real time, and what the operator says about the vehicle: air-conditioned, low-floor, a ramp. The map asks
 // this for the stop ahead of the vehicle you tap. Twenty seconds in the cache.
 async function vehicleAt(url, ctx) {
   // in one order, so the same stops in another order are the same cache entry
-  const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)))].sort((a, b) => a - b).slice(0, 8);
+  const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)).map((x) => String(Number(x))))].sort((a, b) => a - b).slice(0, 8);
   if (!ids.length) return new Response("bad stop", { status: 400 });
-  return cachedJson("fahrzeug/" + ids.join(","), liveAge(20), async () => {
-    const q = ids.map((id) => "stopId=" + id).join("&");
-    const d = await getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + q);
+  return cachedJson("fahrzeug/" + ids.join(","), liveAge(10), async () => {
     const out = [];
-    for (const m of d.data?.monitors || []) for (const l of m.lines || []) for (const dep of l.departures?.departure || []) {
+    for (const m of await wlStops(ids)) for (const l of m.lines || []) for (const dep of l.departures?.departure || []) {
       const v = dep.vehicle || {}, t = dep.departureTime || {};
       out.push({ line: v.name || l.name, towards: v.towards || l.towards || "", planned: t.timePlanned || "", real: t.timeReal || "",
                  cooling: !!v.cooling, lowFloor: !!(v.barrierFree ?? l.barrierFree), ramp: !!v.foldingRamp, jam: !!(v.trafficjam ?? l.trafficjam) });
@@ -1141,20 +1196,13 @@ function paced(res, env) {
 }
 async function liveTimes(url, ctx) {
   // (one key per set of platforms: as numbers, so "07" and "7" are one, without repeats, sorted, at most the 120 the
-  // map asks for at once. Different sets stay different keys: each view asks for its own)
+  // map asks for at once. Different sets stay different keys, each view asks for its own; the platforms themselves come
+  // from the store of each platform's answer, wlStops above, so two views that share platforms ask them once)
   const ids = [...new Set((url.searchParams.get("rbl") || "").split(",").filter((x) => /^\d{1,6}$/.test(x)).map((x) => String(Number(x))))].sort((a, b) => a - b).slice(0, 120);
   if (!ids.length) return new Response("bad stop", { status: 400 });
-  return cachedJson("live3/" + ids.join(","), liveAge(20), async () => {
-    // (the Wiener Linien answer an error now and then, gone a moment later: asked once more after 400 ms. Not after a
-    // refusal: busy, a limit or a 4xx is not asked again)
-    const u = "https://www.wienerlinien.at/ogd_realtime/monitor?" + ids.map((id) => "stopId=" + id).join("&");
-    const d = await getJson(u).catch(async (e) => {
-      if (e instanceof Busy || /^status 4/.test(e?.message || "")) throw e;
-      await new Promise((r) => setTimeout(r, 400));
-      return getJson(u);
-    });
+  return cachedJson("live3/" + ids.join(","), liveAge(10), async () => {
     const out = [];
-    for (const m of d.data?.monitors || []) {
+    for (const m of await wlStops(ids)) {
       const rbl = m.locationStop?.properties?.attributes?.rbl;
       for (const l of m.lines || []) for (const dep of l.departures?.departure || []) {
         const t = dep.departureTime || {}, planned = Date.parse(t.timePlanned || ""), real = Date.parse(t.timeReal || t.timePlanned || "");

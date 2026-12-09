@@ -17,8 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRACK, ON_TRACK = 3.2, 0.6
 Q = ('[out:json][timeout:300];area["ISO3166-1"="AT"]["admin_level"="2"]->.at;'
      'way(area.at)["railway"~"^(tram|light_rail)$"];out geom qt;')
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-           "https://overpass.private.coffee/api/interpreter"]
+SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 
 
 def fetch():

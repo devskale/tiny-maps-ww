@@ -8,7 +8,7 @@ import json, os, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "wien", "landmarks.osm.json")
-URLS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 # (south, west, north, east): the Ring from the Rathaus to the Hofburg and the ministries round Minoritenplatz and
 # Ballhausplatz; the Stubenring's ministries apart
 BOXES = [(48.2000, 16.3520, 48.2140, 16.3720), (48.2060, 16.3780, 48.2110, 16.3850)]

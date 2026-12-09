@@ -8,7 +8,7 @@ data/bus may be a link to a bigger disk: the Austria files are some tens of MB. 
 import json, os, sys, time, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "bus")
-URLS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 STOPS = """[out:json][timeout:900];rel({rid});map_to_area->.w;
 (
   nwr(area.w)["highway"="bus_stop"];

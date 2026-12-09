@@ -2,7 +2,7 @@
 """Download every blip-worthy place in Austria from Overpass, one Bundesland at a time, into data/at/<land>.osm.json."""
 import json, os, sys, time, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URLS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter"]
+URLS = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter"]
 # Austria cut into 0.5 degree squares, each asked only for the part inside Austria (relation 16239)
 CHUNKS = [(round(x, 1), round(y, 1)) for x in [9.5 + 0.5 * i for i in range(16)] for y in [46.3 + 0.5 * j for j in range(6)]]
 Q = """[out:json][timeout:300];

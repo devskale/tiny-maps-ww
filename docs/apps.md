@@ -1,16 +1,30 @@
 # tiny maps in the Android and iOS apps
 
-The apps show the website in a WebView, from a bundle of its files inside the app. They never ask maps.nenaj.at,
-world.nenaj.at or their Cloudflare Worker, so they keep working when the site is down or over its daily request
-limit. Two things still come from the internet:
+The apps show the website in a WebView, from a bundle of its files inside the app. They never ask the Cloudflare
+Worker of maps.nenaj.at, so they keep working when the site is down or over its daily request limit; maps.nenaj.at
+itself only for updates over the air and the voice search's models (below). What still comes from the internet:
 
 - the map tiles and their fonts, straight from `https://tiles.openfreemap.org` (it sends CORS headers), as on the web;
-- live departures, routes and the address search from the open services the Worker asks online. They send no CORS
-  headers, so the page cannot ask them itself: it asks the app, through one endpoint on the app's own address,
-  `/__up/`, and the app asks the service.
+- live departures, routes, the address search and the other `/api/` questions from the shared API, `api.nenaj.at`
+  (`relay/api.mjs`, `docs/api-relay.md`), which asks the open services for every visitor and every app together. It
+  answers only the website's pages, so the page asks it through one endpoint on the app's own address, `/__up/`, and
+  the app asks it with the website's `Origin` (below);
+- only while `api.nenaj.at` cannot be reached, the same questions answered on the phone: `worker.js` runs inside the
+  page (`local/phone/layer.mjs`) and asks the open services itself, again through `/__up/` (they send no CORS headers,
+  so the page could not ask them directly).
 
-`worker.js` runs inside the page (`local/phone/layer.mjs`): a request of the page to `/api/...` never reaches the
-native side. The native side only serves files and `/__up/`, and nothing else.
+The page decides (`site/app.js` `apiFetch`): every `/api/` question goes to `api.nenaj.at` first. Whatever the relay
+answers is the answer, an error it gives itself too (a service behind it failing: going round it would only ask that
+service once more from the phone). The phone's own `worker.js` answers only when the relay was not reached: no
+connection or no answer in 4 s (12 s for routes), the app's own `/__up/` saying it got no answer (504, or 502
+"upstream unreachable" or "redirected off the list"), Cloudflare's HTML error page in front of the relay, or the relay
+refusing the page (403) or not knowing the interface (404). Then for three minutes, for that interface or, without a
+connection at all, for all. There `worker.js` runs with `API_GATE=app`: its requests are spaced as on Cloudflare
+(Photon a second apart, the routing servers three seconds, per phone), no stop platform of the Wiener Linien is asked
+more often than every 20 s, and Nominatim is never asked: it is not on the bundle's list of services (its policy's one
+request a second is for the whole application, which phones each asking for themselves could not keep). The Google
+import's lookups (`bulk=1`) go to the relay only, never to the phone's own `worker.js`. The native side only serves
+files and `/__up/`, and nothing else.
 
 ## Building the bundle
 
@@ -32,8 +46,9 @@ compressed: under Google Play's 200 MB for an app's base download.
 
 The legal notice and privacy policy belong to whoever publishes the apps and stay out of git, as the website's do.
 `--legal <folder>` (default `~/.config/tiny-maps/legal`) takes `impressum.html`, `datenschutz.html`, `legal.html`,
-`privacy.html` and `legal.css` written for the apps (they talk to the services directly, not through Cloudflare, and
-have no analytics); the map pages then link them at `/impressum` and so on. Without them the pages show no such links.
+`privacy.html` and `legal.css` written for the apps (they ask the shared API and the relays through `/__up/`, the open
+services themselves only while the API cannot be reached, fetch updates from maps.nenaj.at, and have no analytics);
+the map pages then link them at `/impressum` and so on. Without them the pages show no such links.
 
 Each map page gets the website's security policy as a `<meta http-equiv="Content-Security-Policy">`, first in the head,
 with the page's inline style and start script allowed by their hashes (made after every other change to the page) and
@@ -64,13 +79,15 @@ Fields of `phone/app.json`:
 - `upstream`: `path` (`/__up/`), `hosts` (the only hosts `/__up/` asks), `userAgent`, `timeoutSeconds` (20),
   `maxRedirects` (3), `origins` (host to the `Origin` header the request carries: tiny maps' own relays, below).
 
-tiny maps' own relays (`air.nenaj.at` for aircraft, `rail.nenaj.at` for live trains, `charge.nenaj.at` for the
-charging status) are asked by the page itself on the website and answer only the website's pages (CORS for
-`https://maps.nenaj.at` and `https://world.nenaj.at`). A page on the app's own address is none of them, so in the
-apps the page asks them through `/__up/` (the bundle marks the pages `data-air="/__up/air.nenaj.at"`,
-`data-rail=...`, `data-charge=...`, only for the relays the website uses: a relay whose `*_ONLINE` constant in
-`site/app.js` is empty stays off), and the app asks them with `Origin: https://maps.nenaj.at`. No other service
-gets an `Origin`, and the relays stay as strict as they are.
+tiny maps' own relays (`api.nenaj.at` for every `/api/` question, `air.nenaj.at` for aircraft, `rail.nenaj.at` for
+live trains, `charge.nenaj.at` for the charging status) are asked by the page itself on the website and answer only
+the website's pages (CORS for `https://maps.nenaj.at` and `https://world.nenaj.at`). A page on the app's own address
+is none of them, so in the apps the page asks them through `/__up/` (the bundle marks the pages
+`data-api="/__up/api.nenaj.at"`, `data-air="/__up/air.nenaj.at"`, `data-rail=...`, `data-charge=...`, only for the
+relays the website uses: a relay whose `*_ONLINE` constant in `site/app.js` is empty stays off; without `api.nenaj.at`
+the build stops), and the app asks them with `Origin: https://maps.nenaj.at`. No other service gets an `Origin`, and
+the relays stay as strict as they are. `/__up/` hands on no header but `Content-Type`: the live times' pace
+(`X-Live-Every`) does not come along, and the page keeps its own (two minutes, new vehicles after 25 s).
 - `stamp`: the build, `format`: 1 for this layout.
 
 ## The app's address (origin)
@@ -129,11 +146,16 @@ apart, for the bundle's files as for `/__up/`: `text/html; charset=utf-8` from `
 the main thread, so the request to the service may block there. iOS: when WebKit stops a task (`webView(_:stop:)`,
 the page gave up), cancel its request and never answer that task again.
 
-The services on the list, all asked by `worker.js`: `www.wienerlinien.at` (departures, Öffi trips, live times,
-disruptions), `routing.openstreetmap.de` (car, bike and walking routes), `valhalla1.openstreetmap.de` (walking and
-wheelchair routes, speed limits), `photon.komoot.io` and `nominatim.openstreetmap.org` (address search),
-`gbfs.nextbike.net` (WienMobil bikes), `data.wien.gv.at` (roadworks). A host `worker.js` names that is not on the
-list stops `scripts/app_bundle.py`, so the list grows only on purpose.
+The services on the list, asked by `worker.js` on the phone only while `api.nenaj.at` cannot be reached (see the
+top): `www.wienerlinien.at` (departures, Öffi trips, live times, disruptions), `routing.openstreetmap.de` (car, bike
+and walking routes), `valhalla1.openstreetmap.de` (walking and wheelchair routes, speed limits), `photon.komoot.io`
+(address search, the address at a point), `gbfs.nextbike.net` (WienMobil bikes), `data.wien.gv.at` (roadworks),
+`warnungen.zamg.at`, `gis.lfrz.gv.at` and `openholidaysapi.org` (warnings, river gauges, holidays). Not
+`nominatim.openstreetmap.org`: named by `worker.js`, never asked from a phone (`NOT_ASKED`). A host `worker.js` names
+that is on neither list stops `scripts/app_bundle.py`, so the list grows only on purpose. Two native paths ask a
+service directly, while the page sleeps (the screen locked): riding along asks the Wiener Linien's monitor for the next
+stops every 30 s (both apps), and on the iPhone a navigation off its route asks FOSSGIS's OSRM for a new one (see "The
+iOS app" below). Moving these onto `api.nenaj.at` too is open (native code in both apps).
 
 The user agent is `nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)`. It names the app and its source,
 as the services' fair-use rules ask. It does not begin with "tiny": `data.wien.gv.at` answers every user agent that
@@ -194,9 +216,9 @@ node local/phone/test.mjs <path to playwright-core/index.mjs> http://127.0.0.1:9
 - The list pages (`/orte`, `/en/places`), the sitemap and the link previews stay on the website.
 - No web analytics.
 - The Worker's per-address limits count per app: a guard for the services' fair use.
-- The live times come every 30 s for the vehicles on the map and after 10 s for new ones (`LIVE_EVERY` 30 and
-  `LIVE_FRESH` 10 in the layer's `env`), as on your own computer: in an app one person asks, and the website's slower
-  pace only protects the Worker's daily limit, which the apps do not use.
+- The live times come at the website's pace when `api.nenaj.at` answers (two minutes, new vehicles after 25 s: the
+  relay's pace header does not pass `/__up/`), and every 60 s, new vehicles after 20 s (`LIVE_EVERY` 60 and
+  `LIVE_FRESH` 20 in the layer's `env`) while the phone's own `worker.js` answers.
 
 ## Riding along
 

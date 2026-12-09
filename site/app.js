@@ -225,22 +225,39 @@ const fmtDist = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` :
    worker.js (relay/api.mjs), so the Worker's daily limit is left to the pages; the Worker's own /api/ when api.nenaj.at
    cannot be reached (then for three minutes), or is slow or fails at one interface (then that one for three
    minutes); and api.nenaj.at again when the Worker answers with its limit. In the apps the page names its way there
-   (data-api, through the app's /__up/) and the app's own /api/ is the fallback; on your own computer the program
-   answers /api/ itself unless API= names a server. A declaration keeping its state on itself: safe at any moment of
-   the start ---------- */
+   (data-api, through the app's /__up/) and the app's own /api/ (worker.js on the phone, asking the services from the
+   phone itself) is the fallback, only while api.nenaj.at cannot be reached: an error the relay itself answers (a
+   service behind it failing) is the answer there, and the Google import's lookups (bulk=1) never leave the relay. On
+   your own computer the program answers /api/ itself unless API= names a server. A declaration keeping its state on
+   itself: safe at any moment of the start ---------- */
+// (in the apps: whether an error answer through /__up/ comes from the app itself or from Cloudflare in front of the
+// relay, so the relay was not reached. The app's /__up/ answers 504 when its time is up and 502 "upstream unreachable"
+// or "redirected off the list" when it got no answer, docs/apps.md; Cloudflare's own error pages are HTML (502 to 530),
+// the relay never answers HTML)
+async function relayUnreached(r) {
+  if (r.status === 504 || r.status >= 520 || /html/i.test(r.headers.get("Content-Type") || "")) return true;
+  if (r.status !== 502) return false;
+  const text = (await r.clone().text().catch(() => "")).trim();
+  return text === "upstream unreachable" || text === "redirected off the list";
+}
 async function apiFetch(path) {
   const API_ONLINE = "https://api.nenaj.at";
-  const s = apiFetch.s || (apiFetch.s = { base: document.documentElement.dataset.api ?? (/(^|\.)nenaj\.at$/.test(location.hostname) ? API_ONLINE : ""), down: 0, off: {} });
+  const s = apiFetch.s || (apiFetch.s = { base: document.documentElement.dataset.api ?? (/(^|\.)nenaj\.at$/.test(location.hostname) ? API_ONLINE : ""),
+    app: PHONE_APP, down: 0, off: {} });
   if (!s.base || !path.startsWith("/api/")) return fetch(path);
   const name = path.slice(5).split("?")[0], now = Date.now();
   // (an answer comes only when the server is done: a route with turns may take its time upstream)
   const relay = () => fetch(s.base + path, { signal: AbortSignal.timeout?.(/^(route|trip)$/.test(name) ? 12000 : 4000) });
+  // (the apps: the Google import's lookups go to the relay or nowhere; without it the import waits and tries again)
+  if (s.app && /[?&]bulk=1(&|$)/.test(path)) return relay().catch(() => new Response(null, { status: 503 }));
   if (now >= s.down && !(s.off[name] > now)) {
     try {
       const r = await relay();
       // a refusal of this visitor (429, 400) is passed on; a server error, a refusal of the page or an interface it
-      // does not know yet sends this one question to the Worker
+      // does not know yet sends this one question to the Worker. In the apps a server error the relay gave itself is
+      // its answer too: going round it would only ask the failing service once more, from the phone
       if (r.status < 500 && r.status !== 403 && r.status !== 404) return r;
+      if (s.app && r.status >= 500 && !(await relayUnreached(r))) return r;
       s.off[name] = now + 180000;
     } catch (e) {
       // (slow: one service behind this interface is, not the server; no connection at all: the server)
@@ -4009,7 +4026,8 @@ async function maybeVehicles() {
       const r = await api(`/api/live2?rbl=${ids.join(",")}`, 20000, true).catch(() => null);
       if (!r?.ok) return null;   // no answer (no network, the service busy): not the same as no vehicles
       // the pace the Worker asks for (worker.js paced(): the day's requests are shared by every visitor)
-      vehicles?.pace?.(Number(r.headers.get("X-Live-Every")), Number(r.headers.get("X-Live-Fresh")));
+      // (none in the apps when the relay answered: /__up/ hands on no headers, and the vehicles keep their own pace)
+      vehicles?.pace?.(Number(r.headers.get("X-Live-Every") ?? NaN), Number(r.headers.get("X-Live-Fresh") ?? NaN));
       const list = await r.json().catch(() => null);
       if (!list) return null;
       return list.flatMap(([rbl, line, planned, real, dir, towards, isReal]) => (back.get(rbl) || []).map((st) => [st, line, planned, real, dir, towards, isReal]));
@@ -9486,8 +9504,9 @@ $("favFile").addEventListener("change", async (e) => {
 /* ---------- from Google Maps: the saved places of a Google Takeout export ("Saved Places.json" and the lists' CSV
    files), read on this device by site/gimport.mjs; nothing is uploaded. First a list to tick, then saved as
    favourites (hearts), up to SAVE_MAX. Places without a position in the file (most list rows: their link names the
-   place by Google's id only) can be looked up by the map's own address search (/api/geocode: Photon, Nominatim
-   behind it, over the whole world), only when the person asks: one at a time, two seconds apart, so a long list
+   place by Google's id only) can be looked up by the map's own address search (/api/geocode with bulk=1: Photon only,
+   never Nominatim, over the whole world; in the apps through api.nenaj.at only, see apiFetch and worker.js geocode),
+   only when the person asks: one at a time, two seconds apart, so a long list
    stays well under the search's limit (40 a minute for one address, shared with typing in the search field) and
    fair to the open services. Only the place's address, or its name where the file has no address, goes there. A
    busy answer waits and tries again; a place is "not found" only when the search answered with nothing. The Bogen
@@ -9625,7 +9644,7 @@ async function giSearch() {
     const vb = box.map((v, i) => clamp(v, i % 2 ? 85 : 180).toFixed(1)).join(",");
     let list = null;
     for (let tries = 0; tries < 4 && !run.stop && !run.skip && !list; tries++) {
-      const r = await api(`/api/geocode?q=${encodeURIComponent(x.q.slice(0, 120))}&vb=${vb}&lang=${LANG === "de" ? "de" : "en"}&scope=world`, 3600000, true).catch(() => null);
+      const r = await api(`/api/geocode?q=${encodeURIComponent(x.q.slice(0, 120))}&vb=${vb}&lang=${LANG === "de" ? "de" : "en"}&scope=world&bulk=1`, 3600000, true).catch(() => null);
       if (dayLimited()) { run.stop = true; flash(dayLimitText()); break; }
       if (r?.ok) { list = await r.json().catch(() => []); break; }
       // busy (this address asked too often, or the services behind are slow): wait, then the same place again
@@ -9976,7 +9995,7 @@ function suggestWhileTyping(el, field) {
     showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
     // (Austria's addresses come from our own search, answered in a few milliseconds: a short pause after a key is
     // enough; the world's still come from komoot's Photon, asked more sparingly, docs/geocoder.md)
-  }, SCOPE ? 350 : 150);
+  }, SCOPE ? 600 : 150);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);

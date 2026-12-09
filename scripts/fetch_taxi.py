@@ -4,7 +4,7 @@ request. Writes data/at/extra-taxi.osm.json (picked up with the country chunks) 
 ranks inside that city, for its own list pages). Skips the download when the files exist (--force fetches again)."""
 import json, os, sys, time, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URLS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 CITIES = {"wien": 109166, "graz": 34719, "linz": 86708, "salzburg": 86538, "innsbruck": 4835169, "klagenfurt": 105870,
           "stpoelten": 134351, "bregenz": 75073, "eisenstadt": 79747}
 AT = os.path.join(ROOT, "data", "at", "extra-taxi.osm.json")

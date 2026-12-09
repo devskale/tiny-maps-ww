@@ -26,7 +26,12 @@ How to keep this file current:
 
 ## 2026-12-09
 
+**Everywhere**
+- The apps ask our own server first for routes, search, departures and live times, and the open services themselves only while it cannot be reached; address lookups of a Google import go through our server only
+- Fairer to the open services: no Wiener Linien stop is asked more often than every 20 seconds, the world map's search asks komoot's Photon at most once a second, and the Google import never asks Nominatim
+
 **Fixes**
+- Apps: the vehicles on the map move by their real times again when our server answers, instead of by the timetable
 - iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
 
 ## 2026-12-08

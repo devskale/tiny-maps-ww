@@ -54,9 +54,14 @@ export const USER_AGENT = "nenaj-maps-api/1.0 (+https://github.com/marselnenaj/t
 // timeout that sends the map to the Worker. Policies (links and quotes in docs/upstream-limits.md):
 // - Nominatim: "an absolute maximum of 1 request per second" for the whole application: 1.1 s apart, one at a time.
 // - FOSSGIS OSRM and Valhalla: "One request per second max": a second apart.
-// - Photon: fair use, "extensive usage will be throttled", no number: four a second at most (our choice: what the
-//   relay allowed in effect before, worker.js's quarter second; the search while typing waits 350 ms after a key).
-// - Wiener Linien: no number published, but an "Abfragelimit" (messageCode 316, see worker.js): ten a second at most.
+// - Photon: fair use, "extensive usage will be throttled", and its README: "very occasional searches", anything more on
+//   an instance of your own. No number: one a second at most, one at a time, for everyone together (our choice; the
+//   searches in Austria go to our own geocoder first and never count here, see own() below; the world map's search
+//   waits 600 ms after a key, site/app.js suggestWhileTyping; every answer is kept a day). A search that would wait
+//   longer than 2.5 s is busy, so the map's 4 s for an answer still hold.
+// - Wiener Linien: an "Abfragelimit" (messageCode 316, see worker.js) and a fair-use rule in the dataset's description
+//   (only the stops needed, not more often than every 15 s): ten requests a second at most here, and worker.js asks no
+//   stop platform more often than every 20 s (wlStops).
 // - nextbike GBFS and Stadt Wien's WFS: answers cached a minute and half an hour, so rare anyway: a second apart.
 // - GeoSphere's Warn API, eHYD's gauges (gis.lfrz.gv.at), OpenHolidays: no number published; one answer for all of
 //   Austria each, kept 10 minutes, 15 minutes and a day: a few requests an hour, a second apart (docs/live-at.md).
@@ -64,7 +69,7 @@ export const SERVICES = {
   "nominatim.openstreetmap.org": { gap: 1100, conc: 1, wait: 3000 },
   "routing.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
   "valhalla1.openstreetmap.de": { gap: 1000, conc: 2, wait: 8000 },
-  "photon.komoot.io": { gap: 250, conc: 4, wait: 2500 },
+  "photon.komoot.io": { gap: 1000, conc: 1, wait: 2500 },
   "www.wienerlinien.at": { gap: 100, conc: 4, wait: 3000 },
   "gbfs.nextbike.net": { gap: 1000, conc: 2, wait: 8000 },
   "data.wien.gv.at": { gap: 1000, conc: 2, wait: 8000 },

@@ -4,7 +4,7 @@
 // 1. The API relay (relay/api.mjs with worker.js in it, API_GATE=relay): a full queue for Nominatim is "busy" (429),
 //    never a 502 that would send the map to the Worker; a 429 of a service pauses it for as long as it says, and its
 //    load does not move onto another service; the Wiener Linien's "Abfragelimit erreicht" (316) counts as one; a
-//    failing service is asked once more, a refusing one is not.
+//    stop platform that failed is not asked again within 20 s (their fair use: not more often than every 15 s).
 // 2. The Worker on Cloudflare (MODE edge): every question to the relay first, whatever the relay answers is the
 //    answer (also 429 and 502); the services only while the relay cannot be reached, then wide apart and never
 //    Nominatim.
@@ -67,10 +67,13 @@ async function service(u) {
   ok(of("nominatim.openstreetmap.org", n0).length === 0, "its load did not move onto Nominatim");
   ok(upstream.counts["photon.komoot.io"]?.paused === 1, "the pause is counted for /health");
 
-  // the Wiener Linien: a failing answer is asked once more; "Abfragelimit erreicht" is busy, not asked again
+  // the Wiener Linien: a failing answer is not asked again at once (no stop more often than every 20 s, worker.js
+  // wlStops); "Abfragelimit erreicht" is busy, not asked again
   n0 = asked.length;
   r = await ask("/api/live2?rbl=500"); await r.body?.cancel();
-  ok(r.status === 502 && of("www.wienerlinien.at", n0).length === 2, "a failing service: asked once more, then 502", `(${r.status}, ${of("www.wienerlinien.at", n0).length} asked)`);
+  ok(r.status === 502 && of("www.wienerlinien.at", n0).length === 1, "a failing service: 502, asked once", `(${r.status}, ${of("www.wienerlinien.at", n0).length} asked)`);
+  r = await ask("/api/live2?rbl=500,501"); await r.body?.cancel();
+  ok(of("www.wienerlinien.at", n0).length === 2 && asked[asked.length - 1].query === "?stopId=501", "its stop is not asked again within 20 s, a new one is, alone", `(${asked[asked.length - 1].query})`);
   n0 = asked.length;
   r = await ask("/api/live2?rbl=316");
   ok(r.status === 429 && (await r.json()).error === "busy", "messageCode 316: busy", `(${r.status})`);

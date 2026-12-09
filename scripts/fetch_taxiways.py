@@ -20,7 +20,7 @@ more, at least every 150 m, and wherever ways meet).
 import json, math, os, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URLS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 AIRPORTS = json.load(open(os.path.join(ROOT, "relay", "airports.json")))
 OUT = os.path.join(ROOT, "site", "data", "taxiways")
 KIND = {"taxiway": 0, "taxilane": 1, "runway": 2, "parking_position": 3}

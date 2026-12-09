@@ -24,8 +24,7 @@ if SLUG != "wien":
     # lies on its line)
     Q = (f'[out:json][timeout:600];'
          f'rel["type"="route"]["route"~"^({want})$"]({s},{w},{n},{e})->.r;.r out body;way(r.r);out body geom;')
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-           "https://overpass.private.coffee/api/interpreter"]
+SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 UA = {"User-Agent": "Mozilla/5.0 (compatible; tiny-maps-build/1.0)"}
 data = None
 for attempt in range(6):

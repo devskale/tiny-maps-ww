@@ -24,17 +24,23 @@ SITE = os.path.join(REPO, "site")
 
 # The open services worker.js asks, and the only hosts the apps' /__up/ fetches from. A host worker.js names that is
 # neither here nor in NOT_ASKED stops the build, so a new service joins this list on purpose, never by accident.
+# In the apps the page asks every /api/ question of api.nenaj.at first (RELAYS below, site/app.js apiFetch), which asks
+# these services for everyone together; worker.js on the phone asks them itself only while api.nenaj.at cannot be
+# reached (no connection, the app's /__up/ getting no answer, Cloudflare's error page in front of it), spaced as on
+# Cloudflare (local/phone/layer.mjs, API_GATE=app). So each one here is a fallback, asked from a phone only then.
 UPSTREAM = {
-    "www.wienerlinien.at": "departures, Öffi trips, live times, disruptions, vehicles (Wiener Linien open data)",
-    "routing.openstreetmap.de": "car, bike and walking routes (FOSSGIS OSRM)",
-    "valhalla1.openstreetmap.de": "walking and wheelchair routes, speed limits (FOSSGIS Valhalla)",
-    "photon.komoot.io": "address search while typing (Photon)",
-    "nominatim.openstreetmap.org": "address search on Enter when Photon does not answer (Nominatim)",
-    "gbfs.nextbike.net": "free WienMobil bikes (nextbike GBFS)",
-    "data.wien.gv.at": "roadworks (Stadt Wien open data)",
-    "warnungen.zamg.at": "official weather warnings (GeoSphere Austria Warn API)",
-    "gis.lfrz.gv.at": "river gauges (eHYD, Pegel Aktuell)",
-    "openholidaysapi.org": "public holidays for the timetables (OpenHolidays API)",
+    "www.wienerlinien.at": "departures, Öffi trips, live times, disruptions, vehicles (Wiener Linien open data), "
+                           "only while api.nenaj.at cannot be reached",
+    "routing.openstreetmap.de": "car, bike and walking routes (FOSSGIS OSRM), only while api.nenaj.at cannot be reached",
+    "valhalla1.openstreetmap.de": "walking and wheelchair routes, speed limits (FOSSGIS Valhalla), only while api.nenaj.at "
+                                  "cannot be reached",
+    "photon.komoot.io": "address search and the address at a point (Photon), only while api.nenaj.at cannot be reached; "
+                        "never the Google import's lookups, which go to api.nenaj.at only",
+    "gbfs.nextbike.net": "free WienMobil bikes (nextbike GBFS), only while api.nenaj.at cannot be reached",
+    "data.wien.gv.at": "roadworks (Stadt Wien open data), only while api.nenaj.at cannot be reached",
+    "warnungen.zamg.at": "official weather warnings (GeoSphere Austria Warn API), only while api.nenaj.at cannot be reached",
+    "gis.lfrz.gv.at": "river gauges (eHYD, Pegel Aktuell), only while api.nenaj.at cannot be reached",
+    "openholidaysapi.org": "public holidays for the timetables (OpenHolidays API), only while api.nenaj.at cannot be reached",
 }
 # tiny maps' own relays, which the page itself asks online (aircraft, live trains, charging status). They answer only
 # the website's pages (CORS, and a refusal for any other Origin), and a page on the app's own address is none: so in
@@ -47,7 +53,12 @@ RELAY_ORIGIN = "https://maps.nenaj.at"
 # preview pictures; in the apps worker.js never asks it, the page reaches it through /__up/ like the other relays)
 NOT_ASKED = {"maps.nenaj.at", "world.nenaj.at", "cache.local", "static.cloudflareinsights.com", "cloudflareinsights.com", "tiles.openfreemap.org", "api.nenaj.at",
              # (named only: the warnings' credit links to it, as its licence asks; nothing is fetched there)
-             "data.hub.geosphere.at"}
+             "data.hub.geosphere.at",
+             # (Nominatim: "an absolute maximum of 1 request per second" for the whole application, which phones each
+             # asking for themselves could not keep. Only api.nenaj.at asks it, for everyone together; worker.js on the
+             # phone asks it never: the layer refuses a host that is not on the list, and worker.js takes that as no
+             # answer)
+             "nominatim.openstreetmap.org"}
 # The app's own name towards those services. Not "tiny-maps-app/...": data.wien.gv.at answers every user agent that
 # begins with "tiny" with an empty error 500 (seen on 2026-12-04), so the roadworks would never load in the apps.
 USER_AGENT = "nenaj-maps-app/1.0 (+https://github.com/marselnenaj/tiny-maps)"
@@ -208,6 +219,9 @@ def main():
     appjs = open(os.path.join(www, "app.js")).read()
     used = {k: host for k, host in RELAYS.items() if f"https://{host}" in appjs
             and not re.search(rf'const {k.upper()}_ONLINE = ""', appjs)}
+    # (the shared API is what keeps the open services' load off the phones: an app without it would ask them all itself)
+    if "api" not in used:
+        sys.exit("site/app.js no longer names https://api.nenaj.at (API_ONLINE): the apps would ask every service themselves")
     relay_attrs = "".join(f' data-{k}="/__up/{host}"' for k, host in used.items())
     for slug, rel in pages.items():
         path = os.path.join(www, rel)
@@ -285,7 +299,7 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     os.rename(www, out)
     shutil.rmtree(stage)
-    print(f"app bundle {out}: {len(files)} files, {size / 1e6:.0f} MB, stamp {stamp}, {len(routes)} routes, {len(UPSTREAM)} services, relays {sorted(used.values())}")
+    print(f"app bundle {out}: {len(files)} files, {size / 1e6:.0f} MB, stamp {stamp}, {len(routes)} routes, {len(UPSTREAM)} services (only while api.nenaj.at cannot be reached), relays {sorted(used.values())}")
     print("  " + ", ".join(f"{d} {'in it' if ok else 'not in it'}" for d, ok in have.items()) + f"; legal pages: {'the apps own' if legal else 'none'}")
 
 

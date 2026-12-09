@@ -18,7 +18,7 @@ import datetime as dt, json, os, re, subprocess, sys, time, urllib.error, urllib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://static.web.oebb.at/open-data/soll-fahrplan-gtfs/GTFS_Fahrplan_{year}.zip"
 PAGE = "https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~"
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 # every railway tunnel in Austria's box (rail.py's box, with the corridor through Bavaria and the lines just beyond
 # the borders): way geometry only
 QUERIES = {

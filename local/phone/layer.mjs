@@ -64,13 +64,14 @@ export const caches = {
   },
 };
 
-// env.ASSETS: the bundled files, from the app's own address. LIVE_EVERY and LIVE_FRESH: how often the page asks for
-// the Öffis' live times (worker.js, paced()). Online every visitor shares the Worker's daily limit, so the website asks
-// every 120 s; in an app one person asks the Wiener Linien directly, as on your own computer (local/serve.mjs): every
-// 30 s for the vehicles on the map, after 10 s for new ones
+// env.ASSETS: the bundled files, from the app's own address. API_GATE=app: the page asks api.nenaj.at first (data-api,
+// through /__up/, site/app.js apiFetch) and comes here only while it cannot be reached; worker.js then spaces its
+// requests as on Cloudflare (MODE app) and never asks Nominatim (not on the bundle's list). LIVE_EVERY and LIVE_FRESH:
+// how often the page asks for the Öffis' live times while answered here (worker.js, paced()): every 60 s for the
+// vehicles on the map, after 20 s for new ones (no stop platform is asked more often than every 20 s anyway, wlStops)
 const env = {
   ASSETS: { fetch: (r) => { const u = new URL(cacheKey(r)); return pageFetch(u.pathname + u.search, { method: r.method || "GET" }); } },
-  LIVE_EVERY: "30", LIVE_FRESH: "10",
+  API_GATE: "app", LIVE_EVERY: "60", LIVE_FRESH: "20",
 };
 const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => {}); }, passThroughOnException() {} };
 

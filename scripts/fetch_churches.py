@@ -2,7 +2,7 @@
 """Churches with their building parts and roof tags, per city: data/<slug>/churches.osm.json"""
 import json, os, sys, time, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URLS = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter"]
+URLS = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter"]
 Q = """[out:json][timeout:300];
 rel({rid});map_to_area->.w;
 (

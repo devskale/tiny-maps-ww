@@ -195,7 +195,9 @@ try {
   await sleep(200);
   check(/a service failed for live3: status 503/.test(logs) && (logs.match(/a service failed for live3/g) || []).length === 1 && !/9999/.test(logs), "a failing service: one line in the log, without the stops");
 
-  // Nominatim: one request a second for everyone together (three searches at once, from three addresses)
+  // Nominatim: one request a second for everyone together (three searches at once, from three addresses; Photon, which
+  // fails for these first, takes one a second too: its queue empty first, so all three get their turn within 2.5 s)
+  await sleep(1100);
   const pn = asked.length;
   await Promise.all(["nomione", "nomitwo", "nomithree"].map((q, i) => ask(`/api/geocode?q=${q}&lang=de`, { ip: `203.0.113.${i + 1}` }).then((x) => x.body?.cancel())));
   const nt = asked.slice(pn).filter((a) => a.host === "nominatim.openstreetmap.org").map((a) => a.t);

@@ -3,7 +3,7 @@
 Writes data/at/extra-auto.osm.json (picked up with the country chunks) and data/<slug>/extra.osm.json."""
 import json, os, sys, time, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URLS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 Q = """[out:json][timeout:600];rel({rid});map_to_area->.w;
 (nwr(area.w)["shop"~"^(car_repair|tyres)$"];nwr(area.w)["amenity"="car_wash"];);out center tags qt;"""
 TARGETS = {"at": 16239, "wien": 109166, "graz": 34719, "linz": 86708, "salzburg": 86538, "innsbruck": 4835169, "klagenfurt": 105870,

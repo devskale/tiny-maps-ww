@@ -14,8 +14,7 @@ ROADS = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|livi
 Q = ('[out:json][timeout:600];area["ISO3166-1"="AT"]["admin_level"="2"]->.at;'
      'node(area.at)["highway"="traffic_signals"]->.s;.s out body qt;'
      f'way(bn.s)["highway"~"^({ROADS})$"];out body geom qt;')
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-           "https://overpass.private.coffee/api/interpreter"]
+SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 els = None
 for attempt in range(6):
     for url in SERVERS:

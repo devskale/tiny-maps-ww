@@ -17,8 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Q = ('[out:json][timeout:300];area["ISO3166-1"="AT"]["admin_level"="2"]->.at;'
      'rel(area.at)["type"="enforcement"]->.r;.r out body;node(r.r);out body;'
      'node(area.at)["highway"="speed_camera"];out body;')
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-           "https://overpass.private.coffee/api/interpreter"]
+SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 els = None
 for attempt in range(6):
     for url in SERVERS:

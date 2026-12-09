@@ -11,7 +11,7 @@ Data (c) OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/cop
 import json, math, os, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-URLS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 AIRPORTS = json.load(open(os.path.join(ROOT, "relay", "airports.json")))
 OUT = os.path.join(ROOT, "site", "runways.mjs")
 
