@@ -8,11 +8,11 @@ Silvesterpfad, the flea market, big dates of the year. Design: Bogen file "tiny 
 
 | State | When | Blip | Label |
 |---|---|---|---|
-| live | open now | gold diamond, ink sign | "bis 21:00" (after midnight "bis 02:00"), green dot; "seit 14:00" where no end is published; "bis 23. Dez." for a run of whole days |
-| soon | opens within the hour | gold diamond with a dashed gold ring | "ab 19:30" in gold |
-| later | its first opening within a day, or a later day of a market within three hours of opening | ink diamond, gold rim and sign | "Heute ab 21:00", "Morgen ab 10:00" in grey |
+| live | open now | illustrated silhouette per kind (Christmas tree, fireworks, ice skate, crown, finish flag, market stall, festival tent), dark ink outline | "bis 21:00" (after midnight "bis 02:00"), green dot; "seit 14:00" where no end is published; "bis 23. Dez." for a run of whole days |
+| soon | opens within the hour | same silhouette with a dashed gold ring | "ab 19:30" in gold |
+| later | its first opening within a day, or a later day of a market within three hours of opening | same silhouette in dark navy with a gold outline | "Heute ab 21:00", "Morgen ab 10:00" in grey |
 
-Closed days and nights have no blip. The diamonds show from zoom 11, the labels from zoom 13, over the place blips
+Closed days and nights have no blip. The blips show from zoom 11, the labels from zoom 13, over the place blips
 without pushing any away. The label is drawn into the blip's picture in the browser (`site/events.mjs`, `labelled`),
 in the page's font at the size of the setting "Schriftgröße", so every language and script shows (MapLibre's glyphs
 would not have all of them). The selected event gets the pink ring of a selected place.

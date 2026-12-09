@@ -1170,11 +1170,11 @@ map.on("load", async () => {
   map.addLayer({ id: "names", type: "line", source: "omt", "source-layer": "transportation_name",
     filter: ["has", "name"], paint: { "line-opacity": 0, "line-width": 14 } });
   setupStreetNames();   // (the setting "Straßennamen", see there)
-  map.addLayer({ id: "haus-3d", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 13,
+  map.addLayer({ id: "haus-3d", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 14,
     filter: ["!=", ["get", "hide_3d"], true],
     paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-vertical-gradient": true,
-             "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
+             "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1] } }, "route-casing");
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
   if (!ISLE) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
@@ -2878,7 +2878,9 @@ function plainCardHead() {
   };
   const fit = () => {
     el.style.fontSize = ""; el.classList.remove("loose");
-    const w = el.clientWidth;
+    // compare in viewport pixels on both sides: under data-text="l"/"xl" (.card has CSS zoom), clientWidth is
+    // unzoomed while getBoundingClientRect() is zoomed
+    const w = el.getBoundingClientRect().width;
     if (!w) return;
     let size = parseFloat(getComputedStyle(el).fontSize);
     const widest = () => Math.max(0, ...[...el.querySelectorAll(".nb")].map((n) => n.getBoundingClientRect().width));
@@ -3434,8 +3436,8 @@ function setEvents(on) {
   if (!on && $("card").dataset.kind === "event") closeCard();
   if (on || evM) events().then((m) => m?.apply());
 }
-// the diamond of the legend's row (the module draws the map's own)
-const EV_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><path d="M16 2.5 29.5 16 16 29.5 2.5 16Z" fill="#FFA23D" stroke="#0A121E" stroke-width="2.5" stroke-linejoin="round"/><g fill="none" stroke="#0A121E" stroke-width="1.9" stroke-linecap="round"><rect x="10.5" y="11" width="11" height="10" rx="1.5"/><path d="M10.5 14.5h11M13.5 9.5v3M18.5 9.5v3"/></g></svg>');
+// the festival tent icon of the legend's row (the module draws each event kind's own blip on the map)
+const EV_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><g transform="translate(4 4)" fill="none" stroke="#0A121E" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.2v4.6M12 2.4l5.2 1.8L12 6"/><path d="M12 6.8 20.6 12.6H3.4Z"/><path d="M4.8 12.6v8.2h14.4v-8.2Z"/></g><g transform="translate(4 4)"><path d="M12 2.2v4.8" fill="none" stroke="#FFD23F" stroke-width="1.8" stroke-linecap="round"/><path d="M12 2.3l5.4 1.8L12 5.9Z" fill="#FF4D79" stroke="#FF4D79" stroke-width=".8" stroke-linejoin="round"/><path d="M4.8 12.4h14.4v8.4H4.8Z" fill="#FFA23D" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 6.6 20.6 12.6H3.4Z" fill="#FFD23F" stroke="#FFA23D" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 6.6 15.2 12.6H8.8Z" fill="#FF5A5F"/><path d="M9.6 20.8v-4.8a2.4 2.4 0 0 1 4.8 0v4.8Z" fill="#0A121E"/></g></svg>');
 function eventsLegend() {
   const li = document.createElement("li"), b = document.createElement("button");
   b.type = "button"; b.className = "kind ev-head"; b.id = "evHead";
@@ -8252,15 +8254,22 @@ async function roughPlace(denied) {
   if (!p && !box) return false;
   const city = typeof w.city === "string" ? w.city.slice(0, 60) : "";
   const place = (p && city) || (land ? landName(land) : "") || city;
-  // (a city: close enough that a city with its own page (/linz) opens as if flown into, see enterCity and worldPlace;
-  // the rounding is up to about 7 km, so no closer. A country: fitted as the world page fits the visitor's country)
-  const zoom = innerWidth < 640 ? 10 : 11, pad = innerWidth > 640 ? { left: 260, right: 70, top: 40, bottom: 40 } : { left: 16, right: 60, top: 40, bottom: 90 };
+  // (a city: if the rough point falls inside a known city's bounds, frame that city cleanly centered in the free
+  // viewport area; otherwise fly to the rough point with viewport padding so the legend and buttons never push it off)
+  const zoom = innerWidth < 640 ? 10 : 11;
+  const leg = document.querySelector(".legend"), legR = innerWidth > 640 && leg?.dataset.open === "true" ? Math.round(leg.getBoundingClientRect().right) + 16 : 40;
+  const pad = innerWidth > 640 ? { left: legR, right: 76, top: 48, bottom: 56 } : { left: 16, right: 64, top: 64, bottom: 88 };
+  const inBox = (pt, b) => b && pt[0] >= b[0][0] && pt[0] <= b[1][0] && pt[1] >= b[0][1] && pt[1] <= b[1][1];
+  const known = p && (Object.values(CITIES).find((c) => !c.mode && inBox(p, c.bounds))
+    || Object.values(FEEDS).find((f) => inBox(p, f.bounds))) || null;
   const bounds = box && [[box[0], box[1]], [box[2], box[3]]];
   // outside Austria from one of Austria's pages, or off the island of a country's page (/oesterreich, /deutschland):
   // on the world map as a whole, which says the same there (see roughNote below)
-  const at = p || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const at = known?.start || p || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
   const away = WORLD ? ISLAND.size > 0 && !(ISLAND_RINGS && onIsland(at)) : cc ? cc !== "AT" : !!BOUNDS && !inside(at);
-  const cam = away && (p ? { center: { lng: lon, lat }, zoom } : map.cameraForBounds(bounds, { maxZoom: 7.5, padding: pad }));
+  const cityMaxZoom = innerWidth < 640 ? 11.2 : 11.8;
+  const cam = away && (known ? map.cameraForBounds(known.bounds, { maxZoom: cityMaxZoom, padding: pad })
+    : p ? { center: { lng: lon, lat }, zoom } : map.cameraForBounds(bounds, { maxZoom: 7.5, padding: pad }));
   if (cam) {
     const c = cam.center, cl = Array.isArray(c) ? { lng: c[0], lat: c[1] } : c, world = cityUrl(CITIES.welt), same = location.pathname === world;
     location.assign(world + location.search + `#map=${(+cam.zoom).toFixed(2)}/${(+cl.lat).toFixed(4)}/${(+cl.lng).toFixed(4)}&ungefaehr=${denied ? 2 : 1}:${encodeURIComponent(place)}`);
@@ -8269,7 +8278,8 @@ async function roughPlace(denied) {
     return true;
   }
   const dur = reduceMotion ? 0 : 2400;
-  if (p) map.flyTo({ center: p, zoom, pitch: 0, bearing: 0, duration: dur, essential: true });
+  if (known) map.fitBounds(known.bounds, { maxZoom: cityMaxZoom, padding: pad, pitch: 0, bearing: 0, duration: dur, essential: true });
+  else if (p) map.flyTo({ center: p, zoom, padding: pad, pitch: 0, bearing: 0, duration: dur, essential: true });
   else map.fitBounds(bounds, { maxZoom: 7.5, padding: pad, pitch: 0, bearing: 0, duration: dur });
   roughNote(denied, place);
   return true;
@@ -12767,9 +12777,9 @@ async function loadChurches() {
   churches.hide.push(...d.hide); churches.feats.push(...d.features);
   if (!map.getSource("kirchen")) {
     map.addSource("kirchen", { type: "geojson", data: { type: "FeatureCollection", features: churches.feats } });
-    map.addLayer({ id: "kirchen", type: "fill-extrusion", source: "kirchen", minzoom: 13,
+    map.addLayer({ id: "kirchen", type: "fill-extrusion", source: "kirchen", minzoom: 14,
       paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"],
-               "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0, 13.6, 1] } }, "route-casing");
+               "fill-extrusion-vertical-gradient": true, "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1] } }, "route-casing");
   } else map.getSource("kirchen").setData({ type: "FeatureCollection", features: churches.feats });
   // (a match is a lookup per building; "in" over thousands of ids was a scan)
   map.setFilter("haus-3d", houseFilter());

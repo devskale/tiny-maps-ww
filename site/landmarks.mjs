@@ -21,7 +21,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 uniform vec3 u_pal[16]; uniform vec3 u_light; uniform float u_sign;
-uniform vec4 u_win; uniform vec4 u_rows[2]; uniform float u_key; uniform vec3 u_tint;
+uniform vec4 u_win; uniform vec4 u_rows[2]; uniform float u_key; uniform vec3 u_tint; uniform float u_spiel; uniform float u_alpha;
 in vec3 v_p; flat in int v_mat; out vec4 o;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 float pane(float x, float z, float z0, float z1, float hw, float style, float wu, float wz) {
@@ -44,8 +44,15 @@ void main() {
   // light, which the pass keeps as shade
   if (u_key > 0.5 && N.z > 0.3 && (v_mat == 2 || v_mat == 3 || v_mat == 4 || v_mat == 13)) {
     float s = mix(0.82, 1.0, clamp(dot(N, u_light) / 1.4, 0.0, 1.0));
-    o = vec4(vec3(0.93, 0.33 + 0.0015 * clamp(v_p.z, 0.0, 300.0), 0.93) * s, 1.0);
+    o = vec4(vec3(0.93, 0.33 + 0.0015 * clamp(v_p.z, 0.0, 300.0), 0.93) * s * u_alpha, u_alpha);
     return;
+  }
+  // Spiel-Look: harmonize landmark stone and roofs with the map's cool light-slate houses (#AEBACB..#9FAFC4) so they
+  // stand out by their architecture rather than dark grey blocks
+  if (u_spiel > 0.5) {
+    if (v_mat == 0 || v_mat == 1 || v_mat == 7 || v_mat == 9 || v_mat == 10 || v_mat == 14) c = mix(c, vec3(0.76, 0.81, 0.87), 0.72);
+    else if (v_mat == 2 || v_mat == 13 || v_mat == 15) c = mix(c, vec3(0.62, 0.68, 0.77), 0.78);
+    else if (v_mat == 3) c = mix(c, vec3(0.56, 0.72, 0.70), 0.45);
   }
   if (v_mat == 1 && wall) {
     vec2 t = normalize(vec2(-N.y, N.x));
@@ -59,22 +66,23 @@ void main() {
     w = max(w, pane(x, z, u_rows[1].z, u_rows[1].w, hw, u_win.w, wu, wz));
     // (small on screen: an even shade, the windows' share of the wall)
     float far = smoothstep(0.12, 0.35, wu / hw);
-    float glass = mix(w, 0.22, far);
+    float glass = mix(w, u_spiel > 0.5 ? 0.10 : 0.22, far);
     // the rusticated ground floor a little darker, its joints faint
-    if (z < u_win.z) c *= 0.9 - 0.06 * (1.0 - far) * (1.0 - band(mod(z, 0.62), 0.04, 0.58, wz));
+    if (z < u_win.z) c *= (u_spiel > 0.5 ? 0.95 : 0.9) - 0.05 * (1.0 - far) * (1.0 - band(mod(z, 0.62), 0.04, 0.58, wz));
     // a cornice line over each row of windows
-    c = mix(c, c * 1.08, (1.0 - far) * max(band(z, u_rows[0].y + 0.25, u_rows[0].y + 0.45, wz), band(z, u_rows[0].w + 0.25, u_rows[0].w + 0.45, wz)));
-    c = mix(c, vec3(0.20, 0.25, 0.31), glass);
+    c = mix(c, c * 1.07, (1.0 - far) * max(band(z, u_rows[0].y + 0.25, u_rows[0].y + 0.45, wz), band(z, u_rows[0].w + 0.25, u_rows[0].w + 0.45, wz)));
+    c = mix(c, u_spiel > 0.5 ? vec3(0.48, 0.55, 0.65) : vec3(0.20, 0.25, 0.31), glass);
   }
   if (v_mat == 4) c = mix(c, vec3(0.86, 0.92, 0.97), 0.25 * (1.0 - abs(N.z)));
   // MapLibre's fill-extrusion light: dimmer away from the light, walls a shade darker than roofs, darker low down
   float cv = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float d = clamp(dot(N, u_light), 0.0, 1.0);
   // (the shaded side a little lighter than the map's: light stone would turn muddy at its half)
-  d = mix(0.6, max(1.5 - cv, 1.0), d);
-  if (wall) d *= mix(0.84, 0.96, clamp(v_p.z / 40.0, 0.0, 1.0));
+  d = mix(u_spiel > 0.5 ? 0.74 : 0.6, max((u_spiel > 0.5 ? 1.32 : 1.5) - cv, 1.0), d);
+  if (wall) d *= mix(u_spiel > 0.5 ? 0.90 : 0.84, 0.97, clamp(v_p.z / 40.0, 0.0, 1.0));
   // (u_tint: Realistisch's colours at this hour, darker and a little bluer toward the night, as its houses)
-  o = vec4(clamp((c + 0.03) * d * u_tint, 0.0, 1.0), 1.0);
+  vec3 col = clamp((c + 0.03) * d * u_tint, 0.0, 1.0);
+  o = vec4(col * u_alpha, u_alpha);
 }`;
 
 // style(): how the map's look wants them this frame: { photo } a photo look, { key } their roofs in its key colour, { lit } the
@@ -193,7 +201,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
       prog = { p, a_pos: gl.getAttribLocation(p, "a_pos"), a_mat: gl.getAttribLocation(p, "a_mat") };
-      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint"]) prog[u] = gl.getUniformLocation(p, u);
+      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint", "u_spiel", "u_alpha"]) prog[u] = gl.getUniformLocation(p, u);
     },
     onRemove() {
       for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
@@ -202,7 +210,9 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
     render(g, o) {
       const z = map.getZoom();
       frameM = null;
-      if (!on || z < 13) return;
+      // match the map's 3D buildings (OpenFreeMap's building tiles start at zoom 14, haus-3d and kirchen fade 14.0..14.4):
+      // landmarks fade in and out over the exact same range so no 3D model lingers alone over a flat 2D map
+      if (!on || z < 14) return;
       const show = items.filter((e) => e.state === 2 && inView(e, 0.1));
       if (!show.length) return;
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
@@ -210,11 +220,13 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       frameM = Float64Array.from(M);
       const st = style() || {};
       if (st.draw === false) return;
+      const alpha = Math.min(1, Math.max(0, (z - 14) / 0.4));
+      if (alpha <= 0.01) return;
       gl.useProgram(prog.p);
       // (the map may leave culling, stencil or blending on from its own layers)
       gl.bindVertexArray(null);
-      gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.colorMask(true, true, true, true);
+      gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       // the light from the view's upper right, turned with the map as MapLibre turns it (position [1.4, 215, 42],
       // anchored to the view), in east, north, up
       const az = (215 + 90) * R, pol = 42 * R, b = -map.getBearing() * R;
@@ -222,12 +234,20 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       gl.uniform3f(prog.u_light, Math.cos(b) * lx - Math.sin(b) * ly, -(Math.sin(b) * lx + Math.cos(b) * ly), lz);
       gl.uniform1f(prog.u_sign, SIGN);
       gl.uniform1f(prog.u_key, st.key ? 1 : 0);
+      gl.uniform1f(prog.u_spiel, st.photo ? 0 : 1);
+      gl.uniform1f(prog.u_alpha, alpha);
       // (the photo looks: the stone a little warmer, toward their plaster; then a pixel on a roof's edge, mixed with the
       // wall in the smoothed edges, has red and blue apart and their roof pass gives it a dark eave, as their houses'
       // lids, instead of taking it for a roof far higher and painting it with the photo of somewhere else)
       const lit = st.lit ?? 1, w = st.photo ? [1, 0.97, 0.85] : [1, 1, 1];
       gl.uniform3f(prog.u_tint, w[0] * (lit < 1 ? lit * 0.96 : 1), w[1] * (lit < 1 ? lit : 1), w[2] * (lit < 1 ? lit * 1.06 : 1));
       const terrain = !!map.getTerrain?.();
+      const drawOne = (e) => {
+        draw(e.gFar);
+        if (z >= NEAR_FROM) draw(e.gNear ||= upload(e.model.near));
+        else if (e.model.lo?.i.length) draw(e.gLo ||= upload(e.model.lo));
+      };
+      const fading = alpha < 0.995;
       for (const e of show) {
         e.gFar ||= upload(e.model.far);
         // each model's anchor folded into the matrix in double precision: its corners stay small numbers (and with the
@@ -237,9 +257,18 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
         gl.uniformMatrix4fv(prog.u_matrix, false, new Float32Array(m));
         gl.uniform1f(prog.u_m, e.mm); gl.uniform1f(prog.u_q, e.model.q);
         gl.uniform3fv(prog.u_pal, e.pal); gl.uniform4fv(prog.u_win, e.winU); gl.uniform4fv(prog.u_rows, e.rowsU);
-        draw(e.gFar);
-        if (z >= NEAR_FROM) draw(e.gNear ||= upload(e.model.near));
-        else if (e.model.lo?.i.length) draw(e.gLo ||= upload(e.model.lo));
+        if (fading) {
+          // depth pre-pass so translucent fade shows only the front-most surface with no internal bleed
+          gl.disable(gl.BLEND); gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+          drawOne(e);
+          gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.EQUAL);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          drawOne(e);
+          gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+        } else {
+          gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
+          drawOne(e);
+        }
       }
       gl.bindVertexArray(null);
     },

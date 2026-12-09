@@ -349,7 +349,7 @@ def cmd_manifest(_):
     maplibre = json.load(open(os.path.join(ROOT, "package.json")))["devDependencies"]["maplibre-gl"]
     shell = sorted(f"/{f}?v={maplibre if f == 'maplibre-gl-worker.mjs' else v}" for f in os.listdir(SITE) if re.search(r"\.(m?js|css)$", f) and f != "sw.js")
     shell += files_under("fonts", "icons", "blips.svg")
-    out = {"stamp": tiles["stamp"], "dv": dv, "v": v, "shell": shell, "packs": packs}
+    out = {"stamp": tiles["stamp"], "dv": dv, "v": v, "licence": "©\uFE0E OpenStreetMap contributors (ODbL 1.0), ©\uFE0E OpenMapTiles", "shell": shell, "packs": packs}
     json.dump(out, open(os.path.join(OUT, "packs.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     for p in packs:
         print(f"{p['id']:12s} {p['bytes'] / 1e6:7.1f} MB ({len(p['files'])} files)")

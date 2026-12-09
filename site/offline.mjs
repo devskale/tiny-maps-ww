@@ -416,6 +416,7 @@ async function paint(light) {
     for (const p of ps) kids.push(row(p, st.get(p.id)));
   }
   kids.push(el("p", "set-note off-stand", ctx.tr("Stand der Karten: {d}. Einmal im Monat gibt es neue.", { d: new Date(list.stamp + "T12:00:00").toLocaleDateString(ctx.LOCALE, { day: "numeric", month: "long", year: "numeric" }) })));
+  if (list.licence) kids.push(el("p", "set-note off-lic", list.licence));
   rowsEl.replaceChildren(...kids);
 }
 

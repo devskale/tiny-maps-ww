@@ -110,7 +110,7 @@ export const SOURCES = [
     href: "https://registry.opendata.aws/terrain-tiles/", what: "Die Höhen des Geländes beim Mitfliegen in Realistisch", lic: null,
     credit: TERRAIN, when: ["mini:dem"] },
   { id: "dgm", group: "karte", name: "DGM Österreich", icon: "mountain", href: "https://www.data.gv.at/",
-    what: "Die Höhen in Österreich, im 10-m-Raster", lic: { name: "CC BY 3.0 AT", href: "https://creativecommons.org/licenses/by/3.0/at/deed.de" },
+    what: "Die Höhen in Österreich, im 10-m-Raster", lic: { name: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/deed.de" },
     credit: "©︎ offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich", when: ["mini:dem"] },
 
   /* ---------- Adressen und Suche ---------- */
@@ -214,7 +214,7 @@ export const SOURCES = [
     what: "Luftbilder von Österreich", lic: CC_BY, credit: "Datenquelle: basemap.at", when: ["mini:at"] },
   { id: "wien-ortho", group: "luft", name: "Stadt Wien", icon: "image", href: "https://data.wien.gv.at/",
     what: "Das Luftbild von Wien, ganz nah", lic: CC_BY, credit: WIEN, when: ["mini:wien"] },
-  { id: "eox", group: "luft", name: "EOxCloudless 2016", icon: "satellite", href: "https://cloudless.eox.at/",
+  { id: "eox", group: "luft", name: "EOxCloudless 2016", icon: "satellite", href: "https://maps.eox.at/",
     what: "Satellitenbilder der ganzen Welt", lic: CC_BY,
     credit: "EOxCloudless 2016 https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)",
     when: ["mini:s2"], only: "world" },

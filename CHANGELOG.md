@@ -36,8 +36,9 @@ Events on the map. Releases from v1.0.86 on.
 **Maps**
 - Events: Vienna's Christmas and New Year's Eve markets and the Silvesterpfad's stages (Stadt Wien's open data), the
   flea market at the Naschmarkt and a short list of big dates (Christmas markets in Salzburg, Innsbruck and Linz, the
-  Wiener Eistraum, the Opernball, the Vienna City Marathon, the Donauinselfest, the Salzburg and Bregenz festivals) as
-  gold diamonds, only while they are on or about to begin: "bis 21:00" while open, "ab 19:30" within the hour, "Morgen
+  Wiener Eistraum, the Opernball, the Vienna City Marathon, the Donauinselfest, the Salzburg and Bregenz festivals) each
+  with their own illustrated map blip (Christmas tree, fireworks, ice skate, crown, finish flag, market stall, festival
+  tent), only while they are on or about to begin: "bis 21:00" while open, "ab 19:30" within the hour, "Morgen
   ab 10:00" the day before. A tap shows today's hours, the dates, the place and the organiser's page, with the route
   there and sharing; the search finds them by name, "In der Nähe" lists them first. A row "Events" in the legend and
   a switch in the settings, on by default
@@ -52,7 +53,13 @@ Events on the map. Releases from v1.0.86 on.
 - OpenStreetMap attribution stays visible above the navigation bar in every map style and under an open place card or
   route on phones
 
+- Offline maps: the package list in settings now shows the OpenStreetMap and OpenMapTiles licence credit directly
+- Sources: updated Austria's terrain model licence to CC BY 4.0 and added the maps.eox.at link for EOxCloudless 2016
+
 **Fixes**
+- 3D landmarks in the default map look: brighter stone and slate tones harmonized with surrounding 3D buildings, and smooth fade-out at the same zoom level as regular 3D buildings instead of lingering solid while zooming out
+- Location button without GPS: the internet-location fallback now frames known cities cleanly centered in the free map area instead of landing off-center behind the legend or controls
+- Large text on narrow phones (320 px, largest text): fixed horizontal overflow in "In der Nähe" and fixed zoomed width measurement so hyphenated place card titles no longer shrink or break prematurely
 - Route planner on phones: long transit stop names and the departure time picker no longer widen or scroll the sheet horizontally
 - Confirmations (such as saving a favourite) now always sit above an open place card instead of behind it
 - 2D top-down view: Vienna's 3D landmarks and detailed building models step aside like the rest of the 3D buildings, leaving uniform flat footprints
