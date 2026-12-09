@@ -116,9 +116,11 @@ export function stateOf(e, ms = C.nowMs()) {
   }
   const next = ws.find((w) => w.a > m);
   if (!next) return null;
-  const wait = next.a - m, first = next.start === e.f;
-  if (!(wait <= SOON || (first && wait <= FIRST) || wait <= NEAR_OPEN)) return null;
-  const at = hm(((next.a % 1440) + 1440) % 1440), tomorrow = next.a >= 1440;
+  const wait = next.a - m, first = next.start === e.f, tomorrow = next.a >= 1440;
+  // show every event that still opens today (e.g. checking Christmas markets in the early morning), plus first openings
+  // within a day and anything opening within 3 hours
+  if (!(wait <= SOON || (first && wait <= FIRST) || !tomorrow || wait <= NEAR_OPEN)) return null;
+  const at = hm(((next.a % 1440) + 1440) % 1440);
   if (next.allDay) return { st: "later", label: tomorrow ? t("Morgen") : t("Heute"), status: tomorrow ? t("Morgen") : t("Heute") };
   if (wait <= SOON) return { st: "soon", label: t("ab {time}", { time: at }), status: t("Öffnet um {time}", { time: at }) };
   const said = tomorrow ? t("Morgen ab {time}", { time: at }) : t("Heute ab {time}", { time: at });

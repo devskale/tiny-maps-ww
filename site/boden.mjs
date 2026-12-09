@@ -156,21 +156,41 @@ function cell(S, wm, hm) {
   const r = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(x0 * X, S - z1 * Y, (x1 - x0) * X, (z1 - z0) * Y); };
   return { c, g, X, Y, r };
 }
-// a box window: glass with a white frame, a mullion and (tall ones) a transom with the fanlight over it
-function boxWindow(r, x0, z0, x1, z1, t, transom = true) {
+// a box window: glass with a white frame, recessed reveal shadow, sky reflection gradient, mullion and transom
+function boxWindow(r, x0, z0, x1, z1, t, transom = true, g = null, X = 0, Y = 0, S = 0) {
   r(x0, z0, x1, z1, t.frame);
   const f = Math.min(0.07, (x1 - x0) * 0.08), mid = (x0 + x1) / 2, tz = z0 + (z1 - z0) * 0.74;
-  r(x0 + f, z0 + f, x1 - f, z1 - f, t.glass);
-  // (the sky in the upper panes, a little lighter)
-  r(x0 + f, z0 + (z1 - z0) * 0.5, x1 - f, z1 - f, shade(t.glass, 1.12));
+  if (g && X && Y && S) {
+    const gx = (x0 + f) * X, gy = S - (z1 - f) * Y, gw = (x1 - x0 - 2 * f) * X, gh = (z1 - z0 - 2 * f) * Y;
+    const gr = g.createLinearGradient(0, gy, 0, gy + gh);
+    gr.addColorStop(0, shade(t.glass, 1.24));
+    gr.addColorStop(0.42, shade(t.glass, 1.06));
+    gr.addColorStop(0.56, shade(t.glass, 0.86));
+    gr.addColorStop(1, shade(t.glass, 0.72));
+    g.fillStyle = gr;
+    g.fillRect(gx, gy, gw, gh);
+    // subtle diagonal sky glint across the upper glass
+    g.fillStyle = "rgba(255,255,255,0.09)";
+    g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + gw * 0.65, gy); g.lineTo(gx, gy + gh * 0.48); g.closePath(); g.fill();
+  } else {
+    r(x0 + f, z0 + f, x1 - f, z1 - f, t.glass);
+    r(x0 + f, z0 + (z1 - z0) * 0.5, x1 - f, z1 - f, shade(t.glass, 1.15));
+  }
+  // recessed reveal shadow at top & left inside the frame
+  r(x0 + f, z1 - f - 0.11, x1 - f, z1 - f, shade(t.glass, 0.62));
+  r(x0 + f, z0 + f, x0 + f + 0.06, z1 - f, shade(t.glass, 0.74));
   r(mid - f / 2, z0, mid + f / 2, transom ? tz : z1, t.frame);
   if (transom) r(x0, tz - f / 2, x1, tz + f / 2, t.frame);
 }
 
 // the Altbau: one bay (3.18 m) of one storey (4 m): storey band, parapet field, sill, stucco surround, box window, hood
 function altbau(S, t) {
-  const { c, r } = cell(S, 3.18, 4), cx = 1.59;
+  const { c, g, X, Y, r } = cell(S, 3.18, 4), cx = 1.59;
   r(0, 0, 3.18, 4, t.wall);
+  // subtle vertical ambient occlusion shading from cornice down
+  const ao = g.createLinearGradient(0, 0, 0, S * 0.16);
+  ao.addColorStop(0, "rgba(15,18,24,0.16)"); ao.addColorStop(1, "rgba(15,18,24,0)");
+  g.fillStyle = ao; g.fillRect(0, 0, S, S * 0.16);
   r(0, 3.93, 3.18, 4, shade(t.wall, 0.78));          // (the shadow under the next storey's band)
   r(0, 0, 3.18, 0.2, t.stuck);                        // the storey band
   r(0, 0.2, 3.18, 0.25, shade(t.wall, 0.86));
@@ -179,7 +199,7 @@ function altbau(S, t) {
   r(cx - 0.82, 0.8, cx + 0.82, 0.86, shade(t.wall, 0.8));      // the sill and its shadow
   r(cx - 0.82, 0.86, cx + 0.82, 0.98, t.stuck);
   r(cx - 0.78, 0.98, cx + 0.78, 3.36, t.stuck);                // the surround
-  boxWindow(r, cx - 0.6, 1.04, cx + 0.6, 3.28, t);
+  boxWindow(r, cx - 0.6, 1.04, cx + 0.6, 3.28, t, true, g, X, Y, S);
   r(cx - 0.62, 1.04, cx + 0.62, 1.1, shade(t.glass, 0.75));
   r(cx - 0.92, 3.3, cx + 0.92, 3.36, shade(t.wall, 0.72));     // the hood's shadow, the hood, its top edge
   r(cx - 0.95, 3.36, cx + 0.95, 3.56, t.stuck);
@@ -268,16 +288,20 @@ function nach(S, t) {
   }
   return c;
 }
-// glass offices: one bay (3.18 m, two panes) of one storey (4 m): a dark spandrel at the floor, glass with the sky in it
+// glass offices: one bay (3.18 m, two panes) of one storey (4 m): a dark spandrel at the floor, sky reflection glint
 function glas(S, t) {
   const { c, g, r } = cell(S, 3.18, 4);
   r(0, 0, 3.18, 4, t.glass);
-  const gr = g.createLinearGradient(0, 0, 0, S);
-  gr.addColorStop(0, t.glassHi); gr.addColorStop(0.55, t.glass); gr.addColorStop(1, shade(t.glass, 0.85));
+  const gr = g.createLinearGradient(0, 0, 0, S * (3.05 / 4));
+  gr.addColorStop(0, shade(t.glassHi, 1.12)); gr.addColorStop(0.48, t.glass); gr.addColorStop(1, shade(t.glass, 0.78));
   g.fillStyle = gr; g.fillRect(0, 0, S, S * (3.05 / 4));
+  // diagonal sky reflection sheen across curtain-wall panes
+  const sheen = g.createLinearGradient(0, 0, S, S * 0.7);
+  sheen.addColorStop(0, "rgba(255,255,255,0.14)"); sheen.addColorStop(0.45, "rgba(255,255,255,0.03)"); sheen.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = sheen; g.fillRect(0, 0, S, S * (3.05 / 4));
   r(0, 0, 3.18, 0.95, t.spandrel);
   r(0, 0.92, 3.18, 0.98, t.frame);
-  for (const x of [0, 1.59]) r(x, 0, x + 0.07, 4, t.frame);
+  for (const x of [0, 1.59]) r(x, 0, x + 0.08, 4, t.frame);
   return c;
 }
 // the country: 8 m by two bays; a grey plinth, two storeys of windows with shutters, the gable wall over them
@@ -375,47 +399,66 @@ function grain(img, rand, k) {
   for (let i = 0; i < d.length; i += 4) { const f = 1 + (rand() - 0.5) * k; d[i] = Math.min(255, d[i] * f); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f); }
   return img;
 }
-// gravel (the Viennese parks' sandy paths), across a path's width: sand with pebbles, a darker edge either side
+// gravel (the Viennese parks' sandy paths), band-limited soft variation so tilted cameras never shimmer
 function gravel(P, seed) {
   const N = 64, c = canvas(N, N), g = c.getContext("2d"), rand = rng(seed);
   g.fillStyle = P.gravel; g.fillRect(0, 0, N, N);
-  for (let k = 0; k < 520; k++) { const t = rand(); g.fillStyle = t < 0.45 ? P.gravelDot : t < 0.8 ? shade(P.gravel, 1.07) : shade(P.gravelDot, 0.85); g.globalAlpha = 0.45; g.fillRect(Math.floor(rand() * N), Math.floor(rand() * N), 1, 1); }
+  for (let k = 0; k < 48; k++) {
+    const t = rand(), rad = 2.4 + rand() * 3.2;
+    g.fillStyle = t < 0.5 ? P.gravelDot : shade(P.gravel, 1.05);
+    g.globalAlpha = 0.14;
+    const x = rand() * N, y = rand() * N;
+    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.beginPath(); g.arc(x + dx, y + dy, rad, 0, Math.PI * 2); g.fill(); }
+  }
   g.globalAlpha = 1;
-  g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, N, 3); g.fillRect(0, N - 3, N, 3);
-  return { data: grain(g.getImageData(0, 0, N, N), rand, 0.06), pixelRatio: 1 };
+  const edgeT = g.createLinearGradient(0, 0, 0, 6);
+  edgeT.addColorStop(0, "rgba(0,0,0,0.08)"); edgeT.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = edgeT; g.fillRect(0, 0, N, 6);
+  const edgeB = g.createLinearGradient(0, N - 6, 0, N);
+  edgeB.addColorStop(0, "rgba(0,0,0,0)"); edgeB.addColorStop(1, "rgba(0,0,0,0.08)");
+  g.fillStyle = edgeB; g.fillRect(0, N - 6, N, 6);
+  return { data: g.getImageData(0, 0, N, N), pixelRatio: 1 };
 }
-// asphalt, across the carriageway (64 pixels) and three widths along: the darker tracks the wheels leave in each
-// half, sealed cracks, a patch or two of newer asphalt and the faintest grain (seen up close this picture is many
-// times its size, so nothing in it is fine: a stronger grain grew into blotches in the driver's view)
+// asphalt, band-limited smooth surface: soft wheel-track shading, subtle gutter edge AO and broad tonal variation
+// (no 1 px noise or sub-pixel cracks, which moiré-flicker in unmipped MapLibre line-pattern sampling when tilted)
 function asphalt(P, base, seed) {
   const H = 64, W = 192, c = canvas(W, H), g = c.getContext("2d"), rand = rng(seed);
   g.fillStyle = base; g.fillRect(0, 0, W, H);
-  g.fillStyle = "rgba(0,0,0,0.05)";
-  for (const y of [0.27, 0.73]) g.fillRect(0, (y - 0.07) * H, W, 0.14 * H);
-  for (let k = 0; k < 2; k++) {
-    const x = rand() * W, w = (0.6 + rand()) * H, y = rand() < 0.5 ? 0 : H / 2, light = rand() < 0.5;
-    g.fillStyle = light ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
-    for (const dx of [-W, 0, W]) g.fillRect(x + dx, y + 2, w, H / 2 - 4);
+  // smooth subtle crown/gutter lighting across the carriageway width
+  const cross = g.createLinearGradient(0, 0, 0, H);
+  cross.addColorStop(0, "rgba(0,0,0,0.10)");
+  cross.addColorStop(0.08, "rgba(0,0,0,0.02)");
+  cross.addColorStop(0.27, "rgba(0,0,0,0.055)");
+  cross.addColorStop(0.5, "rgba(255,255,255,0.03)");
+  cross.addColorStop(0.73, "rgba(0,0,0,0.055)");
+  cross.addColorStop(0.92, "rgba(0,0,0,0.02)");
+  cross.addColorStop(1, "rgba(0,0,0,0.10)");
+  g.fillStyle = cross; g.fillRect(0, 0, W, H);
+  // broad, soft longitudinal tonal variation (no sharp edges to alias)
+  for (let k = 0; k < 4; k++) {
+    const x = rand() * W, rw = 28 + rand() * 34, y = 10 + rand() * (H - 20);
+    const rg = g.createRadialGradient(x, y, 2, x, y, rw);
+    const col = rand() < 0.5 ? "255,255,255" : "0,0,0";
+    rg.addColorStop(0, `rgba(${col},0.035)`); rg.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = rg;
+    for (const dx of [-W, 0, W]) { g.beginPath(); g.arc(x + dx, y, rw, 0, Math.PI * 2); g.fill(); }
   }
-  g.strokeStyle = "rgba(0,0,0,0.1)"; g.lineWidth = 0.6;
-  for (let k = 0; k < 3; k++) {
-    let x = rand() * W, y = rand() * H;
-    g.beginPath(); g.moveTo(x, y);
-    for (let j = 0; j < 6; j++) { x += (rand() - 0.3) * 10; y += (rand() - 0.5) * 8; g.lineTo(x, y); }
-    g.stroke();
-  }
-  return { data: grain(g.getImageData(0, 0, W, H), rand, 0.015), pixelRatio: 1 };
+  return { data: g.getImageData(0, 0, W, H), pixelRatio: 1 };
 }
-// a pedestrian street across its 9 m: granite slabs (as on the Graben and the Kärntner Straße) in staggered rows,
-// large enough to stay calm seen flat; 256 pixels across, 9 m along
+// a pedestrian street across its 9 m: smooth anti-aliased granite slabs with soft low-contrast joints (zero moiré)
 function slabs(P) {
   const H = 256, W = 256, c = canvas(W, H), g = c.getContext("2d"), s = H / 9, rand = rng(13);
-  g.fillStyle = P.cobbleJoint; g.fillRect(0, 0, W, H);
-  const rowH = 0.45 * s, len = 0.7 * s;
-  for (let j = 0, y = 0; y < H; j++, y += rowH) for (let x = -((j * 0.37) % 1) * len; x < W; x += len) {
-    const k = rand();
-    g.fillStyle = k < 0.4 ? P.cobble : k < 0.75 ? shade(P.cobble, 1.04) : P.cobbleHi;
-    g.fillRect(Math.round(x) + 1, Math.round(y) + 1, Math.round(len) - 1, Math.round(rowH) - 1);
+  g.fillStyle = P.cobble; g.fillRect(0, 0, W, H);
+  const rowH = 0.55 * s, len = 0.85 * s;
+  for (let j = 0, y = 0; y < H; j++, y += rowH) {
+    for (let x = -((j * 0.41) % 1) * len; x < W; x += len) {
+      const k = rand();
+      g.fillStyle = k < 0.4 ? P.cobble : k < 0.75 ? shade(P.cobble, 1.03) : P.cobbleHi;
+      g.fillRect(x, y, len, rowH);
+      g.fillStyle = "rgba(0,0,0,0.065)";
+      g.fillRect(x, y, len, 1.5);
+      g.fillRect(x, y, 1.5, rowH);
+    }
   }
   return { data: g.getImageData(0, 0, W, H), pixelRatio: 1 };
 }
@@ -500,25 +543,35 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     const data = img.data || img, pr = img.pixelRatio || RATIO;
     if (map.hasImage(name)) map.updateImage(name, data); else map.addImage(name, data, { pixelRatio: pr });
   }
-  // the pictures that hold metres at a whole zoom level, drawn again when it changes; between the far and the near
-  // set the layers take the other set's names (laid out again, once, at zoom 20)
+  const imgCache = new Map();
+  // the pictures that hold metres at a whole zoom level, cached per (look, z) so rapid zoom-in / zoom-out never
+  // stalls the main thread redrawing 15 canvases; deferred until zooming settles
   function zoomImages(force) {
     const z = Math.floor(map.getZoom());
     if (!force && z === z0) return;
     const swap = z0 >= 0 && band(z) !== band(z0);
     z0 = z;
-    for (const [n, d] of groundFills(curLook, z)) setImage(n, { data: d, pixelRatio: RATIO });
-    if (facadesOn) for (const [n, d] of facadeImages(curLook, z)) setImage(n, { data: d, pixelRatio: RATIO });
+    const gKey = `g:${curLook}:${z}`;
+    let gList = imgCache.get(gKey);
+    if (!gList) { gList = [...groundFills(curLook, z)]; imgCache.set(gKey, gList); }
+    for (const [n, d] of gList) setImage(n, { data: d, pixelRatio: RATIO });
+    if (facadesOn) {
+      const fKey = `f:${curLook}:${z}`;
+      let fList = imgCache.get(fKey);
+      if (!fList) { fList = [...facadeImages(curLook, z)]; imgCache.set(fKey, fList); }
+      for (const [n, d] of fList) setImage(n, { data: d, pixelRatio: RATIO });
+    }
     if (swap && !force) {
       for (const id of ["boden-gras", "boden-wiese"]) if (map.getLayer(id)) map.setPaintProperty(id, "fill-pattern", "flaeche-gras" + band(z0));
-      if (map.getLayer("boden-platz") && !lowPower()) map.setPaintProperty("boden-platz", "fill-pattern", "flaeche-pflaster" + band(z0));
+      if (map.getLayer("boden-platz") && !lowPower()) map.setPaintProperty(id_platz, "fill-pattern", "flaeche-pflaster" + band(z0));
       if (facadesOn) facades(true);
     }
   }
+  const id_platz = "boden-platz";
 
   const put = (layer, before) => { if (!map.getLayer(layer.id)) { map.addLayer(layer, before); added.add(layer.id); } };
   function groundLayers() {
-    const P = PAL[curLook], mini = curLook !== "spiel", eco = lowPower();
+    const P = PAL[curLook], mini = curLook !== "spiel", soft = mini && !curLook.startsWith("real"), eco = lowPower();
     // (just above the old streets, under the tracks: the tracks are moved above, see below)
     const order = map.getLayersOrder(), at = order[order.indexOf("haupt") + 1];
     const L = [];
@@ -538,7 +591,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       filter: ["all", ["match", ["get", "class"], ["path", "track"], true, false], ["==", ["geometry-type"], "LineString"], notTunnel, ["!=", ["get", "indoor"], 1]],
       layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["match", ["get", "subclass"], "pedestrian", 1, 0] },
       paint: { "line-width": M(["case", ["==", ["get", "class"], "track"], 3, pathW]), "line-opacity": fade(GROUND_FROM),
-        ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 3] } : {}),
+        ...(soft ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 3] } : {}),
         ...(eco ? { "line-color": ["case", ["==", ["get", "surface"], "unpaved"], P.gravel, ["==", ["get", "class"], "track"], P.gravel, ["==", ["get", "subclass"], "cycleway"], P.bike, P.walk] }
           : { "line-pattern": ["case", ["==", ["get", "subclass"], "pedestrian"], "str-pflaster", ["==", ["get", "surface"], "unpaved"], "weg-kies", ["==", ["get", "class"], "track"], "weg-kies",
                 ["==", ["get", "subclass"], "cycleway"], "weg-rad", "weg-geh"] }) } });
@@ -547,7 +600,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     L.push({ id: "boden-gehsteig", type: "line", source: "omt", "source-layer": "transportation", minzoom: GROUND_FROM, filter: walkFilter,
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": P.walk, "line-width": M(["+", carriageway, 2 * WALK]), "line-opacity": fade(GROUND_FROM),
-        ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 1, 20, 6] } : {}) } });
+        ...(soft ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 1, 20, 6] } : {}) } });
     L.push({ id: "boden-randstein", type: "line", source: "omt", "source-layer": "transportation", minzoom: 16.5, filter: walkFilter,
       layout: { "line-join": "round" },
       paint: { "line-color": P.kerb, "line-width": M(0.24), "line-gap-width": M(carriageway), "line-opacity": fade(16.5) } });
@@ -558,7 +611,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
         paint: { "line-width": M(carriageway), "line-opacity": fade(GROUND_FROM),
           ...(eco ? { "line-color": ["match", ["get", "class"], ...Object.entries(P.asphalt).flat(), P.asphalt.minor] }
             : { "line-pattern": ["match", ["get", "class"], ["motorway", "trunk", "primary"], "belag-haupt", ["secondary", "tertiary"], "belag-strasse", "belag-gasse"] }),
-          ...(mini ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 2] } : {}) } });
+          ...(soft ? { "line-blur": ["interpolate", ["linear"], ["zoom"], 16, 0.5, 20, 2] } : {}) } });
     }
     // the markings: in town the centre line in 3 m strokes; out in the country 6 m strokes and the edge lines
     const mark = (id, filter, paint) => L.push({ id, type: "line", source: "omt", "source-layer": "transportation", minzoom: 16.5,
@@ -776,9 +829,11 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     if (want) zoomImages(true);
     facades(want);
   }
-  const onZoom = () => { if (on) zoomImages(false); };
+  // never redraw/swap pattern atlases synchronously mid-zoom (prevents 60 fps zoom hitches & texture pops)
+  const onZoom = () => { if (on && !map.isZooming()) zoomImages(false); };
   const onMoveEnd = () => {
     if (!on) return;
+    zoomImages(false);
     // (into another zone: the streets' markings and the houses' styles of that zone)
     const zn = here();
     if (zn !== zone) {

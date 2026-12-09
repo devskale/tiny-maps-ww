@@ -655,14 +655,17 @@ try {
       : HOME),
     // (the world on a phone a little further out: at 1.2 the whole globe ran under the buttons on the right)
     maxBounds: BOUNDS, minZoom: WORLD ? (innerWidth <= 640 ? 1 : 1.2) : 4.3, maxZoom: 21, maxPitch: 62,
-    hash: "map", attributionControl: false, fadeDuration: 200,
-    // sharp enough on any phone, without drawing 3x3 pixels per point
-    pixelRatio: Math.min(devicePixelRatio || 1, 2), maxTileCacheSize: innerWidth <= 640 ? 300 : 600,
+    hash: "map", attributionControl: false, fadeDuration: 100,
+    // sharp enough on any phone, without drawing 3x3 pixels per point; generous multi-zoom tile cache so aggressive
+    // zoom-in / zoom-out keeps parent and child zoom levels resident without blank tiles
+    pixelRatio: Math.min(devicePixelRatio || 1, 2),
+    maxTileCacheSize: innerWidth <= 640 ? 600 : 1400,
+    maxTileCacheZoomLevels: 12,
     // smoothed edges on computers (the planes' and houses' edges shimmered as they moved); phones, sharp at their
     // pixel density anyway, keep the cheaper plain edges
     canvasContextAttributes: { antialias: AA },
-    // fast zooms skip the levels in between and load the level you end on, so tiles swap once, not at every step
-    cancelPendingTileRequestsWhileZooming: true,
+    // keep tile requests streaming during aggressive zooms instead of aborting in-flight tiles
+    cancelPendingTileRequestsWhileZooming: false,
   });
 } catch (err) {
   showNotice(tr("Dein Browser kann die Karte nicht zeichnen (WebGL fehlt)."));
@@ -1246,10 +1249,7 @@ map.on("load", async () => {
       // it lands, and the screen goes sharp again. Each frame of the flight stays light, also on a slow phone.
       const heavy = ["haus-3d", "kirchen", ...POI_LAYERS].filter((id) => map.getLayer(id));
       for (const id of heavy) map.setLayoutProperty(id, "visibility", "none");
-      const ratio = map.getPixelRatio();
-      try { map.setPixelRatio(1); } catch {}
       map.once("moveend", () => {
-        try { map.setPixelRatio(ratio); } catch {}
         for (const id of heavy) if (id !== "haus-3d" || map.getPitch() > 8) map.setLayoutProperty(id, "visibility", "visible");
         setBuildings();
       });
@@ -3041,6 +3041,8 @@ addEventListener("resize", placeCard);
   head.addEventListener("pointerdown", (e) => {
     if (!cardDesk.matches || e.pointerType !== "mouse" || e.button !== 0 || e.target.closest("button")) return;
     const card = $("card"), r = card.getBoundingClientRect(), box = card.offsetParent.getBoundingClientRect();
+    // moving the card by hand on desktop must never shift the map camera
+    cardTapCam.on = false;
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, box, w: r.width, h: r.height };
     card.classList.add("placed", "dragging"); card.style.left = r.left - box.left + "px"; card.style.top = r.top - box.top + "px"; card.style.right = card.style.bottom = "auto";
     head.setPointerCapture(e.pointerId); e.preventDefault();
@@ -5466,7 +5468,7 @@ function cardCamCheck() {
   if (!cardTapCam.on) return;
   cardCamT = setTimeout(() => {
     const card = $("card"), s = card._sheet;
-    if (!cardTapCam.on || card.hidden || following || riding || flying || nav.on) return;
+    if (!cardTapCam.on || card.hidden || card.classList.contains("dragging") || following || riding || flying || nav.on) return;
     if (map.isMoving() || (s && (s.busy || s.dragging || s.frozen || s.anims.length))) { cardCamCheck(); return; }
     const room = cardRoom(true), cur = map.getPadding();
     if (Object.keys(room).some((k) => Math.abs(room[k] - (cur[k] || 0)) > 10)) map.easeTo({ padding: room, duration: reduceMotion ? 0 : 450 });
@@ -8157,8 +8159,21 @@ function drawTrip(t, first = false) {
   map.getSource("transit")?.setData({ type: "FeatureCollection", features });
   showAbroad(leavesAustria(t.legs.map((l) => l.path)));
   const rides = t.legs.filter((l) => !l.walk && l.path.length > 1);
-  map.getSource("transit-stops")?.setData({ type: "FeatureCollection", features: rides.flatMap((l) => [l.path[0], l.path[l.path.length - 1]])
-    .map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: c }, properties: {} })) });
+  const stopFeats = [];
+  rides.forEach((l, i) => {
+    const start = l.path[0], end = l.path[l.path.length - 1];
+    const prevEnd = i > 0 ? rides[i - 1].path[rides[i - 1].path.length - 1] : null;
+    const isTransferHere = prevEnd && dist(prevEnd[0], prevEnd[1], start[0], start[1]) < 80;
+    if (isTransferHere) {
+      // upgrade the previous ride's alighting dot into one clean transfer ring
+      const prev = stopFeats[stopFeats.length - 1];
+      if (prev) prev.properties.change = 1;
+    } else {
+      stopFeats.push({ type: "Feature", geometry: { type: "Point", coordinates: start }, properties: { change: i > 0 ? 1 : 0, colour: l.colour || lineColour(l.line) } });
+    }
+    stopFeats.push({ type: "Feature", geometry: { type: "Point", coordinates: end }, properties: { change: 0, colour: l.colour || lineColour(l.line) } });
+  });
+  map.getSource("transit-stops")?.setData({ type: "FeatureCollection", features: stopFeats });
   if (first) setTransitBadges(rides);
   dimForTrip(true);
   const all = t.legs.flatMap((l) => l.path);
@@ -8187,7 +8202,13 @@ map.on("load", () => {
     paint: { "line-color": "#0A121E", "line-width": wz(2, 3.5), "line-dasharray": [0.4, 1.4] } });
   map.addSource("transit-stops", { type: "geojson", data: empty });
   map.addLayer({ id: "transit-stops", type: "circle", source: "transit-stops",
-    paint: { "circle-radius": wz(4.5, 8), "circle-color": "#FFFFFF", "circle-stroke-color": "#0A121E", "circle-stroke-width": wz(2.5, 3.5), "circle-pitch-alignment": "map" } });
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, ["case", ["==", ["get", "change"], 1], 6, 4.5], 16, ["case", ["==", ["get", "change"], 1], 10, 8]],
+      "circle-color": "#FFFFFF",
+      "circle-stroke-color": "#0A121E",
+      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 10, ["case", ["==", ["get", "change"], 1], 3.5, 2.5], 16, ["case", ["==", ["get", "change"], 1], 4.5, 3.5]],
+      "circle-pitch-alignment": "map",
+    } });
 });
 
 /* ---------- your real position: asked for only when you press the button, kept in this browser ----------
@@ -8822,12 +8843,24 @@ new ResizeObserver(() => { const h = Math.ceil($("foot").getBoundingClientRect()
 let badges = [];
 function setTransitBadges(rides) {
   for (const m of badges) m.remove();
-  badges = rides.map((l) => {
+  badges = [];
+  const make = (pos, { line, colour, time, stop, end = false, below = false }) => {
     const el = document.createElement("div");
-    el.className = "ride-badge";
-    const b = badge(l.line, l.colour); const t = document.createElement("span"); t.textContent = l.from.time;
-    el.append(b, t);
-    return new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] }).setLngLat(l.path[0]).addTo(map);
+    el.className = "ride-badge" + (end ? " is-end" : "");
+    if (line) el.append(badge(line, colour));
+    if (time) el.append(Object.assign(document.createElement("span"), { className: "ride-time", textContent: time }));
+    if (stop) el.append(Object.assign(document.createElement("span"), { className: "ride-stop", textContent: stop }));
+    badges.push(new maplibregl.Marker({ element: el, anchor: below ? "top" : "bottom", offset: [0, below ? 12 : -12] }).setLngLat(pos).addTo(map));
+  };
+  rides.forEach((l, i) => {
+    const start = l.path[0], end = l.path[l.path.length - 1];
+    // boarding or transfer stop
+    make(start, { line: l.line, colour: l.colour, time: l.from?.time || "", stop: l.from?.name || "", below: i % 2 === 1 });
+    // if the next ride boards more than 80 m away (walk transfer), also label this ride's alighting stop
+    const nextStart = i + 1 < rides.length ? rides[i + 1].path[0] : null;
+    if (!nextStart || dist(end[0], end[1], nextStart[0], nextStart[1]) >= 80) {
+      make(end, { time: l.to?.time || "", stop: l.to?.name || "", end: true, below: i % 2 === 0 });
+    }
   });
 }
 function dimForTrip(on) {
@@ -10838,12 +10871,10 @@ function navFrame(ts) {
       // (hold: no new tiles on the way, see navTiles; only when it starts over the place it lands in and zooms in by
       // more than a level. From a view elsewhere there are no tiles under the way, and the ground stayed empty)
       // (the same move takes the camera to another view, and to the next frame of the whole route)
-      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t: 0,
-        hold: zoomTo - glide.zoom > 1 && map.getBounds().contains(to),
-        dur: Math.max(1.2, Math.min(2.4, 1 + 0.25 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 300)) });
-      I.t += Math.min(dt, 0.034);
+      const I = (glide.intro ??= { z: glide.zoom, b: glide.camH, p: glide.pitch, c: map.getCenter().toArray(), h: headTo, t0: ts,
+        dur: Math.max(1.0, Math.min(2.0, 0.85 + 0.2 * Math.abs(zoomTo - glide.zoom) + Math.abs(angleTo(glide.camH, headTo)) / 360)) });
       I.h = (I.h + angleTo(I.h, headTo) * k(0.2) + 360) % 360;
-      const u = (glide.blend = Math.min(1, I.t / I.dur)), e = u * u * u * (u * (u * 6 - 15) + 10);
+      const u = (glide.blend = Math.min(1, (ts - I.t0) / (I.dur * 1000))), e = u * u * u * (u * (u * 6 - 15) + 10);
       glide.zoom = I.z + (zoomTo - I.z) * e;
       glide.pitch = I.p + (aim.pitch - I.p) * e;
       glide.camH = (I.b + angleTo(I.b, I.h) * e + 360) % 360;
@@ -10865,13 +10896,8 @@ function navFrame(ts) {
       drew = true;
     }
   }
-  // (through the middle of the flight in the map asks for no new tiles: see navTiles)
-  // (held to the landing now, with short pulses from 40 to 65 % of the way: the tiles near the landing come in while
-  // the move is in its middle, spread over a few frames, and its last third has nothing new to work through. Released
-  // at 68 %, they all came in its slowest part, and with them the closer-than-the-tiles-go copies of every tile as the
-  // zoom passed 15: frames of 100 ms and more just before the end on a phone. The landing view's own come at rest)
-  const I = glide.intro, pulse = !!I && glide.blend > 0.4 && glide.blend < 0.65 && Math.floor(I.t / 0.12) % 2 === 0;
-  navTiles(!!I?.hold && I.t > 0.05 && !pulse);
+  // keep tiles streaming seamlessly during the navigation intro (maxTileCacheZoomLevels holds parent tiles intact)
+  navTiles(false);
   const lp = puck.getLngLat();
   if (lp.lng !== p[0] || lp.lat !== p[1]) puck.setLngLat(p);
   navEdge(nav.follow ? null : p);
@@ -11087,7 +11113,9 @@ async function startNav() {
   Object.assign(glide, { pos: null, mode: null, s: 0, i: 0, off: [0, 0], zoom: null, pitch: null, camH: null, blend: 0, intro: null, from: map.getCenter().toArray(), cam: null, trimS: -1 });
   voice.said.clear();
   document.body.classList.add("navigating");
-  navTilt = true; setBuildings(); navLook(true);
+  navTilt = true; setBuildings();
+  // defer 3D building re-tesselation until after the smooth zoom-in lands so frame 1 stays 60 fps
+  whenLanded(() => { if (nav.on) navLook(true); });
   $("navTop").hidden = false; $("navBottom").hidden = false; $("navNote").hidden = true;
   // (the blips' new filter makes the map work all their tiles through again: after the flight in, see whenLanded)
   navKinds = nav.profile === "car" ? ["tanke", "laden"] : nav.profile === "bike" ? [] : null;

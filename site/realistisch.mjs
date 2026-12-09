@@ -64,14 +64,14 @@ export function nightCap(h, date = new Date()) {
 const NIGHT_BANDS = [[0, 0.18], [-6, 0.22], [-12, 0.2], [-18, 0.18]];
 const nightData = (date) => ({ type: "FeatureCollection", features: NIGHT_BANDS.map(([h]) => ({ type: "Feature", properties: { h }, geometry: { type: "Polygon", coordinates: [nightCap(h, date)] } })) });
 
-// the hours of the day by the sun's height: the sky above, the sky at the horizon, the haze, how bright and how
-// colourful the photo is, how strong the light on the houses and its colour
+// the hours of the day by the sun's height: sky above, horizon, haze, photo brightness & saturation, directional light
+// strength, sun colour, and water colour (reflecting sky & sun angle)
 const HOURS = [
-  [-18, "#070A18", "#111830", "#0E1428", 0.24, -0.45, 0.14, "#8FA3D8"],
-  [-6, "#1C2548", "#5A4A6A", "#3A3550", 0.4, -0.3, 0.22, "#A9B4DC"],
-  [-1, "#3D5A9A", "#E8956A", "#B98C86", 0.64, -0.1, 0.32, "#FFC9A0"],
-  [6, "#5F93D4", "#F0C9A0", "#DCC7B4", 0.88, 0, 0.44, "#FFE2C0"],
-  [20, "#6FA3DC", "#CFDCEA", "#CFDCEA", 1, 0, 0.5, "#FFFFFF"],
+  [-18, "#070B1A", "#111A34", "#0E152B", 0.24, -0.45, 0.18, "#8CA6DE", "#142238"],
+  [-6, "#1B284E", "#5F4B6C", "#3E3854", 0.42, -0.28, 0.28, "#B4BFE6", "#22344D"],
+  [-1, "#3A5EA4", "#F09B68", "#C49184", 0.68, -0.06, 0.44, "#FFC896", "#46586A"],
+  [6, "#5892DC", "#F5CFA4", "#E0CAB5", 0.90, 0.02, 0.56, "#FFE6C4", "#3E6B7E"],
+  [20, "#639DE0", "#D1E0EE", "#D3DFEC", 1.0, 0.03, 0.66, "#FFFDF6", "#315D72"],
 ];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const hex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
@@ -81,46 +81,159 @@ export function hourOf(el) {
   const a = HOURS[i], b = HOURS[i + 1], t = Math.max(0, Math.min(1, (el - a[0]) / (b[0] - a[0])));
   const mixc = (k) => { const x = rgb(a[k]), y = rgb(b[k]); return x.map((v, j) => v + (y[j] - v) * t); };
   const num = (k) => a[k] + (b[k] - a[k]) * t;
-  return { sky: mixc(1), horizon: mixc(2), fog: mixc(3), bright: num(4), sat: num(5), light: num(6), lightColor: mixc(7) };
+  return { sky: mixc(1), horizon: mixc(2), fog: mixc(3), bright: num(4), sat: num(5), light: num(6), lightColor: mixc(7), water: mixc(8) };
 }
 
-/* ---------- the trees: one small tree (a trunk and a crown of 46 triangles) drawn for every tree in one instanced
-   call. Where they stand: scattered over the woods and the parks of the map's own tiles near the view's middle, each
-   in its cell of a fixed grid in metres (so a tree stays where it is as the camera moves), the nearest first up to
-   the tier's number. Real positions (a city's tree register, OpenStreetMap's single trees) are a later phase ---------- */
+/* ---------- the trees: one multi-cluster organic tree (trunk + 3 overlapping canopy lobes) drawn for every tree in
+   one instanced call. Hemispheric sky/ground ambient + directional sun + sunlit crown rim translucency ---------- */
 const TREE_VS = `#version 300 es
 uniform mat4 u_m; uniform float u_mpm; uniform vec2 u_eye; uniform float u_r; uniform vec3 u_sun; uniform vec3 u_light; uniform vec3 u_amb; uniform vec3 u_fog;
 in vec4 a_p; in vec3 a_n; in vec4 i_a; in vec2 i_b; out vec3 v_c;
 void main() {
   float c = cos(i_b.x), s = sin(i_b.x);
-  vec3 p = vec3(c * a_p.x - s * a_p.y, s * a_p.x + c * a_p.y, a_p.z), n = vec3(c * a_n.x - s * a_n.y, s * a_n.x + c * a_n.y, a_n.z);
-  float d = length(i_a.xy - u_eye), k = 1.0 - smoothstep(u_r * 0.82, u_r, d);
+  vec3 p = vec3(c * a_p.x - s * a_p.y, s * a_p.x + c * a_p.y, a_p.z), n = normalize(vec3(c * a_n.x - s * a_n.y, s * a_n.x + c * a_n.y, a_n.z));
+  float d = length(i_a.xy - u_eye), k = 1.0 - smoothstep(u_r * 0.80, u_r, d);
   vec3 w = vec3(p.xy * i_a.w, p.z * i_a.z) * k;
   gl_Position = u_m * vec4((i_a.x + w.x) * u_mpm, -(i_a.y + w.y) * u_mpm, w.z * u_mpm, 1.0);
-  // the crown in two greens by the tree, the trunk brown; lit from the sun's side, the underside darker
-  vec3 leaf = mix(vec3(0.19, 0.30, 0.17), vec3(0.36, 0.47, 0.24), i_b.y);
-  vec3 base = mix(vec3(0.30, 0.24, 0.19), leaf * (0.72 + 0.28 * a_p.z), a_p.w);
-  float dif = max(dot(normalize(n), u_sun), 0.0);
-  v_c = mix(base * (u_amb + u_light * dif), u_fog, 0.45 * smoothstep(u_r * 0.35, u_r, d));
+  // three natural Central-European foliage tones (deep linden, warm oak, bright chestnut)
+  vec3 leafA = vec3(0.16, 0.28, 0.14), leafB = vec3(0.28, 0.40, 0.18), leafC = vec3(0.36, 0.46, 0.22);
+  vec3 leaf = i_b.y < 0.5 ? mix(leafA, leafB, i_b.y * 2.0) : mix(leafB, leafC, (i_b.y - 0.5) * 2.0);
+  // crown AO: darker interior/underside, sunlit upper foliage
+  float ao = 0.58 + 0.42 * smoothstep(0.26, 0.98, a_p.z);
+  vec3 base = mix(vec3(0.27, 0.21, 0.16), leaf * ao, a_p.w);
+  float hemi = n.z * 0.5 + 0.5;
+  vec3 amb = mix(u_amb * vec3(0.58, 0.62, 0.55), u_amb * vec3(0.95, 1.02, 1.15), hemi);
+  float dif = max(dot(n, u_sun), 0.0);
+  // warm translucent wrap-lighting on foliage edges facing the sun
+  float wrap = max(0.0, (dot(n, u_sun) + 0.35) / 1.35) * a_p.w * 0.28;
+  v_c = mix(base * (amb + u_light * (dif * 0.95 + wrap)), u_fog, 0.42 * smoothstep(u_r * 0.38, u_r, d));
 }`;
 const TREE_FS = `#version 300 es
 precision mediump float; in vec3 v_c; out vec4 o; void main() { o = vec4(v_c, 1.0); }`;
 // the one tree: x, y in crown radii, z in tree heights, w: 0 trunk, 1 crown; then its normal
 function treeMesh() {
   const v = [], ix = [], put = (x, y, z, w, nx, ny, nz) => v.push(x, y, z, w, nx, ny, nz) / 7 - 1;
-  const T = 5, tr = 0.07, th = 0.36;
-  for (let i = 0; i < T; i++) { const a = (i / T) * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); put(x * tr, y * tr, 0, 0, x, y, 0); put(x * tr * 0.8, y * tr * 0.8, th, 0, x, y, 0); }
+  const T = 6, tr = 0.075, th = 0.42;
+  for (let i = 0; i < T; i++) { const a = (i / T) * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); put(x * tr, y * tr, 0, 0, x, y, 0); put(x * tr * 0.65, y * tr * 0.65, th, 0, x, y, 0); }
   for (let i = 0; i < T; i++) { const a = i * 2, b = ((i + 1) % T) * 2; ix.push(a, b, a + 1, b, b + 1, a + 1); }
-  // the crown: a squat ball of 6 by 4, a little uneven so no two sides look alike
-  const S = 6, cz = 0.64, rz = 0.36, rings = [-0.55, 0.1, 0.68], rad = (t) => Math.sqrt(1 - t * t);
-  const wob = (i, j) => 0.86 + 0.28 * (((i * 7 + j * 13) * 2654435761 >>> 0) % 1000) / 1000;
-  const top = put(0, 0, cz + rz, 1, 0, 0, 1), bot = put(0, 0, cz - rz * 0.8, 1, 0, 0, -1), first = v.length / 7;
-  rings.forEach((t, j) => { for (let i = 0; i < S; i++) { const a = ((i + j * 0.5) / S) * 2 * Math.PI, r = rad(t) * wob(i, j), x = Math.cos(a) * r, y = Math.sin(a) * r; put(x, y, cz + t * rz, 1, x, y, t * 1.4); } });
-  for (let i = 0; i < S; i++) {
-    const n = (i + 1) % S, r0 = first, r1 = first + S, r2 = first + 2 * S;
-    ix.push(bot, r0 + n, r0 + i, r0 + i, r0 + n, r1 + i, r0 + n, r1 + n, r1 + i, r1 + i, r1 + n, r2 + i, r1 + n, r2 + n, r2 + i, r2 + i, r2 + n, top);
+  // 3 overlapping organic foliage lobes (lower wide cluster, upper crown, side bough)
+  const S = 6, rings = [-0.55, 0.08, 0.66], rad = (t) => Math.sqrt(1 - t * t);
+  const wob = (i, j, s) => 0.85 + 0.30 * (((i * 7 + j * 13 + s * 31) * 2654435761 >>> 0) % 1000) / 1000;
+  const lobes = [[0, 0, 0.60, 0.92, 0.28, 1], [0.22, -0.14, 0.74, 0.66, 0.24, 2], [-0.20, 0.18, 0.70, 0.62, 0.22, 3]];
+  for (const [ox, oy, cz, rx, rz, seed] of lobes) {
+    const top = put(ox, oy, cz + rz, 1, 0, 0, 1), bot = put(ox, oy, cz - rz * 0.78, 1, 0, 0, -1), first = v.length / 7;
+    rings.forEach((t, j) => {
+      for (let i = 0; i < S; i++) {
+        const a = ((i + j * 0.5) / S) * 2 * Math.PI, r = rad(t) * wob(i, j, seed), x = Math.cos(a) * r, y = Math.sin(a) * r;
+        put(ox + x * rx, oy + y * rx, cz + t * rz, 1, x, y, t * 1.35);
+      }
+    });
+    for (let i = 0; i < S; i++) {
+      const n = (i + 1) % S, r0 = first, r1 = first + S, r2 = first + 2 * S;
+      ix.push(bot, r0 + n, r0 + i, r0 + i, r0 + n, r1 + i, r0 + n, r1 + n, r1 + i, r1 + i, r1 + n, r2 + i, r1 + n, r2 + n, r2 + i, r2 + i, r2 + n, top);
+    }
   }
   return { v: new Float32Array(v), ix: new Uint16Array(ix) };
+}
+
+/* ---------- real-time directional sun shadows on streets & plazas: 1 batched WebGL2 draw call projecting nearby
+   building silhouettes along the sun vector onto flat ground, using Early-Z (depthFunc LESS at z=0.008 m) so
+   overlapping shadows never double-darken and MapLibre's stencil masks are untouched ---------- */
+const SHAD_VS = `#version 300 es
+uniform mat4 u_m; uniform float u_mpm; uniform vec2 u_eye; uniform float u_r; uniform float u_z;
+in vec2 a_p; out float v_fade;
+void main() {
+  float d = length(a_p - u_eye);
+  v_fade = 1.0 - smoothstep(u_r * 0.62, u_r, d);
+  gl_Position = u_m * vec4(a_p.x * u_mpm, -a_p.y * u_mpm, u_z * u_mpm, 1.0);
+}`;
+const SHAD_FS = `#version 300 es
+precision mediump float; uniform vec4 u_col; in float v_fade; out vec4 o;
+void main() { o = vec4(u_col.rgb, u_col.a * v_fade); }`;
+const SHAD_R = { 60: 340, 30: 230 };
+function makeShadows(map, { tier, state }) {
+  let gl, prog, vao, vbo, count = 0, anchor = null, builtAt = [1e9, 1e9], builtSun = -999, builtR = 0, lastTry = 0;
+  const m64 = new Float64Array(16), m32 = new Float32Array(16);
+  const wanted = () => { const r = SHAD_R[tier()]; return r && state.on && !state.fly && !state.cool() && state.sun.el > 5 && map.getZoom() >= 14.5 && map.getPitch() >= 12 ? r : 0; };
+  function rebuild() {
+    const radius = wanted();
+    if (!radius || !gl) { count = 0; return; }
+    const c = map.getCenter(), cl = Math.cos(c.lat * R), kx = 111320 * cl, ky = 110540;
+    const sunKey = Math.round(state.sun.az) * 100 + Math.round(state.sun.el);
+    if (anchor && builtR === radius && builtSun === sunKey && !state.freshShad && Math.hypot((c.lng - builtAt[0]) * kx, (c.lat - builtAt[1]) * ky) < radius * 0.25) return;
+    builtAt = [c.lng, c.lat]; builtSun = sunKey; builtR = radius; state.freshShad = false;
+    const el = Math.max(14, state.sun.el) * R, az = state.sun.az * R;
+    const scale = 1 / Math.tan(el), sxU = -Math.sin(az) * scale, syU = -Math.cos(az) * scale;
+    let fs = [];
+    try { fs = map.querySourceFeatures("omt", { sourceLayer: "building" }); } catch {}
+    const verts = [];
+    const seen = new Set();
+    for (const f of fs) {
+      if (f.id != null) { if (seen.has(f.id)) continue; seen.add(f.id); }
+      const h = Math.max(3, Math.min(80, Number(f.properties?.render_height ?? 12)));
+      const len = Math.min(42, h * scale), k = len / (h * scale || 1);
+      const dx = sxU * h * k, dy = syU * h * k;
+      const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      for (const poly of polys) {
+        const ring = poly[0];
+        if (!ring || ring.length < 4) continue;
+        const p0x = (ring[0][0] - c.lng) * kx, p0y = (ring[0][1] - c.lat) * ky;
+        if (Math.abs(p0x) > radius + 50 || Math.abs(p0y) > radius + 50) continue;
+        for (let i = 1; i < ring.length; i++) {
+          const ax = (ring[i - 1][0] - c.lng) * kx, ay = (ring[i - 1][1] - c.lat) * ky;
+          const bx = (ring[i][0] - c.lng) * kx, by = (ring[i][1] - c.lat) * ky;
+          verts.push(ax, ay, bx, by, bx + dx, by + dy, ax, ay, bx + dx, by + dy, ax + dx, ay + dy);
+        }
+      }
+      if (verts.length > 260000) break;
+    }
+    count = verts.length / 2;
+    anchor = { x: (c.lng + 180) / 360, y: (1 - Math.log(Math.tan(Math.PI / 4 + (c.lat * R) / 2)) / Math.PI) / 2, lng: c.lng, lat: c.lat, mpm: 1 / (EARTH * cl), kx, ky, radius };
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  const layer = { id: "real-shadows", type: "custom", renderingMode: "3d",
+    onAdd(_, g) {
+      gl = g; count = 0; anchor = null; builtR = 0;
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("realistisch shadow", gl.getShaderInfoLog(s)); return s; };
+      const p = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, SHAD_VS), fs = sh(gl.FRAGMENT_SHADER, SHAD_FS);
+      gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p); gl.deleteShader(vs); gl.deleteShader(fs);
+      prog = { p, u: Object.fromEntries(["u_m", "u_mpm", "u_eye", "u_r", "u_z", "u_col"].map((n) => [n, gl.getUniformLocation(p, n)])) };
+      vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, 16, gl.DYNAMIC_DRAW);
+      const loc = gl.getAttribLocation(p, "a_p");
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    },
+    render(g, o) {
+      const now = performance.now();
+      if (now - lastTry > 360) { lastTry = now; rebuild(); }
+      if (!count || !anchor || !wanted()) return;
+      const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
+      for (let i = 0; i < 16; i++) m64[i] = M[i];
+      for (let i = 0; i < 4; i++) m64[12 + i] = M[i] * anchor.x + M[4 + i] * anchor.y + M[12 + i];
+      m32.set(m64);
+      const c = map.getCenter(), a = Math.min(0.32, Math.max(0, (state.sun.el - 4) / 14) * 0.32);
+      gl.useProgram(prog.p);
+      gl.uniformMatrix4fv(prog.u.u_m, false, m32);
+      gl.uniform1f(prog.u.u_mpm, anchor.mpm);
+      gl.uniform2f(prog.u.u_eye, (c.lng - anchor.lng) * anchor.kx, (c.lat - anchor.lat) * anchor.ky);
+      gl.uniform1f(prog.u.u_r, anchor.radius);
+      gl.uniform1f(prog.u.u_z, 0.008);
+      gl.uniform4f(prog.u.u_col, 0.05, 0.09, 0.19, a);
+      gl.bindVertexArray(vao);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+      gl.bindVertexArray(null); gl.depthFunc(gl.LEQUAL);
+    },
+    onRemove() { if (prog) gl.deleteProgram(prog.p); if (vao) gl.deleteVertexArray(vao); if (vbo) gl.deleteBuffer(vbo); prog = vao = vbo = null; count = 0; },
+  };
+  return { layer, rebuild() { builtR = 0; } };
 }
 const hash = (x, y, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // the kinds of ground that carry trees: the map's layer, the grid's cell in metres, how many cells keep their tree
@@ -329,6 +442,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   const low = () => tier() === "eco" || cool();
   const state = { on: false, fly: false, view: null, cool, sun: { el: 45, az: 180 }, hour: hourOf(45), lit: 1, trees: 0, terrain: false, lift: 0 };
   const trees = makeTrees(map, { tier: () => (low() ? "eco" : tier()), state });
+  const shadows = makeShadows(map, { tier: () => (low() ? "eco" : tier()), state });
   // the roofs wear the photo from above (see makeRoofs): not in the cab or beside a vehicle, not while flying along,
   // not to save power; and only while lids are on the screen
   const keyed = () => !state.fly && state.view !== "ego" && state.view !== "side" && !low();
@@ -416,8 +530,11 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       if (JSON.stringify(map.getFilter(cap) ?? null) !== JSON.stringify(f ?? null)) map.setFilter(cap, f);
       if ((map.getLayoutProperty(cap, "visibility") || "visible") !== vis) map.setLayoutProperty(cap, "visibility", vis);
     }
-    // (the trees over the houses and under the route, the labels and the vehicles, also after the city's model came in)
+    // (keep real-shadows directly under the 3D houses so it sits above boden streets/sidewalks and under walls;
+    // keep trees and roofs over the houses and under the route, also after Vienna's model or boden came in)
     const order = map.getLayersOrder(), rc = order.indexOf("route-casing");
+    const firstHouse = ["haus-wien-eg", "haus-wien", "haus-3d-eg", "haus-3d"].find((id) => map.getLayer(id));
+    if (firstHouse && map.getLayer("real-shadows") && order.indexOf("real-shadows") !== order.indexOf(firstHouse) - 1) map.moveLayer("real-shadows", firstHouse);
     if (rc > 1 && map.getLayer("real-trees") && map.getLayer("real-roof") && (order[rc - 1] !== "real-trees" || order[rc - 2] !== "real-roof")) { map.moveLayer("real-roof", "route-casing"); map.moveLayer("real-trees", "route-casing"); }
   }
   const onStyle = () => {
@@ -441,10 +558,18 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     if (lit !== state.lit) { state.lit = +lit.toFixed(2); restyle(); onLight(state.lit); }
     const near = state.view === "ego" || state.view === "side";
     if (!world || state.view || state.fly || map.getZoom() > 9) {
-      map.setSky?.({ "sky-color": hex(h.sky), "horizon-color": hex(h.horizon), "fog-color": hex(h.fog), "sky-horizon-blend": 0.7, "horizon-fog-blend": 0.8,
-        "fog-ground-blend": near ? 0.82 : state.fly ? 0.9 : 0.6, "atmosphere-blend": 0 });
+      map.setSky?.({ "sky-color": hex(h.sky), "horizon-color": hex(h.horizon), "fog-color": hex(h.fog), "sky-horizon-blend": 0.72, "horizon-fog-blend": 0.82,
+        "fog-ground-blend": near ? 0.82 : state.fly ? 0.9 : 0.62, "atmosphere-blend": near ? 0.25 : 0.42 });
     } else if (sky0 !== undefined) map.setSky?.(sky0 || {});
-    try { map.setLight({ anchor: "map", color: "#FFFFFF", intensity: h.light, position: [1.5, state.sun.az, Math.max(15, Math.min(70, 90 - state.sun.el))] }); } catch { /* as it was */ }
+    // keep directional light neutral white while photo roof keying is active (ROOF_FS checks c.r == c.b on the magenta
+    // key colour; a coloured directional light shifts R away from B during golden hour)
+    try { map.setLight({ anchor: "map", color: keyed() ? "#FFFFFF" : hex(h.lightColor), intensity: h.light, position: [1.5, state.sun.az, Math.max(15, Math.min(72, 90 - state.sun.el))] }); } catch { /* as it was */ }
+    // water reflects sky and sun angle
+    if (h.water) {
+      const wc = hex(h.water);
+      if (map.getLayer("wasser")) map.setPaintProperty("wasser", "fill-color", wc);
+      if (map.getLayer("bach")) map.setPaintProperty("bach", "line-color", wc);
+    }
     // (far out, where one view holds day and night, the photo is in daylight and the night side is drawn over it:
     // the hour at the view's middle takes over from zoom 7 to 8.5)
     const byZoom = (far, here) => (far === here ? here : ["interpolate", ["linear"], ["zoom"], 7, far, 8.5, here]);
@@ -523,8 +648,8 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     syncHouses();
   };
 
-  // (more of the map's tiles arrived: the woods and parks in them get their trees)
-  const onTile = (e) => { if (e.tile && e.sourceId !== "real-dem" && !String(e.sourceId).startsWith("real-")) state.fresh = true; };
+  // (more of the map's tiles arrived: the woods and parks get their trees, buildings get their sun shadows)
+  const onTile = (e) => { if (e.tile && e.sourceId !== "real-dem" && !String(e.sourceId).startsWith("real-")) { state.fresh = true; state.freshShad = true; } };
   function add() {
     sky0 = map.getSky?.() ?? null; light0 = map.getLight?.() ?? null;
     if (world && !map.getSource("real-bm")) {
@@ -555,6 +680,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     if (!map.getSource("real-night")) map.addSource("real-night", { type: "geojson", data: nightData(new Date(now())) });
     for (const [h, a] of NIGHT_BANDS) put({ id: "real-night" + h, type: "fill", source: "real-night", maxzoom: 8.5, filter: ["==", ["get", "h"], h],
       paint: { "fill-color": "#070A18", "fill-antialias": false, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, a, 8.5, 0] } }, before);
+    put(shadows.layer, map.getLayer("haus-3d") ? "haus-3d" : map.getLayer("route-casing") ? "route-casing" : undefined);
     put(roofsPass.roof, map.getLayer("route-casing") ? "route-casing" : undefined);
     put(trees.layer, map.getLayer("route-casing") ? "route-casing" : undefined);
     restyle(); terrain(); onMove(); daylight();
@@ -570,7 +696,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     map.off("styledata", onStyle); map.off("moveend", onMove); map.off("moveend", daylight); map.off("sourcedata", onTile);
     if (state.terrain) { try { map.setTerrain(null); } catch { /* gone already */ } state.terrain = false; state.lift = 0; }
     lidsKeyed = null;
-    for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-shadows", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource("real-dem")) map.removeSource("real-dem");
     if (map.getSource("real-night")) map.removeSource("real-night");
     restore();
@@ -621,6 +747,6 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       return true;
     },
     // (the power setting or the cool mode changed)
-    refresh() { if (!state.on) return; restyle(); terrain(); onMove(); trees.replant(); map.triggerRepaint(); },
+    refresh() { if (!state.on) return; restyle(); terrain(); onMove(); trees.replant(); shadows.rebuild(); map.triggerRepaint(); },
   };
 }

@@ -182,9 +182,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .city-mark[data-side="right"] .city-name { left: calc(100% + 8px); bottom: auto; top: 50%; transform: translateY(-50%); }
 .city-mark[data-side="below"] .city-name { bottom: auto; top: calc(100% + 7px); }
 
-/* where each ride starts: the line and its departure */
-.ride-badge { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; background: var(--hud-solid); color: var(--fg); font: 700 14px/1 var(--font-ui); letter-spacing: .04em; box-shadow: 0 2px 6px rgb(10 18 30 / .35); pointer-events: none; }
-.ride-badge .line { min-width: 28px; padding: 3px 5px; font-size: 14px; }
+/* where each ride starts, changes or ends: line badge, time and stop name */
+.ride-badge { display: flex; align-items: center; gap: 5px; max-width: 240px; padding: 3px 8px 3px 4px; background: var(--hud-solid); color: var(--fg); font: 700 14px/1 var(--font-ui); letter-spacing: .04em; box-shadow: 0 2px 6px rgb(10 18 30 / .4); pointer-events: none; white-space: nowrap; }
+.ride-badge .line { flex: none; min-width: 26px; padding: 3px 5px; font-size: 13px; }
+.ride-badge .ride-time { flex: none; font-variant-numeric: tabular-nums; }
+.ride-badge .ride-stop { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: #E2EAF4; letter-spacing: .02em; }
+.ride-badge.is-end { padding: 4px 8px; }
+.ride-badge.is-end .ride-time { color: var(--dim); }
 
 /* iOS takes the status bar colour from what sits at the very top edge: a hairline of sea blue over everything,
    the loading screen included, so the bar is blue from the first frame */
