@@ -42,8 +42,8 @@ Data Linked to You: none.
 Data Not Linked to You:
 - Location, Precise Location: App Functionality. (The start of a route or reroute the person asks for, sent to
   `api.nenaj.at` and forwarded to the routing services or Wiener Linien.)
-- Search History: App Functionality. (What the person types into the search, sent to `api.nenaj.at` and, outside
-  Austria or for aircraft, to Photon / `air.nenaj.at`.)
+- Search History: App Functionality. (What the person types into the search, sent to `api.nenaj.at` and answered by my
+  own search Tachyon, or for aircraft to `air.nenaj.at`; Photon only as fallback if my geocoder does not answer.)
 
 Not collected: Contact Info, Health and Fitness, Financial Info, Sensitive Info, Contacts, User Content, Browsing
 History, Identifiers, Purchases, Usage Data, Diagnostics, Other Data.

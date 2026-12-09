@@ -1,25 +1,20 @@
-# tiny maps' own address search for Austria (relay/geocoder, docs/geocoder.md): Photon's /api on 127.0.0.1:8789 for
-# the API relay (relay/api.mjs, GEOCODER_URL), which asks it before komoot's Photon. No public port, no secrets, no
-# network beyond localhost. The index is /var/lib/geocoder/current.idx (a link the weekly update moves; the service
-# follows it without a restart).
-#   install -m 644 relay/geocoder/geocoder.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now geocoder
+# tiny maps geocoder: Tachyon (whole planet, Photon-compatible /api and /reverse, 127.0.0.1:8789)
 [Unit]
-Description=tiny maps geocoder (own address search for Austria, Photon-compatible, 127.0.0.1:8789)
+Description=tiny maps geocoder (Tachyon worldwide address search, Photon-compatible, 127.0.0.1:8789)
 After=network.target
 
 [Service]
 User=geocoder
 Group=geocoder
-ExecStart=/opt/geocoder/bin/geocoder serve --data /var/lib/geocoder/current.idx --listen 127.0.0.1:8789
+ExecStart=/opt/geocoder/bin/tachyon serve --data /var/lib/geocoder/world --listen 127.0.0.1:8789 --workers 4 --io-workers 4 --answer-cache-mb 0 --warm at,de,ch,hr,it,cz,sk,hu,si
 Restart=always
 RestartSec=5
-# (one index takes about 300 MB; while a new one loads, both are in memory for a moment)
-MemoryMax=1G
-TasksMax=96
-LimitNOFILE=1024
+MemoryMax=6G
+TasksMax=128
+LimitNOFILE=4096
 UMask=0077
 
-# hardening: reads its index, listens on localhost, nothing else
+# hardening: reads its shards, listens on localhost, nothing else
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

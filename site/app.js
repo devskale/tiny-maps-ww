@@ -10168,9 +10168,8 @@ function suggestWhileTyping(el, field) {
     const items = [...air.items, ...[...top, ...remote.filter((r) => !top.some((l) => near(l, r)))].slice(0, 8)];
     // (the day's limit: said under the places this page has too, so it is clear why no address comes)
     showSuggest(field, items, air.note || (lost && dayLimited() ? dayLimitText() : items.length ? "" : tr("Nichts gefunden.")));
-    // (Austria's addresses come from our own search, answered in a few milliseconds: a short pause after a key is
-    // enough; the world's still come from komoot's Photon, asked more sparingly, docs/geocoder.md)
-  }, SCOPE ? 600 : 150);
+    // (addresses worldwide come from our own search Tachyon, answered in a few milliseconds: 150 ms after a key)
+  }, 150);
 }
 for (const [id, field] of [["startInput", "start"], ["goalInput", "goal"], ["findInput", "find"]]) {
   const el = $(id);

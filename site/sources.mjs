@@ -117,10 +117,12 @@ export const SOURCES = [
   { id: "bev", group: "suche", name: "BEV, Adressregister", icon: "house", href: "https://www.bev.gv.at/Services/Produkte/Adressregister.html",
     what: "Adressen in Österreich, Koordinaten umgerechnet und ausgewählt", lic: { name: "CC BY 4.0", href: "https://creativecommons.org/licenses/by/4.0/deed.de" },
     credit: "©︎ Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026", when: ["austria"] },
+  { id: "tachyon", group: "suche", name: "Tachyon", icon: "search", href: "https://github.com/marselnenaj/tachyon",
+    what: "Weltweite Adress- und Ortssuche", lic: { name: "MIT", href: "https://github.com/marselnenaj/tachyon/blob/main/LICENSE" }, credit: null, when: [] },
   { id: "photon", group: "suche", name: "Photon (komoot)", icon: "search", href: "https://photon.komoot.io/",
-    what: "Ortssuche außerhalb Österreichs", lic: ODBL, credit: null, when: ["world"] },
+    what: "Ausfall-Reserve für Suche und Adressen", lic: ODBL, credit: null, when: ["world"] },
   { id: "nominatim", group: "suche", name: "Nominatim", icon: "map-pin", href: "https://nominatim.org/",
-    what: "Adressen außerhalb Österreichs", lic: ODBL, credit: null, when: ["world"] },
+    what: "Ausfall-Reserve für Suche und Adressen", lic: ODBL, credit: null, when: ["world"] },
 
   /* ---------- Routen ---------- */
   { id: "osrm", group: "routen", name: "FOSSGIS OSRM", icon: "route", href: "https://routing.openstreetmap.de/about.html",
@@ -319,7 +321,7 @@ export const EN = {
   "Die Höhen des Geländes beim Mitfliegen in Realistisch": "The land's heights when flying along in Realistic",
   "Die Höhen in Österreich, im 10-m-Raster": "The heights in Austria, on a 10 m grid",
   "Adressen in Österreich, Koordinaten umgerechnet und ausgewählt": "Addresses in Austria, coordinates converted and selected",
-  "Fuß- und Rollstuhlrouten und Tempolimits": "Walking and wheelchair routes and speed limits", "Ortssuche außerhalb Österreichs": "Place search outside Austria", "Adressen außerhalb Österreichs": "Addresses outside Austria",
+  "Fuß- und Rollstuhlrouten und Tempolimits": "Walking and wheelchair routes and speed limits", "Weltweite Adress- und Ortssuche": "Worldwide address and place search", "Ausfall-Reserve für Suche und Adressen": "Fallback for search and addresses", "Ortssuche außerhalb Österreichs": "Place search outside Austria", "Adressen außerhalb Österreichs": "Addresses outside Austria",
   "Radarstandorte in Österreich": "Speed cameras in Austria",
   "Unwetterwarnungen in Österreich": "Weather warnings in Austria", "Pegelstände an Österreichs Flüssen": "River levels in Austria",
   "Feiertage für die Fahrpläne": "Public holidays for the timetables",
