@@ -76,37 +76,46 @@ object RideHub {
     fun fromPage(context: Context, m: JSONObject) {
         app = context.applicationContext
         val r = ride
-        when (m.optString("op")) {
-            "ride.start" -> start(m.getJSONObject("ride"))
-            "ride.clip" -> if (r != null) clip(r, m)
-            "ride.say" -> if (r != null) handle(r, r.engine.pageSays(m.optInt("i"), System.currentTimeMillis()))
-            "ride.times" -> if (r != null) {
-                val etas = m.optJSONArray("etas") ?: JSONArray()
-                handle(r, r.engine.times(m.optInt("next"), List(etas.length()) { if (etas.isNull(it)) null else etas.getLong(it) }, System.currentTimeMillis()))
+        runCatching {
+            when (m.optString("op")) {
+                "ride.start" -> start(m.getJSONObject("ride"))
+                "ride.clip" -> if (r != null) clip(r, m)
+                "ride.say" -> if (r != null) handle(r, r.engine.pageSays(m.optInt("i"), System.currentTimeMillis()))
+                "ride.times" -> if (r != null) {
+                    val etas = m.optJSONArray("etas") ?: JSONArray()
+                    handle(r, r.engine.times(m.optInt("next"), List(etas.length()) { if (etas.isNull(it)) null else etas.getLong(it) }, System.currentTimeMillis()))
+                }
+                "ride.exit" -> if (r != null) {
+                    val rawExit = if (m.isNull("exit")) null else m.optInt("exit", -1).takeIf { it in r.engine.stops.indices }
+                    r.engine.setExit(rawExit, m.optBoolean("every", true))
+                    onChange?.invoke()
+                }
+                "ride.stop" -> end(null)
+                // the page is in front again: a ride the app ended meanwhile is over for the page too
+                "ride.hello" -> if (r == null) send(JSONObject().put("kind", "ride.ended"))
             }
-            "ride.exit" -> if (r != null) {
-                r.engine.setExit(if (m.isNull("exit")) null else m.optInt("exit"), m.optBoolean("every", true))
-                onChange?.invoke()
-            }
-            "ride.stop" -> end(null)
-            // the page is in front again: a ride the app ended meanwhile is over for the page too
-            "ride.hello" -> if (r == null) send(JSONObject().put("kind", "ride.ended"))
+        }.onFailure { e ->
+            Log.w(TAG, "ride: bad page message", e)
         }
     }
+
+    private val rblDigits = Regex("^\\d{1,12}$")
 
     private fun start(o: JSONObject) {
         end(null)
         val stopsJson = o.getJSONArray("stops")
+        if (stopsJson.length() == 0 || stopsJson.length() > 300) return
         val stops = List(stopsJson.length()) {
             val s = stopsJson.getJSONObject(it)
             RideEngine.Stop(s.getString("name"), s.getDouble("lat"), s.getDouble("lon"), if (s.isNull("eta")) null else s.getLong("eta"))
         }
         val rbl = List(stopsJson.length()) { i ->
             val a = stopsJson.getJSONObject(i).optJSONArray("rbl") ?: JSONArray()
-            List(a.length()) { a.get(it).toString() }
+            List(minOf(a.length(), 16)) { a.get(it).toString() }.filter { rblDigits.matches(it) }
         }
-        val exit = if (o.isNull("exit")) null else o.optInt("exit")
-        val engine = RideEngine(stops, o.optInt("next"), exit, o.optBoolean("every", true), System.currentTimeMillis())
+        val next = o.optInt("next", 0).coerceIn(stops.indices)
+        val exit = if (o.isNull("exit")) null else o.optInt("exit", -1).takeIf { it in stops.indices }
+        val engine = RideEngine(stops, next, exit, o.optBoolean("every", true), System.currentTimeMillis())
         val r = Ride(o.optLong("key"), o.optString("line"), o.optString("colour"), Labels(o.optJSONObject("labels") ?: JSONObject()), rbl, engine)
         clipDir().deleteRecursively()
         clipDir().mkdirs()
@@ -127,7 +136,7 @@ object RideHub {
         if (i !in r.engine.stops.indices) return
         r.texts[i] = m.optString("text")
         val wav = m.optString("wav")
-        if (wav.isEmpty()) return
+        if (wav.isEmpty() || wav.length > 4 * 1024 * 1024) return
         val f = File(clipDir(), "$i-${System.nanoTime()}.wav")
         try {
             f.writeBytes(Base64.decode(wav, Base64.DEFAULT))

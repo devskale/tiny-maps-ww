@@ -68,16 +68,19 @@ export async function readTar(chunks, want, onFile) {
     if (b[124] & 0x80) { let v = 0; for (let i = 125; i < 136; i++) v = v * 256 + b[i]; return v; }
     return parseInt(str(b, 124, 12).trim() || "0", 8) || 0;
   };
+  const MAX_META = 65536, MAX_ENTRY = 32 << 20;
   let longName = null, files = 0, ended = false;
   for (;;) {
     const h = await read(512);
     if (!h) break;
     if (h.every((x) => x === 0)) { ended = true; break; }
     const n = size(h), type = String.fromCharCode(h[156] || 48), pad = (512 - (n % 512)) % 512;
+    if (!Number.isFinite(n) || n < 0) throw new Error("tar: invalid entry size");
     let name = longName || ((str(h, 257, 6) === "ustar" && str(h, 345, 155) ? str(h, 345, 155) + "/" : "") + str(h, 0, 100));
     longName = null;
     if (type === "L" || type === "x") {
       // (a GNU long name, or pax records ("len path=...\n"): the next entry's name)
+      if (n > MAX_META) throw new Error("tar: header metadata too large");
       const body = await read(n);
       if (!body) throw new Error("tar: cut short");
       const text = dec.decode(body);
@@ -87,6 +90,7 @@ export async function readTar(chunks, want, onFile) {
       continue;
     }
     if ((type === "0" || type === "\0") && want(name)) {
+      if (n > MAX_ENTRY) { if (!(await skip(n + pad))) throw new Error("tar: cut short"); continue; }
       const body = await read(n);
       if (!body) throw new Error("tar: cut short");
       files++;
@@ -165,7 +169,7 @@ export async function buildDay(dir, day, { fetchPart = defaultFetch, ua = "tiny-
   await readTar(archive(day, fetchPart, ua), (name) => /trace_full_[0-9a-f]{6}\.json$/.test(name), (name, bytes) => {
     traces++;
     let text;
-    try { text = dec.decode(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes); } catch { return; }
+    try { text = dec.decode(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes, { maxOutputLength: 64 << 20 }) : bytes); } catch { return; }
     // (no airline callsign anywhere: not parsed at all)
     if (!/"flight":"[A-Z]{3}\d/.test(text)) return;
     let tr;
@@ -241,7 +245,7 @@ export async function run(dir, { back = 2, day = null, now = Date.now(), ...o } 
   return status;
 }
 
-const defaultFetch = (url, ua) => fetch(url, { headers: { "User-Agent": ua }, redirect: "follow" });
+const defaultFetch = (url, ua) => fetch(url, { headers: { "User-Agent": ua }, redirect: "follow", signal: AbortSignal.timeout(600000) });
 async function readJson(p) { try { return JSON.parse(await Deno.readTextFile(p)); } catch { return null; } }
 async function writeAtomic(p, text) { await Deno.writeTextFile(p + ".tmp", text); await Deno.rename(p + ".tmp", p); }
 

@@ -17,12 +17,13 @@
 // -30 read as 0, and -2000 as 0 or -4096). The unsigned fields of GTFS-Realtime (times) stay far below 2^63
 function* fields(b, i = 0, end = b.length) {
   while (i < end) {
-    let key = 0, s = 0, x;
-    do { x = b[i++]; key += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
+    let key = 0, s = 0, x, k = 0;
+    do { if (i >= end || ++k > 10) return; x = b[i++]; key += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
     const f = Math.floor(key / 8), w = key & 7;
     if (w === 0) {
-      let lo = 0, hi = 0; s = 0;
+      let lo = 0, hi = 0; s = 0; k = 0;
       do {
+        if (i >= end || ++k > 10) return;
         x = b[i++];
         if (s < 28) lo += (x & 0x7f) * 2 ** s;
         else if (s === 28) { lo += (x & 0x0f) * 2 ** 28; hi += (x & 0x7f) >> 4; }
@@ -32,12 +33,13 @@ function* fields(b, i = 0, end = b.length) {
       hi %= 2 ** 32;
       yield [f, w, (hi >= 2 ** 31 ? hi - 2 ** 32 : hi) * 2 ** 32 + lo];
     } else if (w === 2) {
-      let n = 0; s = 0;
-      do { x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
+      let n = 0; s = 0; k = 0;
+      do { if (i >= end || ++k > 10) return; x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
+      if (n < 0 || i + n > end) return;
       yield [f, w, i, i + n]; i += n;
     // (fixed 64 and 32 bits, a double or a float: where they begin, read only where asked for, a position's latitude
     // and longitude)
-    } else if (w === 1) { yield [f, w, i]; i += 8; } else if (w === 5) { yield [f, w, i]; i += 4; } else throw new Error("protobuf wire type " + w);
+    } else if (w === 1) { if (i + 8 > end) return; yield [f, w, i]; i += 8; } else if (w === 5) { if (i + 4 > end) return; yield [f, w, i]; i += 4; } else throw new Error("protobuf wire type " + w);
   }
 }
 const text = new TextDecoder();

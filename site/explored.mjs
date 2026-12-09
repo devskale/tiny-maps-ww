@@ -72,6 +72,7 @@ function unpack(bytes, into = new Set()) {
 }
 const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const BAD_KEY = new Set(["__proto__", "constructor", "prototype"]);
 const freshStats = () => ({ v: 1, since: null, last: null, days: [], m: [0, 0, 0], dist: {}, night: {}, ms: [], salt: [Math.random(), Math.random()] });
 function cleanStats(s) {
   const o = freshStats();
@@ -80,8 +81,20 @@ function cleanStats(s) {
   o.since = num(s.since); o.last = num(s.last);
   if (Array.isArray(s.days)) o.days = [...new Set(s.days.filter(Number.isInteger))].sort((a, b) => a - b).slice(-4000);
   if (Array.isArray(s.m)) o.m = [0, 1, 2].map((i) => Math.max(0, num(s.m[i]) || 0));
-  if (s.dist && typeof s.dist === "object") for (const [k, v] of Object.entries(s.dist)) if (typeof k === "string" && k.length < 160 && Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)) o.dist[k] = v;
-  if (s.night && typeof s.night === "object") for (const [k, v] of Object.entries(s.night)) if (/^\d+$/.test(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)) o.night[k] = v;
+  if (s.dist && typeof s.dist === "object") {
+    let dn = 0;
+    for (const [k, v] of Object.entries(s.dist)) {
+      if (dn >= 2000) break;
+      if (typeof k === "string" && k.length < 160 && !BAD_KEY.has(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)) { o.dist[k] = v; dn++; }
+    }
+  }
+  if (s.night && typeof s.night === "object") {
+    let nn = 0;
+    for (const [k, v] of Object.entries(s.night)) {
+      if (nn >= 200) break;
+      if (/^\d+$/.test(k) && !BAD_KEY.has(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isInteger)) { o.night[k] = v; nn++; }
+    }
+  }
   if (Array.isArray(s.ms)) o.ms = s.ms.filter((x) => typeof x === "string" && x.length < 200).slice(0, 2000);
   if (Array.isArray(s.salt) && s.salt.length === 2 && s.salt.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) o.salt = s.salt;
   return o;
@@ -241,8 +254,8 @@ export function setup(ctx) {
     s.last = [s.last, t.last].filter((x) => x != null).reduce((a, b) => Math.max(a, b), -Infinity); if (!Number.isFinite(s.last)) s.last = null;
     s.days = [...new Set([...s.days, ...t.days])].sort((a, b) => a - b);
     s.m = s.m.map((v, i) => Math.max(v, t.m[i]));
-    for (const [k, v] of Object.entries(t.dist)) { const w = s.dist[k]; s.dist[k] = w ? [Math.min(w[0], v[0]), Math.max(w[1], v[1])] : v; }
-    for (const [k, v] of Object.entries(t.night)) { const w = s.night[k]; s.night[k] = w ? [Math.max(w[0], v[0]), Math.max(w[1], v[1])] : v; }
+    for (const [k, v] of Object.entries(t.dist)) { if (BAD_KEY.has(k)) continue; const w = Object.hasOwn(s.dist, k) ? s.dist[k] : null; s.dist[k] = w ? [Math.min(w[0], v[0]), Math.max(w[1], v[1])] : v; }
+    for (const [k, v] of Object.entries(t.night)) { if (BAD_KEY.has(k)) continue; const w = Object.hasOwn(s.night, k) ? s.night[k] : null; s.night[k] = w ? [Math.max(w[0], v[0]), Math.max(w[1], v[1])] : v; }
     trimNights();
     s.ms = [...new Set([...s.ms, ...t.ms])];
   }
@@ -808,11 +821,16 @@ export function setup(ctx) {
   }
   async function importFile(f) {
     await S.loaded;
+    if (!f || f.size > 10 * 1024 * 1024) { ctx.flash(tr("Diese Datei ist keine Entdeckt-Datei von tiny maps.")); return; }
     let o = null;
     try { o = JSON.parse(await f.text()); } catch {}
-    if (!o || o.kind !== "explored" || typeof o.cells !== "string") { ctx.flash(tr("Diese Datei ist keine Entdeckt-Datei von tiny maps.")); return; }
+    if (!o || o.kind !== "explored" || typeof o.cells !== "string" || o.cells.length > 7 * 1024 * 1024) { ctx.flash(tr("Diese Datei ist keine Entdeckt-Datei von tiny maps.")); return; }
     const before = S.cells.size;
-    try { unpack(unb64(o.cells), S.cells); } catch { ctx.flash(tr("Diese Datei ist keine Entdeckt-Datei von tiny maps.")); return; }
+    try {
+      const raw = unb64(o.cells);
+      if (raw.byteLength > 5 * 1024 * 1024) throw new Error("too large");
+      unpack(raw, S.cells);
+    } catch { ctx.flash(tr("Diese Datei ist keine Entdeckt-Datei von tiny maps.")); return; }
     mergeStats(cleanStats(o.stats));
     S.dirty = true; await save();
     S.prog.clear();

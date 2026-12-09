@@ -128,7 +128,7 @@ export function stateOf(e, ms = C.nowMs()) {
 
 /* ---------- the pictures ---------- */
 function blipSvg(k, st) {
-  const b = KIND_BLIP[k] || KIND_BLIP.fest;
+  const b = Object.hasOwn(KIND_BLIP, k) ? KIND_BLIP[k] : KIND_BLIP.fest;
   const col = st === "later" ? DIM : b.col;
   const ring = st === "soon"
     ? `<circle cx="16" cy="16" r="14.6" fill="none" stroke="${INK}" stroke-width="3.2" stroke-dasharray="3.2 2.8" stroke-linecap="round" opacity=".55"/><circle cx="16" cy="16" r="14.6" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-dasharray="3.2 2.8" stroke-linecap="round"/>`

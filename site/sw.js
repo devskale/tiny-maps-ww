@@ -194,8 +194,8 @@ self.addEventListener("fetch", (e) => {
     // only this deploy's own versions are kept: any other ?v= (an old page, a made-up address) goes to the network
     const v = url.searchParams.get("v");
     // (MapLibre names its worker with its own version, ?v=6.20.0: kept too, else the map cannot start offline)
-    if (url.pathname === "/maplibre-gl-worker.mjs" && v) return e.respondWith(kept(req, FILES, 0, e));
-    if (v && v !== VERSION && v !== DATA_VERSION) return;
+    if (url.pathname === "/maplibre-gl-worker.mjs" && v && /^\d+\.\d+\.\d+$/.test(v)) return e.respondWith(kept(req, FILES, 0, e));
+    if (url.searchParams.has("v") && v !== VERSION && v !== DATA_VERSION) return;
     if (url.searchParams.has("v") && /^\/tts\/.*\.(onnx|wasm|f32)$/.test(url.pathname)) return e.respondWith(withPacks(req, () => voice(req, e)));
     if (url.searchParams.has("v") && /^\/asr\/[a-z0-9_/-]+\.(onnx|json)$/.test(url.pathname)) return e.respondWith(voice(req, e, ASR));
     if (url.searchParams.has("v") && /^\/(data|underlay|tts)\//.test(url.pathname)) return e.respondWith(withPacks(req, () => kept(req, DATA, 0, e)));
@@ -208,7 +208,7 @@ self.addEventListener("fetch", (e) => {
     if (t && !url.pathname.startsWith("/fonts/")) {
       const [z, x, y] = [+t[1], +t[2], +t[3]];
       const edge = (err) => packTile(z, x, y, true).catch(() => null).then((own) => own || Promise.reject(err));
-      return e.respondWith(packTile(z, x, y).catch(() => null).then((own) => own || kept(req, TILES, MAX_TILES, e).then((res) => (res.ok ? res : edge(res).catch(() => res)), edge)));
+      return e.respondWith(packTile(z, x, y).catch(() => null).then((own) => own || kept(req, TILES, MAX_TILES, e, true).then((res) => (res.ok ? res : edge(res).catch(() => res)), edge)));
     }
     if (url.pathname === "/planet") return e.respondWith(described(req, e));
     if (url.pathname.startsWith("/fonts/") && url.pathname.endsWith(".pbf")) return e.respondWith(glyphs(req, e));

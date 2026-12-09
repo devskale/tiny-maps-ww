@@ -87,8 +87,10 @@ final class UpdateManager {
 
     /// the manifest (phone/app.json) of a view
     func manifest(_ v: FileView) -> AppManifest? {
-        guard let url = v.url("phone/app.json"), let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(AppManifest.self, from: data)
+        guard let url = v.url("phone/app.json"), let data = try? Data(contentsOf: url),
+              let m = try? JSONDecoder().decode(AppManifest.self, from: data),
+              m.format == AppManifest.format else { return nil }
+        return m
     }
 
     /// what a reload would break: a navigation or a ride along running

@@ -56,6 +56,7 @@ Events on the map. Releases from v1.0.86 on.
 - Sources: updated Austria's terrain model licence to CC BY 4.0 and added the maps.eox.at link for EOxCloudless 2016
 
 **Fixes**
+- Hardened the server, relays, offline cache and apps against abusive traffic and malformed inputs: stricter query allowlists, bounded rate-limit and cache memory, proper IPv6 `/64` rate limiting, stronger security headers (also for offline cached pages and link previews), bounded stream/decompression reads, safer link/file handling in the native apps, and legal-sheet link navigation inside the iPhone app
 - Events: events opening within the next 24 hours (such as Christmas markets in the early morning or late evening after closing) now stay visible as "Heute ab ..." / "Morgen ab ...", keep their opening-time pill to street zoom so it disappears cleanly when zooming out, and respect map collision so event blips never stack over U-Bahn, S-Bahn or other blips
 - Public transport routes on the map now label boarding, transfer (larger ring) and alighting stops with stop names, times and line badges; on the world and Austria pages, the public transport mode now appears immediately without GPS whenever the destination, start or map view is in Vienna
 - Zooming and navigation start: larger multi-zoom tile cache, continuous tile streaming while zooming, cached close-up textures and deferred building re-tesselation keep rapid zoom-in/out and navigation start animations smooth

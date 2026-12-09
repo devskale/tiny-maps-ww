@@ -26,25 +26,40 @@ function legacyTarget(slug, url) {
 // limiting rule). The open services behind them (Photon, Nominatim, FOSSGIS, Wiener Linien) ask for fair use. The
 // address search allows more, as it answers while someone types (cached answers count too; in Austria with a pause of
 // 150 ms after a key, answered by our own search, relay/geocoder).
-const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40 };
+const LIMITS = { "/api/route": 30, "/api/trip": 20, "/api/departures": 30, "/api/geocode": 90, "/api/reverse": 20, "/api/stoerungen": 20, "/api/raeder": 20, "/api/baustellen": 20, "/api/fahrzeug": 40, "/api/live": 40, "/api/live2": 30, "/api/where": 10, "/api/warnungen": 20, "/api/pegel": 20, "/api/feiertage": 10, "/api/geocode#bulk": 40, "/og": 30 };
 // (a minute's count dropped once it is over: looked through at most every ten seconds, with the next request, and on
 // the API relay also every ten seconds by its own timer, through the hook on globalThis below; there the address here
 // is already its pseudonym, relay/api.mjs)
 const seen = new Map();
+const MAX_SEEN = 15000;
 let seenPruned = 0;
 function sweepSeen(now = Date.now()) { seenPruned = now; for (const [k, v] of seen) if (now - v.t > 60000) seen.delete(k); }
 globalThis[Symbol.for("tiny-maps.sweepSeen")] = sweepSeen;
+// expand RFC 5952 compressed IPv6 (e.g. 2001:db8::1) into 8 hextets before taking the /64 prefix so clients cannot
+// rotate host bits inside :: to bypass per-/64 limits
+function clientAddr(raw) {
+  const ip = String(raw || "?").trim();
+  if (!ip.includes(":")) return ip;
+  const parts = ip.split("::");
+  if (parts.length > 2) return ip;
+  const head = parts[0] ? parts[0].split(":") : [];
+  const tail = parts.length === 2 && parts[1] ? parts[1].split(":") : [];
+  if (parts.length === 1 && head.length === 8) return head.slice(0, 4).map((h) => (parseInt(h, 16) || 0).toString(16)).join(":");
+  const fill = Math.max(0, 8 - head.length - tail.length);
+  const full = [...head, ...Array(fill).fill("0"), ...tail].slice(0, 8);
+  return full.slice(0, 4).map((h) => (parseInt(h, 16) || 0).toString(16)).join(":");
+}
 function tooMany(request, path) {
   const max = LIMITS[path] || 10;   // a path not listed (a typo, a probe) gets a small share too
-  // one IPv6 subscriber holds a whole /64: count it as one
-  let ip = request.headers.get("CF-Connecting-IP") || "?";
-  if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+  const ip = clientAddr(request.headers.get("CF-Connecting-IP"));
   const key = path + "|" + ip, now = Date.now();
   let e = seen.get(key);
   if (!e || now - e.t > 60000) e = { t: now, n: 0 };
   e.n++;
+  seen.delete(key);
   seen.set(key, e);
-  if (seen.size > 5000 || now - seenPruned > 10000) sweepSeen(now);
+  if (now - seenPruned > 10000) sweepSeen(now);
+  while (seen.size > MAX_SEEN) seen.delete(seen.keys().next().value);
   return e.n > max;
 }
 // a request without Sec-Fetch-Site: from this site when its Origin or Referer names it, or made on this computer
@@ -191,17 +206,19 @@ async function sharedLink(request, url, env, slug) {
   const page = await env.ASSETS.fetch(new Request(new URL(slug === "welt" || CITY_PATHS.includes(slug) ? `/c/${slug}` : `/${slug}`, url)));
   if (!page.ok || !(page.headers.get("Content-Type") || "").includes("text/html")) return away();
   const html = await page.text();
-  const m = await previewMeta({ ...o, pg: slug }, html, url, env, url.href);
-  return withPreview(html, m, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "Content-Security-Policy": await pageCsp(html) } });
+  const canon = new URL(`/s/${slug}?${pvQuery(o)}`, url).href;
+  const m = await previewMeta({ ...o, pg: slug }, html, url, env, canon);
+  return withPreview(html, m, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin", "Permissions-Policy": "camera=(), microphone=(self), geolocation=(self), interest-cohort=()", "Content-Security-Policy": await pageCsp(html) } });
 }
 // a preview's picture: from the relay (OG_RELAY, relay/og.mjs), kept in Cloudflare's cache under its canonical address;
 // the page's own static picture when the relay does not answer in time
-async function ogImage(url, env, ctx) {
+async function ogImage(request, url, env, ctx) {
   const m = /^\/og\/1\/([a-z]+)\.png$/.exec(url.pathname), o = m && url.search.length <= 1200 ? previewOf(url.searchParams) : null;
   if (!o || o.s !== m[1]) return new Response("not here", { status: 404, headers: { "Cache-Control": "no-store" } });
   const path = `/og/1/${o.s}.png?${pvQuery(o)}`, key = new Request(new URL(path, url).href);
   const hit = await caches.default.match(key);
   if (hit) return hit;
+  if (tooMany(request, "/og")) return slowDown();
   const relay = String(env.OG_RELAY || "https://api.nenaj.at").replace(/\/+$/, "");
   const up = /^https?:\/\/[a-z0-9.:-]+$/i.test(relay) ? await fetch(relay + path, { signal: AbortSignal.timeout(6000) }).catch(() => null) : null;
   if (up?.ok && up.headers.get("Content-Type") === "image/png" && Number(up.headers.get("Content-Length") || 0) <= 2 << 20) {
@@ -266,7 +283,7 @@ export default {
       }
     }
     // a link preview's picture, and a shared link of a page that is a file (docs/link-previews.md)
-    if (url.pathname.startsWith("/og/")) return ogImage(url, env, ctx);
+    if (url.pathname.startsWith("/og/")) return ogImage(request, url, env, ctx);
     const sharedAt = url.searchParams.has("s") && !url.hostname.startsWith("world.") ? /^\/s\/([a-z0-9-]{1,40})$/.exec(url.pathname) : null;
     if (sharedAt) return sharedLink(request, url, env, sharedAt[1]);
     // world.nenaj.at, the world's former address: everything but the interfaces (tabs still open there use them)
@@ -339,7 +356,7 @@ export default {
         let html = await page.text();
         // a shared place (?at=Georgetown): its name in the title and the link preview
         // (replacer functions, so "$&" or "$'" in the name stay plain text and cannot repeat the page)
-        const at = (url.searchParams.get("at") || "").replace(/[<>"&$\u0000-\u001f]/g, "").trim().slice(0, 60);
+        const at = (url.searchParams.get("at") || "").replace(/[<>"'&$\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, 60);
         if (at) {
           const title = `${at}, Karte`;
           html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
@@ -356,8 +373,9 @@ export default {
         // the page as it is)
         const shared = url.searchParams.has("s") && isPreviewBot(request) ? previewOf(url.searchParams) : null;
         if (shared) {
-          const m = await previewMeta({ ...shared, pg: slug }, html, url, env, url.href);
-          return withPreview(html, m, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "Content-Security-Policy": await pageCsp(html) } });
+          const canon = new URL((slug === "welt" ? "/" : `/${slug}`) + "?" + pvQuery(shared), url).href;
+          const m = await previewMeta({ ...shared, pg: slug }, html, url, env, canon);
+          return withPreview(html, m, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin", "Permissions-Policy": "camera=(), microphone=(self), geolocation=(self), interest-cohort=()", "Content-Security-Policy": await pageCsp(html) } });
         }
         const res = new Response(html, page);
         res.headers.set("Cache-Control", "no-cache");
@@ -420,7 +438,7 @@ async function pageCsp(html) {
   const js = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   const script = js ? ` 'sha256-${b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(js[1])))}'` : "";
   const nonce = b64(crypto.getRandomValues(new Uint8Array(16)));
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${script} 'nonce-${nonce}' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://air.nenaj.at https://rail.nenaj.at https://charge.nenaj.at https://api.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://s3.amazonaws.com https://wmtsod1.bayernwolke.de https://wmts.geo.admin.ch https://ags.cuzk.gov.cz https://geoservices.buergernetz.bz.it https://service.pdok.nl https://data.geopf.fr https://www.ign.es https://wmts1.geoportail.lu https://geo.api.vlaanderen.be https://geoservices-grid.irisnet.be https://tiles.maaamet.ee https://gdi.berlin.de https://isk.geobasis-bb.de https://geodienste.sachsen.de https://www.geoproxy.geoportal-th.de https://opendata.lgln.niedersachsen.de https://geo4.service24.rlp.de https://geodienste.bremen.de https://geodienste.hamburg.de https://www.wms.nrw.de https://basemap.nationalmap.gov https://cyberjapandata.gsi.go.jp https://mapas.ide.uy https://cloudflareinsights.com https://api.openstreetmap.org https://api.entur.io https://api.tfl.gov.uk wss://mqtt.hsl.fi; img-src 'self' data: blob: https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at; style-src 'self'${style}; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${script} 'nonce-${nonce}' https://static.cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; connect-src 'self' https://air.nenaj.at https://rail.nenaj.at https://charge.nenaj.at https://api.nenaj.at https://tiles.openfreemap.org https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at https://s3.amazonaws.com/elevation-tiles-prod/ https://wmtsod1.bayernwolke.de https://wmts.geo.admin.ch https://ags.cuzk.gov.cz https://geoservices.buergernetz.bz.it https://service.pdok.nl https://data.geopf.fr https://www.ign.es https://wmts1.geoportail.lu https://geo.api.vlaanderen.be https://geoservices-grid.irisnet.be https://tiles.maaamet.ee https://gdi.berlin.de https://isk.geobasis-bb.de https://geodienste.sachsen.de https://www.geoproxy.geoportal-th.de https://opendata.lgln.niedersachsen.de https://geo4.service24.rlp.de https://geodienste.bremen.de https://geodienste.hamburg.de https://www.wms.nrw.de https://basemap.nationalmap.gov https://cyberjapandata.gsi.go.jp https://mapas.ide.uy https://cloudflareinsights.com https://api.openstreetmap.org https://api.entur.io https://api.tfl.gov.uk wss://mqtt.hsl.fi; img-src 'self' data: blob: https://mapsneu.wien.gv.at https://gibs.earthdata.nasa.gov https://tiles.maps.eox.at; style-src 'self'${style}; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 
 // Public transport trips from the Wiener Linien / VOR open routing service, trimmed to what the map draws.
@@ -557,12 +575,30 @@ const liveAge = (s) => (MODE === "edge" || MODE === "app" ? Math.max(s, 30) : s)
    (no connection, no answer in time, or not the relay answering: the tunnel's own error page) the Worker asks the
    services itself, and then does not try the relay again for a minute. */
 const RELAY = { downUntil: 0 };
-const RELAYED = new Set(["/api/departures", "/api/trip", "/api/route", "/api/geocode", "/api/reverse", "/api/stoerungen", "/api/raeder", "/api/baustellen", "/api/fahrzeug", "/api/live", "/api/live2", "/api/warnungen", "/api/pegel", "/api/feiertage"]);
+const RELAY_PARAMS = {
+  "/api/departures": ["diva"],
+  "/api/trip": ["from", "to", "date", "time", "arr", "rollstuhl"],
+  "/api/route": ["from", "to", "profile", "steps", "rollstuhl", "scope"],
+  "/api/geocode": ["q", "vb", "scope", "ac", "bulk", "lang"],
+  "/api/reverse": ["lon", "lat", "scope"],
+  "/api/stoerungen": [],
+  "/api/raeder": [],
+  "/api/baustellen": [],
+  "/api/fahrzeug": ["rbl"],
+  "/api/live": ["rbl"],
+  "/api/live2": ["rbl"],
+  "/api/warnungen": [],
+  "/api/pegel": [],
+  "/api/feiertage": ["land"],
+};
 async function viaRelay(url, env, ctx) {
-  if (!RELAYED.has(url.pathname) || Date.now() < RELAY.downUntil) return null;
-  const q = new URLSearchParams(url.search);
+  if (!Object.hasOwn(RELAY_PARAMS, url.pathname) || Date.now() < RELAY.downUntil) return null;
+  if (url.search.length > 2048) return new Response("bad query", { status: 400, headers: { "Cache-Control": "no-store" } });
+  // keep only known parameters per interface so arbitrary query keys cannot bust Cloudflare's cache to the relay
+  const q = new URLSearchParams();
+  for (const k of RELAY_PARAMS[url.pathname]) if (url.searchParams.has(k)) q.set(k, url.searchParams.get(k));
   // (world.nenaj.at's tabs ask without scope=world: the relay hears it from the address)
-  if (worldScope(url)) q.set("scope", "world");
+  if (worldScope(url) && RELAY_PARAMS[url.pathname].includes("scope")) q.set("scope", "world");
   q.sort();
   const qs = q.toString() ? "?" + q : "";
   const key = new Request(`https://cache.local/relay1${url.pathname.slice(4)}${qs}`);
@@ -579,7 +615,8 @@ async function viaRelay(url, env, ctx) {
   // itself, and the relay stays first for the rest)
   if (r.status === 404) { await r.body?.cancel(); return null; }
   const out = new Response(r.body, r);
-  for (const h of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers", "X-Content-Type-Options"]) out.headers.delete(h);
+  for (const h of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers"]) out.headers.delete(h);
+  out.headers.set("X-Content-Type-Options", "nosniff");
   if (r.ok && /max-age=[1-9]/.test(out.headers.get("Cache-Control") || "")) ctx.waitUntil(caches.default.put(key, out.clone()));
   return out;
 }
@@ -612,7 +649,9 @@ async function valhalla(a, b, wheelchair) {
   const brg = (p, q) => Math.atan2((q[0] - p[0]) * 74000, (q[1] - p[1]) * 111000) * 180 / Math.PI;
   const steps = [];
   for (const m of legv.maneuvers || []) {
-    const i = m.begin_shape_index, loc = line[i].map((n) => +n.toFixed(5)), name = (m.street_names || [])[0] || "";
+    const i = m.begin_shape_index;
+    if (!Number.isInteger(i) || i < 0 || i >= line.length) continue;
+    const loc = line[i].map((n) => +n.toFixed(5)), name = (m.street_names || [])[0] || "";
     if (m.type === 1 || m.type === 2 || m.type === 3) { steps.push({ type: "depart", mod: "", exit: 0, name, metres: 0, loc }); continue; }
     if (m.type >= 4 && m.type <= 6) { steps.push({ type: "arrive", mod: "", exit: 0, name: "", metres: 0, loc }); continue; }
     const s = cum[i], turn = ((brg(along(s), along(s + 15)) - brg(along(s - 15), along(s)) + 540) % 360) - 180;
@@ -629,7 +668,7 @@ function decode6(str) {
   while (i < str.length) {
     for (const k of [0, 1]) {
       let shift = 0, result = 0, b;
-      do { b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      do { if (i >= str.length) return out; b = str.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && shift < 35);
       const d = result & 1 ? ~(result >> 1) : result >> 1;
       if (k === 0) lat += d; else lon += d;
     }
@@ -677,11 +716,13 @@ async function carRoute(url, ctx) {
 async function carRouteInner(url, ctx) {
   const parse = (v) => (v || "").split(",").map(Number);
   const a = parse(url.searchParams.get("from")), b = parse(url.searchParams.get("to"));
-  const profile = PROFILES[url.searchParams.get("profile")] ? url.searchParams.get("profile") : "car";
+  const reqProfile = url.searchParams.get("profile") || "";
+  const profile = Object.hasOwn(PROFILES, reqProfile) ? reqProfile : "car";
   // start and goal in or around Austria (a route may run abroad, for example to Bratislava or Munich)
   const near = ([x, y]) => x > 7.5 && x < 19.2 && y > 45.4 && y < 50.2;
   const world = worldScope(url); // the whole planet only for the world map
-  if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
+  const validPt = ([x, y]) => Math.abs(x) <= 180 && Math.abs(y) <= 85;
+  if (![...a, ...b].every(Number.isFinite) || a.length !== 2 || b.length !== 2 || !validPt(a) || !validPt(b) || (!world && (!near(a) || !near(b)))) return new Response("bad coordinates", { status: 400 });
   const r4 = (n) => n.toFixed(4);
   const withSteps = url.searchParams.get("steps") === "1"; // turn by turn, for navigation
   const wheelchair = profile === "foot" && url.searchParams.get("rollstuhl") === "1";
@@ -1133,11 +1174,14 @@ function holidays(url, ctx) {
    nothing and holds nothing. In the API relay (relay/api.mjs) one process answers every visitor, so this holds for all
    of them together; on Cloudflare per isolate, only while the relay is down; in the apps per phone, likewise. (A
    station's departures, departures() above, ask by the station's number, diva=, kept 20 s per station.) */
-const WL_STOP_MS = 20000;
+const WL_STOP_MS = 20000, MAX_STOPS = 6000;
 const STOPS = new Map();   // platform (rbl) -> { at: asked (ms), monitors: [...] | null, error, wait: the request under way }
 async function wlStops(ids) {
   const now = Date.now();
-  if (STOPS.size > 5000) for (const [k, e] of STOPS) if (!e.wait && now - e.at >= WL_STOP_MS) STOPS.delete(k);
+  if (STOPS.size > 4000) {
+    for (const [k, e] of STOPS) if (!e.wait && now - e.at >= WL_STOP_MS) STOPS.delete(k);
+    for (const [k, e] of STOPS) { if (STOPS.size <= MAX_STOPS) break; if (!e.wait) STOPS.delete(k); }
+  }
   const need = ids.filter((id) => { const e = STOPS.get(id); return !e || (!e.wait && now - e.at >= WL_STOP_MS); });
   if (need.length) {
     const wait = getJson("https://www.wienerlinien.at/ogd_realtime/monitor?" + need.map((id) => "stopId=" + id).join("&")).then((d) => {

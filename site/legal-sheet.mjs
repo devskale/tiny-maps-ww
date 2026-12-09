@@ -20,7 +20,7 @@ export const pageOf = (url) => {
     const u = new URL(url, location.href);
     if (u.protocol !== location.protocol || u.host !== location.host) return null;
     const m = /^\/([a-z]+)(?:\.html|\/)?$/.exec(u.pathname);
-    return m && PAGES[m[1]] ? m[1] : null;
+    return m && Object.hasOwn(PAGES, m[1]) ? m[1] : null;
   } catch { return null; }
 };
 
@@ -111,10 +111,10 @@ function link(href, a) {
   let u;
   try { u = new URL(href, location.href); } catch { return; }
   if (u.protocol === "mailto:" || u.protocol === "tel:") { a.href = u.href; return; }
+  const p = pageOf(u.href);
+  if (p) { a.href = u.href; a.dataset.page = p; if (u.hash) a.dataset.anchor = u.hash.slice(1); return; }
   if (u.protocol !== "https:" && u.protocol !== "http:") return;   // (javascript: and the like: no link)
   a.href = u.href;
-  const p = pageOf(u.href);
-  if (p) { a.dataset.page = p; if (u.hash) a.dataset.anchor = u.hash.slice(1); return; }
   a.target = "_blank"; a.rel = "noopener";
 }
 

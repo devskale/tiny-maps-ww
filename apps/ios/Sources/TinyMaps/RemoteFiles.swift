@@ -12,12 +12,18 @@ actor RemoteFiles {
 
     private let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("remote", isDirectory: true)
+    private let session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.urlCache = nil
+        return URLSession(configuration: cfg, delegate: NoRedirects(), delegateQueue: nil)
+    }()
     private var running: [String: Task<URL?, Never>] = [:]
     private var checked: [String: String] = [:]      // path -> sha256 of the kept file, this session
     private var manifest: [String: String]?           // "asr/de/encoder.onnx" -> sha256
 
     /// The kept file for a path such as "asr/de/encoder.onnx", fetched first if needed; nil when it cannot be had
     func file(_ path: String, from url: URL, userAgent: String) async -> URL? {
+        guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains(where: { $0.isEmpty || $0.hasPrefix(".") }) else { return nil }
         if let t = running[path] { return await t.value }
         let t = Task { await self.fetch(path, from: url, userAgent: userAgent) }
         running[path] = t
@@ -28,19 +34,20 @@ actor RemoteFiles {
 
     private func fetch(_ path: String, from url: URL, userAgent: String) async -> URL? {
         let local = dir.appendingPathComponent(path)
-        let isManifest = path.hasSuffix("manifest.json")
+        let isManifest = path == "asr/manifest.json"
         if isManifest {
             // the manifest: fresh when the network answers, the kept one otherwise
-            if let data = await get(url, userAgent: userAgent), (try? JSONSerialization.jsonObject(with: data)) != nil {
+            if let data = await get(url, userAgent: userAgent, maxBytes: 1 << 20), (try? JSONSerialization.jsonObject(with: data)) != nil {
                 write(data, to: local)
                 manifest = Self.hashes(data, base: path)
             }
             return FileManager.default.fileExists(atPath: local.path) ? local : nil
         }
-        let want = await expected(path, near: url, userAgent: userAgent)
-        if FileManager.default.fileExists(atPath: local.path), want == nil || sha(local, path) == want { return local }
-        guard let data = await get(url, userAgent: userAgent) else { return nil }
-        if let want, Self.hex(SHA256.hash(data: data)) != want { return nil }
+        // Fail closed: never serve or persist a remote model file without an expected SHA-256 from the manifest
+        guard let want = await expected(path, near: url, userAgent: userAgent) else { return nil }
+        if FileManager.default.fileExists(atPath: local.path), sha(local, path) == want { return local }
+        guard let data = await get(url, userAgent: userAgent, maxBytes: 128 << 20) else { return nil }
+        guard Self.hex(SHA256.hash(data: data)) == want else { return nil }
         write(data, to: local)
         checked[path] = want
         return local
@@ -78,11 +85,13 @@ actor RemoteFiles {
         try? f.setResourceValues(values)
     }
 
-    private func get(_ url: URL, userAgent: String) async -> Data? {
+    private func get(_ url: URL, userAgent: String, maxBytes: Int) async -> Data? {
+        guard url.scheme?.lowercased() == "https" else { return nil }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: req),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, response) = try? await session.data(for: req),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count <= maxBytes else { return nil }
         return data
     }
 

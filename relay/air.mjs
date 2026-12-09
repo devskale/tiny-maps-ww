@@ -39,11 +39,21 @@ const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return
 // The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
 // is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
 // counts under the pseudonym, and those are dropped as soon as they have run out
+function ipv6Prefix(ip) {
+  const s = ip.split("%")[0].toLowerCase();
+  const [l, r] = s.split("::");
+  const lp = l ? l.split(":") : [], rp = r !== undefined ? (r ? r.split(":") : []) : [];
+  if (r !== undefined && lp.length + rp.length <= 8) {
+    const full = [...lp, ...Array(8 - lp.length - rp.length).fill("0"), ...rp];
+    return full.slice(0, 4).map((g) => g.padStart(4, "0")).join(":");
+  }
+  return lp.slice(0, 4).map((g) => g.padStart(4, "0")).join(":");
+}
 export function pseudonyms(clock = Date.now) {
   let key = null, day = NaN;
   return async (ip) => {
-    ip = String(ip || "?");
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    ip = String(ip || "?").trim();
+    if (ip.includes(":")) ip = ipv6Prefix(ip);
     const d = Math.floor(clock() / 86400000);
     if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
@@ -623,8 +633,8 @@ export function createRelay(opts = {}) {
         if (Number.isFinite(rem)) stats.lolRemaining = rem;
         if (Number.isFinite(rem) && rem < 20 && Number.isFinite(reset)) lolResetAt = clock() + reset * 1000;
       }
-      if (r.status === 429) { const ra = Number(r.headers.get("Retry-After")) || 60; if (which === "adsblol") lolResetAt = clock() + ra * 1000; throw new Error("429"); }
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (r.status === 429) { try { await r.body?.cancel(); } catch {} const ra = Number(r.headers.get("Retry-After")) || 60; if (which === "adsblol") lolResetAt = clock() + ra * 1000; throw new Error("429"); }
+      if (!r.ok) { try { await r.body?.cancel(); } catch {} throw new Error("HTTP " + r.status); }
       const j = await r.json();
       let now = Number(j.now) || clock() / 1000;
       if (now > 1e12) now /= 1000;
@@ -1636,18 +1646,22 @@ export function createRelay(opts = {}) {
   }
   // the counts that have run out dropped every ten seconds: a second's count of questions within seconds, an hour's
   // share of the tracks and searches once its hour is over
-  const pseudonym = pseudonyms(clock);
+  const pseudonym = pseudonyms(clock), MAX_IP = 10000;
+  let lastPrune = 0;
   function prune() {
     const now = clock(), sec = Math.floor(now / 1000);
+    lastPrune = now;
     for (const [k, c] of perIp) if (c.sec !== sec) perIp.delete(k);
     for (const [k, c] of spent) if (now - c.at > 3600000) spent.delete(k);
+    for (const [k, a] of answers) if (now - a.at >= 1000) answers.delete(k);
   }
   const pruneLoop = setInterval(prune, 10000);
   Deno.unrefTimer?.(pruneLoop);
   async function reply(req, body, maxAge, status = 200) {
-    const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff",
       "Cross-Origin-Resource-Policy": "cross-origin", ...cors(req) };
+    if (req.method === "HEAD") return new Response(null, { status, headers });
+    const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     let data = new TextEncoder().encode(typeof body === "string" ? body : JSON.stringify(body));
     if (gz && data.length > 512) {
       data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
@@ -1959,21 +1973,29 @@ export function createRelay(opts = {}) {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     // a guard against a script asking in a loop: at most 10 questions a second from one address
     // (behind a Cloudflare Tunnel every request comes from 127.0.0.1: AIR_TRUST_PROXY=1 takes the visitor's address
-    // from Cloudflare's CF-Connecting-IP, else from X-Forwarded-For; only set it where a proxy in front sets these)
-    const proxied = env("AIR_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
+    // from Cloudflare's CF-Connecting-IP; X-Forwarded-For is caller-spoofable and ignored)
+    const proxied = env("AIR_TRUST_PROXY") === "1" ? req.headers.get("CF-Connecting-IP")?.trim() : "";
     // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
     // Worker does)
     const ip = await pseudonym(proxied || info?.remoteAddr?.hostname || "?");
-    const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
-    if (c && c.sec === sec) { if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
-    if (perIp.size > 10000) prune();
-    const key = path + url.search, kept = answers.get(key);
-    if (kept && clock() - kept.at < 1000 && path === "/") return reply(req, kept.body, 1);
+    const nowMs = clock(), sec = Math.floor(nowMs / 1000), c = perIp.get(ip);
+    if (c && c.sec === sec) { perIp.delete(ip); perIp.set(ip, c); if (++c.n > 10) return reply(req, { error: "busy" }, 1, 429); }
+    else { perIp.delete(ip); perIp.set(ip, { sec, n: 1 }); }
+    if (perIp.size > MAX_IP) {
+      if (nowMs - lastPrune >= 5000) prune();
+      while (perIp.size > MAX_IP) perIp.delete(perIp.keys().next().value);
+    }
+    const qs = url.searchParams;
+    const key = path === "/" || path === ""
+      ? `/?b=${qs.get("b") || ""}&z=${qs.get("z") || ""}&c=${qs.get("c") || ""}&r=${qs.get("r") || ""}&ride=${qs.get("ride") || ""}`
+      : path;
+    const kept = (path === "/" || path === "") ? answers.get(key) : null;
+    if (kept && clock() - kept.at < 1000) return reply(req, kept.body, 1);
     if (path === "/" || path === "") {
-      const body = inView(url.searchParams);
+      const body = inView(qs);
       if (!body) return reply(req, { error: "b=west,south,east,north" }, 60, 400);
       const text = JSON.stringify(body);
-      answers.set(key, { at: clock(), body: text });
+      answers.delete(key); answers.set(key, { at: clock(), body: text });
       if (answers.size > 500) answers.delete(answers.keys().next().value);
       return reply(req, text, 1);
     }
@@ -1993,19 +2015,20 @@ export function createRelay(opts = {}) {
       if (!a) return reply(req, { hex: null }, 5);
       // (a lookup that has to fetch its files first answers without them after 2.5 s; it goes on, and the card asks again)
       // (no checked route: the start the relay saw and the destination guessed, see guess)
+      const raceMs = (p, ms, fallback) => { let t; return Promise.race([p, new Promise((r) => { t = setTimeout(() => r(fallback), ms); })]).finally(() => clearTimeout(t)); };
       const both = Promise.all([a.cs ? route(a, 2) : null, /^[A-Z]{3}\d/.test(a.cs) ? airline(a.cs.slice(0, 3), 2) : null]);
-      const [rt, al, pending] = await Promise.race([both, new Promise((r) => setTimeout(() => r([null, null, true]), 2500))]);
+      const [rt, al, pending] = await raceMs(both, 2500, [null, null, true]);
       let gs = null;
       if (!pending && !rt && !a.ground) {
         // (the card asked for the aircraft's trace as well: its flight under way gives the start, see traceOf; 1.5 s at most)
-        if (!depOf(a) && traces.has(a.hex)) await Promise.race([traces.get(a.hex).p, new Promise((r) => setTimeout(r, 1500))]);
+        if (!depOf(a) && traces.has(a.hex)) await raceMs(traces.get(a.hex).p, 1500, null);
         gs = await guess(a, { prio: 2 });
         // (no "return flight" guess: back to where the trace's last leg came from was right in only 72 to 90 % of nine
         // days of adsb.lol's history, even within 20 degrees; BCS238P Porto to Linz headed straight for Leipzig)
       }
       // (path=1: the way before the relay's trail, from the flight's trace, when its trail begins far from the start
       // (over 50 km) or high (over 5,000 ft): the trace the card asked for (/trace), waited for 2 s at most; path=2 (a
-      // ride along) asks adsb.lol for it as well, within the traces' budget, once per aircraft and flight)
+      // ride along) asks adsb.lol for it as well, within the traces' budget and per-address share, once per aircraft)
       let before = null;
       const want = url.searchParams.get("path");
       if (want && !a.ground && a.trail?.length) {
@@ -2014,8 +2037,9 @@ export function createRelay(opts = {}) {
         let c = paths.get(a.hex);
         if (c && clock() - c.at > (c.pts.length ? 86400000 : 1800000)) { paths.delete(a.hex); c = null; }
         if (!c && far) {
-          const p = traces.has(a.hex) ? traces.get(a.hex).p : want === "2" ? traceOf(a.hex) : null;
-          if (p) { await Promise.race([p, new Promise((r) => setTimeout(r, 2000))]); c = paths.get(a.hex); }
+          const hadTrace = traces.get(a.hex);
+          const p = hadTrace ? hadTrace.p : want === "2" && spend(ip, "trace", 40) ? traceOf(a.hex) : null;
+          if (p) { await raceMs(p, 2000, null); c = paths.get(a.hex); }
         }
         if (c?.pts.length) before = c.pts.filter((q) => q[0] < t0[0] - 5);
       }
@@ -2069,12 +2093,13 @@ export function createRelay(opts = {}) {
       // the grid: how many circles a view wants now, and how long since each of those was read (s; null never)
       const cells = cellsOn.filter((g) => now - (wantedAt.get(g.id) ?? -1e15) < 60000);
       const ages = cells.map((g) => (readAt.has(g.id) ? Math.round((now - readAt.get(g.id)) / 1000) : null));
+      const { lastError: _le, ...safeStats } = stats;
       return reply(req, { ok: true, aircraft: store.size, wanted, always: [...O.always], primaryDown: now < primaryDownUntil,
         grid: { circles: cellsOn.length, wanted: cells.length, ages, global: globalOn(now) },
         metars: { on: metarOn, wanted: metarWanted.size, kept: metars.size },
         // (the routes learnt from adsb.lol's history: the table's days and callsigns, and the builder's last run)
-        learntRoutes: { ...(learntInfo || { days: 0, callsigns: 0 }), run: learntStatus ? { ok: !!learntStatus.ok, at: learntStatus.at ?? null, error: learntStatus.error ?? null } : null },
-        ...stats }, 1);
+        learntRoutes: { ...(learntInfo || { days: 0, callsigns: 0 }), run: learntStatus ? { ok: !!learntStatus.ok, at: learntStatus.at ?? null, failed: !!learntStatus.error } : null },
+        ...safeStats, lastError: stats.lastError ? true : null }, 1);
     }
     return reply(req, { error: "not here" }, 60, 404);
   }
@@ -2087,5 +2112,11 @@ export function createRelay(opts = {}) {
 if (import.meta.main) {
   const relay = createRelay();
   const port = Number(env("AIR_PORT", "8790")), hostname = env("AIR_HOST", "127.0.0.1");
-  Deno.serve({ port, hostname, onListen: () => console.error(`air relay on http://${hostname}:${port}`) }, (req, info) => relay.handle(req, info));
+  Deno.serve({
+    port, hostname,
+    onListen: () => console.error(`air relay on http://${hostname}:${port}`),
+    onError: (e) => { console.error("air relay error:", e?.message || "internal"); return new Response("internal error", { status: 500, headers: { "X-Content-Type-Options": "nosniff" } }); },
+  }, (req, info) => relay.handle(req, info));
+  const stop = () => { relay.close(); Deno.exit(0); };
+  for (const sig of ["SIGTERM", "SIGINT"]) try { Deno.addSignalListener(sig, stop); } catch {}
 }

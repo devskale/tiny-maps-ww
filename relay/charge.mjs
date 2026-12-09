@@ -44,11 +44,21 @@ const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return
 // The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
 // is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
 // counts under the pseudonym, and those are dropped as soon as they have run out
+function ipv6Prefix(ip) {
+  const s = ip.split("%")[0].toLowerCase();
+  const [l, r] = s.split("::");
+  const lp = l ? l.split(":") : [], rp = r !== undefined ? (r ? r.split(":") : []) : [];
+  if (r !== undefined && lp.length + rp.length <= 8) {
+    const full = [...lp, ...Array(8 - lp.length - rp.length).fill("0"), ...rp];
+    return full.slice(0, 4).map((g) => g.padStart(4, "0")).join(":");
+  }
+  return lp.slice(0, 4).map((g) => g.padStart(4, "0")).join(":");
+}
 export function pseudonyms(clock = Date.now) {
   let key = null, day = NaN;
   return async (ip) => {
-    ip = String(ip || "?");
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    ip = String(ip || "?").trim();
+    if (ip.includes(":")) ip = ipv6Prefix(ip);
     const d = Math.floor(clock() / 86400000);
     if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
@@ -212,17 +222,34 @@ export function createChargeRelay(opts = {}) {
   const leavesIn = (b) => [...leaves.values()].filter((c) => meets(c.box, b));
 
   // the points: EVSE id -> { pos, rec, at, sk (its station's key) }; their stations: key -> { pos, name, op, addr, at };
-  // and the points by where they are (cells of 0.002 degrees, about 150 by 220 m), for the questions by position
-  const points = new Map(), stations = new Map(), idx = new Map();
+  // and the points by where they are (cells of 0.002 degrees, about 150 by 220 m), for the questions by position,
+  // plus a prefix index (AT*VNA*E123 -> child EVSE ids) so evse= lookups are O(1) instead of scanning all points
+  const points = new Map(), stations = new Map(), idx = new Map(), byPrefix = new Map();
   const cellOf = (p) => Math.floor(p[0] * 500) + "," + Math.floor(p[1] * 500);
+  function prefixesOf(id) {
+    const parts = id.split("*");
+    if (parts.length <= 3) return [];
+    const out = [];
+    let p = parts[0] + "*" + parts[1] + "*" + parts[2];
+    out.push(p);
+    for (let i = 3; i < parts.length - 1; i++) { p += "*" + parts[i]; out.push(p); }
+    return out;
+  }
   function unindex(id, q) { const k = q?.pos && cellOf(q.pos), set = k && idx.get(k); if (set) { set.delete(id); if (!set.size) idx.delete(k); } }
   function setPoint(id, q) {
     const old = points.get(id);
     if (old) unindex(id, old);
+    else for (const pre of prefixesOf(id)) (byPrefix.get(pre) || byPrefix.set(pre, new Set()).get(pre)).add(id);
     points.set(id, q);
     if (q.pos) { const k = cellOf(q.pos); (idx.get(k) || idx.set(k, new Set()).get(k)).add(id); }
   }
-  function dropPoint(id) { unindex(id, points.get(id)); points.delete(id); }
+  function dropPoint(id) {
+    const old = points.get(id);
+    if (!old) return;
+    unindex(id, old);
+    for (const pre of prefixesOf(id)) { const set = byPrefix.get(pre); if (set) { set.delete(id); if (!set.size) byPrefix.delete(pre); } }
+    points.delete(id);
+  }
   // a station's key: E-Control's id when it gives one, else where it is and its name
   const keyOf = (st) => (st.meta?.id ? "i" + st.meta.id : st.pos ? "p" + st.pos[0].toFixed(5) + "," + st.pos[1].toFixed(5) + "|" + (st.meta?.name || "") : st.points[0] ? "e" + st.points[0].evse : "");
   // the points within NEAR metres of a place (the map's own station there, matched to E-Control's by position)
@@ -374,31 +401,38 @@ export function createChargeRelay(opts = {}) {
   const allowed = (req) => { const o = req.headers.get("Origin"); return !!o && O.origins.includes(o) ? o : ""; };
   const cors = (req) => { const o = allowed(req); return o ? { "Access-Control-Allow-Origin": o, Vary: "Origin" } : { Vary: "Origin" }; };
   async function reply(req, body, maxAge, status = 200) {
-    const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     const headers = { "Content-Type": "application/json", "Cache-Control": maxAge ? `public, max-age=${maxAge}` : "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-site", ...cors(req) };
+    if (req.method === "HEAD") return new Response(null, { status, headers });
+    const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     let data = new TextEncoder().encode(JSON.stringify(body));
     if (gz && data.length > 512) {
       data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
       headers["Content-Encoding"] = "gzip";
     }
-    return new Response(req.method === "HEAD" ? null : data, { status, headers });
+    return new Response(data, { status, headers });
   }
   // (per address: at most 6 questions a second and 40 a minute; a card, a list and the view together need far fewer)
   // (counted under the visitor's pseudonym, see pseudonyms, never the address; a minute's count dropped once its
   // minute is over, checked every ten seconds)
-  const perIp = new Map(), pseudonym = pseudonyms(clock);
+  const perIp = new Map(), pseudonym = pseudonyms(clock), MAX_IP = 20000;
+  let lastPrune = 0;
   function prune() {
     const now = clock();
+    lastPrune = now;
     for (const [k, c] of perIp) if (now - c.min >= MINUTE) perIp.delete(k);
   }
   const pruneLoop = setInterval(prune, 10000);
   Deno.unrefTimer?.(pruneLoop);
   function limited(ip, now) {
     let c = perIp.get(ip);
-    if (!c || now - c.min >= MINUTE) { c = { min: now, n: 0, sec: 0, ns: 0 }; perIp.set(ip, c); }
+    if (!c || now - c.min >= MINUTE) { c = { min: now, n: 0, sec: 0, ns: 0 }; }
+    perIp.delete(ip); perIp.set(ip, c);
     const sec = Math.floor(now / 1000);
     if (c.sec !== sec) { c.sec = sec; c.ns = 0; }
-    if (perIp.size > 20000) prune();
+    if (perIp.size > MAX_IP) {
+      if (now - lastPrune >= 5000) prune();
+      while (perIp.size > MAX_IP) perIp.delete(perIp.keys().next().value);
+    }
     return ++c.n > 40 || ++c.ns > 6;
   }
   function answer(found, used, now) {
@@ -415,7 +449,8 @@ export function createChargeRelay(opts = {}) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors(req), "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" } });
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
     const now = clock();
-    const proxied = O.trustProxy && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
+    // (behind a Cloudflare Tunnel only CF-Connecting-IP is trusted; X-Forwarded-For is caller-spoofable)
+    const proxied = O.trustProxy ? req.headers.get("CF-Connecting-IP")?.trim() : "";
     // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
     // Worker does)
     if (limited(await pseudonym(proxied || info?.remoteAddr?.hostname || "?"), now)) return reply(req, { error: "busy" }, 0, 429);
@@ -451,7 +486,16 @@ export function createChargeRelay(opts = {}) {
       if (b[2] - b[0] > 0.2001 || b[3] - b[1] > 0.2001) return reply(req, { error: "bbox at most 0.2 by 0.2 degrees" }, 60, 400);
       const used = leavesIn(b);
       for (const c of used) c.wanted = now;
-      const found = [...points].filter(([, p]) => inBox(p.pos, b));
+      const cx0 = Math.floor(b[0] * 500), cx1 = Math.floor(b[2] * 500), cy0 = Math.floor(b[1] * 500), cy1 = Math.floor(b[3] * 500);
+      let found;
+      if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= Math.min(2500, points.size)) {
+        found = [];
+        for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
+          for (const id of idx.get(cx + "," + cy) || []) { const p = points.get(id); if (p && inBox(p.pos, b)) found.push([id, p]); }
+        }
+      } else {
+        found = [...points].filter(([, p]) => inBox(p.pos, b));
+      }
       return out(found, used);
     }
     if (q.has("evse") || (near && q.has("at"))) {
@@ -467,9 +511,11 @@ export function createChargeRelay(opts = {}) {
       for (const id of ids) {
         const own = points.get(id);
         if (own) found.set(id, own);
-        const pre = id + "*";
-        let n = 0;
-        for (const [k, p] of points) if (k.startsWith(pre)) { found.set(k, p); if (++n >= 60) break; }
+        const kids = byPrefix.get(id);
+        if (kids) {
+          let n = 0;
+          for (const k of kids) { const p = points.get(k); if (p) { found.set(k, p); if (++n >= 60) break; } }
+        }
       }
       const used = new Set(), at = [];
       for (const pair of (q.get("at") || "").split(";").slice(0, 30)) {
@@ -575,7 +621,12 @@ if (import.meta.main) {
   if (i >= 0) Deno.exit(await probe(Deno.args.slice(i + 1)));
   const relay = createChargeRelay();
   const port = Number(env("CHARGE_PORT", "8791")), hostname = env("CHARGE_HOST", "127.0.0.1");
-  Deno.serve({ port, hostname, onListen: () => console.error(`charge relay on http://${hostname}:${port}`) }, (req, info) => relay.handle(req, info));
+  Deno.serve({
+    port, hostname,
+    onListen: () => console.error(`charge relay on http://${hostname}:${port}`),
+    onError: (e) => { console.error("charge relay error:", e?.message || "internal"); return new Response("internal error", { status: 500, headers: { "X-Content-Type-Options": "nosniff" } }); },
+  }, (req, info) => relay.handle(req, info));
   // (the state written once more when systemd stops it)
-  try { Deno.addSignalListener("SIGTERM", async () => { await relay.save(); Deno.exit(0); }); } catch {}
+  const stop = async () => { relay.close(); await relay.save(); Deno.exit(0); };
+  for (const sig of ["SIGTERM", "SIGINT"]) try { Deno.addSignalListener(sig, stop); } catch {}
 }

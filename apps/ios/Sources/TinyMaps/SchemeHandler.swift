@@ -66,7 +66,17 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
                 reply = .plain(status, reason)
             case .upstream(let target):
                 reply = await upstream.ask(target).map { up in
-                    Reply(status: up.status, headers: up.contentType.map { ["Content-Type": $0] } ?? [:], body: up.body)
+                    let mime = up.contentType?.split(separator: ";", maxSplits: 1).first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+                    if mime == "text/html" || mime == "application/xhtml+xml" || mime == "image/svg+xml" {
+                        return Reply.plain(415, "unsupported upstream type")
+                    }
+                    var h: [String: String] = [
+                        "Content-Security-Policy": "default-src 'none'; sandbox",
+                        "X-Content-Type-Options": "nosniff",
+                        "Content-Disposition": "attachment",
+                    ]
+                    if let ct = up.contentType { h["Content-Type"] = ct }
+                    return Reply(status: up.status, headers: h, body: up.body)
                 }
             case .remote(let path, let source):
                 // fetched from the website the first time, then kept (RemoteFiles); not to be had: 404, as online
@@ -125,7 +135,7 @@ struct Reply: Sendable {
     let body: Data
 
     static func plain(_ status: Int, _ text: String) -> Reply {
-        Reply(status: status, headers: ["Content-Type": "text/plain; charset=utf-8"], body: Data(text.utf8))
+        Reply(status: status, headers: ["Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff"], body: Data(text.utf8))
     }
 }
 

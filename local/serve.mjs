@@ -55,7 +55,8 @@ function withHeaders(path, headers) {
 const ASSETS = {
   async fetch(request) {
     const url = new URL(request.url);
-    let path = decodeURIComponent(url.pathname);
+    let path;
+    try { path = decodeURIComponent(url.pathname); } catch { return new Response("bad path", { status: 400 }); }
     if (path.split("/").some((p) => p === ".." || p.startsWith("."))) return notFound(request);
     const rd = REDIRECTS.get(url.pathname);
     if (rd && rd.status !== 200) return Response.redirect(new URL(rd.to + url.search, url).href, rd.status);
@@ -150,7 +151,8 @@ function serve(port, sub) {
     // page open in the same browser could otherwise have them ask the internet from this computer (the open ADS-B
     // data, the day's tracks, the chargers with a key of your own), unseen and on this address's allowance. A
     // request typed into the address bar or made by a program (the launcher) carries no such mark and passes
-    const site = request.headers.get("Sec-Fetch-Site"), foreign = !!site && site !== "same-origin" && site !== "none";
+    const site = request.headers.get("Sec-Fetch-Site"), reqOrig = request.headers.get("Origin");
+    const foreign = (!!site && site !== "same-origin" && site !== "none") || (!!reqOrig && reqOrig !== origin && reqOrig !== `http://127.0.0.1:${port}`);
     const relay = AIR && (url.pathname === "/air" || url.pathname.startsWith("/air/")) ? AIR
       : RAIL && (url.pathname === "/rail" || url.pathname.startsWith("/rail/")) ? RAIL
       : CHARGE && url.pathname.startsWith("/ev/") ? CHARGE : null;

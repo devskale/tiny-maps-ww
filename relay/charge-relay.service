@@ -22,10 +22,12 @@ Environment=CHARGE_REFERER=https://maps.nenaj.at/
 Environment=CHARGE_TRUST_PROXY=1
 Environment=CHARGE_PER_HOUR=1500
 Environment=DENO_NO_UPDATE_CHECK=1
-ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=api.e-control.at,127.0.0.1:8791 --allow-env --allow-read=/opt/charge,/var/lib/charge,/run/credentials --allow-write=/var/lib/charge /opt/charge/relay/charge.mjs
+ExecStart=/usr/local/bin/deno run --no-prompt --allow-net=api.e-control.at,127.0.0.1:8791 --allow-env=CHARGE_PORT,CHARGE_HOST,CHARGE_ORIGINS,CHARGE_API,CHARGE_SEARCH,CHARGE_BULK,CHARGE_REFERER,CHARGE_PER_HOUR,CHARGE_AREA,CHARGE_CELL,CHARGE_SWEEP_MIN,CHARGE_STATE_DIR,CHARGE_TRUST_PROXY,CHARGE_KEY_FILE,CREDENTIALS_DIRECTORY,STATE_DIRECTORY --allow-read=/opt/charge,/var/lib/charge,/run/credentials --allow-write=/var/lib/charge /opt/charge/relay/charge.mjs
 Restart=always
 RestartSec=5
 MemoryMax=300M
+CPUQuota=50%
+TasksMax=32
 UMask=0077
 
 # hardening (as the aircraft and train relays, and more: it holds a secret)
@@ -41,12 +43,16 @@ ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes
 ProtectProc=invisible
+ProcSubset=pid
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
 CapabilityBoundingSet=
 AmbientCapabilities=
 # (no MemoryDenyWriteExecute: V8's JIT needs writable code pages)

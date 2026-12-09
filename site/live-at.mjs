@@ -151,7 +151,10 @@ function head(label, title, titleId) {
   h.append(box, close);
   return h;
 }
-function link(text, href) { const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; }
+function link(text, href) {
+  if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return el("span", "", text);
+  const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a;
+}
 export function closeSheet(kind) { if (sheet && (!kind || sheetFor === kind)) { sheet.hidden = true; sheetFor = null; } }
 
 export function openWarn(p) {
@@ -275,7 +278,7 @@ export function openGauge([lon, lat, name, river, value, unit, param, code, at, 
     if (at) v.append(el("span", "at-when", C.tr("Stand {t}", { t: new Intl.DateTimeFormat(C.locale, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna" }).format(at * 1000) })));
     body.push(v);
   }
-  if (page) { const p = el("p", "at-links"); p.append(link(C.tr("Mehr dazu"), page)); if (service) p.append(el("span", "", service)); body.push(p); }
+  if (typeof page === "string" && /^https?:\/\//i.test(page)) { const p = el("p", "at-links"); p.append(link(C.tr("Mehr dazu"), page)); if (service) p.append(el("span", "", service)); body.push(p); }
   const credit = el("p", "at-credit", "Datenquelle: ");
   credit.append(link("ehyd.gv.at", EHYD));
   s.replaceChildren(head([C.tr("Pegel"), river].filter(Boolean).join(" · "), name, "atGaugeTitle"), ...body, credit);

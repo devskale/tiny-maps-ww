@@ -2085,7 +2085,7 @@ mode.addEventListener("click", () => {
 let orbiting = false, raf = 0;
 // the orbit's speed in degrees a second ("tv-orbit": slow, normal, fast), by the clock: the same on a 60 and a 120 Hz screen
 const ORBIT = { slow: 2.4, normal: 4.8, fast: 10 };
-const orbitSpeed = () => ORBIT[localStorage.getItem("tv-orbit")] || ORBIT.normal;
+const orbitSpeed = () => { const k = localStorage.getItem("tv-orbit"); return Object.hasOwn(ORBIT, k) ? ORBIT[k] : ORBIT.normal; };
 let spunAt = 0;
 function spin(t) { if (!orbiting) return; if (t && spunAt) map.setBearing(map.getBearing() + orbitSpeed() * Math.min(0.1, (t - spunAt) / 1000)); spunAt = t || 0; raf = requestAnimationFrame(spin); }
 function setOrbit(on) { orbiting = on; orbit.setAttribute("aria-pressed", String(on)); cancelAnimationFrame(raf); spunAt = 0; if (on) spin(); }
@@ -9165,7 +9165,7 @@ const SAVE_MAX = 200;
 function savedList() {
   try {
     const l = JSON.parse(localStorage.getItem("tv-saved") || "[]");
-    return Array.isArray(l) ? l.filter((x) => x && SAVE_KINDS[x.kind] && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite))
+    return Array.isArray(l) ? l.filter((x) => x && Object.hasOwn(SAVE_KINDS, x.kind) && Array.isArray(x.pos) && x.pos.length === 2 && x.pos.every(Number.isFinite))
       .map((x) => ({ kind: x.kind, name: typeof x.name === "string" ? x.name.slice(0, 120) : "", pos: x.pos, ...(typeof x.k === "string" ? { k: x.k } : {}) })).slice(0, SAVE_MAX) : [];
   } catch { return []; }
 }
@@ -11999,7 +11999,7 @@ const VOICES_HERE = VOICE_PICK[["hr", "bs", "sr", "sr-Latn"].includes(LANG) ? "s
 const voicePicks = () => { try { const m = JSON.parse(localStorage.getItem("tv-voice-pick") || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
 // (a stored id this language does not have, as from an older page or an import, counts as no choice)
 const voiceId = () => { const id = voicePicks()[LANG]; return VOICES_HERE.some(([v]) => v === id) ? id : VOICES_HERE[0]?.[0]; };
-const voiceRate = () => VOICE_RATE[localStorage.getItem("tv-voice-rate")] || 1;
+const voiceRate = () => { const k = localStorage.getItem("tv-voice-rate"); return Object.hasOwn(VOICE_RATE, k) ? VOICE_RATE[k] : 1; };
 // the engine's arguments for a voice: German by its speaker number, the others by name; the pace for all
 const voiceArgs = (id = voiceId()) => { const rate = voiceRate(); return LANG === "de" ? [Number(id) || 0, { rate }] : [0, { voice: id, rate }]; };
 const sayVoice = (text, id) => voice.engine.synthesize(text, ...voiceArgs(id));
@@ -12662,7 +12662,7 @@ const LOOKS = {
 };
 // the look chosen in the settings, and the one the map shows here and now (a photo look steps back for the game map
 // close up where no sharp photos are, see miniHere)
-const lookChosen = () => { const v = UNDERLAY_MODE ? "" : localStorage.getItem("tv-look"); return LOOKS[v] ? v : "spiel"; };
+const lookChosen = () => { const v = UNDERLAY_MODE ? "" : localStorage.getItem("tv-look"); return Object.hasOwn(LOOKS, v) ? v : "spiel"; };
 const lookWanted = () => { const id = lookChosen(); return LOOKS[id].photo && !miniHere() ? "spiel" : id; };
 const lookOn = () => Object.keys(LOOKS).find((id) => LOOKS[id].on?.on) || "spiel";
 // (the look that has the map's layers in hand, or null: the game map)

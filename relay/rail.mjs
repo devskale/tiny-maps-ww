@@ -33,40 +33,82 @@ const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return
 // The visitor's address only as a pseudonym (as relay/api.mjs counts): a hash with a key that lives in memory alone and
 // is new every day and at every start; one IPv6 subscriber, a whole /64, is one. No address is kept anywhere, only the
 // counts under the pseudonym, and those are dropped as soon as they have run out
+function ipv6Prefix(raw) {
+  const ip = String(raw || "?").trim();
+  if (!ip.includes(":")) return ip;
+  const parts = ip.split("::");
+  if (parts.length > 2) return ip;
+  const head = parts[0] ? parts[0].split(":") : [];
+  const tail = parts.length === 2 && parts[1] ? parts[1].split(":") : [];
+  const fill = parts.length === 2 ? Math.max(0, 8 - head.length - tail.length) : 0;
+  return [...head, ...Array(fill).fill("0"), ...tail].slice(0, 4).map((h) => (parseInt(h, 16) || 0).toString(16)).join(":");
+}
 export function pseudonyms(clock = Date.now) {
   let key = null, day = NaN;
   return async (ip) => {
-    ip = String(ip || "?");
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    ip = ipv6Prefix(ip);
     const d = Math.floor(clock() / 86400000);
     if (d !== day || !key) { key = crypto.getRandomValues(new Uint8Array(32)); day = d; }
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...key, ...new TextEncoder().encode(ip)])));
     return "p" + [...h.subarray(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
   };
 }
+async function readBounded(res, maxBytes) {
+  const cl = Number(res.headers.get("Content-Length") || 0);
+  if (cl > maxBytes) { await res.body?.cancel(); throw new Error("response too large"); }
+  if (!res.body) return new Uint8Array();
+  const reader = res.body.getReader(), chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); throw new Error("response too large"); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+  return out;
+}
 
 /* ---------- GTFS-Realtime, enough of it: TripUpdates and VehiclePositions ---------- */
 function* fields(b, i = 0, end = b.length) {
+  if (end > b.length || i < 0 || i > end) throw new Error("protobuf bounds");
   while (i < end) {
     let key = 0, s = 0, x;
-    do { x = b[i++]; key += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
+    do {
+      if (i >= end || s >= 70) throw new Error("protobuf varint");
+      x = b[i++]; key += (x & 0x7f) * 2 ** s; s += 7;
+    } while (x >= 0x80);
     const f = Math.floor(key / 8), w = key & 7;
     if (w === 0) {
       // (a negative int32, a train early, comes as a ten-byte varint: read its low 32 bits as signed)
       let lo = 0; s = 0;
-      do { x = b[i++]; if (s < 32) lo += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
+      do {
+        if (i >= end || s >= 70) throw new Error("protobuf varint");
+        x = b[i++]; if (s < 32) lo += (x & 0x7f) * 2 ** s; s += 7;
+      } while (x >= 0x80);
       lo %= 2 ** 32;
       yield [f, w, lo >= 2 ** 31 && s > 35 ? lo - 2 ** 32 : lo];
     } else if (w === 2) {
       let n = 0; s = 0;
-      do { x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7; } while (x >= 0x80);
+      do {
+        if (i >= end || s >= 70) throw new Error("protobuf length");
+        x = b[i++]; n += (x & 0x7f) * 2 ** s; s += 7;
+      } while (x >= 0x80);
+      if (!Number.isSafeInteger(n) || n < 0 || i + n > end) throw new Error("protobuf length bounds");
       yield [f, w, i, i + n]; i += n;
-    } else if (w === 1) { yield [f, w, i]; i += 8; } else if (w === 5) { yield [f, w, i]; i += 4; } else throw new Error("protobuf wire type " + w);
+    } else if (w === 1) { if (i + 8 > end) throw new Error("protobuf fixed64"); yield [f, w, i]; i += 8; }
+    else if (w === 5) { if (i + 4 > end) throw new Error("protobuf fixed32"); yield [f, w, i]; i += 4; }
+    else throw new Error("protobuf wire type " + w);
   }
 }
 const dec = new TextDecoder();
 const str = (b, a, e) => dec.decode(b.subarray(a, e));
-const f32 = (b, i) => new DataView(b.buffer, b.byteOffset + i, 4).getFloat32(0, true);
+const f32 = (b, i) => { if (i + 4 > b.length) throw new Error("protobuf f32"); return new DataView(b.buffer, b.byteOffset + i, 4).getFloat32(0, true); };
 // the entities of a FeedMessage: { trip: {id, route, start, date}, label, delay, x, y, ts, stops: [[stop, delay]] }
 export function gtfsRt(b) {
   const out = [];
@@ -265,8 +307,8 @@ export function createRailRelay(opts = {}) {
     S.pending = (async () => {
       try {
         const r = await O.fetch(typeof F.url === "function" ? F.url(S.tried) : F.url, { headers: { "User-Agent": "tiny-maps-relay/1.0 (+https://github.com/marselnenaj/tiny-maps)", ...F.headers }, signal: AbortSignal.timeout(20000) });
-        if (!r.ok) throw new Error(id + " " + r.status);
-        const bytes = new Uint8Array(await r.arrayBuffer());
+        if (!r.ok) { await r.body?.cancel(); throw new Error(id + " " + r.status); }
+        const bytes = await readBounded(r, 32 << 20);
         S.bytes = bytes; S.gz = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
         S.at = clock(); S.fails = 0; stats.raw++;
       } catch (e) {
@@ -321,18 +363,24 @@ export function createRailRelay(opts = {}) {
     const ids = [...new Set((url.searchParams.get("s") || "").split(",").map((x) => x.trim()).filter((x) => /^[0-9A-Z]{6,14}$/.test(x)))].slice(0, TFL.most);
     if (!ids.length) return reply(req, { error: "s=stop,stop" }, 60, 400);
     await keyReady;
-    const now = clock(), list = ids.map((id) => {
-      let S = stops.get(id);
-      if (!S) stops.set(id, (S = { rows: [], at: 0, tried: -1e15, pending: null, wanted: 0, fails: 0, gone: 0 }));
-      S.wanted = now;
-      return [id, S];
-    });
-    // the stops read now: those without a reading under `every` old (never read first, then the oldest), not after a
-    // failure before its wait, not one TfL said is none (for an hour), while the minute's requests allow, and at most
-    // TFL.perIp a minute caused by one address (made-up stops cannot use up everyone's minute)
+    const now = clock();
     const minute = Math.floor(now / 60000), mine = ipReads.get(ip)?.m === minute ? ipReads.get(ip) : { m: minute, n: 0 };
-    ipReads.set(ip, mine);
-    if (ipReads.size > 10000) prune();
+    ipReads.delete(ip); ipReads.set(ip, mine);
+    if (ipReads.size > 10000) { prune(); while (ipReads.size > 10000) ipReads.delete(ipReads.keys().next().value); }
+    const list = [];
+    for (const id of ids) {
+      let S = stops.get(id);
+      if (S) { S.wanted = now; stops.delete(id); stops.set(id, S); list.push([id, S]); }
+      else if (mine.n < TFL.perIp && room()) {
+        S = { rows: [], at: 0, tried: -1e15, pending: null, wanted: now, fails: 0, gone: 0 };
+        stops.set(id, S);
+        while (stops.size > 3000) {
+          const oldest = stops.keys().next().value;
+          if (!stops.get(oldest)?.pending) stops.delete(oldest); else break;
+        }
+        list.push([id, S]);
+      }
+    }
     const due = list.filter(([, S]) => !S.pending && now - S.at >= TFL.every && now - S.tried >= Math.min(600000, TFL.every * 2 ** Math.min(S.fails, 5)) && !(S.gone && now - S.gone < 3600000))
       .sort((a, b) => a[1].at - b[1].at);
     for (const [id, S] of due) { if (mine.n >= TFL.perIp || !room()) break; mine.n++; readStop(id, S); }
@@ -350,8 +398,8 @@ export function createRailRelay(opts = {}) {
     try {
       const got = await Promise.all(F.fetch.map(async (q) => {
         const r = await O.fetch(q.url, { headers: { "User-Agent": "tiny-maps-relay/1.0 (+https://github.com/marselnenaj/tiny-maps)", ...q.headers }, signal: AbortSignal.timeout(20000) });
-        if (!r.ok) throw new Error(id + " " + r.status + " " + q.url);
-        return q.kind === "json" ? r.json() : gtfsRt(new Uint8Array(await r.arrayBuffer()));
+        if (!r.ok) { await r.body?.cancel(); throw new Error(id + " " + r.status); }
+        return q.kind === "json" ? JSON.parse(new TextDecoder().decode(await readBounded(r, 32 << 20))) : gtfsRt(await readBounded(r, 32 << 20));
       }));
       const list = F.parse(got, clock() / 1000), m = new Map();
       for (const t of list) if (t.n) m.set(t.n, t);
@@ -378,6 +426,7 @@ export function createRailRelay(opts = {}) {
   async function reply(req, body, maxAge, status = 200) {
     const gz = /\bgzip\b/.test(req.headers.get("Accept-Encoding") || "");
     const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}`, "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin", ...cors(req) };
+    if (req.method === "HEAD") return new Response(null, { status, headers });
     let data = new TextEncoder().encode(JSON.stringify(body));
     if (gz && data.length > 512) {
       data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
@@ -388,8 +437,10 @@ export function createRailRelay(opts = {}) {
   // (counted under the visitor's pseudonym, see pseudonyms, never the address; the counts that have run out, a second's
   // and a minute's, dropped every ten seconds)
   const perIp = new Map(), pseudonym = pseudonyms(clock);
+  let lastPrune = 0;
   function prune() {
-    const now = clock(), sec = Math.floor(now / 1000), minute = Math.floor(now / 60000);
+    lastPrune = clock();
+    const now = lastPrune, sec = Math.floor(now / 1000), minute = Math.floor(now / 60000);
     for (const [k, c] of perIp) if (c.sec !== sec) perIp.delete(k);
     for (const [k, c] of ipReads) if (c.m !== minute) ipReads.delete(k);
   }
@@ -400,24 +451,24 @@ export function createRailRelay(opts = {}) {
     const path = url.pathname.startsWith(base) ? url.pathname.slice(base.length) || "/" : url.pathname;
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors(req), "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" } });
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("GET only", { status: 405 });
-    // (at most 5 questions a second from one address)
-    const proxied = env("RAIL_TRUST_PROXY") === "1" && (req.headers.get("CF-Connecting-IP") || req.headers.get("X-Forwarded-For")?.split(",")[0])?.trim();
+    // (at most 5 questions a second from one address; trust only CF-Connecting-IP behind Cloudflare Tunnel)
+    const proxied = env("RAIL_TRUST_PROXY") === "1" && req.headers.get("CF-Connecting-IP")?.trim();
     // (only its pseudonym is counted, see pseudonyms; one IPv6 subscriber holds a whole /64: counted as one, as the
     // Worker does)
     const ip = await pseudonym(proxied || info?.remoteAddr?.hostname || "?");
     const sec = Math.floor(clock() / 1000), c = perIp.get(ip);
-    if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else perIp.set(ip, { sec, n: 1 });
-    if (perIp.size > 10000) prune();
+    if (c && c.sec === sec) { if (++c.n > 5) return reply(req, { error: "busy" }, 1, 429); } else { perIp.delete(ip); perIp.set(ip, { sec, n: 1 }); }
+    if (perIp.size > 10000) { if (clock() - lastPrune > 1000) prune(); while (perIp.size > 10000) perIp.delete(perIp.keys().next().value); }
     if (path === "/health") return reply(req, { ok: true, ...stats, london: tflOn ? { stops: stops.size, fresh: [...stops.values()].filter((S) => S.at && clock() - S.at <= TFL.keep).length, lastMinute: (room(), spent.length), perMin: tflLimit(), paused: Math.max(0, Math.round((tflPause - clock()) / 1000)) } : null, raw: Object.fromEntries(Object.entries(raws).map(([id, S]) => [id, { age: S.at ? Math.round((clock() - S.at) / 1000) : null, wanted: clock() - S.wanted < 90000, fails: S.fails,
       ...(RAW[id].budget ? (rawWait(id), { today: S.used, budget: RAW[id].budget, every: Math.round(Math.max(RAW[id].every, S.gap) / 1000) }) : {}) }])), feeds: Object.fromEntries(O.sources.map((id) => [id, { trains: state[id].trains.size, age: state[id].at ? Math.round((clock() - state[id].at) / 1000) : null, wanted: clock() - state[id].wanted < 90000, fails: state[id].fails }])) }, 1);
     if (path.startsWith("/raw/")) {
-      const id = path.slice(5), S = raws[id];
+      const id = path.slice(5), S = Object.hasOwn(raws, id) ? raws[id] : null;
       if (!S) return reply(req, { error: "not here" }, 60, 404);
       S.wanted = clock();
       // (the first map to ask, or after a pause: the reading is made now and waited for, 12 s at most; after failures
       // not before the loop's longer wait, so maps asking while Entur refuses do not ask it more often)
       if (!S.at && !S.pending && clock() - S.tried >= rawWait(id)) readRaw(id);
-      if (!S.at && S.pending) await Promise.race([S.pending, new Promise((r) => setTimeout(r, 12000))]);
+      if (!S.at && S.pending) { let t = 0; await Promise.race([S.pending, new Promise((r) => { t = setTimeout(r, 12000); })]); clearTimeout(t); }
       // (a reading over five minutes old is not handed out; none because the day's budget is spent says so, and the
       // map runs on its timetable without asking again for a while, see site/rt.mjs)
       if (!S.at || clock() - S.at > 300000) return reply(req, { error: RAW[id].budget && S.used >= RAW[id].budget ? "budget" : "no reading" }, 5, 503);
@@ -434,7 +485,7 @@ export function createRailRelay(opts = {}) {
     const asked = {};
     for (const part of (url.searchParams.get("n") || "").split(",")) {
       const [id, nums] = part.split(":");
-      if (state[id] && nums) asked[id] = new Set(nums.split(".").filter(Boolean).slice(0, 400));
+      if (Object.hasOwn(state, id) && nums) asked[id] = new Set(nums.split(".").filter(Boolean).slice(0, 400));
     }
     const now = clock(), t = [], src = {};
     for (const id of O.sources) {
@@ -458,5 +509,8 @@ export function createRailRelay(opts = {}) {
 if (import.meta.main) {
   const relay = createRailRelay();
   const port = Number(env("RAIL_PORT", "8792")), hostname = env("RAIL_HOST", "127.0.0.1");
-  Deno.serve({ port, hostname, onListen: () => console.error(`rail relay on http://${hostname}:${port}`) }, (req, info) => relay.handle(req, info));
+  const server = Deno.serve({ port, hostname, onListen: () => console.error(`rail relay on http://${hostname}:${port}`),
+    onError: (e) => { console.error("rail relay:", String(e?.name || "error")); return new Response("error", { status: 500, headers: { "Cache-Control": "no-store" } }); } }, (req, info) => relay.handle(req, info));
+  const stop = () => { relay.close(); server.shutdown(); };
+  try { Deno.addSignalListener("SIGTERM", stop); Deno.addSignalListener("SIGINT", stop); } catch {}
 }

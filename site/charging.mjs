@@ -180,7 +180,7 @@ function statusOf(st, reading) {
   if (!reading) return null;
   const got = pointsOf(st, reading.s);
   if (!got.length) return { at: reading.t, none: true, wait: reading.wait };
-  const pts = got.flatMap(([id, e]) => (e.p || []).map(([plug, kw, raw]) => ({ id, plug: plug || "", kw: +kw || 0, raw, st: STATE[raw] || "unknown", ct: e.ct, cm: e.cm, cs: e.cs, cb: e.cb, free: e.free })));
+  const pts = got.flatMap(([id, e]) => (e.p || []).map(([plug, kw, raw]) => ({ id, plug: plug || "", kw: +kw || 0, raw, st: Object.hasOwn(STATE, raw) ? STATE[raw] : "unknown", ct: e.ct, cm: e.cm, cs: e.cs, cb: e.cb, free: e.free })));
   return { at: reading.t, pts };
 }
 // the price of these points: the first that names one
@@ -283,7 +283,7 @@ const PLUG_SVG = {
   chademo: '<circle cx="12" cy="12" r="9.5"/><circle cx="8.5" cy="12" r="2.2" class="f"/><circle cx="15.5" cy="12" r="2.2" class="f"/>',
   other: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="12" r="1.5" class="f"/><circle cx="15" cy="12" r="1.5" class="f"/>',
 };
-const plugIcon = (k) => `<svg class="charge-plug-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${PLUG_SVG[String(k).split("+")[0]] || PLUG_SVG.other}</svg>`;
+const plugIcon = (k) => { const p = String(k).split("+")[0]; return `<svg class="charge-plug-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${Object.hasOwn(PLUG_SVG, p) ? PLUG_SVG[p] : PLUG_SVG.other}</svg>`; };
 // the ad-hoc price in one short line, as E-Control gives it, every digit kept: "0,525 €/kWh · Blockiergebühr 0,10 €/min"
 function priceShort(p) {
   if (!p) return "";

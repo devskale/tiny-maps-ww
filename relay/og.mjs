@@ -135,7 +135,7 @@ const C = { ground: "#B5BEC9", block: "#A3B1C4", street: "#D1D5DA", major: "#EEF
 /* ---------- Web Mercator, 512 px tiles ---------- */
 const TILE = 512;
 const wx = (lon, z) => ((lon + 180) / 360) * TILE * 2 ** z;
-const wy = (lat, z) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** z; };
+const wy = (lat, z) => { const c = Math.max(-85.0511, Math.min(85.0511, lat)); const s = Math.sin((c * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * TILE * 2 ** z; };
 // the view: zoom and the world pixel at the picture's top left, so that the given points sit in the box
 export function fitView(pts, box, zMax = 16, zMin = 2) {
   const xs = pts.map((p) => wx(p[0], 0)), ys = pts.map((p) => wy(p[1], 0));
@@ -182,7 +182,7 @@ export function readTile(buf) {
           if (vf === 1) val = dec.decode(v.bytes()); else if (vf === 4 || vf === 5) val = v.varint(); else if (vf === 6) { const z = v.varint(); val = z % 2 ? -(z + 1) / 2 : z / 2; } else if (vf === 7) val = v.varint() ? 1 : 0; else v.skip(vk & 7);
         }
         values.push(val);
-      } else if (f === 5) extent = l.varint();
+      } else if (f === 5) extent = Math.max(1, l.varint() || 4096);
       else l.skip(k & 7);
       if (name && !WANT.has(name)) break;
     }
@@ -254,12 +254,27 @@ export function tileSource({ realFetch = globalThis.fetch.bind(globalThis), dir 
     asked++; running++;
     try {
       const r = await realFetch(t.replace("{z}", z).replace("{x}", x).replace("{y}", y), { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(6000) });
-      if (!r.ok) { counts.failed++; if (r.status === 404 || r.status === 204) return new Uint8Array(); throw new Error("tile " + r.status); }
-      let b = new Uint8Array(await r.arrayBuffer());
-      if (b.length > 4 << 20) throw new Error("tile too large");
-      if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+      if (!r.ok) { await r.body?.cancel(); counts.failed++; if (r.status === 404 || r.status === 204) return new Uint8Array(); throw new Error("tile " + r.status); }
+      const readLim = async (stream, max) => {
+        if (!stream) return new Uint8Array();
+        const rd = stream.getReader(), parts = []; let total = 0;
+        try {
+          while (true) {
+            const { value, done } = await rd.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > max) { await rd.cancel(); throw new Error("tile too large"); }
+            parts.push(value);
+          }
+        } finally { rd.releaseLock(); }
+        const out = new Uint8Array(total); let off = 0;
+        for (const p of parts) { out.set(p, off); off += p.byteLength; }
+        return out;
+      };
+      let b = await readLim(r.body, 4 << 20);
+      if (b[0] === 0x1f && b[1] === 0x8b) b = await readLim(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")), 16 << 20);
       counts.fetched++;
-      if (file) { try { await Deno.mkdir(`${dir}/tiles`, { recursive: true }); await Deno.writeFile(file + ".tmp", b); await Deno.rename(file + ".tmp", file); } catch {} }
+      if (file) { try { await Deno.mkdir(`${dir}/tiles`, { recursive: true }); const tmp = `${file}.${crypto.randomUUID()}.tmp`; await Deno.writeFile(tmp, b); await Deno.rename(tmp, file); } catch {} }
       return b;
     } catch (e) { counts.failed++; log(`tiles: ${e?.name === "TimeoutError" ? "timeout" : "failed"}`); throw e; } finally { running--; }
   }
@@ -424,20 +439,21 @@ function bigName(name, cx, baseline, maxW) {
   return out;
 }
 function blip(kind, x, y, s = 1.75) {
-  const inner = BLIPS?.[kind];
+  const inner = BLIPS && Object.hasOwn(BLIPS, kind) ? BLIPS[kind] : null;
   if (!inner) return "";
   return `<g transform="translate(${(x - 16 * s).toFixed(1)} ${(y - 16 * s).toFixed(1)}) scale(${s})">${inner}</g>`;
 }
 // a point on the map as the game marks it: a ring that seems to pulse, and the blip (or a goal dot)
 function marker(x, y, { kind = "", color = C.route } = {}) {
   const rings = `<circle cx="${x}" cy="${y}" r="62" fill="${color}" fill-opacity=".14"/><circle cx="${x}" cy="${y}" r="40" fill="${color}" fill-opacity=".22"/>`;
-  if (kind && BLIPS?.[kind]) return rings + `<circle cx="${x}" cy="${y}" r="31" fill="${C.ink}" fill-opacity=".9"/>` + blip(kind, x, y, 1.6);
+  if (kind && BLIPS && Object.hasOwn(BLIPS, kind)) return rings + `<circle cx="${x}" cy="${y}" r="31" fill="${C.ink}" fill-opacity=".9"/>` + blip(kind, x, y, 1.6);
   return rings + `<circle cx="${x}" cy="${y}" r="17" fill="${color}" stroke="#FFFFFF" stroke-width="6"/>`;
 }
 function startDot(x, y) { return `<circle cx="${x}" cy="${y}" r="12" fill="#FFFFFF" stroke="${C.ink}" stroke-width="6"/>`; }
 // a line badge: U-Bahn lines in their colours, everything else dark
 function lineBadge(line, x, y, size = 64) {
-  const col = C[(line || "").toLowerCase()] || C.ink;
+  const k = (line || "").toLowerCase();
+  const col = Object.hasOwn(C, k) ? C[k] : C.ink;
   const w = Math.max(size * 1.15, width("hud-700", line, size * 0.72) + size * 0.5), h = size;
   return { w, svg: `<rect x="${x}" y="${y}" width="${w.toFixed(1)}" height="${h}" rx="${(size * 0.14).toFixed(1)}" fill="${col}" stroke="#FFFFFF" stroke-width="4"/>` +
     `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + size * 0.26).toFixed(1)}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${(size * 0.72).toFixed(1)}" fill="#FFFFFF">${esc(line)}</text>` };
@@ -448,7 +464,7 @@ function plane(x, y, heading = 0) {
 // a great circle between two points, as the flight routes are drawn on the map
 function arc(a, b, n = 48) {
   const rad = Math.PI / 180, [l1, p1] = [a[0] * rad, a[1] * rad], [l2, p2] = [b[0] * rad, b[1] * rad];
-  const d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2));
+  const d = 2 * Math.asin(Math.min(1, Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin((l2 - l1) / 2) ** 2)));
   if (!(d > 1e-6)) return [a, b];
   const out = [];
   for (let i = 0; i <= n; i++) {
@@ -481,7 +497,9 @@ export function viewOf(o) {
 // The whole picture as SVG. got: the tiles (or null for the plain backdrop)
 export function ogSvg(o, v, got) {
   // a view of a whole city (its own name, no district) looks as the city's own preview
-  if (o.s === "view" && (!o.n || o.n === CITY[o.pg] || o.n === CITY_EN[o.pg])) o = { ...o, s: "city", t: o.pg === "welt" ? "welt" : "stadt", n: o.n || CITY[o.pg] || "" };
+  const cityDe = o.pg && Object.hasOwn(CITY, o.pg) ? CITY[o.pg] : "";
+  const cityEn = o.pg && Object.hasOwn(CITY_EN, o.pg) ? CITY_EN[o.pg] : "";
+  if (o.s === "view" && (!o.n || (cityDe && o.n === cityDe) || (cityEn && o.n === cityEn))) o = { ...o, s: "city", t: o.pg === "welt" ? "welt" : "stadt", n: o.n || cityDe || "" };
   const hl = o.hl === "de" ? "de" : o.hl ? "en" : "de";
   const w = WORDS[hl], parts = [backdrop(v, got)];
   // (no darkening gradient under the text as on the pages' own previews: in 256 colours it would show as bands; the
@@ -535,7 +553,7 @@ export function ogSvg(o, v, got) {
   }
   // top left: the map's own plate (the city, the kind of page; not over a city's own picture, which names it large),
   // top right: the address
-  const city = o.s !== "city" && o.pg && CITY[o.pg] ? (hl === "en" && CITY_EN[o.pg]) || CITY[o.pg] : "";
+  const city = o.s !== "city" && cityDe ? (hl === "en" && cityEn) || cityDe : "";
   if (city) parts.push(plate(34, 30, city.toUpperCase(), { size: 32, anchor: "start", weight: 700 }).svg);
   parts.push(plate(W - 34, 30, "maps.nenaj.at", { size: 26, anchor: "end" }).svg);
   // the kicker over the name, both in the centre square
@@ -562,9 +580,13 @@ export async function loadAssets(dir = ASSETS) {
 }
 export async function renderPng(svg) {
   const r = new RESVG(svg, { fitTo: { mode: "original" }, font: { fontBuffers: FONTS, loadSystemFonts: false, defaultFontFamily: "Barlow Condensed" }, shapeRendering: 2, textRendering: 1 });
-  const img = r.render();
-  const { width: w, height: h } = img, px = img.pixels;
-  img.free?.(); r.free?.();
+  let img = null, px, w, h;
+  try {
+    img = r.render();
+    w = img.width; h = img.height; px = img.pixels;
+  } finally {
+    img?.free?.(); r.free?.();
+  }
   return await indexedPng(px, w, h);
 }
 // A PNG of at most 256 colours: the map is flat colour, so this keeps it to a fifth of the size (WhatsApp shows no
@@ -632,6 +654,22 @@ export function createOgRelay(opts = {}) {
   let queue = Promise.resolve(), waiting = 0;
   let salt = crypto.getRandomValues(new Uint8Array(32)), saltDay = Math.floor(Date.now() / 86400000);
   const perIp = new Map();
+  const inFlight = new Map();
+  let lastPrune = 0;
+  function memSet(key, val) {
+    mem.delete(key); mem.set(key, val);
+    while (mem.size > 64) mem.delete(mem.keys().next().value);
+  }
+  function ipv6Prefix(raw) {
+    const ip = String(raw || "?").trim();
+    if (!ip.includes(":")) return ip;
+    const parts = ip.split("::");
+    if (parts.length > 2) return ip;
+    const head = parts[0] ? parts[0].split(":") : [];
+    const tail = parts.length === 2 && parts[1] ? parts[1].split(":") : [];
+    const fill = parts.length === 2 ? Math.max(0, 8 - head.length - tail.length) : 0;
+    return [...head, ...Array(fill).fill("0"), ...tail].slice(0, 4).map((h) => (parseInt(h, 16) || 0).toString(16)).join(":");
+  }
   async function tooFast(ip) {
     const day = Math.floor(Date.now() / 86400000);
     if (day !== saltDay) { salt = crypto.getRandomValues(new Uint8Array(32)); saltDay = day; }
@@ -639,12 +677,12 @@ export function createOgRelay(opts = {}) {
     const k = [...h.subarray(0, 10)].join("."), m = Math.floor(Date.now() / 60000);
     let e = perIp.get(k);
     if (!e || e.m !== m) e = { m, n: 0 };
-    e.n++; perIp.set(k, e);
-    if (perIp.size > 20000) prune();
+    e.n++; perIp.delete(k); perIp.set(k, e);
+    if (perIp.size > 20000) { if (Date.now() - lastPrune > 1000) prune(); while (perIp.size > 20000) perIp.delete(perIp.keys().next().value); }
     return e.n > perMin;
   }
   // (a minute's count dropped once its minute is over, checked every ten seconds)
-  function prune() { const m = Math.floor(Date.now() / 60000); for (const [k, e] of perIp) if (e.m !== m) perIp.delete(k); }
+  function prune() { lastPrune = Date.now(); const m = Math.floor(lastPrune / 60000); for (const [k, e] of perIp) if (e.m !== m) perIp.delete(k); }
   const pruneLoop = setInterval(prune, 10000);
   Deno.unrefTimer?.(pruneLoop);
   const fileOf = async (key) => {
@@ -654,8 +692,15 @@ export function createOgRelay(opts = {}) {
   async function sweep() {
     if (!dir) return;
     const files = [];
-    try { for await (const f of Deno.readDir(`${dir}/img`)) if (f.isFile) { const p = `${dir}/img/${f.name}`; const st = await Deno.stat(p); files.push({ p, t: st.mtime?.getTime() || 0, size: st.size }); } } catch { return; }
-    try { for await (const f of Deno.readDir(`${dir}/tiles`)) if (f.isFile) { const p = `${dir}/tiles/${f.name}`; const st = await Deno.stat(p); files.push({ p, t: st.mtime?.getTime() || 0, size: st.size }); } } catch {}
+    for (const sub of ["img", "tiles"]) {
+      try {
+        for await (const f of Deno.readDir(`${dir}/${sub}`)) {
+          if (!f.isFile) continue;
+          const p = `${dir}/${sub}/${f.name}`;
+          try { const st = await Deno.stat(p); files.push({ p, t: st.mtime?.getTime() || 0, size: st.size }); } catch {}
+        }
+      } catch {}
+    }
     files.sort((a, b) => a.t - b.t);
     let total = files.reduce((n, f) => n + f.size, 0);
     for (const f of files) { if (total <= diskBytes) break; try { await Deno.remove(f.p); total -= f.size; } catch {} }
@@ -674,39 +719,41 @@ export function createOgRelay(opts = {}) {
     const out = await renderPng(ogSvg(o, v, got));
     const full = !!got || env("OG_TILES") === "off";
     if (!got) stats.plain++;
-    if (dir && full) { try { const f = await fileOf(key); await Deno.mkdir(`${dir}/img`, { recursive: true }); await Deno.writeFile(f + ".tmp", out); await Deno.rename(f + ".tmp", f); } catch {} }
+    if (dir && full) { try { const f = await fileOf(key); await Deno.mkdir(`${dir}/img`, { recursive: true }); const tmp = `${f}.${crypto.randomUUID()}.tmp`; await Deno.writeFile(tmp, out); await Deno.rename(tmp, f); } catch {} }
     return { png: out, full };
   }
   async function handle(req, info) {
     const url = new URL(req.url);
-    if (url.pathname === "/health") return new Response(JSON.stringify({ ok: true, ...stats, tiles: tiles.counts, waiting }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     if (req.method !== "GET" && req.method !== "HEAD") return plain(405, "GET only", { Allow: "GET, HEAD" });
+    if (url.pathname === "/health") return new Response(req.method === "HEAD" ? null : JSON.stringify({ ok: true, ...stats, tiles: tiles.counts, waiting }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
     const m = /^\/og\/1\/([a-z]+)\.png$/.exec(url.pathname);
     if (!m || url.search.length > 1200) { stats.refused.bad++; return plain(404, "not here"); }
     const o = ogParams(url.searchParams, m[1]);
     if (!o) { stats.refused.bad++; return plain(400, "bad picture"); }
     const key = ogQuery(o);
     const hit = mem.get(key);
-    if (hit) { stats.cached++; return png(req.method === "HEAD" ? null : hit.png, hit.full); }
-    if (dir) { try { const b = await Deno.readFile(await fileOf(key)); stats.cached++; mem.set(key, { png: b, full: true }); return png(req.method === "HEAD" ? null : b, true); } catch {} }
-    const ip = (trustProxy && req.headers.get("CF-Connecting-IP")?.trim()) || info?.remoteAddr?.hostname || "?";
-    if (await tooFast(ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip)) { stats.refused.rate++; return plain(429, "busy", { "Retry-After": "60" }); }
-    if (waiting >= 8) { stats.refused.busy++; return plain(503, "busy", { "Retry-After": "10" }); }
-    // one picture at a time (rendering holds the thread), a short queue behind it
-    waiting++;
-    const job = queue.then(() => make(o, key));
-    queue = job.catch(() => {});
+    if (hit) { memSet(key, hit); stats.cached++; return png(req.method === "HEAD" ? null : hit.png, hit.full); }
+    const ip = ipv6Prefix((trustProxy && req.headers.get("CF-Connecting-IP")?.trim()) || info?.remoteAddr?.hostname || "?");
+    if (dir) { try { const b = await Deno.readFile(await fileOf(key)); stats.cached++; memSet(key, { png: b, full: true }); return png(req.method === "HEAD" ? null : b, true); } catch {} }
+    if (await tooFast(ip)) { stats.refused.rate++; return plain(429, "busy", { "Retry-After": "60" }); }
+    let job = inFlight.get(key);
+    if (!job) {
+      if (waiting >= 8) { stats.refused.busy++; return plain(503, "busy", { "Retry-After": "10" }); }
+      // one picture at a time (rendering holds the thread), a short queue behind it
+      waiting++;
+      job = queue.then(() => make(o, key)).then((r) => { stats.pictures++; memSet(key, r); return r; });
+      queue = job.catch(() => {});
+      inFlight.set(key, job);
+      job.finally(() => { waiting--; inFlight.delete(key); }).catch(() => {});
+    }
     try {
       const r = await job;
-      stats.pictures++;
-      mem.set(key, r);
-      while (mem.size > 64) mem.delete(mem.keys().next().value);
       return png(req.method === "HEAD" ? null : r.png, r.full);
     } catch (e) {
       stats.errors++;
       log(`render failed: ${e?.name || "error"}`);
       return plain(500, "error");
-    } finally { waiting--; }
+    }
   }
   return { handle, stats, close: () => { clearInterval(timer); clearInterval(pruneLoop); }, sweep, _perIp: perIp, _prune: prune };
 }

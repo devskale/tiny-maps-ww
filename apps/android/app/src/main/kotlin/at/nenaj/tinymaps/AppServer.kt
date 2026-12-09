@@ -61,8 +61,15 @@ class AppServer(private val read: (String) -> InputStream, private val log: Bool
         if (url.scheme != "https" || url.authority != HOST) return null
         return try {
             when {
-                url.encodedPath.orEmpty().startsWith(upPath) ->
-                    if (request.method == "GET") ask(url) else plain(405, "only GET")
+                url.encodedPath.orEmpty().startsWith(upPath) -> {
+                    val dest = request.requestHeaders["Sec-Fetch-Dest"]?.lowercase()
+                    val mode = request.requestHeaders["Sec-Fetch-Mode"]?.lowercase()
+                    when {
+                        request.isForMainFrame || dest == "document" || mode == "navigate" -> plain(403, "not for navigation")
+                        request.method == "GET" -> ask(url)
+                        else -> plain(405, "only GET")
+                    }
+                }
                 request.method != "GET" && request.method != "HEAD" -> plain(405, "only GET")
                 else -> files.shouldInterceptRequest(url) ?: plain(404, "not found")
             }
@@ -162,11 +169,15 @@ class AppServer(private val read: (String) -> InputStream, private val log: Bool
                 }
                 if (status !in 100..599) throw IOException("no status line")
                 val type = conn.contentType
+                val (mime, charset) = if (type == null) Pair(null, null) else contentType(type)
+                if (mime != null && mime.lowercase() in BLOCKED_UPSTREAM_MIMES) {
+                    conn.disconnect()
+                    return plain(415, "unsupported upstream type")
+                }
                 val stream = if (status >= 400) conn.errorStream else conn.inputStream
                 val body = keep(stream ?: ByteArrayInputStream(ByteArray(0)))
-                val (mime, charset) = if (type == null) Pair(null, null) else contentType(type)
                 val phrase = reason(status, conn.responseMessage)
-                return WebResourceResponse(mime, charset, status, phrase, emptyMap<String, String>(), body)
+                return WebResourceResponse(mime, charset, status, phrase, UPSTREAM_HEADERS, body)
             } catch (e: IOException) {
                 conn.disconnect()
                 throw e
@@ -201,8 +212,14 @@ class AppServer(private val read: (String) -> InputStream, private val log: Bool
         // milliseconds on a clock that only goes forward, for the time limit
         fun now() = System.nanoTime() / 1_000_000
         const val KEEP = 4 shl 20
+        val BLOCKED_UPSTREAM_MIMES = setOf("text/html", "application/xhtml+xml", "image/svg+xml")
+        val UPSTREAM_HEADERS = mapOf(
+            "Content-Security-Policy" to "default-src 'none'; sandbox",
+            "X-Content-Type-Options" to "nosniff",
+            "Content-Disposition" to "attachment",
+        )
         val REASONS = mapOf(403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed",
-            500 to "Internal Server Error", 502 to "Bad Gateway", 504 to "Gateway Timeout")
+            415 to "Unsupported Media Type", 500 to "Internal Server Error", 502 to "Bad Gateway", 504 to "Gateway Timeout")
         // closes a connection when its time is up: one thread for all of them
         val watchdog = ScheduledThreadPoolExecutor(1, ThreadFactory { task ->
             Thread(task, "tiny-maps-time-limit").apply { isDaemon = true }

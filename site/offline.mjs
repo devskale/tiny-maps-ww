@@ -78,12 +78,19 @@ async function getBytes(url, signal, onBytes) {
       const out = new Uint8Array(n);
       let o = 0;
       for (const c of chunks) { out.set(c, o); o += c.length; }
-      return { bytes: out, type: res.headers.get("content-type") || "" };
+      return { bytes: out, type: res.headers.get("content-type") || "", headers: res.headers };
     } catch (err) {
       if (signal.aborted || i >= TRIES - 1 || err.status === 404) throw err;
       await back(1000 * 2 ** i, signal);
     }
   }
+}
+const KEEP_HDRS = ["content-type", "content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy"];
+function keepHeaders(src, fallbackType) {
+  const h = {};
+  if (src) for (const k of KEEP_HDRS) { const v = src.get(k); if (v) h[k] = v; }
+  if (!h["content-type"] && fallbackType) h["content-type"] = fallbackType;
+  return h;
 }
 // a part file: "TMP1", the header's length, the header {"k": [[key, offset, length], ...]}, the entries
 function cut(buf) {
@@ -192,8 +199,8 @@ async function fetchPack(p, run, signal, have) {
     await save();
     await pool(want, FILES_AT_ONCE, async (f) => {
       const page = (p.pages || []).includes(f);
-      const { bytes, type } = await getBytes(page ? f : `${f}?v=${list.dv}&fresh=1`, signal, page ? null : tick);
-      await cache.put(f, new Response(bytes, { headers: { "content-type": type } }));
+      const { bytes, type, headers } = await getBytes(page ? f : `${f}?v=${list.dv}&fresh=1`, signal, page ? null : tick);
+      await cache.put(f, new Response(bytes, { headers: page ? keepHeaders(headers, type || "text/html") : { "content-type": type } }));
     });
     meta.filesDv = list.dv;
   }
@@ -475,7 +482,7 @@ export async function keepCurrent(helpers) {
       const c = await caches.open(x.name);
       for (const page of p.pages) {
         const r = await fetch(page, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
-        if (r?.ok) await c.put(page, new Response(await r.arrayBuffer(), { headers: { "content-type": r.headers.get("content-type") || "text/html" } }));
+        if (r?.ok) await c.put(page, new Response(await r.arrayBuffer(), { headers: keepHeaders(r.headers, "text/html") }));
         else ok = false;
       }
     }

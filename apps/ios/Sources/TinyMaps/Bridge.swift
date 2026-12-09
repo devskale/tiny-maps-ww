@@ -159,20 +159,35 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
 
     private func share(id: Int, url: String, text: String, files: [[String: Any]]) {
         // files from the page (the photo mode's picture, the favourites' file): written to a folder of their own,
-        // shared as files with their names
+        // shared as files with their names (capped at 8 files / 25 MB total and cleaned up after sharing)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
         var fileURLs: [URL] = []
-        for f in files {
-            guard let b64 = f["data"] as? String, let data = Data(base64Encoded: b64) else { continue }
-            let raw = (f["name"] as? String ?? "file").replacingOccurrences(of: "/", with: "-")
-            let name = raw.isEmpty || raw.hasPrefix(".") ? "tiny-maps" : raw
+        var totalBytes = 0
+        for f in files.prefix(8) {
+            guard let b64 = f["data"] as? String, b64.count <= 34 * 1024 * 1024, let data = Data(base64Encoded: b64) else { continue }
+            guard totalBytes + data.count <= 25 * 1024 * 1024 else { continue }
+            let raw = ((f["name"] as? String ?? "file") as NSString).lastPathComponent
+                .replacingOccurrences(of: "/", with: "-")
+                .replacingOccurrences(of: ":", with: "-")
+                .replacingOccurrences(of: "\0", with: "")
+                .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            let name = raw.isEmpty ? "tiny-maps" : String(raw.prefix(120))
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let u = folder.appendingPathComponent(name)
-            if (try? data.write(to: u)) != nil { fileURLs.append(u) }
+            if (try? data.write(to: u)) != nil {
+                fileURLs.append(u)
+                totalBytes += data.count
+            }
+        }
+        // Only http/https URLs may be handed to the share sheet (never file:// or arbitrary schemes)
+        let safeURL = URL(string: url).flatMap { u -> URL? in
+            guard let scheme = u.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+            return u
         }
         // (with files the page's link and text are left out: the file is what is shared, as on the website)
-        let items: [Any] = fileURLs.isEmpty ? (URL(string: url).map { [$0] } ?? []) + (text.isEmpty ? [] : [text]) : fileURLs
+        let items: [Any] = fileURLs.isEmpty ? (safeURL.map { [$0] } ?? []) + (text.isEmpty ? [] : [text]) : fileURLs
         guard let webView, !items.isEmpty, var top = webView.window?.rootViewController else {
+            if !fileURLs.isEmpty { try? FileManager.default.removeItem(at: folder) }
             answer(["kind": "done", "id": id, "ok": false])
             return
         }
@@ -180,6 +195,7 @@ final class Bridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate 
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         ShareAnchor.place(sheet, in: webView)
         sheet.completionWithItemsHandler = { [weak self] _, completed, _, _ in
+            if !fileURLs.isEmpty { try? FileManager.default.removeItem(at: folder) }
             MainActor.assumeIsolated { self?.answer(["kind": "done", "id": id, "ok": completed]) }
         }
         top.present(sheet, animated: true)

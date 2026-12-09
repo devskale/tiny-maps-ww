@@ -189,6 +189,8 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
     if (!rule) return Promise.resolve(() => {});
     const s = state.get(host) || (state.set(host, { next: 0, running: 0, queue: [] }), state.get(host));
     const c = count(host);
+    const maxQ = Math.max(8, Math.ceil((rule.wait || 5000) / Math.max(100, rule.gap || 250)) + (rule.conc || 1) * 2);
+    if (s.queue.length >= maxQ) { c.refused++; return Promise.reject(busyError(host)); }
     return new Promise((resolve, reject) => {
       const job = { resolve, reject, until: clock() + rule.wait };
       s.queue.push(job); c.waiting++;
@@ -234,7 +236,12 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
         const k = host + res.status;
         if (!(lastFail.get(k) > clock() - 60000)) { lastFail.set(k, clock()); log(`${host} answered ${res.status}`); }
       }
-      return res;
+      // buffer body inside ask() with a 10 MB cap so slow/broken streams keep the concurrency slot and never leak raw URLs
+      const cl = Number(res.headers.get("Content-Length") || 0);
+      if (cl > 10 << 20) { await res.body?.cancel(); throw new TypeError("response too large"); }
+      const body = await res.arrayBuffer();
+      if (body.byteLength > 10 << 20) throw new TypeError("response too large");
+      return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
     } catch (e) {
       if (e?.busy) throw e;
       count(host).failed++;
@@ -378,20 +385,36 @@ export function createApiRelay(opts = {}) {
   }
   // (a minute's count dropped once its minute is over, checked every ten seconds; worker.js's own counts likewise,
   // through its hook, also while no request comes)
+  let lastPrune = 0;
   const prune = setInterval(() => {
-    const min = Math.floor(Date.now() / 60000);
+    lastPrune = Date.now();
+    const min = Math.floor(lastPrune / 60000);
     for (const [k, v] of perIp) if (v.min !== min) perIp.delete(k);
     globalThis[Symbol.for("tiny-maps.sweepSeen")]?.();
   }, 10000);
   Deno.unrefTimer?.(prune);
+  function ipv6Prefix(raw) {
+    const ip = String(raw || "?").trim();
+    if (!ip.includes(":")) return ip;
+    const parts = ip.split("::");
+    if (parts.length > 2) return ip;
+    const head = parts[0] ? parts[0].split(":") : [];
+    const tail = parts.length === 2 && parts[1] ? parts[1].split(":") : [];
+    const fill = parts.length === 2 ? Math.max(0, 8 - head.length - tail.length) : 0;
+    return [...head, ...Array(fill).fill("0"), ...tail].slice(0, 4).map((h) => (parseInt(h, 16) || 0).toString(16)).join(":");
+  }
   function tooFast(ip) {
     const now = Date.now(), sec = Math.floor(now / 1000), min = Math.floor(now / 60000);
     let e = perIp.get(ip);
     if (!e || e.min !== min) e = { min, n: 0, sec, s: 0 };
     if (e.sec !== sec) { e.sec = sec; e.s = 0; }
     e.n++; e.s++;
+    perIp.delete(ip);
     perIp.set(ip, e);
-    if (perIp.size > 20000) for (const [k, v] of perIp) if (v.min !== min) perIp.delete(k);
+    if (perIp.size > 20000) {
+      if (now - lastPrune > 1000) { lastPrune = now; for (const [k, v] of perIp) if (v.min !== min) perIp.delete(k); }
+      while (perIp.size > 20000) perIp.delete(perIp.keys().next().value);
+    }
     return e.s > perSec || e.n > perMin;
   }
 
@@ -408,22 +431,21 @@ export function createApiRelay(opts = {}) {
 
   async function handle(req, info) {
     const url = new URL(req.url);
-    if (url.pathname === "/health") return health();
     const origin = req.headers.get("Origin");
     if (req.method === "OPTIONS") {
       return okOrigin(origin) ? new Response(null, { status: 204, headers: { ...CORS, "Access-Control-Allow-Methods": "GET, HEAD", "Access-Control-Max-Age": "86400", "Cache-Control": "no-store" } })
         : plain(403, "not here");
     }
     if (req.method !== "GET" && req.method !== "HEAD") { stats.refused.method++; return plain(405, "GET only", { Allow: "GET, HEAD" }); }
-    if (!url.pathname.startsWith("/api/") || url.pathname.length > 40) { stats.refused.path++; return plain(404, "not here"); }
+    if (url.pathname === "/health") return req.method === "HEAD" ? new Response(null, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS } }) : health();
+    if (!url.pathname.startsWith("/api/") || url.pathname.length > 40 || url.search.length > 2048) { stats.refused.path++; return plain(404, "not here"); }
     // only our own pages (and the apps, which ask as the website): anyone else gets no free proxy
     if (!okOrigin(origin)) { stats.refused.origin++; return plain(403, "only for maps.nenaj.at"); }
     stats.requests++;
     // the visitor's address: from Cloudflare behind the tunnel, else the connection's; one IPv6 subscriber is one /64.
     // Counted only as a pseudonym (a hash with a key that lives in memory and changes every day and at every start):
     // no address is kept here, nor in worker.js's own counts
-    let ip = (trustProxy && req.headers.get("CF-Connecting-IP")?.trim()) || info?.remoteAddr?.hostname || "?";
-    if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
+    let ip = ipv6Prefix((trustProxy && req.headers.get("CF-Connecting-IP")?.trim()) || info?.remoteAddr?.hostname || "?");
     ip = await pseudonym(ip);
     if (tooFast(ip)) {
       stats.refused.rate++;
@@ -443,6 +465,7 @@ export function createApiRelay(opts = {}) {
       log(`error in ${name}: ${e?.name || ""} ${e?.message || e}`);
       return new Response("error", { status: 500, headers: { "Cache-Control": "no-store", ...CORS, "X-Api": "relay" } });
     }
+    if (req.method === "HEAD") await res.body?.cancel();
     const out = new Response(req.method === "HEAD" ? null : res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
     for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
     out.headers.set("X-Api", "relay");

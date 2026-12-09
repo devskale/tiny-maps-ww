@@ -216,13 +216,22 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         app.scheme = AppSchemeHandler.scheme
         app.host = AppSchemeHandler.host
         switch c.host {
-        case "maps.nenaj.at": app.percentEncodedPath = Self.sharedPage(c.percentEncodedPath)
+        case "maps.nenaj.at":
+            let p = Self.sharedPage(c.percentEncodedPath)
+            app.percentEncodedPath = Self.isInternalPath(p) ? "/" : p
         case "world.nenaj.at": app.percentEncodedPath = "/"
         default: return
         }
         app.percentEncodedQuery = c.percentEncodedQuery
         app.percentEncodedFragment = c.percentEncodedFragment
         if let u = app.url { webView.load(URLRequest(url: u)) }
+    }
+
+    /// Internal app endpoints (/__up/, /asr/, /phone/) must never be navigated to as web pages
+    static func isInternalPath(_ path: String) -> Bool {
+        path == "/__up" || path.hasPrefix("/__up/") ||
+            path == "/asr" || path.hasPrefix("/asr/") ||
+            path == "/phone" || path.hasPrefix("/phone/")
     }
 
     /// a shared link /s/<page>?s=... (docs/link-previews.md): the page it names, as the website sends a browser on (its
@@ -276,6 +285,7 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
         if action.shouldPerformDownload { return .download }
         guard let url = action.request.url else { return .cancel }
         if AppSchemeHandler.isApp(url) {
+            if Self.isInternalPath(url.path) { return .cancel }
             // a page of the app that would open in a new window opens in this one
             if action.targetFrame == nil {
                 webView.load(action.request)
@@ -291,7 +301,9 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if AppSchemeHandler.isApp(url) { webView.load(action.request) } else { leave(url) }
+            if AppSchemeHandler.isApp(url) {
+                if !Self.isInternalPath(url.path) { webView.load(action.request) }
+            } else { leave(url) }
         }
         return nil
     }
@@ -314,22 +326,37 @@ final class WebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDown
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("download-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let name = suggestedFilename.isEmpty ? "tiny-maps" : suggestedFilename.replacingOccurrences(of: "/", with: "-")
+        let base = (suggestedFilename as NSString).lastPathComponent
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "\0", with: "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let name = base.isEmpty ? "tiny-maps" : String(base.prefix(120))
         let url = folder.appendingPathComponent(name)
         downloads[ObjectIdentifier(download)] = url
         return url
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)), var top = webView.window?.rootViewController else { return }
+        guard let url = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        let folder = url.deletingLastPathComponent()
+        guard var top = webView.window?.rootViewController else {
+            try? FileManager.default.removeItem(at: folder)
+            return
+        }
         while let shown = top.presentedViewController { top = shown }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         ShareAnchor.place(sheet, in: webView)
+        sheet.completionWithItemsHandler = { _, _, _, _ in
+            try? FileManager.default.removeItem(at: folder)
+        }
         top.present(sheet, animated: true)
     }
 
     func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
-        downloads.removeValue(forKey: ObjectIdentifier(download))
+        if let url = downloads.removeValue(forKey: ObjectIdentifier(download)) {
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+        }
         tmLog("tiny maps download failed: %@", "\(error)")
     }
 

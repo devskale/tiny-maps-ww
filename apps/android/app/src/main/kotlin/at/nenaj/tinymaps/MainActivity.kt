@@ -125,11 +125,23 @@ class MainActivity : ComponentActivity() {
         if (u == null || u.scheme != "https") return null
         val rest = (u.encodedQuery?.let { "?$it" } ?: "") + (u.encodedFragment?.let { "#$it" } ?: "")
         return when (u.host) {
-            "maps.nenaj.at" -> ORIGIN + sharedPage(u.encodedPath ?: "") + rest
+            "maps.nenaj.at" -> ORIGIN + safePagePath(sharedPage(u.encodedPath ?: "")) + rest
             "world.nenaj.at" -> "$ORIGIN/welt$rest"
             else -> null
         }
     }
+
+    // Internal app endpoints (/__up/, /asr/, /phone/) must never be navigated to as web pages
+    private fun safePagePath(path: String): String {
+        val p = path.ifEmpty { "/" }
+        if (isInternalPath(p) || p.startsWith("//") || p.contains("..")) return "/"
+        return p
+    }
+
+    private fun isInternalPath(path: String): Boolean =
+        path == "/__up" || path.startsWith("/__up/") ||
+            path == "/asr" || path.startsWith("/asr/") ||
+            path == "/phone" || path.startsWith("/phone/")
 
     // a shared link /s/<page>?s=... (docs/link-previews.md): the page it names, as the website sends a browser on
     // (its hash opens the shared place; the query only carries the link preview)
@@ -227,9 +239,11 @@ class MainActivity : ComponentActivity() {
         // Links to other sites open in the browser (or the app that takes them); the app's own pages stay here
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
-            if (url.scheme == "https" && url.authority == HOST) return false
-            if (!request.isForMainFrame) return false
-            if (url.scheme in OUTSIDE) {
+            if (url.scheme == "https" && url.authority == HOST) {
+                return isInternalPath(url.encodedPath.orEmpty())
+            }
+            if (!request.isForMainFrame) return true
+            if (url.scheme?.lowercase() in OUTSIDE) {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
                 } catch (e: ActivityNotFoundException) {
