@@ -61,7 +61,7 @@ Events on the map. Releases from v1.0.86 on.
 - Public transport routes on the map now label boarding, transfer (larger ring) and alighting stops with stop names, times and line badges
 - Zooming and navigation start: larger multi-zoom tile cache, continuous tile streaming while zooming, cached close-up textures and deferred building re-tesselation keep rapid zoom-in/out and navigation start animations smooth
 - Realistic look: flicker-free anti-aliased asphalt, granite slabs and sidewalks, real-time directional sun shadows on streets and plazas, true sun-coloured lighting and sky-reflecting water, richer window reflections and multi-cluster 3D trees
-- Desktop place cards: dragging a detail card with the mouse no longer shifts the map camera
+- Desktop place cards: by default, a clicked place or event card opens right beside the blip without moving the map when both fit cleanly; dragging the card saves your preferred spot as before, and double-clicking its header resets back to beside the blip
 - Tapping a place or event blip now always centres it cleanly in the free map area above or beside the open detail card, staying centred as details load
 - Route planner (including public transport): swiping down from full or half height always folds cleanly into the compact bar instead of closing and clearing the route, and a fold button now minimizes and expands the route details on both phones and computers
 - 3D landmarks in the default map look: brighter stone and slate tones harmonized with surrounding 3D buildings, and smooth fade-out at the same zoom level as regular 3D buildings instead of lingering solid while zooming out

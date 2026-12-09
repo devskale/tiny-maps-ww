@@ -1375,6 +1375,11 @@ function blipAt(point, finger = false) {
 const tip = $("tip");
 let hoverI = -1, tipTimer;
 function showTip(f, point) {
+  if (!$("card").hidden && cardPlace?.pos && f.geometry?.coordinates
+      && Math.abs(cardPlace.pos[0] - f.geometry.coordinates[0]) < 1e-6
+      && Math.abs(cardPlace.pos[1] - f.geometry.coordinates[1]) < 1e-6) {
+    tip.hidden = true; return;
+  }
   const cat = CATS[f.properties.c];
   tip.replaceChildren(document.createTextNode(f.properties.name || cat.label));
   if (f.properties.name) { const s = document.createElement("small"); s.textContent = cat.label; tip.append(s); }
@@ -3011,27 +3016,58 @@ function closeCard() {
   queueMicrotask(camLimits);   // (after whatever opens next: another card, or the ride going on with its next trip)
 }
 $("cardClose").addEventListener("click", closeCard);
-// on a computer the card moves by its head with the mouse, and stays where it was put (kept as a share of the free room,
-// so it fits another window size too); a double click on the head puts it back. Until then a vehicle's card opens at the
-// right edge, so the line it shows stays in view, and a place's in the middle
+// on a computer the card opens right beside the clicked blip by default (right side when room, else left), leaving
+// the map still; moving it by its head with the mouse stores the preferred spot (tv-card-at, as a share of the free
+// room so it fits another window size too), and a double click on the head returns to "beside the blip". Live
+// vehicle/station/aircraft cards keep docking at the right edge unless moved.
 const cardDesk = matchMedia("(min-width: 641px) and (pointer: fine)");
+const SIDE_DOCK_KINDS = new Set(["fahrzeug", "ubahn", "tram", "bahnhof", "fernbahnhof", "bus", "flugzeug", "flughafen", "tagesverlauf"]);
+function deskBounds(box) {
+  const seen = (el) => { const r = el && !el.hidden ? el.getBoundingClientRect() : null; return r && r.width > 0 && r.height > 0 ? r : null; };
+  let minX = 12, maxX = box.width - 12, minY = 12, maxY = box.height - 44;
+  const leg = seen($("legend"));
+  if (leg && leg.height > box.height * 0.35) minX = Math.max(minX, leg.right - box.left + 12);
+  const ctrl = seen(document.querySelector(".controls"));
+  if (ctrl) maxX = Math.min(maxX, ctrl.left - box.left - 12);
+  const trip = seen($("trip"));
+  if (trip && trip.top - box.top < 80) minY = Math.max(minY, trip.bottom - box.top + 12);
+  return { minX, maxX, minY, maxY };
+}
 function placeCard() {
   const card = $("card");
-  card.classList.remove("peek");
-  $("tip").hidden = true;   // a place's name under the pointer would show through the card
+  card.classList.remove("peek", "near-blip");
+  clearTimeout(tipTimer); $("tip").hidden = true;   // a place's name under the pointer would show through the card
   card.classList.remove("placed"); card.style.left = card.style.top = card.style.right = card.style.bottom = "";
   if (!cardDesk.matches || card.hidden) return;
+  const box = card.offsetParent?.getBoundingClientRect(); if (!box) return;
   let at = null;
   try { at = JSON.parse(localStorage.getItem("tv-card-at")); } catch {}
-  if (!at || !(at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1)) return;
-  const box = card.offsetParent?.getBoundingClientRect(); if (!box) return;
-  card.classList.add("placed");
-  // put down nearer the right or the bottom: it keeps that distance to that edge (a taller card, or one whose
-  // departures come in after it opened, grows upwards and stays on screen); else the distance to the left and top
-  if (at.r != null) { card.style.right = Math.max(0, Math.round(at.r)) + "px"; card.style.left = "auto"; }
-  else { card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px"; card.style.right = "auto"; }
-  if (at.b != null) { card.style.bottom = Math.max(0, Math.round(at.b)) + "px"; card.style.top = "auto"; }
-  else { card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px"; card.style.bottom = "auto"; }
+  if (at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1) {
+    card.classList.add("placed");
+    // put down nearer the right or the bottom: it keeps that distance to that edge (a taller card, or one whose
+    // departures come in after it opened, grows upwards and stays on screen); else the distance to the left and top
+    if (at.r != null) { card.style.right = Math.max(0, Math.round(at.r)) + "px"; card.style.left = "auto"; }
+    else { card.style.left = Math.round(at.x * Math.max(0, box.width - card.offsetWidth)) + "px"; card.style.right = "auto"; }
+    if (at.b != null) { card.style.bottom = Math.max(0, Math.round(at.b)) + "px"; card.style.top = "auto"; }
+    else { card.style.top = Math.round(at.y * Math.max(0, box.height - card.offsetHeight)) + "px"; card.style.bottom = "auto"; }
+    if (typeof riding !== "undefined" && riding) rideSignFit();
+    return;
+  }
+  // default on desktop for place/event/landmark cards: anchor right beside the clicked blip
+  if (!SIDE_DOCK_KINDS.has(card.dataset.kind) && cardPlace?.pos && typeof map !== "undefined") {
+    const pt = map.project(cardPlace.pos);
+    const { minX, maxX, minY, maxY } = deskBounds(box);
+    const w = card.offsetWidth || Math.min(340, box.width - 140), h = card.offsetHeight || 200, gap = 34;
+    let x;
+    if (pt.x + gap + w <= maxX) x = Math.max(minX, pt.x + gap);
+    else if (pt.x - gap - w >= minX) x = Math.min(maxX - w, pt.x - gap - w);
+    else x = Math.max(minX, Math.min(maxX - w, pt.x + gap));
+    const y = Math.max(minY, Math.min(Math.max(minY, maxY - h), pt.y - Math.min(h * 0.35, 96)));
+    card.classList.add("placed", "near-blip");
+    card.style.left = Math.round(x) + "px";
+    card.style.top = Math.round(y) + "px";
+    card.style.right = card.style.bottom = "auto";
+  }
   if (typeof riding !== "undefined" && riding) rideSignFit();
 }
 addEventListener("resize", placeCard);
@@ -5452,12 +5488,25 @@ function cardTapCam(centre = false) {
   } else if (kind === "fahrzeug") at = (shownVehicle && vehOf(shownVehicle.key)?.where(shownVehicle.key)) || shownVehicle?.pos;
   else at = cardPlace?.pos;
   if (!at) return;
+  // on desktop when the card opened directly beside the clicked blip (default, no saved custom position): keep the
+  // camera completely still if the blip and its card already sit cleanly in the unobstructed map area; only pan when
+  // opened from a list (centre) or when the blip sits under the legend/buttons/card
+  if (cardDesk.matches && card.classList.contains("near-blip") && !centre) {
+    const box = map.getContainer().getBoundingClientRect(), pt = map.project(at), cr = card.getBoundingClientRect();
+    const { minX, maxX, minY, maxY } = deskBounds(box);
+    const inView = pt.x >= minX + 16 && pt.x <= maxX - 16 && pt.y >= minY + 16 && pt.y <= maxY - 16;
+    const clearOfCard = pt.x < cr.left - box.left - 12 || pt.x > cr.right - box.left + 12 || pt.y < cr.top - box.top - 12 || pt.y > cr.bottom - box.top + 12;
+    if (inView && clearOfCard) return;
+  }
   const room = cardRoom(true);
   // always ease the tapped blip cleanly into the middle of the unobstructed map area, so it never lands behind or
   // right against the card edge (and cardCamCheck keeps it centred as async details grow the card)
   followPad ??= map.getPadding();
   cardTapCam.on = true;
   map.easeTo({ center: followSight(at[0], at[1], h, map.getPitch(), map.getBearing()), padding: room, duration: ms });
+  if (cardDesk.matches && card.classList.contains("near-blip")) {
+    map.once("moveend", () => { if (!$("card").hidden && $("card").classList.contains("near-blip")) placeCard(); });
+  }
 }
 // the card come to rest at another height (another snap, content that changed its size, a card put elsewhere on a
 // computer, the window resized): the padding eases to the new room once, keeping the middle where it is, when a side
@@ -5475,7 +5524,19 @@ function cardCamCheck() {
   }, 150);
 }
 new MutationObserver(cardCamCheck).observe($("card"), { attributes: true, attributeFilter: ["class", "style"] });
-new ResizeObserver(cardCamCheck).observe($("card"));
+new ResizeObserver(() => {
+  const card = $("card");
+  // keep a near-blip desktop card clamped inside the viewport if async details (hours, address) make it taller
+  if (cardDesk.matches && !card.hidden && card.classList.contains("near-blip") && !card.classList.contains("dragging")) {
+    const box = card.offsetParent?.getBoundingClientRect();
+    if (box) {
+      const { minY, maxY } = deskBounds(box), top = parseFloat(card.style.top) || 0, h = card.offsetHeight || 0;
+      const clamped = Math.max(minY, Math.min(Math.max(minY, maxY - h), top));
+      if (Math.abs(clamped - top) > 1) card.style.top = Math.round(clamped) + "px";
+    }
+  }
+  cardCamCheck();
+}).observe($("card"));
 addEventListener("resize", cardCamCheck);
 /* ---------- following ("Folgen"): a vehicle or an aircraft stays in the middle of the map, drawn where the layers draw
    it, while the zoom, the tilt and the turn stay the person's own. Started from its card's button (or the key, or a
