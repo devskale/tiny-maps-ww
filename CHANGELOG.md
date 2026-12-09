@@ -44,6 +44,7 @@ Events on the map. Releases from v1.0.86 on.
 - "In der Nähe" keeps a hyphenated name ("Maria-Theresien-Platz") whole on its line
 
 **Fixes**
+- The weather warning pill steps aside while flying or riding along, where it lay behind their bar
 - iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
 
 ## 2026-12-08
