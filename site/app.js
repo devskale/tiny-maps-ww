@@ -897,7 +897,7 @@ function bkmUpdate() {
                "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-vertical-gradient": true } },
       map.getLayer("route-casing") ? "route-casing" : undefined);
   }
-  map.setLayoutProperty("haus-wien", "visibility", on ? "visible" : "none");
+  map.setLayoutProperty("haus-wien", "visibility", on && (navTilt || map.getPitch() > 8) ? "visible" : "none");
   if (!on) return;
   // the cells in view and one around it; far ones leave memory once there are many
   const want = nearCells(1);
@@ -2058,6 +2058,7 @@ function setBuildings() {
   mode.setAttribute("aria-pressed", String(tilted));
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
+  if (map.getLayer("haus-wien")) map.setLayoutProperty("haus-wien", "visibility", tilted && bkmActive ? "visible" : "none");
   if (map.getLayer("kirchen")) map.setLayoutProperty("kirchen", "visibility", tilted ? "visible" : "none");
   // (Miniatur: the photo shows the flat roofs itself)
   map.setLayoutProperty("haus", "visibility", tilted || document.body.classList.contains("look-photo") ? "none" : "visible");
@@ -12777,7 +12778,7 @@ async function loadChurches() {
 onViewIdle(loadChurches);
 
 /* ---------- landmarks as 3D models (site/landmarks.mjs, scripts/landmarks.py): the Parlament, the Rathaus, the
-   Hofburg and the government's buildings in Wien, from city zoom, in 3D and from above, with or without the detailed
+   Hofburg and the government's buildings in Wien, from city zoom, in 3D, with or without the detailed
    buildings. Each model is loaded once it comes into view and takes the place of its plain blocks ---------- */
 function maybeLandmarks() {
   if (landmarks || lmLoading || WORLD || map.getZoom() < 13 || !inWien(map.getCenter().toArray())) return;
@@ -12799,14 +12800,13 @@ function maybeLandmarks() {
   }).catch(() => {}).finally(() => { lmLoading = false; });
 }
 onViewIdle(maybeLandmarks);
-// how the map's look wants the models drawn: in the game look as built; in Miniatur and Realistisch the walls in their
-// stone and the roofs wearing the photo while the look's roof pass runs (else plain), at Realistisch's light of the
-// hour; from straight above in those looks not at all, as the photo shows the real roofs there (the blocks they stand
-// in for stay hidden: the photo is under them)
+// how the map's look wants the models drawn: only when tilted into 3D (from straight above the flat building layer or
+// the aerial photo shows every roof evenly); in Miniatur and Realistisch the walls in their stone and the roofs wearing
+// the photo while the look's roof pass runs (else plain), at Realistisch's light of the hour
 function landmarkStyle() {
-  const L = lookNow();
-  if (!L) return {};
-  return { photo: true, draw: map.getPitch() > 8, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1 };
+  const L = lookNow(), tilted = navTilt || map.getPitch() > 8;
+  if (!L) return { draw: tilted };
+  return { photo: true, draw: tilted, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1 };
 }
 // a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named
 // after it), else its name and address

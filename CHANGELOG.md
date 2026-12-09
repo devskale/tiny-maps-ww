@@ -53,6 +53,7 @@ Events on the map. Releases from v1.0.86 on.
   route on phones
 
 **Fixes**
+- 2D top-down view: Vienna's 3D landmarks and detailed building models step aside like the rest of the 3D buildings, leaving uniform flat footprints
 - Apps: the vehicles on the map move by their real times again when my server answers, instead of by the timetable
 - The weather warning pill steps aside while flying or riding along, where it lay behind their bar
 - iPhone home-screen apps: the map runs up sharp under the clock as in the iPhone app (see-through status bar on every page, no dark veil); apps added before keep their old bar
