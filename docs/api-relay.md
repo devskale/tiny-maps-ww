@@ -79,7 +79,7 @@ The state lives in the page (per tab) and is gone with a reload.
 | `/api/pegel` | 15 min | eHYD Pegel Aktuell (gis.lfrz.gv.at) |
 | `/api/feiertage` | 1 day | OpenHolidays API (AT, HR only) |
 | `/api/route` | 1 h | FOSSGIS OSRM, Valhalla |
-| `/api/geocode`, `/api/reverse` | 1 day | Photon, Nominatim |
+| `/api/geocode`, `/api/reverse` | 1 day | Tachyon (own geocoder via `GEOCODER_URL`), Photon / Nominatim (fallback only) |
 | `/api/where` | never (`no-store, private`) | none: only on the Worker, from Cloudflare's own `request.cf` (country, city, its middle rounded to 0.1°), for the location button when the browser has no position; 404 on the relay and on your own computer, the map asks it of the Worker directly |
 
 `/health`: `{ok, uptime, requests, answered: {2xx, 4xx, 5xx}, refused: {origin, rate, method, path}, errors, paths:

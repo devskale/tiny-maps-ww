@@ -38,10 +38,9 @@
 //   API_CACHE_MB=128, API_CACHE_DIR=/var/lib/api-relay (optional), API_DISK_MB=256
 //   LIVE_EVERY=120, LIVE_FRESH=25   the pace of the live readings told to every open map (worker.js paced())
 //   API_UPSTREAM_OVERRIDE=host=http://127.0.0.1:9999,...   tests only: a service asked at another address
-//   GEOCODER_URL=http://127.0.0.1:8789   our own address search for Austria (relay/geocoder, docs/geocoder.md): every
-//                            Photon search inside Austria (worker.js photon() with its bbox, the maps of Austria) goes
-//                            there first and komoot's Photon only when it does not answer; the world's searches and the
-//                            address at a point (reverse) stay with komoot. Unset: komoot only, as before.
+//   GEOCODER_URL=http://127.0.0.1:8789   our own address search (Tachyon, docs/geocoder.md): every Photon search
+//                            (/api, Austria and worldwide) and reverse lookup (/reverse) goes there first and komoot's
+//                            Photon only when it does not answer. Unset: komoot only, as before.
 import worker from "../worker.js";
 
 const env = (k, d = "") => { try { return Deno.env.get(k) ?? d; } catch { return d; } };
@@ -245,19 +244,20 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
       throw new TypeError(`${host}: no answer`);
     } finally { release(); }
   }
-  // Our own address search (GEOCODER_URL, relay/geocoder): a Photon search within Austria's box is asked there first,
-  // answered as Photon answers. Whatever it answers with a 200 is the answer, nothing found too (komoot's Photon, over
-  // the same box, would rarely find more, and every key typed would ask it again), except a search it marks as being
-  // about a place beyond the border (X-Geocoder-Abroad: the box reaches München, Passau, Bratislava, Bozen, Maribor):
-  // that one goes to komoot. It not answering (down, an error, 1.5 s) sends the search on to komoot under the cap
-  // above, and the next ones too for 30 seconds.
+  // Our own address search (GEOCODER_URL, Tachyon): every Photon search (/api, Austria and worldwide) and reverse
+  // lookup (/reverse) is asked there first, answered as Photon answers. Whatever it answers with a 200 is the answer,
+  // nothing found too (komoot's Photon would rarely find more, and every key typed would ask it again), except a
+  // search a single-country shard marks as beyond its border (X-Geocoder-Abroad: 1): that one goes to komoot. It not
+  // answering (down, an error, 1.5 s) sends the search on to komoot under the cap above, and the next ones too for 30 s.
   const local = { asked: 0, answered: 0, empty: 0, failed: 0, toKomoot: 0, abroad: 0, abroadOwn: 0, downUntil: 0, last: null };
   async function own(url) {
-    if (!geocoder || url.hostname !== "photon.komoot.io" || !/^\/api\/?$/.test(url.pathname) || !url.searchParams.has("bbox")) return null;
+    const isApi = /^\/api\/?$/.test(url.pathname);
+    const isRev = /^\/reverse\/?$/.test(url.pathname);
+    if (!geocoder || url.hostname !== "photon.komoot.io" || (!isApi && !isRev)) return null;
     if (local.downUntil > clock()) { local.toKomoot++; return null; }
     local.asked++;
     try {
-      const r = await realFetch(geocoder.replace(/\/+$/, "") + "/api" + url.search, { headers: { "User-Agent": userAgent }, signal: AbortSignal.timeout(1500) });
+      const r = await realFetch(geocoder.replace(/\/+$/, "") + (isRev ? "/reverse" : "/api") + url.search, { headers: { "User-Agent": userAgent }, signal: AbortSignal.timeout(1500) });
       if (r.ok) {
         const body = await r.text();
         local.answered++;
@@ -310,7 +310,14 @@ export function upstreamFetch({ realFetch = globalThis.fetch.bind(globalThis), s
     const look = async () => {
       try {
         const h = await (await realFetch(geocoder.replace(/\/+$/, "") + "/health", { signal: AbortSignal.timeout(2000) })).json();
-        local.last = { ok: !!h.ok, built: h.index?.built, osm: h.index?.osm, register: h.index?.register, entries: h.index?.entries, ms: h.ms, at: Math.round(clock() / 1000) };
+        const atShard = Array.isArray(h.index?.shards) ? h.index.shards.find((s) => s.cc === "at") : null;
+        local.last = {
+          ok: !!h.ok, ready: h.ready,
+          built: h.index?.built ?? atShard?.built, osm: h.index?.osm ?? atShard?.data, register: h.index?.register,
+          entries: h.index?.entries, numbers: h.index?.numbers,
+          shards: Array.isArray(h.index?.shards) ? h.index.shards.length : undefined,
+          ms: h.ms, at: Math.round(clock() / 1000),
+        };
       } catch { local.last = { ok: false, at: Math.round(clock() / 1000) }; }
     };
     look();

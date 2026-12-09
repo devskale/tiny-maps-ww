@@ -48,8 +48,7 @@ Events on the map. Releases from v1.0.86 on.
 - The apps and desktop/portable builds ask my server first for routes, search, departures and live times (including
   background ride-along checks and locked-screen rerouting), and the open services themselves only while it cannot be
   reached (never Nominatim); address lookups of a Google import go through my server only
-- Fairer to the open services: no Wiener Linien stop is asked more often than every 20 seconds, the world map's search
-  asks komoot's Photon at most once a second, and the Google import never asks Nominatim
+- Fairer to the open services: worldwide search and reverse address lookups now go through my own geocoder (Tachyon) on my server first (komoot's Photon and Nominatim only as fallback), no Wiener Linien stop is asked more often than every 20 seconds, and the Google import never asks Nominatim
 - OpenStreetMap attribution stays visible above the navigation bar in every map style and under an open place card or
   route on phones
 

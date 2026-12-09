@@ -278,7 +278,7 @@ sh scripts/deploy.sh none                        # code and pages only
 `addresses.py` fetches the register (about 120 MB, a new extract every April and October) into a scratch directory
 and writes `site/data/at/a/`, about 57 MB in some 1,200 files. Like Vienna's building model it is not in this
 repository: run it once where you deploy from. A right-click or long press reads these files, so an address in Austria
-costs no Worker request; outside Austria the Worker asks Photon.
+costs no server request; outside Austria the relay asks our own geocoder (Tachyon, Photon as fallback).
 
 `deploy.sh` needs the pictograms of [`lucide-static`](https://www.npmjs.com/package/lucide-static) unpacked
 (`LUCIDE=<dir>`) and reads `CLOUDFLARE_ACCOUNT_ID` from a `.env` file. Deploy through it rather than with `wrangler
@@ -425,11 +425,11 @@ the ones behind the current view first (the list is [`site/sources.mjs`](site/so
   coasts drawn by the services themselves. All of them painted over in the browser.
 - Addresses in Austria: © Österreichisches Adressregister, Stichtagsdaten vom 01.10.2026 ([BEV](https://www.bev.gv.at/Services/Produkte/Adressregister.html),
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted to WGS 84 and cut into cells by `scripts/addresses.py`.
-- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search in Austria: our own service
-  (`relay/geocoder`, [docs/geocoder.md](docs/geocoder.md)) over the BEV's address register (above) and OpenStreetMap
+- Tiles: [OpenFreeMap](https://openfreemap.org). Routes: FOSSGIS e.V. Search and reverse lookup: our own geocoder
+  service (Tachyon, [docs/geocoder.md](docs/geocoder.md)) over the BEV's address register (above) and OpenStreetMap
   (© OpenStreetMap contributors, ODbL) as exported by GraphHopper for [Photon](https://github.com/komoot/photon)
-  (Apache-2.0); no Photon code runs, its answers' format is kept. Search outside Austria, and addresses there: Photon
-  (komoot), Nominatim as a reserve.
+  (Apache-2.0); no Photon code runs, its answers' format is kept. Photon (komoot) and Nominatim are used only as a
+  reserve when our geocoder does not answer.
 - Voices: tiny-voca-de with its Vocos post-filter ([Vocos](https://github.com/gemelo-ai/vocos), MIT) and [tiny-voca-english](https://huggingface.co/oddadmix/tiny-voca-english) by oddadmix (Apache-2.0), based on
   [tiny-voca](https://github.com/n4ze3m/tiny-voca) by n4ze3m (Apache-2.0), with its phonemizer dizione (Apache-2.0),
   dictionary from CMUdict (BSD-2-Clause).

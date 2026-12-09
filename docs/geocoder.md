@@ -1,10 +1,15 @@
-# The address search for Austria (relay/geocoder)
+# The address search: Tachyon (GEOCODER_URL, formerly relay/geocoder)
 
-The maps of Austria search addresses, streets, places and named objects in our own service on the VPS
-(`geocoder.service`, 127.0.0.1:8789), not in komoot's public Photon any more. Photon's README offers that server for
-"very occasional searches"; the search while typing asks on every pause between keys. The world map still asks
-komoot's Photon (under the relay's cap for everyone together), and so does the address at a point outside Austria
-(`/api/reverse`: inside Austria the map reads the address register's own files and asks no one).
+Since 2026-12-09 the API relay sends **every** address search (`/api`, Austria and worldwide) and every reverse lookup
+(`/reverse`) to our own geocoder service **Tachyon** on the VPS (`GEOCODER_URL=http://127.0.0.1:8789`), not to komoot's
+public Photon any more. Photon's README offers that server for "very occasional searches"; the search while typing asks
+on every pause between keys. komoot's Photon is now fallback only (when Tachyon is unreachable, fails, times out after
+1.5 s, or a single-country shard marks a query `X-Geocoder-Abroad: 1`), under the relay's cap for everyone together.
+Inside Austria a right-click or long press still reads the BEV address register's own static files directly in the
+browser and asks no server.
+
+The notes below document the original Austria-only Rust geocoder (`relay/geocoder`, 2026-12-07) and how `relay/api.mjs`
+now talks to Tachyon for worldwide `/api` and `/reverse`.
 
 ## Why our own, and why not Photon
 
@@ -85,14 +90,15 @@ The answers are Photon's GeoJSON (`name`, `street`, `housenumber`, `postcode`, `
 
 ## How the relay uses it
 
-`relay/api.mjs` (`GEOCODER_URL=http://127.0.0.1:8789` in `api-relay.service`): a Photon search with Austria's box
-(`worker.js` `photon()`, every map but the world's) goes to the own service first. Its answer is the answer, nothing
-found too, except one marked as being about a place beyond the border (above), which goes to komoot; it failing (down, an error, 1.5 s) sends the search on to komoot's Photon under the relay's cap for everyone
-together (4 a second), and the next ones for 30 seconds. The relay's `/health` has a `geocoder` part: `asked`,
-`answered`, `empty`, `failed`, `toKomoot`, `abroad` (sent to komoot as places abroad), `abroadOwn` (komoot busy: the own
-answer), `down`, and `last` (the service's own health a minute ago: its index, its
-times). The Cloudflare Worker runs `worker.js` without `GEOCODER_URL`: while the relay is unreachable it asks komoot as
-before.
+`relay/api.mjs` (`GEOCODER_URL=http://127.0.0.1:8789` in `api-relay.service`): every Photon search (`/api`, Austria and
+worldwide) and reverse lookup (`/reverse`) goes to our own service (Tachyon) first. Its 200 answer is the answer,
+nothing found too, except when a single-country shard marks a query as beyond its border (`X-Geocoder-Abroad: 1`),
+which goes to komoot; it failing (down, an error, 1.5 s) sends the search on to komoot's Photon under the relay's cap
+for everyone together (1 a second), and the next ones for 30 seconds. The relay's `/health` has a `geocoder` part:
+`asked`, `answered`, `empty`, `failed`, `toKomoot`, `abroad` (sent to komoot as places abroad), `abroadOwn` (komoot
+busy: the own answer), `down`, and `last` (the service's own `/health` a minute ago: `ok`, `ready`, `built`, `osm`,
+`register`, `entries`, `numbers`, `shards`, `ms`). The Cloudflare Worker runs `worker.js` without `GEOCODER_URL`: while
+the relay is unreachable it asks komoot as before.
 
 `worker.js` `photon()` changed with it (it ranks the answers of either engine): a word of the search counts as naming a
 town only when it is in the place of one of the answers (a misspelt word, "Stefansplatz", or one written together,

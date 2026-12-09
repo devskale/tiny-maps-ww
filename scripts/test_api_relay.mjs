@@ -70,13 +70,14 @@ const fake = Deno.serve({ port: 0, hostname: "127.0.0.1", onListen() {} }, async
     return json({ features: [photonFeature(q.get("q"), 16.3725, 48.2083, { bbox: q.get("bbox") })] });
   }
   if (host === "photon.komoot.io" && path === "/reverse") return json({ features: [photonFeature("", Number(q.get("lon")), Number(q.get("lat")))] });
-  // our own address search (GEOCODER_URL): Photon's answer; "nomi..." makes it fail, so komoot's Photon is asked
+  // our own address search (GEOCODER_URL): Photon's answer for /api and /reverse; "nomi..." makes it fail, so komoot's Photon is asked
   if (host === "geocoder" && path === "/api") {
     if ((q.get("q") || "").includes("nomi")) return json({ message: "error" }, 500);
     // (a place beyond the border: marked, the relay asks komoot for it)
     if ((q.get("q") || "").includes("Muenchen")) return new Response(JSON.stringify({ features: [photonFeature("own Muenchen", 11.57, 48.13)] }), { headers: { "Content-Type": "application/json", "X-Geocoder-Abroad": "1" } });
     return json({ features: [photonFeature(q.get("q"), 16.3725, 48.2083, { bbox: q.get("bbox") })] });
   }
+  if (host === "geocoder" && path === "/reverse") return json({ features: [photonFeature("", Number(q.get("lon")), Number(q.get("lat")))] });
   if (host === "geocoder" && path === "/health") return json({ ok: true, index: { built: "test", entries: 1 }, ms: { p95: 1 } });
   if (host === "nominatim.openstreetmap.org") return json([{ name: q.get("q"), lon: "16.3725", lat: "48.2083", display_name: "x", address: { road: "Graben", house_number: "1", city: "Wien" } }]);
   if (host === "routing.openstreetmap.de") return json({ code: "Ok", routes: [{ distance: 812.4, duration: 95.2, geometry: { coordinates: [[16.3725, 48.2083], [16.375, 48.209], [16.38, 48.21]] },
@@ -187,9 +188,9 @@ try {
   const pa = asked.length;
   await (await ask("/api/geocode?q=Times%20Square&lang=en&scope=world", { origin: "https://world.nenaj.at" })).body?.cancel();
   await (await ask("/api/geocode?q=Graben%20Wien&lang=en", { origin: "https://world.nenaj.at" })).body?.cancel();
-  // (Austria's search goes to the own geocoder, or to komoot while that counts as down after "nomisearch")
+  // (searches go to the own geocoder, or to komoot while that counts as down after "nomisearch")
   const [w, m] = asked.slice(pa).filter((a) => a.host === "photon.komoot.io" || (a.host === "geocoder" && a.path === "/api"));
-  check(w && w.host === "photon.komoot.io" && !w.query.includes("bbox") && m && m.query.includes("bbox"), "scope=world asks the world (komoot), without it Austria, whichever page asks (one answer per address)");
+  check(w && !w.query.includes("bbox") && m && m.query.includes("bbox"), "scope=world asks the world (no bbox), without it Austria, whichever page asks (one answer per address)");
   // a service failing: one line, without the stop numbers
   for (let k = 0; k < 3; k++) { const x = await ask("/api/live2?rbl=9999", { ip: `192.0.2.${50 + k}` }); await x.body?.cancel(); check(k > 0 || x.status === 502, "a failing service: 502"); }
   await sleep(200);
@@ -218,12 +219,19 @@ try {
   // logs: no search text, no coordinates, no address
   check(!/Stephansplatz|nomi|Times|Graben|16\.37|198\.51|203\.0|192\.0|9999/.test(logs), "nothing of the visitors in the log", JSON.stringify(logs.trim().split("\n").slice(-3)));
 
-  // a place beyond the border (after the failures above the own geocoder counts as down for 30 s: wait for that)
+  // a place beyond the border + worldwide search and reverse on the own geocoder (after the failures above the own geocoder counts as down for 30 s: wait for that)
   await sleep(31000);
   const pb = asked.length;
   const ab = await (await ask("/api/geocode?q=Muenchen&vb=12.9,47.7,13.1,47.9&lang=de")).json().catch(() => null);
   check(ab?.[0]?.name === "Muenchen" && asked.slice(pb).some((a) => a.host === "geocoder") && asked.slice(pb).some((a) => a.host === "photon.komoot.io" && a.query.includes("Muenchen")),
     "a place beyond the border: the own geocoder marks it, komoot answers", JSON.stringify(ab?.[0]?.name));
+  const pw = asked.length;
+  const aw = await (await ask("/api/geocode?q=Shibuya%20Tokyo&lang=en&scope=world")).json().catch(() => null);
+  const ar = await (await ask("/api/reverse?lon=139.70160&lat=35.65950&scope=world")).json().catch(() => null);
+  const ownW = asked.slice(pw).filter((a) => a.host === "geocoder");
+  const komW = asked.slice(pw).filter((a) => a.host === "photon.komoot.io");
+  check(aw?.[0]?.name === "Shibuya Tokyo" && ar?.street === "Stephansplatz" && ownW.some((a) => a.path === "/api" && !a.query.includes("bbox")) && ownW.some((a) => a.path === "/reverse") && komW.length === 0,
+    "worldwide search and reverse go to the own geocoder, komoot is not asked", `(${ownW.length} own, ${komW.length} komoot)`);
 
   // health
   const nothing = await ask("/api/doesnotexist"); await nothing.body?.cancel();
