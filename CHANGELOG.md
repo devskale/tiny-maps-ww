@@ -24,6 +24,25 @@ How to keep this file current:
   deploy.
 -->
 
+## 2026-12-09
+
+<!-- highlights
+de: Events auf der Karte: Weihnachtsmärkte, Silvesterpfad und große Termine, solange sie laufen
+en: Events on the map: Christmas markets, the New Year's Eve trail and big dates while they are on
+-->
+
+Events on the map. Releases from v1.0.86 on.
+
+**Maps**
+- Events: Vienna's Christmas and New Year's Eve markets and the Silvesterpfad's stages (Stadt Wien's open data), the
+  flea market at the Naschmarkt and a short list of big dates (Christmas markets in Salzburg, Innsbruck and Linz, the
+  Wiener Eistraum, the Opernball, the Vienna City Marathon, the Donauinselfest, the Salzburg and Bregenz festivals) as
+  gold diamonds, only while they are on or about to begin: "bis 21:00" while open, "ab 19:30" within the hour, "Morgen
+  ab 10:00" the day before. A tap shows today's hours, the dates, the place and the organiser's page, with the route
+  there and sharing; the search finds them by name, "In der Nähe" lists them first. A row "Events" in the legend and
+  a switch in the settings, on by default
+- "In der Nähe" keeps a hyphenated name ("Maria-Theresien-Platz") whole on its line
+
 ## 2026-12-08
 
 <!-- highlights
@@ -42,7 +61,7 @@ en: Vienna's Parliament, City Hall and Hofburg as 3D models of their own
 -->
 
 Entdeckt, Miniatur's water, a sharper 3D cockpit, landings on the runway at airports all over the world, Zagreb with
-its trams and buses live, Krefeld, and small fixes. Releases from v1.0.67 on.
+its trams and buses live, Krefeld, and small fixes. Releases v1.0.67 to v1.0.85.
 
 **Public transport**
 - On a public holiday Vienna's Öffis (and Zagreb's) run the Sunday timetable on the map, as Wiener Linien do that day:
