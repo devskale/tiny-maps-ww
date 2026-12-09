@@ -56,7 +56,7 @@ Events on the map. Releases from v1.0.86 on.
 - Sources: updated Austria's terrain model licence to CC BY 4.0 and added the maps.eox.at link for EOxCloudless 2016
 
 **Fixes**
-- Events: events opening later today (such as Christmas markets when checking in the early morning) now show on the map as "Heute ab ...", keep their opening-time pill to street zoom so it disappears cleanly when zooming out, and respect map collision so event blips never stack over U-Bahn, S-Bahn or other blips
+- Events: events opening within the next 24 hours (such as Christmas markets in the early morning or late evening after closing) now stay visible as "Heute ab ..." / "Morgen ab ...", keep their opening-time pill to street zoom so it disappears cleanly when zooming out, and respect map collision so event blips never stack over U-Bahn, S-Bahn or other blips
 - Public transport routes on the map now label boarding, transfer (larger ring) and alighting stops with stop names, times and line badges; on the world and Austria pages, the public transport mode now appears immediately without GPS whenever the destination, start or map view is in Vienna
 - Zooming and navigation start: larger multi-zoom tile cache, continuous tile streaming while zooming, cached close-up textures and deferred building re-tesselation keep rapid zoom-in/out and navigation start animations smooth
 - Realistic look: shows the real aerial orthophoto unobstructed on the ground (Vienna's 15 cm imagery from zoom 16.2) with calm shaded limestone/plaster walls, clean photo roofs without screen-edge smearing or church-spire keying speckles, dynamic sky-reflecting water and multi-cluster 3D trees — no overlapping vector streets, no ground shadow flicker and no shimmering window patterns

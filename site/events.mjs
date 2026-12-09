@@ -6,8 +6,7 @@
 //   live   open now: "bis 21:00" (after midnight "bis 02:00"), "seit 14:00" where no end is published, "bis 23. Dez."
 //          for a run without hours
 //   soon   opens within the hour: "ab 19:30"
-//   later  its first opening within a day ("heute ab 21:00", "morgen ab 10:00"), or a later day of a market within
-//          three hours of opening
+//   later  opens within the next 24 hours ("heute ab 21:00", "morgen ab 10:00")
 // otherwise it is not on the map. Each kind has its own Lucide-style line-art blip (24-grid in 32x32, 6.4 px ink
 // outline and 2.4 px coloured stroke, identical to iconSvg in site/app.js; Bogen "tiny vienna", page "Events",
 // Runde 3), with a small dark pill under it from zoom 13; both drawn into one picture in the browser's own fonts, so
@@ -116,10 +115,10 @@ export function stateOf(e, ms = C.nowMs()) {
   }
   const next = ws.find((w) => w.a > m);
   if (!next) return null;
-  const wait = next.a - m, first = next.start === e.f, tomorrow = next.a >= 1440;
-  // show every event that still opens today (e.g. checking Christmas markets in the early morning), plus first openings
-  // within a day and anything opening within 3 hours
-  if (!(wait <= SOON || (first && wait <= FIRST) || !tomorrow || wait <= NEAR_OPEN)) return null;
+  const wait = next.a - m, tomorrow = next.a >= 1440;
+  // show any event opening within the next 24 hours (so active Christmas markets stay visible as "Morgen ab ..." in
+  // the evening after closing and as "Heute ab ..." in the morning, while distant or weekend-only events stay hidden)
+  if (wait > FIRST) return null;
   const at = hm(((next.a % 1440) + 1440) % 1440);
   if (next.allDay) return { st: "later", label: tomorrow ? t("Morgen") : t("Heute"), status: tomorrow ? t("Morgen") : t("Heute") };
   if (wait <= SOON) return { st: "soon", label: t("ab {time}", { time: at }), status: t("Öffnet um {time}", { time: at }) };
