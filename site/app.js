@@ -899,7 +899,9 @@ function bkmUpdate() {
   if (map.getLayer("haus-3d")) map.setFilter("haus-3d", on ? ["<", ["zoom"], 0] : houseFilter());
   if (!map.getSource("bkm")) {
     if (!on) return;
-    map.addSource("bkm", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    // Fixed maxzoom: 15 + tolerance: 0 keeps every BKM polygon's vertex order & edgedistance 100% immutable across
+    // z=15..21 (prevents geojson-vt re-clipping from shifting facade windows left/right on zoom + cuts tile count 16x!)
+    map.addSource("bkm", { type: "geojson", maxzoom: 15, tolerance: 0, data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "haus-wien", type: "fill-extrusion", source: "bkm", minzoom: 14,
       paint: { "fill-extrusion-color": ["interpolate", ["linear"], ["get", "h"], 4, HOUSE[0], 30, HOUSE[1], 90, HOUSE[2]],
                "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-vertical-gradient": true } },
