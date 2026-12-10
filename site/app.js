@@ -814,7 +814,7 @@ function refreshPlaces() {
 /* ---------- detailed buildings in Wien (a setting, off unless chosen): the city's own building body model, every part
    of a building with its real height (towers, courtyard wings, roof steps, arcades), instead of the map tiles' one
    height per house. Loaded from street level in cells of about 1 km around the view (scripts/fetch_bkm.py) ---------- */
-let bkmOn = localStorage.getItem("tv-bkm") === "on";
+let bkmOn = localStorage.getItem("tv-bkm") !== "off";   // (Wiener Wohnen's map: the city's own building model is the standard, see bkmReady)
 // the city's model is shown only once it is all there: scripts/fetch_bkm.py writes bkm/index.json at the end of its
 // run, and a checkout or a run without it keeps the map tiles' houses (otherwise whole districts stood without houses)
 let bkmReady = false;

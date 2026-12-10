@@ -17,7 +17,7 @@ const FROM_ZOOM = 11;                         // the overview: the whole city's 
 const H_ZOOM = 14;                             // from here the tiles carry every house (grouped by height): the roofs
 // how much of a house must lie in a footprint to count as the Anlage's (a share of its area): the link may try
 // another value while the right one is found (#gbo=0.3 or ?gbo=0.3)
-let OVERLAP = 0.5;
+let OVERLAP = 0;
 {
   const v = (location.hash.match(/(?:^|[#&])gbo=([\d.]+)/) || location.search.match(/[?&]gbo=([\d.]+)/) || [])[1];
   if (v != null && +v >= 0 && +v <= 1) OVERLAP = +v;
@@ -55,10 +55,12 @@ let blipH = new Map();     // Anlage -> the height its blip stands on
 let lastHouses = -1;     // the houses there were at the last look: new tiles or cells of the city's model mean another look
 export const all = () => data.a;
 export const partsOf = (i) => fc.features.filter((f) => f.properties.i === i).map((f) => ({ ring: f.geometry.coordinates[0] }));
-export const debug = () => ({ overlap: OVERLAP, roofs: roofFeats.size, done: fc ? fc.features.filter((f) => f.properties.done).length : -1, parts: fc?.features.length, sample: [...roofFeats.values()].slice(0, 3).map((f) => [f.properties.i, f.properties.h, f.geometry.type]) });
+export const seenKeys = () => [...roofSeen];
+export const debug = () => ({ overlap: OVERLAP, seen: roofSeen.size, groups: roofGroups.size, roofs: roofFeats.size, done: fc ? fc.features.filter((f) => f.properties.done).length : -1, parts: fc?.features.length, sample: [...roofFeats.values()].slice(0, 3).map((f) => [f.properties.i, f.properties.h, f.geometry.type]) });
 let roofFeats = new Map();   // the coloured houses: key -> feature (one body per Anlage and height) with the Anlage's row "i" and its height "h"
 const roofSeen = new Set();  // the map's houses (by key) that are in a group already, so a house in two tiles counts once
 const roofGroups = new Map();   // "i|h" -> { i, h, polys: the houses' polygons, dirty: to unite again }
+let lastCity = null;          // whether the bodies were last built from the city's model (else from the map tiles)
 const ROOF = ["coalesce", ["get", "h"], 0];
 function ensureLayers() {
   const map = C.map;
@@ -103,7 +105,20 @@ function ensureLayers() {
   map.addLayer(slab("gembau-3d", COL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1], false), afterHouses);
   map.addLayer(slab("gembau-sel3d", SEL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1], true), afterHouses);
 }
-function setShown(on) { for (const id of LAYERS) if (C.map.getLayer(id)) C.map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); }
+let shownNow = false;
+function setShown(on) {
+  for (const id of LAYERS) if (C.map.getLayer(id)) C.map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  if (!on) hideModelParts(false);  // (off: the model's parts grey again, as the coloured bodies are gone)
+  else if (!shownNow) { lastCity = null; readRoofs(); }   // (on again: the bodies and the hidden parts are built again now)
+  shownNow = on;
+}
+// the model's parts marked as a Gemeindebau's are not drawn while the coloured bodies stand for them (their height
+// 0: a filter may not read the feature state, a paint property may); on: so, off: the parts as they were
+function hideModelParts(on) {
+  if (!C.map.getLayer("haus-wien")) return;
+  C.map.setPaintProperty("haus-wien", "fill-extrusion-height", on ? ["case", ["boolean", ["feature-state", "gemeindebau"], false], 0, ["get", "h"]] : ["get", "h"]);
+  if (!on && C.map.getSource("bkm")) C.map.removeFeatureState({ source: "bkm" });   // (all of the source: nothing else keeps a state there)
+}
 
 // onto the map when the view reaches Wien; how many Anlagen there are goes to the legend (C.count)
 export async function update() {
@@ -199,6 +214,9 @@ function hull(pts) {
   upper.pop(); lower.pop();
   return lower.concat(upper);
 }
+// do the segments ab and cd cross (the touching cases are left to the corner tests around them)
+const orient = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+const segX = (a, b, c, d) => { const o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b); return o1 && o2 && o3 && o4 && o1 !== o2 && o3 !== o4; };
 const inHull = (p, h) => {
   let inside = false;
   for (let i = 0, j = h.length - 1; i < h.length; j = i++) {
@@ -232,13 +250,23 @@ function readRoofs() {
     const map = C.map;
     if (!fc || !map.getSource("gembau-roof") || map.getZoom() < H_ZOOM) return;
     const city = map.getSource("bkm") && map.getLayoutProperty("haus-wien", "visibility") === "visible";
+    if (city !== lastCity) {   // (the city's model came or went: the bodies are built again from the houses shown now)
+      lastCity = city;
+      roofSeen.clear(); roofGroups.clear(); roofFeats.clear(); lastHouses = -1;
+      hideModelParts(false);
+      for (const f of fc.features) { f.properties.roofed = false; f.properties.done = false; }
+      // the coloured bodies stand in for the model's parts, which are not drawn grey under them: so nothing can
+      // flicker between grey and red by the graphics card's depth precision, whatever the angle
+      if (city) hideModelParts(true);
+    }
     const houses = city ? map.querySourceFeatures("bkm") : map.querySourceFeatures("omt", { sourceLayer: "building" });
     const again = houses.length !== lastHouses;
     lastHouses = houses.length;
     const b = map.getBounds(), w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
     const cell = 0.002, grid = new Map(), todo = [];
     for (const f of fc.features) {
-      if (f.properties.roofed || (f.properties.done && !again)) continue;
+      // (footprints that found a house already are looked at again when more houses came: the model loads in cells)
+      if ((f.properties.roofed || f.properties.done) && !again) continue;
       const r = f.geometry.coordinates[0];
       let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
       for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -257,21 +285,29 @@ function readRoofs() {
       }
       return inside;
     };
-    // a house belongs to a footprint when more than half of it lies in the footprint: a grid of 5 x 5 samples over
-    // the house, those inside the house counted, and of those the ones inside the footprint (the city's outlines and
-    // OpenStreetMap's lie a little apart here and there, so corners alone would misjudge a house on the edge)
-    const mostly = (r, fr, box) => {
+    // a house belongs to a footprint when it touches it in any way: a corner of the house in the footprint, a corner
+    // of the footprint in the house, a sample of the house's area in the footprint (a grid of 5 x 5), or an edge of
+    // one crossing an edge of the other. So nothing grey ever stands on red ground. With a share in the link
+    // (gbo=0.5) a house counts only when that much of its area lies in the footprint, by the same samples
+    const belongs = (r, fr, box) => {
       let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
       for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      let inF = 0;
+      for (const [x, y] of r) if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && inRing(x, y, fr)) inF++;
+      if (!OVERLAP && inF) return true;
+      if (!OVERLAP) for (const [x, y] of fr) if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && inRing(x, y, r)) return true;
       const n = 5;
-      let inR = 0, both = 0;
+      let area = 0, both = 0;
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
         const x = x0 + ((x1 - x0) * (i + 0.5)) / n, y = y0 + ((y1 - y0) * (j + 0.5)) / n;
         if (!inRing(x, y, r)) continue;
-        inR++;
+        area++;
         if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && inRing(x, y, fr)) both++;
       }
-      return inR > 0 && both >= inR * OVERLAP;
+      if (OVERLAP) return area > 0 && both >= area * OVERLAP;
+      if (both) return true;
+      for (let i = 0; i < r.length - 1; i++) for (let j = 0; j < fr.length - 1; j++) if (segX(r[i], r[i + 1], fr[j], fr[j + 1])) return true;
+      return false;
     };
     const tall = new Map();   // Anlage -> the tallest house in it (for the blips)
     let added = false;
@@ -291,10 +327,11 @@ function readRoofs() {
           for (const f of grid.get(gx + ":" + gy) || []) {
             if (seen.has(f) || f.box[0] > x1 || f.box[2] < x0 || f.box[1] > y1 || f.box[3] < y0) continue;
             seen.add(f);
-            if (!mostly(r, f.geometry.coordinates[0], f.box)) continue;
+            if (!belongs(r, f.geometry.coordinates[0], f.box)) continue;
             const i = f.properties.i;
             // (a house in two footprints, or in two Anlagen: it keeps the first; the slab is the same)
             roofSeen.add(key);
+            if (city) map.setFeatureState({ source: "bkm", id: bf.id }, { gemeindebau: true });
             const gk = i + "|" + h;
             const g = roofGroups.get(gk) || roofGroups.set(gk, { i, h, polys: [], dirty: true }).get(gk);
             g.polys.push(poly);
@@ -304,6 +341,34 @@ function readRoofs() {
             tall.set(i, Math.max(tall.get(i) || 0, h));
             break;
           }
+      }
+    }
+    // the parts that float (a storey over a passage, a bridge between houses: they start above the ground, and the
+    // footprint leaves the passage out) belong to the Anlage when they touch one of its parts in plan
+    const box = (r) => { let x0 = 180, y0 = 90, x1 = -180, y1 = -90; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
+    for (const bf of houses) {
+      const b = city ? bf.properties.b : bf.properties.render_min_height ?? 0;
+      if (!(b > 0)) continue;
+      const h = city ? bf.properties.h : bf.properties.render_height ?? 12;
+      const g = bf.geometry;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      for (const poly of polys) {
+        const key = (city ? "b" : "t") + bf.id + ":" + poly[0][0][0] + "," + poly[0][0][1];
+        if (roofSeen.has(key)) continue;
+        let hit = null;
+        for (const gr of roofGroups.values()) {
+          if (gr.polys.some((p) => belongs(poly[0], p[0], box(p[0])))) { hit = gr; break; }
+        }
+        if (!hit) continue;
+        roofSeen.add(key);
+        if (city) map.setFeatureState({ source: "bkm", id: bf.id }, { gemeindebau: true });
+        // (a floating part is a body of its own from the ground: it reads as part of the house, not as a slab in the air)
+        const gk = hit.i + "|" + h;
+        const gr = roofGroups.get(gk) || roofGroups.set(gk, { i: hit.i, h, polys: [], dirty: true }).get(gk);
+        gr.polys.push(poly);
+        gr.dirty = true;
+        added = true;
+        tall.set(hit.i, Math.max(tall.get(hit.i) || 0, h));
       }
     }
     for (const f of todo) f.properties.done = true;
