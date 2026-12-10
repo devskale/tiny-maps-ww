@@ -3579,7 +3579,7 @@ var gbM = null, gbLoad = null;
 function gemeindebautenOn() { try { return localStorage.getItem("tv-gb") !== "off"; } catch { return true; } }
 function gemeindebauten() {
   return gbLoad ??= import(`./gemeindebauten.mjs?v=${V}`).then((m) => {
-    m.setup({ map, tr, locale: LOCALE, url: `/data/wien/gemeindebauten.json?v=${DV}`, on: gemeindebautenOn, count: gemeindebautenCount,
+    m.setup({ map, tr, locale: LOCALE, url: `/data/wien/gemeindebauten.json?v=${DV}`, lib: `/polygon-clipping.min.js?v=${V}`, on: gemeindebautenOn, count: gemeindebautenCount,
               bezirkName: (nr) => bezirke.find((b) => b.nr === nr)?.name || "" });
     gbM = m;
     return m;

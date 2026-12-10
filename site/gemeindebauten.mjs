@@ -56,7 +56,9 @@ let lastHouses = -1;     // the houses there were at the last look: new tiles or
 export const all = () => data.a;
 export const partsOf = (i) => fc.features.filter((f) => f.properties.i === i).map((f) => ({ ring: f.geometry.coordinates[0] }));
 export const debug = () => ({ overlap: OVERLAP, roofs: roofFeats.size, done: fc ? fc.features.filter((f) => f.properties.done).length : -1, parts: fc?.features.length, sample: [...roofFeats.values()].slice(0, 3).map((f) => [f.properties.i, f.properties.h, f.geometry.type]) });
-let roofFeats = new Map();   // the building model's parts that stand in a Gemeindebau: key -> feature with the Anlage's row "i" and its height "h"
+let roofFeats = new Map();   // the coloured houses: key -> feature (one body per Anlage and height) with the Anlage's row "i" and its height "h"
+const roofSeen = new Set();  // the map's houses (by key) that are in a group already, so a house in two tiles counts once
+const roofGroups = new Map();   // "i|h" -> { i, h, polys: the houses' polygons, dirty: to unite again }
 const ROOF = ["coalesce", ["get", "h"], 0];
 function ensureLayers() {
   const map = C.map;
@@ -283,7 +285,7 @@ function readRoofs() {
         let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
         for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         const key = (city ? "b" : "t") + bf.id + ":" + x0 + "," + y0;   // (the model's parts have no id)
-        if (roofFeats.has(key)) continue;
+        if (roofSeen.has(key)) continue;
         const seen = new Set();
         for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++)
           for (const f of grid.get(gx + ":" + gy) || []) {
@@ -292,9 +294,11 @@ function readRoofs() {
             if (!mostly(r, f.geometry.coordinates[0], f.box)) continue;
             const i = f.properties.i;
             // (a house in two footprints, or in two Anlagen: it keeps the first; the slab is the same)
-            // the ring moved 30 cm outwards, so the coloured house lies around the grey one and no two faces coincide
-            // (coincident faces flicker grey and red by the graphics card's depth precision)
-            roofFeats.set(key, { type: "Feature", id: roofFeats.size, geometry: { type: "Polygon", coordinates: [offsetRing(poly[0], OUT), ...poly.slice(1).map((r) => offsetRing(r, -OUT))] }, properties: { i, h } });
+            roofSeen.add(key);
+            const gk = i + "|" + h;
+            const g = roofGroups.get(gk) || roofGroups.set(gk, { i, h, polys: [], dirty: true }).get(gk);
+            g.polys.push(poly);
+            g.dirty = true;
             added = true;
             f.properties.roofed = true;
             tall.set(i, Math.max(tall.get(i) || 0, h));
@@ -303,12 +307,43 @@ function readRoofs() {
       }
     }
     for (const f of todo) f.properties.done = true;
-    if (added) map.getSource("gembau-roof").setData({ type: "FeatureCollection", features: [...roofFeats.values()] });
+    if (added) unite();
+
     if (tall.size && map.getSource("gembau-p")?.updateData) {
       for (const [i, h] of tall) blipH.set(i, Math.max(blipH.get(i) || 0, h));
       map.getSource("gembau-p").updateData({ update: [...tall].map(([i]) => ({ id: i, addOrUpdateProperties: [{ key: "h", value: blipH.get(i) }] })) });
     }
   }, 300);
+}
+
+// the houses of an Anlage that share a height become one body (polygon-clipping, MIT, the library the page loads
+// for the size comparison too): neighbouring houses in one outline, so no two coloured roofs overlap at a seam; every
+// ring of the outline 30 cm outwards, so the body lies around the grey houses and no two faces coincide (coincident
+// faces flicker grey and red by the graphics card's depth precision)
+let clipper = null;
+function unite() {
+  const map = C.map;
+  const done = (pc) => {
+    for (const [gk, g] of roofGroups) {
+      if (!g.dirty) continue;
+      for (const k of [...roofFeats.keys()]) if (k.startsWith("u:" + gk + "#")) roofFeats.delete(k);
+      let polys;
+      try { polys = pc.union(...g.polys); } catch { polys = g.polys; }   // (should the library balk at a ring: the houses apart, as before)
+      for (const poly of polys) {
+        const k = "u:" + gk + "#" + roofFeats.size;
+        roofFeats.set(k, { type: "Feature", id: roofFeats.size, geometry: { type: "Polygon", coordinates: [offsetRing(poly[0], OUT), ...poly.slice(1).map((r) => offsetRing(r, -OUT))] }, properties: { i: g.i, h: g.h } });
+      }
+      g.dirty = false;
+    }
+    map.getSource("gembau-roof")?.setData({ type: "FeatureCollection", features: [...roofFeats.values()] });
+  };
+  if (clipper) return done(clipper);
+  if (window.polygonClipping) { clipper = window.polygonClipping; return done(clipper); }
+  const sc = document.createElement("script");
+  sc.src = C.lib;
+  sc.onload = () => { clipper = window.polygonClipping; done(clipper); };
+  sc.onerror = () => done({ union: (...polys) => polys.map((p) => p) });   // (without the library: the houses apart, seams and all)
+  document.head.append(sc);
 }
 
 /* ---------- the card ---------- */
