@@ -261,8 +261,15 @@ uniform sampler2D src; uniform sampler2D ground; uniform mat4 M; uniform float m
 in vec2 uv; out vec4 o;
 void main() {
   vec3 c = texture(src, uv).rgb;
+  vec3 g0 = texture(ground, uv).rgb;
+  // Every ground, street, car, crosswalk and water pixel untouched by a 3D roof lid is identical in src and ground:
+  // discard immediately so street/ground pixels can never be corrupted by chroma-key false positives
+  if (distance(c, g0) < 0.03) discard;
+  // Only our magenta key (R ~ B > G) has both R and B significantly above G; beige walls, limestone and terracotta have R > G > B
+  float mag = min(c.r, c.b) - c.g;
+  float rb = abs(c.r - c.b);
   float ratio = c.g / max(c.r, 1e-3);
-  if (abs(c.r - c.b) > 0.12 || c.r < 0.3 || ratio < 0.33 || ratio > 0.86) discard;
+  if (mag < 0.035 || c.r < 0.35 || c.b < 0.35 || rb > 0.24 || ratio < 0.26 || ratio > 0.90) discard;
   float hm = clamp((ratio * 0.93 - 0.03 - 0.3) / 0.45, 0.0, 1.0) * 300.0, z = hm * mz;
   vec2 n = uv * 2.0 - 1.0;
   vec4 r0 = vec4(M[0][0], M[1][0], M[2][0], M[3][0]), r1 = vec4(M[0][1], M[1][1], M[2][1], M[3][1]), r3 = vec4(M[0][3], M[1][3], M[2][3], M[3][3]);
@@ -271,19 +278,21 @@ void main() {
   vec2 p = vec2(ca * B.y - A.y * cb, A.x * cb - ca * B.x) / det;
   vec4 q = M * vec4(p, 0.0, 1.0);
   vec2 g = q.xy / q.w * 0.5 + 0.5;
-  // (the ground under a near roof can lie off the screen: fade to a plain roof tone cleanly BEFORE hitting the edge so
-  // clamped border pixels never smear across foreground roofs)
-  vec2 out2 = max(vec2(0.006) - g, g - vec2(0.994));
-  float off = q.w > 0.0 ? smoothstep(-0.012, 0.0, max(out2.x, out2.y)) : 1.0;
+  // Smoothly fade foreground roofs whose footprint projects off the bottom/side of the screen into a harmonious muted
+  // roof tone (wide soft transition so there is never a harsh sliding seam or stretched edge stripes)
+  vec2 gc = clamp(g, 0.012, 0.988);
+  vec2 out2 = max(vec2(0.012) - g, g - vec2(0.988));
+  float offDist = max(out2.x, out2.y);
+  float off = q.w > 0.0 ? smoothstep(-0.045, 0.025, offDist) : 1.0;
   float pick = mod(floor(hm * 3.7), 4.0);
-  vec3 own = (pick < 1.0 ? vec3(0.50, 0.30, 0.24) : pick < 2.0 ? vec3(0.40, 0.42, 0.45) : pick < 3.0 ? vec3(0.45, 0.28, 0.23) : vec3(0.49, 0.47, 0.45)) * dim;
-  vec3 col = mix(off < 1.0 ? texture(ground, clamp(g, 0.006, 0.994)).rgb : own, own, off);
-  // a pixel on a roof's rim, mixed with the wall beside it in the smoothed edges (red and blue apart: the key has them
-  // equal), carries a wrong height, so the photo "under" it came from somewhere else (red and green specks along the
-  // landmarks' roofs): the rim is a dark eave, as in Miniatur
-  col = mix(col, vec3(0.32, 0.31, 0.3) * dim, smoothstep(0.012, 0.05, abs(c.r - c.b)));
-  // (the lid's thin edge, lit less than its top, a little darker: an eave)
-  o = vec4(col * mix(0.82, 1.0, smoothstep(0.72, 0.9, c.r)), 1.0);
+  vec3 fallback = (pick < 1.0 ? vec3(0.49, 0.42, 0.38) : pick < 2.0 ? vec3(0.46, 0.47, 0.49) : pick < 3.0 ? vec3(0.51, 0.41, 0.36) : vec3(0.49, 0.48, 0.46)) * dim;
+  vec3 col = mix(off < 1.0 ? texture(ground, gc).rgb : fallback, fallback, off);
+  // MSAA fringe where the magenta roof lid meets a beige wall carries an interpolated height: shade cleanly as a warm
+  // cornice/eave so neither pink outlines nor dark speckles appear around roof edges
+  float rim = smoothstep(0.02, 0.08, rb);
+  vec3 eave = mix(col * 0.86, vec3(0.56, 0.53, 0.49) * dim, 0.55);
+  col = mix(col, eave, rim);
+  o = vec4(col * mix(0.88, 1.0, smoothstep(0.68, 0.88, c.r)), 1.0);
 }`;
 function grabScreen(gl, st) {
   const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
@@ -367,10 +376,13 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     }
     kept.clear();
   };
-  // the photo shows these itself
-  // (the world's game-island band of shallow water and sand along the coasts too: over the photo it is a blue seam)
-  const HIDE = ["block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer", "piste", "taxi-paving", "taxi-paving-lane",
-    "weg", "gasse", "gleis", "bezirk-grenze", "flachwasser", "sandstrich"];
+  // the photo shows these itself (hide all cartoon underlays, vector roads/rails/tracks/airport paving that would clash
+  // misaligned over the real orthophoto)
+  const HIDE = ["u-bild", "block", "bahngrund", "acker", "weinberg", "wald", "wiese", "friedhof", "park", "sport", "haus", "ufer",
+    "piste", "piste-grund", "piste-saum", "piste-saum-osm", "piste-flaeche", "piste-linie", "taxi-paving", "taxi-paving-lane",
+    "weg", "gasse", "gleis", "gleis-schwellen", "schienen", "bahn-fern", "autobahn-rand", "autobahn",
+    "bim-schiene-1", "bim-schiene1", "ubahn-bett", "ubahn-schwellen", "ubahn-schiene-1", "ubahn-schiene1",
+    "bezirk-grenze", "flachwasser", "sandstrich"];
   const fade = (z0, a, z1) => ["interpolate", ["linear"], ["zoom"], z0, a, z1, 0];
   // the houses: plaster in a few tones and a roof in tile, slate or sheet metal, picked from the height (the tiles'
   // houses carry nothing else, and neighbours mostly differ in height)
@@ -386,25 +398,21 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   // churches (Stephansdom etc.) keep clean architectural limestone instead of photo-keying stepped Gothic spires
   const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"] };
   const BASES = { "haus-3d": ["coalesce", ["get", "render_min_height"], 0], "haus-wien": ["get", "b"] };
-  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.35]];
+  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.12]];
   const capOf = (id) => "real-" + id + "-dach";
   function restyle() {
     if (!state.on) return;
     for (const id of HIDE) keep(id, "layout", "visibility", "none");
     keep("bg", "paint", "background-color", tone("#56634A"));
     keep("wasser", "paint", "fill-color", tone("#3C6672"));
-    // (only close up: far out the map's simplified coasts lie beside the photo's, a blue seam round the land)
-    keep("wasser", "paint", "fill-opacity", ["interpolate", ["linear"], ["zoom"], 10, 0, 13, 0.45]);
+    // subtle water tint only: keeps real bridges, quays and piers razor-sharp while harmonizing water with sky
+    keep("wasser", "paint", "fill-opacity", ["interpolate", ["linear"], ["zoom"], 10, 0, 13, 0.24, 16, 0.16]);
     keep("bach", "paint", "line-color", tone("#3C6672"));
-    keep("bach", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 11, 0, 13, 0.5]);
-    // the big roads stay as soft lines from afar; close up the photo's own streets are the streets
-    keep("strasse", "paint", "line-opacity", state.fly ? 0 : fade(13, 0.25, 15.5));
-    keep("haupt", "paint", "line-opacity", state.fly ? 0.25 : ["interpolate", ["linear"], ["zoom"], 8, 0.6, 14, 0.3, 16.5, 0]);
+    keep("bach", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 11, 0, 13, 0.28, 16, 0.14]);
+    // big roads stay only far out; at street zoom the real aerial photo is completely unobstructed
+    keep("strasse", "paint", "line-opacity", state.fly ? 0 : fade(12.5, 0.22, 14.5));
+    keep("haupt", "paint", "line-opacity", state.fly ? 0.22 : ["interpolate", ["linear"], ["zoom"], 8, 0.55, 13.5, 0.24, 15.2, 0]);
     keep("ubahn", "paint", "line-opacity", state.fly ? 0 : ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
-    const og = ["==", ["get", "og"], 1];
-    keep("ubahn-bett", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16, 0, 16.8, ["case", og, 0.9, 0]]);
-    keep("ubahn-schwellen", "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 0.9, 0]]);
-    for (const s of ["-1", "1"]) keep("ubahn-schiene" + s, "paint", "line-opacity", ["interpolate", ["linear"], ["zoom"], 16.5, 0, 17.3, ["case", og, 1, 0]]);
     if (map.getLayer("kirchen")) keep("kirchen", "paint", "fill-extrusion-color", tone("#A8A295"));
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
@@ -439,6 +447,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   }
   const onStyle = () => {
     if (!state.on) return;
+    for (const id of HIDE) if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") !== "none") keep(id, "layout", "visibility", "none");
     if (!low() && Object.keys(HOUSES).some((id) => map.getLayer(id) && !map.getLayer(capOf(id)))) restyle(); else syncHouses();
     lifts();
   };
@@ -538,8 +547,9 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     // power: one photo at every zoom, at half its resolution (a quarter of the tiles)
     const single = !!state.fly || low();
     vis("real-ortho", single ? "none" : "visible"); vis("real-ortho-wien", single ? "none" : "visible");
-    range("real-ortho-far", 7.9, single ? 24 : NEAR + 0.5);
-    if (!single) { const c = map.getCenter(), wien = c.lng > WB[0] && c.lng < WB[2] && c.lat > WB[1] && c.lat < WB[3]; range("real-ortho", NEAR, wien ? WIEN_FROM + 0.4 : 24); }
+    // keep coarser photo layers underneath as seamless fallbacks so loading high-zoom tiles never exposes green gaps
+    range("real-ortho-far", 7.9, single ? 24 : NEAR + 1.5);
+    if (!single) range("real-ortho", NEAR, 24);
     if (state.fly && performance.now() - movedAt < 500) return;
     movedAt = performance.now();
     const z = map.getZoom(), b = map.getBounds(), over = (r) => b.getEast() > r[0] && b.getWest() < r[2] && b.getNorth() > r[1] && b.getSouth() < r[3];
@@ -568,9 +578,9 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       put({ id: "real-bm", type: "raster", source: "real-bm", maxzoom: 7.2, paint: photo }, before);
       put({ id: "real-s2", type: "raster", source: "real-s2", minzoom: 5.5, paint: { ...photo, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 5.5, 0, 7, 1] } }, before);
     }
-    put({ id: "real-ortho-far", type: "raster", source: "real-ortho-far", minzoom: 7.9, maxzoom: NEAR + 0.5, paint: { ...photo, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
-    put({ id: "real-ortho", type: "raster", source: "real-ortho", minzoom: NEAR, paint: photo }, before);
-    put({ id: "real-ortho-wien", type: "raster", source: "real-ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 0 } }, before);
+    put({ id: "real-ortho-far", type: "raster", source: "real-ortho-far", minzoom: 7.9, maxzoom: NEAR + 1.5, paint: { ...photo, "raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] } }, before);
+    put({ id: "real-ortho", type: "raster", source: "real-ortho", minzoom: NEAR, paint: { ...photo, "raster-opacity": ["interpolate", ["linear"], ["zoom"], NEAR, 0, NEAR + 0.6, 1] } }, before);
+    put({ id: "real-ortho-wien", type: "raster", source: "real-ortho-wien", minzoom: WIEN_FROM, paint: { "raster-fade-duration": 180, "raster-resampling": "linear", "raster-opacity": ["interpolate", ["linear"], ["zoom"], WIEN_FROM, 0, WIEN_FROM + 0.6, 1] } }, before);
     put(roofsPass.grab, before);
     if (outside) {
       if (!map.getSource("real-mask")) map.addSource("real-mask", { type: "geojson", data: outside.data });

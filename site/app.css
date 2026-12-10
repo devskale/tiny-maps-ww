@@ -917,7 +917,7 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
    group one quiet surface instead of a ruled list; pink only where something is on or chosen */
 .settings { --font-read: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --set-surface: rgb(255 255 255 / .05); --set-sep: rgb(255 255 255 / .08); --set-note: #B7C3D3; --set-on: #364256;
-  position: absolute; right: calc(var(--edge-r) + 48px); top: var(--top); z-index: 7; width: 360px; max-height: calc(100% - var(--top) - 12px);
+  position: absolute; right: calc(var(--edge-r) + 48px); top: var(--top); z-index: 7; width: 396px; max-height: calc(100% - var(--top) - 12px);
   overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 12px;
   background: var(--hud-solid); color: var(--fg); font: 400 15px/1.35 var(--font-read); letter-spacing: normal; }
 .settings[hidden] { display: none; }
@@ -1047,15 +1047,16 @@ button.map-county.maplibregl-marker::before { content: ""; position: absolute; i
 .set-look { margin: 0; padding: 0 0 2px; border: 0; min-width: 0; }
 .set-look[hidden] { display: none; }
 .set-look legend { float: left; width: 100%; padding: 0 0 8px; font: 500 15px/1.3 var(--font-read); }
-.look-pick { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.look-pick label { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 9px; background: var(--set-surface); cursor: pointer; font: 500 14px/1.2 var(--font-read); }
+.look-pick { clear: both; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 439px) { .look-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.look-pick label { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 3px; border-radius: 9px; background: var(--set-surface); cursor: pointer; font: 500 12.5px/1.2 var(--font-read); min-width: 0; }
 .look-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .look-pick img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: rgb(255 255 255 / .08); }
-.look-pick span { padding: 4px 8px; }
-.look-pick label:has(input:checked) { background: rgb(255 63 155 / .16); box-shadow: inset 0 0 0 2px var(--route); }
+.look-pick span { padding: 2px 3px 3px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-pick label:has(input:checked) { background: color-mix(in srgb, var(--route) 18%, transparent); box-shadow: inset 0 0 0 2px var(--route); }
 /* (a small tick on the chosen picture) */
-.look-pick label:has(input:checked)::after { content: ""; position: absolute; top: 8px; inset-inline-end: 8px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--route) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") no-repeat center / 12px 12px; }
+.look-pick label:has(input:checked)::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--route) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") no-repeat center / 11px 11px; }
 .look-pick label:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
 .set-look .set-note { padding: 8px 0 10px; }
 /* the knob is painted into the track (not a box of its own), so at any zoom it sits exactly in the middle: a box of
@@ -1920,3 +1921,89 @@ body[data-text="xl"] .legal-ask h2 { font-size: clamp(20px, 7.4vw, 32px); }
 .fly-view-only svg { width: 18px; height: 18px; }
 .fly-view-only + .fly-fold { margin-left: 0; }
 .fly-strip.folded .fly-view-only { order: 3; width: 32px; height: 32px; }
+
+/* ---------- Drawn map styles HUD themes (Bogen "tiny vienna", page "Kartenstile") ---------- */
+/* Vektor: green phosphor lines on pitch black, amber motion */
+body.look-vektor {
+  --land: #03070A; --hud: rgb(3 7 10 / .9); --hud-solid: #03070A; --hud-line: #1F8259;
+  --fg: #D4FFEE; --dim: #74DDB2; --ink: #03070A; --hot: #35D08C; --route: #FF4FA0;
+}
+body.look-vektor .settings { --set-surface: rgb(31 130 89 / .12); --set-sep: rgb(31 130 89 / .32); --set-note: #74DDB2; --set-on: #124A35; border: 1px solid #35D08C; }
+body.look-vektor :is(.legend, .controls button, .radar, .card, .trip, .find-bar, .foot a, .foot button, .sign) { border: 1px solid #1F8259; }
+body.look-vektor .controls button:hover, body.look-vektor .controls button[aria-pressed="true"] { border-color: #35D08C; }
+body.look-vektor .bezirk { color: #9CFFD6; -webkit-text-stroke: 6px #03070A; text-shadow: 0 0 12px rgb(53 208 140 / .5); }
+
+/* Pergament: Franziszeischer Kataster — hand-coloured parchment, sepia ink, ruby route */
+body.look-pergament {
+  --land: #ECDFC0; --hud: rgb(246 237 213 / .93); --hud-solid: #F6EDD5; --hud-line: rgb(59 42 32 / .25);
+  --fg: #2E2018; --dim: #5E4838; --ink: #F6EDD5; --hot: #A3262A; --route: #A3262A;
+}
+body.look-pergament #map::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: .05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+body.look-pergament .settings { --set-surface: rgb(59 42 32 / .07); --set-sep: rgb(59 42 32 / .16); --set-note: #5E4838; --set-on: #DFCFA8; border: 1px solid #3B2A20; }
+body.look-pergament :is(.legend, .controls button, .radar, .card, .trip, .find-bar, .foot a, .foot button, .sign) { border: 1px solid #3B2A20; }
+body.look-pergament .bezirk { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #2E2018; -webkit-text-stroke: 5px #F6EDD5; text-shadow: 2px 3px 0 rgb(59 42 32 / .22); }
+
+/* Aufbau: bright pastel toy blocks, clean white rounded cards, magenta action */
+body.look-aufbau {
+  --land: #E8EAD2; --hud: rgb(255 255 255 / .92); --hud-solid: #FFFFFF; --hud-line: rgb(31 41 55 / .12);
+  --fg: #1F2937; --dim: #5B6675; --ink: #FFFFFF; --hot: #D61F69; --route: #F0387F;
+}
+body.look-aufbau .settings { --set-surface: rgb(31 41 55 / .05); --set-sep: rgb(31 41 55 / .1); --set-note: #5B6675; --set-on: #E5E7EB; border-radius: 12px; box-shadow: 0 8px 28px rgb(31 41 55 / .18); }
+body.look-aufbau :is(.legend, .radar, .card, .trip, .find-bar) { border-radius: 10px; box-shadow: 0 4px 16px rgb(31 41 55 / .14); }
+body.look-aufbau .controls button { border-radius: 9px; box-shadow: 0 2px 8px rgb(31 41 55 / .14); }
+body.look-aufbau .foot a, body.look-aufbau .foot button { border-radius: 6px; box-shadow: 0 1px 4px rgb(31 41 55 / .12); }
+body.look-aufbau .bezirk { color: #1F2937; -webkit-text-stroke: 6px #FFFFFF; text-shadow: 0 2px 8px rgb(31 41 55 / .22); }
+
+/* Kartentisch: Austrian topographic print with index-card HUD and crisp tabletop shadow */
+body.look-kartentisch {
+  --land: #D8DBC8; --hud: rgb(251 250 241 / .95); --hud-solid: #FBFAF1; --hud-line: rgb(30 30 28 / .2);
+  --fg: #1E1E1C; --dim: #55544E; --ink: #FBFAF1; --hot: #C8372D; --route: #D12F2A;
+}
+body.look-kartentisch .settings { --set-surface: rgb(30 30 28 / .06); --set-sep: rgb(30 30 28 / .14); --set-note: #55544E; --set-on: #E3DFCE; border: 1.5px solid #1E1E1C; box-shadow: 4px 4px 0 rgb(30 30 28 / .24); }
+body.look-kartentisch :is(.legend, .controls button, .radar, .card, .trip, .find-bar, .foot a, .foot button, .sign) { border: 1.5px solid #1E1E1C; box-shadow: 2px 2px 0 rgb(30 30 28 / .22); }
+body.look-kartentisch .bezirk { color: #1E1E1C; -webkit-text-stroke: 5px #FBFAF1; text-shadow: 2px 2px 0 rgb(30 30 28 / .25); }
+
+/* Pixel: 16-bit chunky pixel canvas with classic dark indigo RPG dialogue boxes and gold highlight */
+body.look-pixel {
+  --land: #E4D8AC; --hud: rgb(42 34 72 / .94); --hud-solid: #2A2248; --hud-line: rgb(255 248 220 / .28);
+  --fg: #FFF8DC; --dim: #C4BCE0; --ink: #241C2C; --hot: #F8D838; --route: #F8D838;
+}
+body.look-pixel .maplibregl-canvas { image-rendering: pixelated; }
+body.look-pixel .settings { --set-surface: rgb(255 248 220 / .08); --set-sep: rgb(255 248 220 / .16); --set-note: #C4BCE0; --set-on: #3E3368; border: 2px solid #FFF8DC; box-shadow: 0 0 0 2px #241C2C, 4px 4px 0 #241C2C; }
+body.look-pixel :is(.legend, .controls button, .radar, .card, .trip, .find-bar, .foot a, .foot button, .sign) { border: 2px solid #FFF8DC; box-shadow: 0 0 0 2px #241C2C, 3px 3px 0 #241C2C; }
+body.look-pixel .bezirk { color: #F8D838; -webkit-text-stroke: 6px #241C2C; text-shadow: 4px 4px 0 #241C2C; }
+body.look-pixel .look-pick label:has(input:checked)::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23241C2C' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+
+/* High-contrast fixes on the three light-surface styles (Pergament, Aufbau, Kartentisch) */
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .switch,
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch {
+  background-color: rgb(30 30 28 / .24);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .switch:checked,
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch:checked {
+  background-color: var(--route);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.legend-title, .legend-btn, .card h2, .card-title, .trip-head, .ride-every b, .settings-head h2, .foot a, .foot button, .neu-pill) {
+  color: var(--fg);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .foot a,
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .foot button {
+  background: var(--hud);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .neu-pill {
+  background: var(--hud-solid); border: 1px solid var(--hud-line);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .controls button[aria-pressed="true"],
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) #settingsBtn[aria-expanded="true"],
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) #nearBtn[aria-expanded="true"] {
+  background: var(--route); color: #FFFFFF; border-color: var(--route);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .legend button.on {
+  background: color-mix(in srgb, var(--route) 14%, transparent); color: var(--fg);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .sheet-grip::before {
+  background: rgb(30 30 28 / .25);
+}

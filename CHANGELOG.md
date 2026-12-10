@@ -27,16 +27,20 @@ How to keep this file current:
 ## 2026-12-10
 
 <!-- highlights
+big de: Fünf neue Kartenstile: Vektor, Pergament, Aufbau, Kartentisch und Pixel
+    en: Five new map styles: Vector, Parchment, Builder, Map table and Pixel
 big de: Berlin: U-Bahn, S-Bahn, Tram und Bus fahren live auf der Karte, inklusive gelber Doppeldecker-Busse und Tunnel
     en: Berlin: U-Bahn, S-Bahn, trams and buses move live on the map, including yellow double-decker buses and tunnels
 -->
 
-Berlin live public transport. Releases from v1.0.100 on.
+Berlin live public transport and five new map styles. Releases from v1.0.100 on.
 
 **Maps**
+- Five new map styles in the settings (`Kartenstil`), each with its own map palette, building roofs, radar and matching HUD: Vektor (glowing phosphor lines on black), Pergament (hand-coloured cadastral plan with carmine roofs and a red dashed route), Aufbau (pastel blocks whose roof colour shows building height), Kartentisch (printed topographic map with wooden blocks and index-card panels) and Pixel (chunky 16-bit pixels with classic RPG dialogue boxes). All five are drawn directly from the map tiles and load no extra data
 - Berlin live public transport (`/berlin`): U-Bahn, S-Bahn, trams and buses across Berlin move by their real-time delays from VBB's open data (CC BY 4.0), with BVG yellow vehicles (including double-decker buses), classic S-Bahn colours, official U-Bahn and S-Bahn line colours, underground tunnel outlines and live stop departure boards
 
 **Fixes**
+- Realistic look (`Realistisch`): hid misaligned vector tram tracks, U-Bahn ballast/rails, airport paving, cartoon underlay and street ribbons over the real aerial photo, added a ground-comparison guard so street and ground pixels can never be corrupted by roof reprojection, kept lower-zoom aerial tiles underneath while Vienna's close-up tiles load, and softened foreground roof transitions near the screen edge
 - Desktop windows with low height: the right-side control rail compacts and wraps cleanly above the bottom edge, and the street/district label steps beside it so they never overlap
 - Hardened the server, relays, offline cache and apps against abusive traffic and malformed inputs: stricter query allowlists, bounded rate-limit and cache memory, proper IPv6 `/64` rate limiting, stronger security headers (also for offline cached pages and link previews), bounded stream/decompression reads, safer link/file handling in the native apps, and legal-sheet link navigation inside the iPhone app
 

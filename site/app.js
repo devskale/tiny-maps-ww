@@ -123,9 +123,12 @@ let nearRails = null;   // (the rails from the cab, see railsNear)
 // handed to it through exploredFix, so it never needs a GPS of its own)
 let exploredMod = null;
 function exploredFix(pos) { exploredMod?.then((m) => m?.fromMap(pos)); }
-// (Realistisch keeps the real aerial orthophoto as the ground without overlaying procedural vector streets or unmipped
-// facade patterns; boden applies to Spiel and Miniatur when switched on)
-function bodenOn() { return localStorage.getItem("tv-boden") === "on" && localStorage.getItem("tv-look") !== "real"; }
+// (Realistisch and the 5 drawn styles keep their own clean surfaces without procedural street/facade patterns;
+// boden applies to Spiel and Miniatur when switched on)
+function bodenOn() {
+  const l = localStorage.getItem("tv-look") || "spiel";
+  return localStorage.getItem("tv-boden") === "on" && (l === "spiel" || l === "mini");
+}
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
 const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];
@@ -2645,7 +2648,7 @@ if (matchMedia("(min-width: 641px) and (pointer: fine)").matches) map.once("idle
     radar = new maplibregl.Map({ container: "radarMap", style: style({ radar: true }), interactive: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 1.5),
       center: map.getCenter(), zoom: 15, bearing: 0, fadeDuration: 0 });
     routeDot(radar);
-    radar.on("load", () => { updateRoute(); syncRadar(); });
+    radar.on("load", () => { updateRoute(); syncRadar(); lookNow()?.styleRadar?.(radar); });
     setupRadarBlips();
   } catch { radar = null; }
 });
@@ -12612,7 +12615,7 @@ const miniNat = (s) => (s.nat || []).map((id) => mini?.national.find((r) => r.id
 const natLinks = new Map();
 function miniCredits(s = miniSrc) {
   miniSrc = s;
-  const on = !!lookNow(), key = JSON.stringify(s) + on;
+  const on = !!LOOKS[lookOn()].photo, key = JSON.stringify(s) + on;
   // (the page touched only when something changed)
   if (key === miniCredits.last) return;
   miniCredits.last = key;
@@ -12633,6 +12636,16 @@ function miniCredits(s = miniSrc) {
   if (c) c.textContent = line;
 }
 let mini = null, real = null;
+const stile = {};
+const makeStil = (id, noteId) => ({
+  notes: () => [noteId],
+  get on() { return stile[id] || null; },
+  async start() {
+    const m = await import(`./stile.mjs?v=${V}`).catch(() => null);
+    if (!m) return;
+    stile[id] ??= m.startStil(map, id, { getRadar: () => radar });
+  },
+});
 /* the looks, one entry each (the settings' "Kartenstil": a radio button with the entry's name as its value, and its
    note under the pictures). spiel is the map as the style draws it. A look that changes the map has: on (its running
    instance, null until first chosen), start (loads and makes it), enter (told how the camera stands before it is
@@ -12659,6 +12672,11 @@ const LOOKS = {
     },
     enter(l) { l.fly(flying ? flying.view || "chase" : false); l.view(riding?.ego ? "ego" : riding?.side ? "side" : null); },
     boden: () => real.boden() },
+  vektor: makeStil("vektor", "noteLookVektor"),
+  pergament: makeStil("pergament", "noteLookPergament"),
+  aufbau: makeStil("aufbau", "noteLookAufbau"),
+  kartentisch: makeStil("kartentisch", "noteLookKartentisch"),
+  pixel: makeStil("pixel", "noteLookPixel"),
 };
 // the look chosen in the settings, and the one the map shows here and now (a photo look steps back for the game map
 // close up where no sharp photos are, see miniHere)
@@ -12679,8 +12697,8 @@ async function applyLook() {
   // (read by setBuildings, which runs before this list is made, and by app.css)
   document.body.classList.toggle("look-photo", photo);
   if (L.start && !L.on) {
-    const photos = await import(`./miniatur.mjs?v=${V}`).catch(() => null);
-    if (!photos) return;
+    const photos = photo ? await import(`./miniatur.mjs?v=${V}`).catch(() => null) : null;
+    if (photo && !photos) return;
     await L.start(photos);
     if (!L.on) return;
   }
@@ -12927,8 +12945,8 @@ onViewIdle(maybeLandmarks);
 // the aerial photo shows every roof evenly); in Miniatur and Realistisch the walls in their stone and the roofs wearing
 // the photo while the look's roof pass runs (else plain), at Realistisch's light of the hour
 function landmarkStyle() {
-  const L = lookNow(), tilted = navTilt || map.getPitch() > 8;
-  if (!L) return { draw: tilted };
+  const id = lookOn(), L = LOOKS[id]?.on, tilted = navTilt || map.getPitch() > 8;
+  if (!L || !LOOKS[id]?.photo) return { draw: tilted };
   return { photo: true, draw: tilted, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1 };
 }
 // a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named
@@ -13384,14 +13402,14 @@ function sourcesNow() {
   try { language = new Intl.DisplayNames([LOCALE], { type: "language" }).of(LANG) || LANG; } catch {}
   return {
     world: WORLD, austria: !WORLD || overAt, city: WORLD ? FOCUS?.slug || null : CITY.slug, vehCity,
-    mini: { on: !!lookNow(), ...miniSrc },
+    mini: { on: !!LOOKS[look]?.photo, ...miniSrc },
     trains: !!trains && trainsOn() && z >= TRAINS_FAR, rail: trains?.sources || null,
     air: !!AIR_BASE && !!air && airOn(), charge: !!document.getElementById("chargeCredit") && !$("chargeCredit").hidden,
     radar: !!map.getLayer("blitzer") && radarShown() && z >= 12.5, bkm: bkmActive, route: !!routeLine || nav.on,
     warn: !!$("warnCredit") && !$("warnCredit").hidden, pegel: !!$("pegelCredit") && !$("pegelCredit").hidden, feiertage: holidaysUsed(),
     events: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "wien"), eventsorg: !!evM && eventsOn() && evM.shown().some(([e]) => e.g === "org"),
     lang: LANG, voice: HAS_VOICE, asr: !!asrModel(),
-    look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch" }[look] || "Spiel",
+    look, lookName: { spiel: "Spiel", mini: "Miniatur", real: "Realistisch", vektor: "Vektor", pergament: "Pergament", aufbau: "Aufbau", kartentisch: "Kartentisch", pixel: "Pixel" }[look] || "Spiel",
     place: FOCUS ? placeName(FOCUS.name) : CITY.name, language,
   };
 }
