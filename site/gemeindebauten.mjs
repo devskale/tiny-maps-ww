@@ -97,8 +97,9 @@ function ensureLayers() {
     paint: { "fill-extrusion-color": colour, "fill-extrusion-opacity": opacity, "fill-extrusion-vertical-gradient": false,
              "fill-extrusion-base": 0, "fill-extrusion-height": ["+", ROOF, 0.3] } });
   const afterHouses = k >= 0 ? ids[k + 1] : before;   // (undefined: on top, when the houses are the last layer)
-  map.addLayer(slab("gembau-3d", COL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 0.72], false), afterHouses);
-  map.addLayer(slab("gembau-sel3d", SEL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 0.92], true), afterHouses);
+  // (solid: translucent boxes of neighbouring houses doubled at their joints and let the grey glass show through)
+  map.addLayer(slab("gembau-3d", COL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1], false), afterHouses);
+  map.addLayer(slab("gembau-sel3d", SEL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1], true), afterHouses);
 }
 function setShown(on) { for (const id of LAYERS) if (C.map.getLayer(id)) C.map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); }
 

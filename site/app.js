@@ -1195,8 +1195,9 @@ map.on("load", async () => {
     filter: ["!=", ["get", "hide_3d"], true],
     paint: { "fill-extrusion-color": heightRamp, "fill-extrusion-height": ["coalesce", ["get", "render_height"], 12],
              "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0], "fill-extrusion-vertical-gradient": true,
-             // (translucent: the other houses are a diffuse grey glass, the Gemeindebauten in front of them the bodies)
-             "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 0.55] } }, "route-casing");
+             // (solid, pale: translucent extrusions are drawn and blended tile by tile in MapLibre, which draws a seam
+             // along every tile edge across the houses in a tilted view; the pale colour alone makes them stand back)
+             "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 1] } }, "route-casing");
   // one layer per distance, the close-up kinds at the bottom: where blips would overlap, the rarer kind keeps the spot
   if (!ISLE) {
     // the world outside Austria: one layer of blips from the tiles' own points of interest, from street level
