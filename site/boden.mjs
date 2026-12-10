@@ -387,38 +387,41 @@ const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
    cell's averaged colours, as a mipmap would, and never a pixel pattern that crawls. Every tile keeps its own copy
    of the patterns it uses, so the far set keeps the overview's memory small. (At zoom 22, on very tall screens, a
    cell is drawn at half its size: the image cannot grow without being laid out again) */
-// 2x Retina facade texels (pixelRatio: 2 -> identical physical 4 m storey size, 4x sharper windows, zero crawling moiré!)
-const RATIO = 1, FACADE_RATIO = 2, NEAR = 20;
-const nearAt = (z) => z >= NEAR;
-const band = (z) => (nearAt(z) ? "" : "-f");
-const sizeOf = (style, z) => (nearAt(z) ? 128 : 32) * (PERIOD[style] === 8 ? 2 : 1);
-const facadeSizeOf = (style, z) => sizeOf(style, z) * FACADE_RATIO;
+// Unified single-band facade atlas (exact 4 m / 8 m storeys across z=14..21 with zero band swaps or tile reloads):
+// 4 m styles: 256x256 physical @ pixelRatio 2 (128x128 display); 8 m styles: 256x256 physical @ pixelRatio 1 (256x256 display)
+const RATIO = 1;
+const facadeRatioOf = (style) => (PERIOD[style] === 8 ? 1 : 2);
+const cellsAt = (z) => 2 ** (21 - Math.max(14, Math.min(21, z)));
 function tile(master, n, W, H, cw = W / n, ch = H / n) {
   const c = canvas(W, H), g = c.getContext("2d");
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   // (scaled in halves: one big step down skips pixels)
   let src = master;
-  while (src.width / 2 >= cw * 1.5) { const h = canvas(Math.ceil(src.width / 2), Math.ceil(src.height / 2)); const hg = h.getContext("2d"); hg.imageSmoothingQuality = "high"; hg.drawImage(src, 0, 0, h.width, h.height); src = h; }
-  for (let x = 0; x < W; x += cw) for (let y = 0; y < H; y += ch) g.drawImage(src, x, y, cw, ch);
+  while (src.width / 2 >= cw * 1.5 && src.height / 2 >= ch * 1.5) {
+    const h = canvas(Math.max(1, Math.ceil(src.width / 2)), Math.max(1, Math.ceil(src.height / 2)));
+    const hg = h.getContext("2d"); hg.imageSmoothingQuality = "high"; hg.drawImage(src, 0, 0, h.width, h.height); src = h;
+  }
+  // O(log n) power-of-two doubling: 14 draws even at n=128 instead of 16,384
+  g.drawImage(src, 0, 0, cw, ch);
+  for (let x = cw; x < W; x *= 2) g.drawImage(c, 0, 0, x, ch, x, 0, x, ch);
+  for (let y = ch; y < H; y *= 2) g.drawImage(c, 0, 0, W, y, 0, y, W, y);
   return g.getImageData(0, 0, W, H);
 }
-const cellsAt = (z) => (nearAt(z) ? Math.max(1, 2 ** (21 - Math.min(21, z))) : 2 ** (19 - Math.max(14, Math.min(19, z))));
 
-// every facade image of a look at whole zoom z: name -> ImageData
+// every facade image of a look at whole zoom z: name -> { data, pixelRatio }
 const masters = new Map();
 function facadeImages(look, z) {
-  const out = new Map();
+  const out = new Map(), n = cellsAt(z);
   for (const [style, tones] of Object.entries(PAL[look].houses)) tones.forEach((t, i) => {
     const key = `${look}-${style}-${i}`;
     if (!masters.has(key)) masters.set(key, DRAW[style](256, t));
-    const S = facadeSizeOf(style, z);
-    out.set(`fas-${style}-${i}${band(z)}`, tile(masters.get(key), cellsAt(z), S, S));
+    const pr = facadeRatioOf(style);
+    out.set(`fas-${style}-${i}`, { data: tile(masters.get(key), n, 256, 256), pixelRatio: pr });
     if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) {
       const k2 = `${key}-${kind}`;
       if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, { ...t, wall: PAL[look].sockel }, kind));
-      // (two bays by one storey: twice as wide as tall)
-      const n = cellsAt(z), Se = facadeSizeOf("altbau", z);
-      out.set(`eg-${kind}${band(z)}`, tile(masters.get(k2), n, Se * 2, Se, (Se * 2) / n, Se / n));
+      // (two bays by one storey: twice as wide as tall, 512x256 @ pixelRatio 2 = 256x128 display)
+      out.set(`eg-${kind}`, { data: tile(masters.get(k2), n, 512, 256, 512 / n, 256 / n), pixelRatio: 2 });
     }
   });
   return out;
@@ -535,14 +538,13 @@ function grass(P) {
 
 /* the streets: the carriageway's width in metres per class, two-way and one-way */
 const WIDTH = { motorway: [22, 11], trunk: [14, 8], primary: [10, 7.5], secondary: [8.5, 6.5], tertiary: [7.5, 6], minor: [6.5, 5.5], service: [4, 3.6], busway: [6.5, 6] };
-// the pictures of the ground that keep a size in metres (setts, grass): drawn again for each whole zoom level, as the
-// facades, in the same two sets; 3.18 m a cell at zoom 21 (19), so the cells are a power of two pixels and tiles join
+// the pictures of the ground that keep a size in metres (setts, grass): single unified 128x128 image across z=14..21
 function groundFills(look, z) {
-  const out = new Map(), P = PAL[look], n = cellsAt(z), S = sizeOf("altbau", z);
+  const out = new Map(), P = PAL[look], n = cellsAt(z);
   if (!masters.has(look + "-setts")) masters.set(look + "-setts", setts(P));
   if (!masters.has(look + "-grass")) masters.set(look + "-grass", grass(P));
-  out.set("flaeche-pflaster" + band(z), tile(masters.get(look + "-setts"), n, S, S));
-  out.set("flaeche-gras" + band(z), tile(masters.get(look + "-grass"), n, S, S));
+  out.set("flaeche-pflaster", tile(masters.get(look + "-setts"), n, 128, 128));
+  out.set("flaeche-gras", tile(masters.get(look + "-grass"), n, 128, 128));
   return out;
 }
 
@@ -580,17 +582,11 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     if (map.hasImage(name)) map.updateImage(name, data); else map.addImage(name, data, { pixelRatio: pr });
   }
   const imgCache = new Map();
-  // the pictures that hold metres at a whole zoom level, cached per (look, z) with zoom hysteresis so a tram cab
-  // hovering near z19.0 / z20.0 never pops or swaps facade textures back and forth
-  function zoomImages(force) {
-    const rawZ = map.getZoom(), z = Math.floor(rawZ);
-    if (!force && z0 >= 0) {
-      if (z === z0) return;
-      // require crossing by >= 0.30 zoom past the integer boundary before swapping pattern mip levels
-      if (rawZ > z0 && rawZ < z0 + 1.30) return;
-      if (rawZ < z0 && rawZ > z0 - 0.30) return;
-    }
-    const swap = z0 >= 0 && band(z) !== band(z0);
+  // Synchronously update the cached atlas mip level whenever floor(zoom) changes (called directly from MapLibre's
+  // pre-render zoomHistory hook so the GPU texture is patched on the exact same frame: 100% locked 4 m storeys!)
+  function zoomImages(force, exactZoom) {
+    const z = Math.max(14, Math.min(21, Math.floor(exactZoom ?? map.getZoom())));
+    if (!force && z === z0) return;
     z0 = z;
     if (!facadesOnly()) {
       const gKey = `g:${curLook}:${z}`;
@@ -602,17 +598,41 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       const fKey = `f:${curLook}:${z}`;
       let fList = imgCache.get(fKey);
       if (!fList) { fList = [...facadeImages(curLook, z)]; imgCache.set(fKey, fList); }
-      for (const [n, d] of fList) setImage(n, { data: d, pixelRatio: FACADE_RATIO });
-    }
-    if (swap && !force) {
-      if (!facadesOnly()) {
-        for (const id of ["boden-gras", "boden-wiese"]) if (map.getLayer(id)) map.setPaintProperty(id, "fill-pattern", "flaeche-gras" + band(z0));
-        if (map.getLayer("boden-platz") && !lowPower()) map.setPaintProperty(id_platz, "fill-pattern", "flaeche-pflaster" + band(z0));
-      }
-      if (facadesOn) facades(true);
+      for (const [n, img] of fList) setImage(n, img);
     }
   }
-  const id_platz = "boden-platz";
+  function prewarmCache(lookName) {
+    const zs = [16, 17, 18, 19, 20, 21, 15, 14];
+    const step = (i) => {
+      if (!on || curLook !== lookName || i >= zs.length) return;
+      const z = zs[i];
+      if (!facadesOnly() && !imgCache.has(`g:${lookName}:${z}`)) imgCache.set(`g:${lookName}:${z}`, [...groundFills(lookName, z)]);
+      if (facadesOn && !imgCache.has(`f:${lookName}:${z}`)) imgCache.set(`f:${lookName}:${z}`, [...facadeImages(lookName, z)]);
+      setTimeout(() => step(i + 1), 30);
+    };
+    setTimeout(() => step(0), 60);
+  }
+  // Hook MapLibre's zoomHistory.update (runs right before style.update & painter.render on every frame):
+  // 1) zeros lastIntegerZoomTime so MapLibre never crossfades fromScale=2/0.5 (which doubled/halved window rows!)
+  // 2) synchronously swaps the pre-cached mip level via updateImage before patchUpdatedImages runs on this frame
+  function hookZoomHistory() {
+    const zh = map.style?.zoomHistory;
+    if (!zh || zh._bodenOrig) return;
+    const orig = zh.update;
+    zh._bodenOrig = orig;
+    zh.update = function (z, t) {
+      const r = orig.call(this, z, t);
+      if (on && (facadesOn || !facadesOnly())) {
+        this.lastIntegerZoomTime = 0;
+        zoomImages(false, z);
+      }
+      return r;
+    };
+  }
+  function unhookZoomHistory() {
+    const zh = map.style?.zoomHistory;
+    if (zh?._bodenOrig) { zh.update = zh._bodenOrig; delete zh._bodenOrig; }
+  }
 
   const put = (layer, before) => { if (!map.getLayer(layer.id)) { map.addLayer(layer, before); added.add(layer.id); } };
   function groundLayers() {
@@ -622,13 +642,13 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     const L = [];
     // grass with a grain (the game look; Miniatur has the photo's own)
     if (!mini && !eco) {
-      L.push({ id: "boden-gras", type: "fill", source: "omt", "source-layer": "park", minzoom: GROUND_FROM, paint: { "fill-pattern": "flaeche-gras" + band(z0), "fill-opacity": fade(GROUND_FROM) } });
-      L.push({ id: "boden-wiese", type: "fill", source: "omt", "source-layer": "landcover", minzoom: GROUND_FROM, filter: ["==", ["get", "class"], "grass"], paint: { "fill-pattern": "flaeche-gras" + band(z0), "fill-opacity": fade(GROUND_FROM) } });
+      L.push({ id: "boden-gras", type: "fill", source: "omt", "source-layer": "park", minzoom: GROUND_FROM, paint: { "fill-pattern": "flaeche-gras", "fill-opacity": fade(GROUND_FROM) } });
+      L.push({ id: "boden-wiese", type: "fill", source: "omt", "source-layer": "landcover", minzoom: GROUND_FROM, filter: ["==", ["get", "class"], "grass"], paint: { "fill-pattern": "flaeche-gras", "fill-opacity": fade(GROUND_FROM) } });
     }
     // squares and pedestrian areas: granite setts; platforms concrete
     L.push({ id: "boden-platz", type: "fill", source: "omt", "source-layer": "transportation", minzoom: GROUND_FROM,
       filter: ["all", ["==", ["geometry-type"], "Polygon"], ["match", ["get", "subclass"], ["pedestrian", "platform"], true, false], notTunnel, ["!=", ["get", "indoor"], 1]],
-      paint: { ...(eco ? { "fill-color": ["match", ["get", "subclass"], "platform", P.platform, P.cobble] } : { "fill-pattern": "flaeche-pflaster" + band(z0) }),
+      paint: { ...(eco ? { "fill-color": ["match", ["get", "subclass"], "platform", P.platform, P.cobble] } : { "fill-pattern": "flaeche-pflaster" }),
                "fill-opacity": fade(GROUND_FROM) } });
     // paths: paved ones as the pavement, gravel in the parks and on tracks, cycle paths red; pedestrian streets setts
     const pathW = ["match", ["get", "subclass"], "pedestrian", 9, "cycleway", 2, "steps", 2, "platform", 3, 2.2];
@@ -752,13 +772,12 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       }
       const { style, tone, d10 } = styleOf(x.h, curLook, zone);
       const top = lidBase(x);
-      map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone], band(z0)]);
+      map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone]]);
       map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], top]);
       if (!mini) map.setPaintProperty(x.id, "fill-extrusion-height", top);
       // the ground floor: the Altbau's own band (shops mostly, inside the Gürtel even more), the others go on as above
-      const b = band(z0);
-      const egImage = ["case", ["==", style, "altbau"], ["concat", ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden", "eg-tor"], b],
-        ["concat", "fas-", style, "-", ["to-string", tone], b]];
+      const egImage = ["case", ["==", style, "altbau"], ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden", "eg-tor"],
+        ["concat", "fas-", style, "-", ["to-string", tone]]];
       const order = map.getLayersOrder();
       if (!map.getLayer(eg)) {
         const L = map.getLayer(x.id);
@@ -865,23 +884,27 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     zebraKey = "";
   }
 
-  // the facades come in and go with the zoom (and the power setting)
+  // the facades stay permanently on across all 3D zoom levels in Realistisch (zero loading/unloading while zooming!)
+  function wantFacades() {
+    if (lowPower()) return false;
+    if (facadesOnly()) return true;
+    const z = map.getZoom();
+    return facadesOn ? z >= FACADES_OFF : z >= FACADES_FROM;
+  }
   function updateFacades() {
     if (!on) return;
-    const z = map.getZoom(), want = !lowPower() && (facadesOn ? z >= FACADES_OFF : z >= FACADES_FROM);
+    const want = wantFacades();
     if (want === facadesOn) { if (want) sync(); return; }
     facadesOn = want;
     if (want) zoomImages(true);
     facades(want);
   }
-  // never redraw/swap pattern atlases synchronously mid-zoom (prevents 60 fps zoom hitches & texture pops)
   let lastMove = 0;
-  const onZoom = () => { if (on && !map.isZooming()) zoomImages(false); };
+  const onZoom = () => { if (on) zoomImages(false); };
   const onMoveEnd = () => {
     if (!on) return;
     zoomImages(false);
-    const z = map.getZoom(), wantF = !lowPower() && (facadesOn ? z >= FACADES_OFF : z >= FACADES_FROM);
-    if (wantF !== facadesOn) updateFacades();
+    if (wantFacades() !== facadesOn) updateFacades();
     // throttle zone/sync/crossings checks when a follow camera fires moveend every frame (60 fps tram rides)
     const now = performance.now();
     if (now - lastMove < 350) return;
@@ -894,18 +917,20 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     }
     updateFacades(); crossings();
   };
-  const onStyle = () => { if (on) { houseList(); if (facadesOn && houses.some((x) => !map.getLayer(x.id + "-eg"))) facades(true); else sync(); } };
+  const onStyle = () => { if (on) { hookZoomHistory(); houseList(); if (facadesOn && houses.some((x) => !map.getLayer(x.id + "-eg"))) facades(true); else sync(); } };
 
   return {
     // (again whenever the look or the power setting changes)
     apply() {
       const L = look(), T = tier();
       palOf(L);
-      if (on && L === curLook && T === curTier) { updateFacades(); return; }
+      if (on && L === curLook && T === curTier) { hookZoomHistory(); updateFacades(); return; }
       // (the houses given back under the new look's rules: Miniatur, switched on just before, owns their height)
       curLook = L; curTier = T; z0 = -1; zone = here();
       if (on) { if (facadesOn) { facades(false); facadesOn = false; } removeAll(); oldStreets(false); }
       on = true;
+      hookZoomHistory();
+      facadesOn = wantFacades();
       if (!facadesOnly()) {
         groundImages();
         zoomImages(true);
@@ -916,15 +941,16 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       } else {
         zoomImages(true);
       }
+      if (facadesOn) facades(true);
+      prewarmCache(curLook);
       map.off("zoom", onZoom); map.off("moveend", onMoveEnd); map.off("styledata", onStyle);
       map.on("zoom", onZoom); map.on("moveend", onMoveEnd); map.on("styledata", onStyle);
-      facadesOn = false;
-      updateFacades();
       if (!facadesOnly()) crossings();
     },
     // all of it put away, the map as before (apply brings it back)
     off() {
       if (!on) return;
+      unhookZoomHistory();
       if (facadesOn) { facades(false); facadesOn = false; }
       const wasOnly = facadesOnly();
       on = false;

@@ -12735,7 +12735,7 @@ async function applyLook() {
    map comes that close. "Sparsam" (or data saving) keeps the streets at their width in plain colours, no facades */
 // (opt-in for now: the switch "Straßen und Fassaden im Detail" in the map settings, off by default)
 function maybeBoden() {
-  if (!bodenOn() || boden || bodenLoading || UNDERLAY_MODE || map.getZoom() < 15.5 || !map.getLayer("haus-3d")) return;
+  if (!bodenOn() || boden || bodenLoading || UNDERLAY_MODE || (lookOn() !== "real" && map.getZoom() < 15.5) || !map.getLayer("haus-3d")) return;
   bodenLoading = true;
   import(`./boden.mjs?v=${V}`).then((mod) => {
     boden = mod.startBoden(map, { look: () => LOOKS[lookOn()].boden?.() ?? lookOn(), tier: () => (saveData() ? "eco" : localStorage.getItem("tv-fps") || "30"), bimRails: () => bimRails });
