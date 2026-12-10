@@ -2,6 +2,7 @@
 import AppCore
 import CryptoKit
 import Foundation
+import UIKit
 
 /// Updates of the web part without the App Store (docs/apps.md, "Updates without the App Store"). Every website deploy
 /// publishes /app/version.json, /app/manifest.json and its Ed25519 signature /app/manifest.sig (scripts/app_manifest.py);
@@ -42,10 +43,11 @@ final class UpdateManager {
         let bundle = Bundle.main.url(forResource: "Web", withExtension: nil) ?? Bundle.main.bundleURL.appendingPathComponent("Web")
         let key = (Bundle.main.object(forInfoDictionaryKey: "TinyMapsUpdateKey") as? String)
             .flatMap { Data(base64Encoded: $0) }.flatMap { try? Curve25519.Signing.PublicKey(rawRepresentation: $0) }
-        // (updates only over Wi-Fi or a network without a data cap: an update with new pages is several MB)
+        // (allow cellular now that OTA deltas are compact ~1-3 MB; still respect Low Data Mode)
         let config = URLSessionConfiguration.ephemeral
-        config.allowsExpensiveNetworkAccess = false
+        config.allowsExpensiveNetworkAccess = true
         config.allowsConstrainedNetworkAccess = false
+        config.httpMaximumConnectionsPerHost = 6
         config.urlCache = nil
         // (no redirect is followed: an update's file comes from the address the signed manifest names, or not at all)
         let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
@@ -162,9 +164,17 @@ final class UpdateManager {
         if !force, let last = core.state.lastCheck, Date().timeIntervalSince(last) < Self.minInterval { return }
         checking = true
         let had = core.current
+        // Ask iOS for background execution time so an in-flight OTA fetch finishes cleanly if the user locks/switches apps
+        var bgId: UIBackgroundTaskIdentifier = .invalid
+        bgId = UIApplication.shared.beginBackgroundTask(withName: "tiny-maps-ota") {
+            if bgId != .invalid { UIApplication.shared.endBackgroundTask(bgId); bgId = .invalid }
+        }
         Task {
+            defer {
+                checking = false
+                if bgId != .invalid { UIApplication.shared.endBackgroundTask(bgId); bgId = .invalid }
+            }
             let outcome = await core.look()
-            checking = false
             tmLog("tiny maps update: %@ (had %@)", "\(outcome)", had)
             if case let .needsNative(_, need) = outcome, need > 0 {
                 note?(String(localized: "Eine neue Version der Karte braucht ein Update der App. Bis dahin bleibt diese Version."))

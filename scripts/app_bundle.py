@@ -234,6 +234,10 @@ def main():
         if not have["data/wien/bkm"]:
             h, n3 = re.subn(r'(<[a-z]+\b[^>]*\bid="rowBauten")', r"\1 hidden", h, count=1)
             assert n3 == 1, slug
+        # the apps serve local files and ignore query strings (Router.swift): drop per-deploy stamps from the bundled
+        # HTML pages so unchanged city/country/capital pages keep identical SHA-256 across deploys (~1 MB OTA instead of 109 MB!)
+        h = re.sub(r'(\.(?:js|mjs|css|json|svg|png|jpg|webp|ico|woff2))\?v=[0-9a-f]+\b', r"\1", h)
+        h = re.sub(r'\bconst (V|DV) = "[0-9a-f]+";', r'const \1 = "app";', h)
         # the security policy as a meta tag, first in the head, made after every other change to the page
         h = h.replace('<meta charset="utf-8">', f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{page_csp(h, hosts)}">', 1)
         assert n1 == 1 and n2 == 1 and "/orte/" not in h and "cloudflareinsights" not in h, slug

@@ -845,8 +845,10 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     if (!map.getSource("real-night")) map.addSource("real-night", { type: "geojson", data: nightData(new Date(now())) });
     for (const [h, a] of NIGHT_BANDS) put({ id: "real-night" + h, type: "fill", source: "real-night", maxzoom: 8.5, filter: ["==", ["get", "h"], h],
       paint: { "fill-color": "#070A18", "fill-antialias": false, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, a, 8.5, 0] } }, before);
-    put(roofsPass.roof, map.getLayer("route-casing") ? "route-casing" : undefined);
+    // Draw 3D trees BEFORE real-roof so they share the active 3D depth pass (no extra 4K MSAA depth reload/store!)
+    // and real-roof's chroma-key naturally preserves green tree crowns in front of roofs.
     put(trees.layer, map.getLayer("route-casing") ? "route-casing" : undefined);
+    put(roofsPass.roof, map.getLayer("route-casing") ? "route-casing" : undefined);
     restyle(); terrain(); movedAt = 0; onMove(); dayKey = ""; daylight(true);
     map.off("styledata", onStyle); map.off("moveend", onMove);
     map.on("styledata", onStyle); map.on("moveend", onMove);

@@ -37,7 +37,7 @@ struct TinyMapsApp: App {
                 .sheet(item: Bindable(page).sheet) { SheetView(sheet: $0) }
                 // updates of the web part: looked for each time the app comes to the front (at most every 3 min),
                 // switched on in the background when nothing runs that a reload would break (UpdateManager)
-                .onChange(of: phase) { _, now in
+                .onChange(of: phase, initial: true) { _, now in
                     // (in the log for the development installer, which waits for the background after a stuck install)
                     tmLog("tiny maps app: %@", now == .active ? "active" : now == .background ? "background" : "inactive")
                     UpdateManager.shared.phase(active: now == .active, background: now == .background)

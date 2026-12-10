@@ -106,9 +106,10 @@ public final class Updater: @unchecked Sendable {
         prune()
     }
 
-    /// the folders of updates no longer named in the state go
-    func prune() {
-        let keep = Set([state.active, state.previous, state.pending].compactMap { $0 })
+    /// the folders of updates no longer named in the state go (including stale .partial folders from other stamps)
+    func prune(keepPartial: String? = nil) {
+        var keep = Set([state.active, state.previous, state.pending].compactMap { $0 })
+        if let kp = keepPartial { keep.insert(kp) }
         for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name != "state.json" && !keep.contains(name) {
             try? fm.removeItem(at: dir.appendingPathComponent(name))
         }
@@ -213,27 +214,54 @@ public final class Updater: @unchecked Sendable {
         let prevStamp = state.active
         let prev = prevStamp.flatMap(index)
         let plan = WebUpdate.plan(m, baseline: baseline.files, previous: prev?.files ?? [:])
-        let target = dir.appendingPathComponent(m.stamp), partial = dir.appendingPathComponent(m.stamp + ".partial")
-        try? fm.removeItem(at: partial)
+        let target = dir.appendingPathComponent(m.stamp), partialName = m.stamp + ".partial"
+        let partial = dir.appendingPathComponent(partialName)
+        // keep any already-verified files in partial for THIS stamp so an interrupted download resumes cleanly;
+        // drop stale .partial folders from older stamps
+        prune(keepPartial: partialName)
         let files = partial.appendingPathComponent("files")
         do {
             for (path, _) in plan.reuse {
                 guard let prevStamp else { break }
                 let to = files.appendingPathComponent(path)
+                if fm.fileExists(atPath: to.path) { continue }
                 try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try fm.copyItem(at: dir.appendingPathComponent("\(prevStamp)/files/\(path)"), to: to)
             }
+            // filter out files already downloaded & verified inside partial from an earlier interrupted run
+            var remaining: [(String, UpdateManifest.File)] = []
             for (path, f) in plan.fetch.sorted(by: { $0.key < $1.key }) {
-                // (what went wrong, said plainly in the outcome and so in the phone's log: no answer, another size,
-                // another content)
-                guard let url = URL(string: m.base + f.source) else { throw FileProblem(path: path, source: f.source, what: "no address") }
-                guard let data = await get(url) else { throw FileProblem(path: path, source: f.source, what: "no answer (not 200)") }
-                guard data.count == f.size else { throw FileProblem(path: path, source: f.source, what: "\(data.count) bytes, not \(f.size)") }
-                let h = hash(data)
-                guard h == f.sha256 else { throw FileProblem(path: path, source: f.source, what: "SHA-256 \(h.prefix(12)), not \(f.sha256.prefix(12))") }
                 let to = files.appendingPathComponent(path)
-                try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: to)
+                if let existing = try? Data(contentsOf: to), existing.count == f.size, hash(existing) == f.sha256 {
+                    continue
+                }
+                remaining.append((path, f))
+            }
+            // fetch up to 6 files concurrently (dramatically faster than 1-by-1 sequential HTTP!)
+            let concurrency = 6
+            let getFn = self.get, hashFn = self.hash, baseStr = m.base
+            try await withThrowingTaskGroup(of: (String, Data).self) { group in
+                var idx = 0
+                func enqueue() {
+                    guard idx < remaining.count else { return }
+                    let (path, f) = remaining[idx]
+                    idx += 1
+                    group.addTask {
+                        guard let url = URL(string: baseStr + f.source) else { throw FileProblem(path: path, source: f.source, what: "no address") }
+                        guard let data = await getFn(url) else { throw FileProblem(path: path, source: f.source, what: "no answer (not 200)") }
+                        guard data.count == f.size else { throw FileProblem(path: path, source: f.source, what: "\(data.count) bytes, not \(f.size)") }
+                        let h = hashFn(data)
+                        guard h == f.sha256 else { throw FileProblem(path: path, source: f.source, what: "SHA-256 \(h.prefix(12)), not \(f.sha256.prefix(12))") }
+                        return (path, data)
+                    }
+                }
+                for _ in 0..<min(concurrency, remaining.count) { enqueue() }
+                while let (path, data) = try await group.next() {
+                    let to = files.appendingPathComponent(path)
+                    try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try data.write(to: to, options: .atomic)
+                    enqueue()
+                }
             }
             var own: [String: String] = [:]
             for (path, f) in m.files where baseline.files[path] != f.sha256 { own[path] = f.sha256 }
@@ -246,7 +274,7 @@ public final class Updater: @unchecked Sendable {
             save()
             return .ready(m.stamp, fetched: plan.fetch.count, bytes: plan.bytes)
         } catch {
-            try? fm.removeItem(at: partial)
+            // keep partial intact so already-verified files are reused on the next attempt!
             return .failed("\(m.stamp): \(error)")
         }
     }

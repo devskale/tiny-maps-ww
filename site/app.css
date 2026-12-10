@@ -906,14 +906,14 @@ noscript .notice { z-index: 9; }
   .card-open .where, .card-open .credit, .card-open .trip, .card-open .foot,
   .trip-open .where, .trip-open .credit, .trip-open .foot { display: none; }
   /* the script leans right past its box: room on the right so no letter touches the screen edge */
-  .where { left: var(--edge-l); max-width: none; bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 8px); padding-right: 14px; }
+  .where { left: var(--edge-l); max-width: none; bottom: calc(var(--foot-b) + var(--foot-h, 18px) + 4px); padding-right: 14px; }
   .sign { font-size: 16px; }
-  .bezirk { font-size: 38px; -webkit-text-stroke-width: 5px; }
-  /* centred under the map on a phone */
-  .foot { left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - var(--edge-l) - var(--edge-r)); justify-content: center; }
-  .foot a, .foot button { padding: 5px 5px; letter-spacing: .02em; }
-  /* one row on a phone: the author credit moves into the sources (it opens first there) */
-  .foot > .by { display: none; }
+  .bezirk { font-size: 36px; -webkit-text-stroke-width: 5px; }
+  /* slim, unobtrusive footer on phones: keeps all required credits & legal links visible while taking less than half the height */
+  .foot { left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 12px); justify-content: center; gap: 1px 2px; }
+  .foot a, .foot button { padding: 2px 5px; background: rgb(9 15 26 / .48); font-size: 9.5px; line-height: 1.2; letter-spacing: .02em; border-radius: 2px; }
+  /* keep the phone bar compact: author credit and GitHub mark live inside Quellen/Impressum */
+  .foot > .by, .foot > .gh { display: none; }
   .credit { left: var(--edge-l); right: var(--edge-r); max-width: none; }
 }
 /* desktop windows with moderate or low height: keep the right-side button rail clear of the street/district label
