@@ -84,62 +84,267 @@ export function hourOf(el) {
   return { sky: mixc(1), horizon: mixc(2), fog: mixc(3), bright: num(4), sat: num(5), light: num(6), lightColor: mixc(7), water: mixc(8) };
 }
 
-/* ---------- the trees: one multi-cluster organic tree (trunk + 3 overlapping canopy lobes) drawn for every tree in
-   one instanced call. Hemispheric sky/ground ambient + directional sun + sunlit crown rim translucency ---------- */
+/* ---------- the trees: world-locked Web Mercator grid (zero drift/teleporting while moving north/south in a tram!),
+   flared trunk & 5 primary boughs + shaded inner canopy core + 48 oriented alpha-cutout multi-leaf sprig cards
+   (with foliage normal-transfer lighting, per-leaf hue variation & backlit subsurface glow) + directional sun-cast
+   ground contact shadow ---------- */
 const TREE_VS = `#version 300 es
-uniform mat4 u_m; uniform float u_mpm; uniform vec2 u_eye; uniform float u_r; uniform vec3 u_sun; uniform vec3 u_light; uniform vec3 u_amb; uniform vec3 u_fog;
-in vec4 a_p; in vec3 a_n; in vec4 i_a; in vec2 i_b; out vec3 v_c;
+uniform mat4 u_m; uniform float u_mpm; uniform float u_invE; uniform float u_cl; uniform vec2 u_eye; uniform float u_r; uniform vec3 u_sun;
+in vec4 a_p; in vec3 a_n; in vec2 a_uv; in vec4 i_a; in vec2 i_b;
+out vec3 v_pos; out vec3 v_n; out vec2 v_uv; out float v_part; out float v_seed; out float v_dist;
 void main() {
   float c = cos(i_b.x), s = sin(i_b.x);
-  vec3 p = vec3(c * a_p.x - s * a_p.y, s * a_p.x + c * a_p.y, a_p.z), n = normalize(vec3(c * a_n.x - s * a_n.y, s * a_n.x + c * a_n.y, a_n.z));
-  float d = length(i_a.xy - u_eye), k = 1.0 - smoothstep(u_r * 0.80, u_r, d);
+  // species silhouette: 0..0.78 broad Vienna linden/chestnut/oak/plane, 0.78..1.0 taller conical spruce/poplar
+  float tall = smoothstep(0.76, 0.94, i_b.y);
+  float isCanopy = step(0.5, a_p.w) * (1.0 - step(1.5, a_p.w) * step(a_p.w, 2.5));
+  float taper = 1.0 - 0.52 * smoothstep(0.24, 0.98, a_p.z);
+  float xyShape = mix(1.0, 0.66 * taper, tall * isCanopy);
+  vec3 lp = vec3(a_p.x * xyShape, a_p.y * xyShape, a_p.z);
+  vec3 p = vec3(c * lp.x - s * lp.y, s * lp.x + c * lp.y, lp.z);
+  vec3 n = normalize(vec3(c * a_n.x - s * a_n.y, s * a_n.x + c * a_n.y, a_n.z));
+  float d = length(i_a.xy - u_eye) * u_cl;
+  float k = 1.0 - smoothstep(u_r * 0.86, u_r, d);
   vec3 w = vec3(p.xy * i_a.w, p.z * i_a.z) * k;
-  gl_Position = u_m * vec4((i_a.x + w.x) * u_mpm, -(i_a.y + w.y) * u_mpm, w.z * u_mpm, 1.0);
-  // three natural Central-European foliage tones (deep linden, warm oak, bright chestnut)
-  vec3 leafA = vec3(0.16, 0.28, 0.14), leafB = vec3(0.28, 0.40, 0.18), leafC = vec3(0.36, 0.46, 0.22);
-  vec3 leaf = i_b.y < 0.5 ? mix(leafA, leafB, i_b.y * 2.0) : mix(leafB, leafC, (i_b.y - 0.5) * 2.0);
-  // crown AO: darker interior/underside, sunlit upper foliage
-  float ao = 0.58 + 0.42 * smoothstep(0.26, 0.98, a_p.z);
-  vec3 base = mix(vec3(0.27, 0.21, 0.16), leaf * ao, a_p.w);
-  float hemi = n.z * 0.5 + 0.5;
-  vec3 amb = mix(u_amb * vec3(0.58, 0.62, 0.55), u_amb * vec3(0.95, 1.02, 1.15), hemi);
-  float dif = max(dot(n, u_sun), 0.0);
-  // warm translucent wrap-lighting on foliage edges facing the sun
-  float wrap = max(0.0, (dot(n, u_sun) + 0.35) / 1.35) * a_p.w * 0.28;
-  v_c = mix(base * (amb + u_light * (dif * 0.95 + wrap)), u_fog, 0.42 * smoothstep(u_r * 0.38, u_r, d));
+  // Part 2: stretch & offset ground shadow away from the sun so every tree casts a directional canopy shadow
+  if (a_p.w > 1.5 && a_p.w < 2.5) {
+    vec2 sdir = -normalize(u_sun.xy + vec2(1e-4, 0.0));
+    float slen = clamp(0.55 / max(u_sun.z, 0.25), 0.30, 1.35);
+    float along = dot(w.xy, sdir);
+    w.xy += sdir * (along * (slen * 0.42) + i_a.w * k * slen * 0.42);
+  }
+  // i_a.xy is in exact global Web Mercator metres relative to anchor (X east, Y south); w.xy is physical metres
+  gl_Position = u_m * vec4(i_a.x * u_invE + w.x * u_mpm, i_a.y * u_invE - w.y * u_mpm, w.z * u_mpm, 1.0);
+  v_pos = lp; v_n = n; v_uv = a_uv; v_part = a_p.w; v_seed = i_b.y; v_dist = d;
 }`;
 const TREE_FS = `#version 300 es
-precision mediump float; in vec3 v_c; out vec4 o; void main() { o = vec4(v_c, 1.0); }`;
-// the one tree: x, y in crown radii, z in tree heights, w: 0 trunk, 1 crown; then its normal
+precision highp float;
+uniform vec3 u_sun; uniform vec3 u_light; uniform vec3 u_amb; uniform vec3 u_fog; uniform float u_r;
+in vec3 v_pos; in vec3 v_n; in vec2 v_uv; in float v_part; in float v_seed; in float v_dist;
+out vec4 o;
+// Procedural 12-leaf dense organic sprig cluster (returns vec2(mask, leafToneVar)) — crisp natural leaves, zero textures
+vec2 leafCluster(vec2 uv, float seed) {
+  float rot = seed * 6.28318;
+  float cr = cos(rot), sr = sin(rot);
+  vec2 p = vec2(cr * uv.x - sr * uv.y, sr * uv.x + cr * uv.y);
+  float best = 0.0;
+  float tone = 0.5;
+  const vec2 offs[12] = vec2[12](
+    vec2( 0.00,  0.00), vec2( 0.36,  0.10), vec2(-0.35,  0.14),
+    vec2( 0.14,  0.38), vec2(-0.18,  0.36), vec2( 0.32, -0.24),
+    vec2(-0.30, -0.26), vec2( 0.04, -0.38), vec2( 0.52, -0.06),
+    vec2(-0.50, -0.04), vec2( 0.02,  0.54), vec2(-0.08, -0.14)
+  );
+  const vec2 dirs[12] = vec2[12](
+    vec2( 0.25,  0.97), vec2( 0.94,  0.34), vec2(-0.92,  0.39),
+    vec2( 0.36,  0.93), vec2(-0.44,  0.90), vec2( 0.82, -0.57),
+    vec2(-0.80, -0.60), vec2( 0.10, -0.99), vec2( 0.98, -0.18),
+    vec2(-0.97,  0.22), vec2(-0.12,  0.99), vec2( 0.72,  0.69)
+  );
+  const float rads[12] = float[12](0.32, 0.28, 0.29, 0.27, 0.27, 0.28, 0.28, 0.26, 0.23, 0.23, 0.22, 0.29);
+  for (int i = 0; i < 12; i++) {
+    vec2 d = p - offs[i];
+    vec2 dir = dirs[i];
+    vec2 perp = vec2(-dir.y, dir.x);
+    float u = dot(d, dir), v = dot(d, perp);
+    float r = rads[i];
+    float len = length(vec2(u / (r * 1.12), v / (r * 0.86)));
+    float ser = 0.055 * sin(atan(v, u) * 6.0 + float(i) * 2.3 + seed * 14.0);
+    float m = 1.0 - (len + ser);
+    if (m > best) {
+      best = m;
+      tone = fract(float(i) * 0.371 + seed * 1.73);
+    }
+  }
+  return vec2(best, tone);
+}
+void main() {
+  float fade = 1.0 - smoothstep(u_r * 0.86, u_r, v_dist);
+  if (fade <= 0.01) discard;
+  // Part 2: soft directional sun-cast ground shadow beneath the canopy
+  if (v_part > 1.5 && v_part < 2.5) {
+    float rr = length(v_uv);
+    float sh = (1.0 - smoothstep(0.15, 1.0, rr)) * 0.46 * fade;
+    if (sh < 0.01) discard;
+    o = vec4(0.05, 0.07, 0.06, sh);
+    return;
+  }
+  vec3 n = normalize(v_n);
+  float hemi = n.z * 0.5 + 0.5;
+  vec3 amb = mix(u_amb * vec3(0.46, 0.54, 0.45), u_amb * vec3(0.95, 1.02, 1.14), hemi);
+  float ndl = dot(n, u_sun);
+  float dif = max(ndl, 0.0);
+  // Species palette (Vienna linden, chestnut, sunlit oak/maple, dark evergreen conifer)
+  vec3 leafA = vec3(0.14, 0.26, 0.12); // rich linden
+  vec3 leafB = vec3(0.22, 0.34, 0.15); // classic chestnut / plane
+  vec3 leafC = vec3(0.31, 0.40, 0.17); // warm sunlit oak / maple
+  vec3 leafD = vec3(0.10, 0.21, 0.13); // dark spruce / conifer
+  vec3 leaf = v_seed < 0.38 ? mix(leafA, leafB, v_seed / 0.38)
+            : v_seed < 0.76 ? mix(leafB, leafC, (v_seed - 0.38) / 0.38)
+            : mix(leafB, leafD, (v_seed - 0.76) / 0.24);
+  vec3 col;
+  if (v_part < 0.5) {
+    // Part 0: textured bark trunk + primary boughs + root/crown-fork AO
+    float ang = atan(v_pos.y, v_pos.x);
+    float ridge = 0.80 + 0.20 * sin(ang * 14.0 + v_pos.z * 22.0 + v_seed * 20.0);
+    float barkAo = mix(0.62, 1.0, smoothstep(0.0, 0.10, v_pos.z)) * mix(1.0, 0.58, smoothstep(0.24, 0.50, v_pos.z));
+    vec3 bark = mix(vec3(0.23, 0.18, 0.14), vec3(0.34, 0.28, 0.22), v_seed) * ridge * barkAo;
+    col = bark * (amb + u_light * dif * 0.80);
+  } else if (v_part < 1.5) {
+    // Part 1: deeply shaded interior canopy volume (gives lush dense depth behind outer leaf cards)
+    float rad = length(v_pos - vec3(0.0, 0.0, 0.54));
+    float innerAo = (0.34 + 0.36 * smoothstep(0.15, 0.75, rad)) * (0.55 + 0.45 * smoothstep(0.25, 0.90, v_pos.z));
+    col = leaf * 0.78 * innerAo * (amb + u_light * dif * 0.65);
+  } else {
+    // Part 3: alpha-cutout multi-leaf sprig cards with per-leaf variation, outer-rim translucency & radial crown AO
+    vec2 lc = leafCluster(v_uv, fract(v_seed * 7.31 + v_pos.x * 1.9 + v_pos.y * 2.7 + v_pos.z * 3.1));
+    // gently relax cutoff in the far distance so distant trees stay full without sub-pixel sparkle
+    float cut = mix(0.05, -0.06, smoothstep(100.0, 320.0, v_dist));
+    if (lc.x < cut) discard;
+    float edge = smoothstep(cut, cut + 0.28, lc.x);
+    float dAtt = 1.0 - smoothstep(110.0, 320.0, v_dist);
+    float lv = mix(0.95, 0.78 + 0.42 * lc.y, dAtt);
+    // radial crown AO: deep shadowed interior, bright sunlit outer foliage tufts
+    float radial = length((v_pos - vec3(0.0, 0.0, 0.56)) * vec3(1.0, 1.0, 1.45));
+    float ao = (0.44 + 0.56 * smoothstep(0.22, 0.92, radial)) * (0.64 + 0.36 * smoothstep(0.22, 0.92, v_pos.z));
+    // warm translucent sunlit outer leaves & slight tip brightness
+    vec3 lcol = mix(leaf * 0.86, leaf * vec3(1.16, 1.18, 0.92), lc.y * 0.75 + (1.0 - edge) * 0.25) * lv;
+    float sss = max(0.0, (ndl + 0.45) / 1.45) * (0.24 + 0.26 * (1.0 - edge)) * smoothstep(0.32, 0.95, v_pos.z);
+    vec3 sunTint = u_light * (dif * (0.82 + 0.32 * lc.y) + sss * vec3(1.15, 1.10, 0.58));
+    col = lcol * ao * (amb + sunTint);
+  }
+  col = mix(col, u_fog, 0.42 * smoothstep(u_r * 0.38, u_r, v_dist));
+  o = vec4(col, 1.0);
+}`;
+// sculpted realistic tree geometry:
+// [Pass 1: ground shadow disc] + [Pass 2: flared trunk + 5 boughs + inner shaded canopy core] + [Pass 3: 48 leaf sprig cards]
 function treeMesh() {
-  const v = [], ix = [], put = (x, y, z, w, nx, ny, nz) => v.push(x, y, z, w, nx, ny, nz) / 7 - 1;
-  const T = 6, tr = 0.075, th = 0.42;
-  for (let i = 0; i < T; i++) { const a = (i / T) * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a); put(x * tr, y * tr, 0, 0, x, y, 0); put(x * tr * 0.65, y * tr * 0.65, th, 0, x, y, 0); }
-  for (let i = 0; i < T; i++) { const a = i * 2, b = ((i + 1) % T) * 2; ix.push(a, b, a + 1, b, b + 1, a + 1); }
-  // 3 overlapping organic foliage lobes (lower wide cluster, upper crown, side bough)
-  const S = 6, rings = [-0.55, 0.08, 0.66], rad = (t) => Math.sqrt(1 - t * t);
-  const wob = (i, j, s) => 0.85 + 0.30 * (((i * 7 + j * 13 + s * 31) * 2654435761 >>> 0) % 1000) / 1000;
-  const lobes = [[0, 0, 0.60, 0.92, 0.28, 1], [0.22, -0.14, 0.74, 0.66, 0.24, 2], [-0.20, 0.18, 0.70, 0.62, 0.22, 3]];
-  for (const [ox, oy, cz, rx, rz, seed] of lobes) {
-    const top = put(ox, oy, cz + rz, 1, 0, 0, 1), bot = put(ox, oy, cz - rz * 0.78, 1, 0, 0, -1), first = v.length / 7;
+  const v = [], ix = [];
+  const put = (x, y, z, w, nx, ny, nz, u = 0, vv = 0) => v.push(x, y, z, w, nx, ny, nz, u, vv) / 9 - 1;
+  const rng = (i) => (((i * 2654435761) >>> 0) % 10000) / 10000;
+
+  // 1) Ground contact shadow disc (Pass 1: alpha-blended, offset by sun in TREE_VS)
+  const SD = 16, shC = put(0, 0, 0.014, 2, 0, 0, 1, 0, 0);
+  const sh0 = v.length / 9;
+  for (let i = 0; i < SD; i++) {
+    const a = (i / SD) * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+    put(ca * 1.08, sa * 1.08, 0.014, 2, 0, 0, 1, ca, sa);
+  }
+  for (let i = 0; i < SD; i++) ix.push(shC, sh0 + i, sh0 + ((i + 1) % SD));
+  const shadowCount = ix.length;
+
+  // 2) Flared organic trunk + 5 primary boughs reaching into the wide spreading crown
+  const T = 8;
+  const trunkRings = [[0.00, 0.095, 0.00, 0.00], [0.07, 0.068, 0.006, -0.004], [0.22, 0.056, 0.012, 0.006], [0.36, 0.038, 0.004, 0.010]];
+  const tBase = v.length / 9;
+  for (const [z, rad, ox, oy] of trunkRings) {
+    for (let i = 0; i < T; i++) {
+      const a = (i / T) * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a);
+      put(ox + x * rad, oy + y * rad, z, 0, x, y, 0.12);
+    }
+  }
+  for (let r = 0; r < trunkRings.length - 1; r++) {
+    for (let i = 0; i < T; i++) {
+      const n = (i + 1) % T, a = tBase + r * T + i, b = tBase + r * T + n, c = a + T, d = b + T;
+      ix.push(a, b, c, b, d, c);
+    }
+  }
+  for (let k = 0; k < 5; k++) {
+    const ba = k * 1.2566 + 0.35, reach = 0.32 + (k % 2) * 0.10, z0 = 0.24 + (k % 3) * 0.035, z1 = 0.50 + (k % 2) * 0.10;
+    const dx = Math.cos(ba) * reach, dy = Math.sin(ba) * reach, B = 5, b0 = v.length / 9;
+    for (let i = 0; i < B; i++) {
+      const a = (i / B) * 2 * Math.PI, rx = Math.cos(a) * 0.030, ry = Math.sin(a) * 0.030;
+      put(rx, ry, z0, 0, Math.cos(a), Math.sin(a), 0);
+      put(dx + rx * 0.45, dy + ry * 0.45, z1, 0, Math.cos(a), Math.sin(a), 0.25);
+    }
+    for (let i = 0; i < B; i++) { const n = (i + 1) % B, a = b0 + i * 2, b = b0 + n * 2; ix.push(a, b, a + 1, b, b + 1, a + 1); }
+  }
+
+  // 3) Compact shaded inner foliage core (prevents seeing hollow gaps straight through the middle)
+  const S = 6, rings = [-0.55, 0.05, 0.58], radF = (t) => Math.sqrt(Math.max(0.02, 1 - t * t));
+  const coreLobes = [
+    [ 0.00,  0.00, 0.56, 0.54, 0.24],
+    [ 0.24, -0.14, 0.48, 0.38, 0.18],
+    [-0.26,  0.16, 0.50, 0.38, 0.18],
+    [-0.12, -0.24, 0.52, 0.36, 0.17],
+    [ 0.14,  0.24, 0.62, 0.36, 0.18],
+  ];
+  for (const [ox, oy, cz, rx, rz] of coreLobes) {
+    const top = put(ox, oy, cz + rz, 1, 0, 0, 1), bot = put(ox, oy, cz - rz * 0.72, 1, 0, 0, -1), first = v.length / 9;
     rings.forEach((t, j) => {
       for (let i = 0; i < S; i++) {
-        const a = ((i + j * 0.5) / S) * 2 * Math.PI, r = rad(t) * wob(i, j, seed), x = Math.cos(a) * r, y = Math.sin(a) * r;
-        put(ox + x * rx, oy + y * rx, cz + t * rz, 1, x, y, t * 1.35);
+        const a = ((i + j * 0.5) / S) * 2 * Math.PI, r = radF(t), x = Math.cos(a) * r, y = Math.sin(a) * r;
+        put(ox + x * rx, oy + y * rx, cz + t * rz, 1, x, y, t * 1.2);
       }
     });
     for (let i = 0; i < S; i++) {
-      const n = (i + 1) % S, r0 = first, r1 = first + S, r2 = first + 2 * S;
-      ix.push(bot, r0 + n, r0 + i, r0 + i, r0 + n, r1 + i, r0 + n, r1 + n, r1 + i, r1 + i, r1 + n, r2 + i, r1 + n, r2 + n, r2 + i, r2 + i, r2 + n, top);
+      const n = (i + 1) % S;
+      ix.push(bot, first + n, first + i);
+      for (let r = 0; r < rings.length - 1; r++) {
+        const a = first + r * S + i, b = first + r * S + n, c = a + S, d = b + S;
+        ix.push(a, b, c, b, d, c);
+      }
+      const last = first + (rings.length - 1) * S;
+      ix.push(last + i, last + n, top);
     }
   }
-  return { v: new Float32Array(v), ix: new Uint16Array(ix) };
+  const solidCount = ix.length - shadowCount;
+
+  // 4) Pass 3: 48 oriented multi-leaf foliage sprig cards wrapping the whole spreading crown in organic tufts
+  const cardsStart = ix.length;
+  const N = 48, golden = Math.PI * (3 - Math.sqrt(5));
+  for (let k = 0; k < N; k++) {
+    const f = (k + 0.5) / N;
+    // bias distribution slightly toward wider lower-mid crown for classic spreading deciduous silhouette
+    const elev = -0.78 + 1.72 * f; // -0.78 (lower skirt) .. +0.94 (crown peak)
+    const ang = k * golden + (rng(k * 7 + 1) - 0.5) * 0.35;
+    const shell = Math.sqrt(Math.max(0.06, 1 - elev * elev * 0.88));
+    const jitterR = 0.76 + 0.34 * rng(k * 13 + 3);
+    const cx = Math.cos(ang) * shell * 0.82 * jitterR;
+    const cy = Math.sin(ang) * shell * 0.82 * jitterR;
+    const cz = 0.58 + elev * 0.34 + (rng(k * 17 + 5) - 0.5) * 0.06;
+    // spherical crown-transfer normal (makes the cluster of cards light smoothly like a real 3D foliage volume)
+    let nx = cx, ny = cy, nz = (cz - 0.52) * 1.85;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    // build tangent frame tilted naturally outward & slightly pitched so cards look lush both from above & tram level
+    const tilt = 0.35 + 0.55 * rng(k * 23 + 7);
+    let tx = -Math.sin(ang), ty = Math.cos(ang), tz = (rng(k * 29 + 11) - 0.5) * 0.45;
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl; ty /= tl; tz /= tl;
+    // second axis leans from horizontal (good from above) to vertical (good from tram cab)
+    let bx = Math.cos(ang) * tilt, by = Math.sin(ang) * tilt, bz = Math.sqrt(Math.max(0.05, 1 - tilt * tilt));
+    if (k % 3 === 0) { bx = -bx * 0.45; by = -by * 0.45; bz = 0.90; } // vertical silhouette breakers for low tram view
+    const bl = Math.hypot(bx, by, bz) || 1;
+    bx /= bl; by /= bl; bz /= bl;
+    const sz = 0.35 + 0.14 * rng(k * 31 + 13);
+    const szZ = sz * 0.36; // keep leaf clusters ~1:1 in physical metres (crown radius ~5m vs tree height ~12m)
+    const b0 = v.length / 9;
+    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const px = cx + (tx * su + bx * sv) * sz;
+      const py = cy + (ty * su + by * sv) * sz;
+      const pz = cz + (tz * su + bz * sv) * szZ;
+      put(px, py, pz, 3, nx, ny, nz, su, sv);
+    }
+    ix.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+  }
+  const leavesCount = ix.length - cardsStart;
+  return {
+    v: new Float32Array(v),
+    ix: new Uint16Array(ix),
+    shadowCount,
+    solidOffset: shadowCount * 2,
+    solidCount,
+    leavesOffset: cardsStart * 2,
+    leavesCount,
+  };
 }
 
 const hash = (x, y, s) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 2147483647)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-// the kinds of ground that carry trees: the map's layer, the grid's cell in metres, how many cells keep their tree
-const TREED = [["wald", 8.5, 0.8, null], ["wiese", 15, 0.5, /^(park|garden|village_green|recreation_ground)$/], ["friedhof", 14, 0.45, null]];
-const TREES = { 60: [1400, 500], 30: [800, 350] };   // (how many at most, within how many metres)
+const mercX = (lng) => (lng + 180) / 360;
+const mercY = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * R) / 2)) / Math.PI) / 2;
+// the kinds of ground that carry trees: layer, fixed Mercator cell size (approx real metres * 1.5 at 48°N), keep fraction, subclass filter
+const TREED = [["wald", 14.0, 0.80, null], ["wiese", 22.5, 0.50, /^(park|garden|village_green|recreation_ground)$/], ["friedhof", 21.5, 0.46, null]];
+const TREES = { 60: [1200, 600], 30: [700, 420] };   // (how many at most, within how many physical metres)
 
 function makeTrees(map, { tier, state }) {
   let gl, prog, vao, inst, mesh, count = 0, anchor = null, builtAt = [1e9, 1e9], builtN = -1, lastTry = 0;
@@ -148,42 +353,45 @@ function makeTrees(map, { tier, state }) {
   function plant() {
     const q = wanted();
     if (!q || !gl) { count = 0; return; }
-    const [max, radius] = q, c = map.getCenter(), cl = Math.cos(c.lat * R), kx = 111320 * cl, ky = 110540;
-    // (worked out again when the view's middle moved a quarter of the radius, or more of the map's tiles arrived)
-    if (anchor && builtN === max && !state.fresh && Math.hypot((c.lng - builtAt[0]) * kx, (c.lat - builtAt[1]) * ky) < radius * 0.25) return;
-    builtAt = [c.lng, c.lat]; builtN = max; state.fresh = false;
+    const [max, radius] = q, c = map.getCenter(), cl = Math.cos(c.lat * R), radM = radius / cl;
+    const cxM = mercX(c.lng) * EARTH, cyM = mercY(c.lat) * EARTH;
+    // replant only when view moves > 35% of radius or new tiles arrive (positions stay 100% locked to global Mercator grid!)
+    if (anchor && builtN === max && !state.fresh && Math.hypot(cxM - builtAt[0], cyM - builtAt[1]) * cl < radius * 0.35) return;
+    builtAt = [cxM, cyM]; builtN = max; state.fresh = false;
     const found = new Map();
     for (const [id, cell, keep, sub] of TREED) {
       const l = map.getLayer(id);
       if (!l) continue;
       let fs = [];
-      try { fs = map.querySourceFeatures(l.source, { sourceLayer: l.sourceLayer, filter: map.getFilter(id) || undefined }); } catch { /* the tiles not there yet */ }
+      try { fs = map.querySourceFeatures(l.source, { sourceLayer: l.sourceLayer, filter: map.getFilter(id) || undefined }); } catch { /* tiles loading */ }
       for (const f of fs) {
         if (sub && !sub.test(f.properties?.subclass || "")) continue;
         const g = f.geometry, polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
         for (const poly of polys) {
-          // in metres from the view's middle, east and north; its box cut to the radius
-          const rings = poly.map((r) => r.map(([x, y]) => [(x - c.lng) * kx, (y - c.lat) * ky]));
-          let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+          // global Web Mercator metres (100% immutable across camera motion!)
+          const rings = poly.map((r) => r.map(([x, y]) => [mercX(x) * EARTH, mercY(y) * EARTH]));
+          let x0 = 1e12, y0 = 1e12, x1 = -1e12, y1 = -1e12;
           for (const [x, y] of rings[0]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-          x0 = Math.max(x0, -radius); x1 = Math.min(x1, radius); y0 = Math.max(y0, -radius); y1 = Math.min(y1, radius);
+          x0 = Math.max(x0, cxM - radM); x1 = Math.min(x1, cxM + radM); y0 = Math.max(y0, cyM - radM); y1 = Math.min(y1, cyM + radM);
           if (x0 >= x1 || y0 >= y1) continue;
-          // (the grid is fixed to the earth, not to the view: whole cells from a corner of the world in metres)
-          const ox = c.lng * kx, oy = c.lat * ky;
-          for (let gx = Math.floor((x0 + ox) / cell); gx <= Math.floor((x1 + ox) / cell); gx++) for (let gy = Math.floor((y0 + oy) / cell); gy <= Math.floor((y1 + oy) / cell); gy++) {
+          for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++) {
             if (hash(gx, gy, 1) > keep) continue;
             const key = id + gx + "," + gy;
             if (found.has(key)) continue;
-            const x = (gx + 0.15 + 0.7 * hash(gx, gy, 2)) * cell - ox, y = (gy + 0.15 + 0.7 * hash(gx, gy, 3)) * cell - oy, d = Math.hypot(x, y);
+            const tx = (gx + 0.14 + 0.72 * hash(gx, gy, 2)) * cell, ty = (gy + 0.14 + 0.72 * hash(gx, gy, 3)) * cell;
+            const dx = tx - cxM, dy = ty - cyM, d = Math.hypot(dx, dy) * cl;
             if (d > radius) continue;
             let inside = false;
             for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
               const a = r[i], b = r[j];
-              if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+              if ((a[1] > ty) !== (b[1] > ty) && tx < ((b[0] - a[0]) * (ty - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
             }
             if (!inside) continue;
+            // natural wide Viennese park tree proportions (height 8..16m, lush crown radius 3.8..7.0m)
             const big = hash(gx, gy, 4), wood = id === "wald";
-            found.set(key, [x, y, (wood ? 11 : 8) + big * (wood ? 9 : 8), 2.6 + big * 2.6 + hash(gx, gy, 5), hash(gx, gy, 6) * 6.283, hash(gx, gy, 7), d]);
+            const h = (wood ? 11.0 : 8.2) + big * (wood ? 8.5 : 7.3);
+            const rad = (wood ? 4.2 : 3.7) + big * 2.8 + hash(gx, gy, 5) * 0.9;
+            found.set(key, [dx, dy, h, rad, hash(gx, gy, 6) * 6.283, hash(gx, gy, 7), d]);
           }
         }
       }
@@ -191,7 +399,7 @@ function makeTrees(map, { tier, state }) {
     const list = [...found.values()].sort((a, b) => a[6] - b[6]).slice(0, max), data = new Float32Array(list.length * 6);
     list.forEach((t, i) => data.set(t.slice(0, 6), i * 6));
     count = list.length;
-    anchor = { x: (c.lng + 180) / 360, y: (1 - Math.log(Math.tan(Math.PI / 4 + (c.lat * R) / 2)) / Math.PI) / 2, lng: c.lng, lat: c.lat, mpm: 1 / (EARTH * cl), kx, ky, radius };
+    anchor = { x: cxM / EARTH, y: cyM / EARTH, cxM, cyM, cl, mpm: 1 / (EARTH * cl), radius };
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     state.trees = count;
@@ -204,21 +412,20 @@ function makeTrees(map, { tier, state }) {
       const p = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, TREE_VS), fs = sh(gl.FRAGMENT_SHADER, TREE_FS);
       gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p); gl.deleteShader(vs); gl.deleteShader(fs);
       prog = { p, u: {} };
-      for (const n of ["u_m", "u_mpm", "u_eye", "u_r", "u_sun", "u_light", "u_amb", "u_fog"]) prog.u[n] = gl.getUniformLocation(p, n);
+      for (const n of ["u_m", "u_mpm", "u_invE", "u_cl", "u_eye", "u_r", "u_sun", "u_light", "u_amb", "u_fog"]) prog.u[n] = gl.getUniformLocation(p, n);
       vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const vb = gl.createBuffer(), ib = gl.createBuffer(); inst = gl.createBuffer(); layer.bufs = [vb, ib, inst];
       gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, mesh.v, gl.STATIC_DRAW);
       const at = (name, size, stride, off, div) => { const l = gl.getAttribLocation(p, name); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, off); gl.vertexAttribDivisor(l, div); };
-      at("a_p", 4, 28, 0, 0); at("a_n", 3, 28, 16, 0);
+      at("a_p", 4, 36, 0, 0); at("a_n", 3, 36, 16, 0); at("a_uv", 2, 36, 28, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, inst); gl.bufferData(gl.ARRAY_BUFFER, 24, gl.DYNAMIC_DRAW);
       at("i_a", 4, 24, 0, 1); at("i_b", 2, 24, 16, 1);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.ix, gl.STATIC_DRAW);
       gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     },
     render(g, o) {
-      // (planted between frames at most three times a second: while a camera is led, the view's end never comes)
       const now = performance.now();
-      if (now - lastTry > 330) { lastTry = now; plant(); }
+      if (now - lastTry > 400) { lastTry = now; plant(); }
       if (!count || !anchor || !wanted()) return;
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
       for (let i = 0; i < 16; i++) m64[i] = M[i];
@@ -228,7 +435,9 @@ function makeTrees(map, { tier, state }) {
       gl.useProgram(prog.p);
       gl.uniformMatrix4fv(prog.u.u_m, false, m32);
       gl.uniform1f(prog.u.u_mpm, anchor.mpm);
-      gl.uniform2f(prog.u.u_eye, (c.lng - anchor.lng) * anchor.kx, (c.lat - anchor.lat) * anchor.ky);
+      gl.uniform1f(prog.u.u_invE, 1 / EARTH);
+      gl.uniform1f(prog.u.u_cl, anchor.cl);
+      gl.uniform2f(prog.u.u_eye, mercX(c.lng) * EARTH - anchor.cxM, mercY(c.lat) * EARTH - anchor.cyM);
       gl.uniform1f(prog.u.u_r, anchor.radius);
       const el = Math.max(8, s.el) * R, az = s.az * R;
       gl.uniform3f(prog.u.u_sun, Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el));
@@ -237,9 +446,17 @@ function makeTrees(map, { tier, state }) {
       gl.uniform3f(prog.u.u_amb, 0.5 * b, 0.53 * b, 0.6 * b);
       gl.uniform3f(prog.u.u_fog, h.fog[0] / 255, h.fog[1] / 255, h.fog[2] / 255);
       gl.bindVertexArray(vao);
-      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
-      gl.drawElementsInstanced(gl.TRIANGLES, mesh.ix.length, gl.UNSIGNED_SHORT, 0, count);
-      gl.bindVertexArray(null); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.STENCIL_TEST);
+      // Pass 1: soft directional sun-cast ground shadows (alpha-blended, no depth write)
+      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.shadowCount, gl.UNSIGNED_SHORT, 0, count);
+      // Pass 2: opaque flared trunks, primary boughs & deep shaded inner crown core
+      gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.solidCount, gl.UNSIGNED_SHORT, mesh.solidOffset, count);
+      // Pass 3: double-sided alpha-cutout multi-leaf sprig cards
+      gl.disable(gl.CULL_FACE);
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.leavesCount, gl.UNSIGNED_SHORT, mesh.leavesOffset, count);
+      gl.bindVertexArray(null); gl.enable(gl.BLEND);
     },
     onRemove() { if (prog) gl.deleteProgram(prog.p); if (vao) gl.deleteVertexArray(vao); for (const b of layer.bufs || []) gl.deleteBuffer(b); prog = vao = null; count = 0; state.trees = 0; },
   };
@@ -398,7 +615,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   // churches (Stephansdom etc.) keep clean architectural limestone instead of photo-keying stepped Gothic spires
   const HOUSES = { "haus-3d": ["coalesce", ["get", "render_height"], 12], "haus-wien": ["get", "h"] };
   const BASES = { "haus-3d": ["coalesce", ["get", "render_min_height"], 0], "haus-wien": ["get", "b"] };
-  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.12]];
+  const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.30]];
   const capOf = (id) => "real-" + id + "-dach";
   function restyle() {
     if (!state.on) return;

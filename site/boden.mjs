@@ -78,13 +78,29 @@ const PAL = {
   },
 };
 
-// Realistisch (site/realistisch.mjs): over the photo as Miniatur's, in the tones of a real street: darker asphalt,
-// concrete kerbs, the plaster a little greyer than the model's paint box. Like Miniatur it has the photo's own grass
-// and roof lids of its own (every "mini" below means: a look over the photo)
+// Realistisch (site/realistisch.mjs): authentic Viennese sandstone, ochre, warm grey and muted plaster tones that
+// harmonize naturally with the real aerial orthophoto roofs and streets (less saturated than Miniatur's toy paint box)
 PAL.real = { ...PAL.mini,
   asphalt: { motorway: "#55575A", trunk: "#57595C", primary: "#595B5E", secondary: "#5D5F62", tertiary: "#606265", minor: "#646668", service: "#696B6D" },
   mark: "#E9E7DF", kerb: "#B9B6AE", walk: "#A3A09A", bike: "#8E5A52", platform: "#A5A29B", cobble: "#8B8780", cobbleJoint: "#6E6A64", cobbleHi: "#9E9A92",
-  sockel: "#C9C0AE", zebra: "#E9E7DF", ballast: "#7C7872", sleeper: "#9C968B", rail: "#3E4046", tramGroove: "#2E3034" };
+  sockel: "#C9C0B0", zebra: "#E9E7DF", ballast: "#7C7872", sleeper: "#9C968B", rail: "#3E4046", tramGroove: "#2E3034",
+  houses: {
+    altbau: [
+      { wall: "#DECBA4", stuck: "#EFE7D5", glass: "#455260", frame: "#EDE8DD", stone: "#A29B90", shop: "#2F3944", shopFrame: "#47372B", sign: "#4A3A2E", gate: "#5D422E" },
+      { wall: "#D2C3AA", stuck: "#EAE2D2", glass: "#44515F", frame: "#EBE6DB", stone: "#9D978C", shop: "#313B46", shopFrame: "#2E4337", sign: "#32493C", gate: "#553B28" },
+      { wall: "#E2DCD0", stuck: "#F3EFE6", glass: "#465463", frame: "#F1ECE2", stone: "#A49E94", shop: "#2F3843", shopFrame: "#48372C", sign: "#5B2E29", gate: "#5F432E" },
+      { wall: "#D6BDB0", stuck: "#EDE4DB", glass: "#44515F", frame: "#EFEAE0", stone: "#9F988E", shop: "#313A45", shopFrame: "#373D47", sign: "#39404A", gate: "#543B29" },
+    ],
+    gb20: [{ wall: "#D4BEA0", accent: "#A35642", glass: "#465361", frame: "#ECE7DC" }],
+    nach: [{ wall: "#D8D4CC", panel: "#BEB8AC", glass: "#485564", frame: "#E8E4DC", loggia: "#635E58" }],
+    glas: [{ glass: "#58788E", glassHi: "#91B2C6", frame: "#C8D0D6", spandrel: "#495B69" }],
+    land: [
+      { wall: "#E8E4DA", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#4A6D44" },
+      { wall: "#DFD1A8", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#6E4D34" },
+    ],
+    tirol: [{ wall: "#EBE7DE", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#4A6D44", paint: "#CCB087", wood: "#7C5434", woodDark: "#5F3E26", flower: "#C5443C" }],
+  },
+};
 
 // a look in the day's light: "real@0.55" is PAL.real with every colour at 55 % and a little toward blue (the look
 // Realistisch toward dusk and by night, in a few steps: each step's pictures are drawn once)
@@ -183,71 +199,85 @@ function boxWindow(r, x0, z0, x1, z1, t, transom = true, g = null, X = 0, Y = 0,
   if (transom) r(x0, tz - f / 2, x1, tz + f / 2, t.frame);
 }
 
-// the Altbau: one bay (3.18 m) of one storey (4 m): storey band, parapet field, sill, stucco surround, box window, hood
+// the Altbau: one bay (3.18 m) of one storey (4 m): subtle plaster wash, storey cornice, parapet field, sill, stucco
+// surround, recessed box window with sky reflection and soft hood shadow
 function altbau(S, t) {
   const { c, g, X, Y, r } = cell(S, 3.18, 4), cx = 1.59;
-  r(0, 0, 3.18, 4, t.wall);
+  const wallGrad = g.createLinearGradient(0, 0, 0, S);
+  wallGrad.addColorStop(0, shade(t.wall, 0.96));
+  wallGrad.addColorStop(0.5, t.wall);
+  wallGrad.addColorStop(1, shade(t.wall, 1.03));
+  g.fillStyle = wallGrad; g.fillRect(0, 0, S, S);
   // subtle vertical ambient occlusion shading from cornice down
-  const ao = g.createLinearGradient(0, 0, 0, S * 0.16);
-  ao.addColorStop(0, "rgba(15,18,24,0.16)"); ao.addColorStop(1, "rgba(15,18,24,0)");
-  g.fillStyle = ao; g.fillRect(0, 0, S, S * 0.16);
-  r(0, 3.93, 3.18, 4, shade(t.wall, 0.78));          // (the shadow under the next storey's band)
-  r(0, 0, 3.18, 0.2, t.stuck);                        // the storey band
-  r(0, 0.2, 3.18, 0.25, shade(t.wall, 0.86));
-  r(cx - 0.62, 0.32, cx + 0.62, 0.82, shade(t.wall, 0.94));   // the parapet field
-  r(cx - 0.62, 0.32, cx + 0.62, 0.36, t.stuck);
-  r(cx - 0.82, 0.8, cx + 0.82, 0.86, shade(t.wall, 0.8));      // the sill and its shadow
-  r(cx - 0.82, 0.86, cx + 0.82, 0.98, t.stuck);
-  r(cx - 0.78, 0.98, cx + 0.78, 3.36, t.stuck);                // the surround
+  const ao = g.createLinearGradient(0, 0, 0, S * 0.18);
+  ao.addColorStop(0, "rgba(15,18,24,0.20)"); ao.addColorStop(1, "rgba(15,18,24,0)");
+  g.fillStyle = ao; g.fillRect(0, 0, S, S * 0.18);
+  r(0, 3.92, 3.18, 4, shade(t.wall, 0.74));            // shadow under the next storey's cornice
+  r(0, 0, 3.18, 0.22, t.stuck);                        // the storey band
+  r(0, 0.22, 3.18, 0.28, shade(t.wall, 0.84));
+  r(cx - 0.64, 0.32, cx + 0.64, 0.82, shade(t.wall, 0.93));   // recessed parapet field
+  r(cx - 0.64, 0.32, cx + 0.64, 0.36, t.stuck);
+  r(cx - 0.84, 0.78, cx + 0.84, 0.86, shade(t.wall, 0.76));   // sill drop shadow
+  r(cx - 0.84, 0.86, cx + 0.84, 0.98, t.stuck);
+  r(cx - 0.80, 0.98, cx + 0.80, 3.36, t.stuck);               // stucco surround
+  r(cx - 0.80, 0.98, cx - 0.76, 3.36, shade(t.wall, 0.86));   // subtle relief edge
   boxWindow(r, cx - 0.6, 1.04, cx + 0.6, 3.28, t, true, g, X, Y, S);
-  r(cx - 0.62, 1.04, cx + 0.62, 1.1, shade(t.glass, 0.75));
-  r(cx - 0.92, 3.3, cx + 0.92, 3.36, shade(t.wall, 0.72));     // the hood's shadow, the hood, its top edge
-  r(cx - 0.95, 3.36, cx + 0.95, 3.56, t.stuck);
-  r(cx - 0.95, 3.56, cx + 0.95, 3.6, shade(t.stuck, 0.86));
-  r(cx - 0.9, 3.14, cx - 0.78, 3.36, t.stuck);                 // its two brackets
-  r(cx + 0.78, 3.14, cx + 0.9, 3.36, t.stuck);
+  r(cx - 0.62, 1.04, cx + 0.62, 1.1, shade(t.glass, 0.72));
+  r(cx - 0.94, 3.27, cx + 0.94, 3.36, shade(t.wall, 0.68));   // hood drop shadow
+  r(cx - 0.96, 3.36, cx + 0.96, 3.57, t.stuck);
+  r(cx - 0.96, 3.57, cx + 0.96, 3.62, shade(t.stuck, 0.88));
+  r(cx - 0.90, 3.12, cx - 0.78, 3.36, t.stuck);               // sculpted brackets
+  r(cx + 0.78, 3.12, cx + 0.90, 3.36, t.stuck);
   return c;
 }
-// the Altbau's ground floor, two bays (6.36 m) by 4 m, in one stone tone under every plaster tone: a granite plinth,
-// banded plaster (rustication), the cordon cornice; "laden" two shop fronts in wooden frames with a fascia, "tor" a
-// round-headed window and the arched gate
+// the Altbau's ground floor, two bays (6.36 m) by 4 m: granite plinth, ashlar rustication with soft bevels, cordon
+// cornice; "laden" warm lit shop fronts with fascia shadow & glass sheen, "tor" round-headed window & arched wood gate
 function altbauEG(Sw, Sh, t, kind) {
   const c = canvas(Sw, Sh), g = c.getContext("2d"), X = Sw / 6.36, Y = Sh / 4;
   const r = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(x0 * X, Sh - z1 * Y, (x1 - x0) * X, (z1 - z0) * Y); };
-  const base = shade(t.wall, 0.95);
+  const base = shade(t.wall, 0.94);
   r(0, 0, 6.36, 4, base);
-  for (let z = 0.85; z < 3.5; z += 0.45) r(0, z, 6.36, z + 0.035, shade(t.wall, 0.74));
-  r(0, 0, 6.36, 0.42, t.stone);
-  r(0, 0.42, 6.36, 0.46, shade(t.stone, 0.8));
-  r(0, 3.55, 6.36, 3.62, shade(t.wall, 0.7));
+  for (let z = 0.72; z < 3.5; z += 0.44) {
+    r(0, z, 6.36, z + 0.04, shade(t.wall, 0.74));
+    r(0, z + 0.04, 6.36, z + 0.075, shade(t.wall, 1.03));
+  }
+  r(0, 0, 6.36, 0.44, t.stone);
+  r(0, 0.44, 6.36, 0.49, shade(t.stone, 0.76));
+  r(0, 3.53, 6.36, 3.62, shade(t.wall, 0.68));
   r(0, 3.62, 6.36, 3.88, t.stuck);
-  r(0, 3.88, 6.36, 4, shade(t.stuck, 0.88));
+  r(0, 3.88, 6.36, 4, shade(t.stuck, 0.86));
   if (kind === "laden") {
     for (const x0 of [0.22, 3.4]) {
-      r(x0, 0.3, x0 + 2.74, 3.3, t.shopFrame);
-      r(x0 + 0.12, 2.72, x0 + 2.62, 3.18, t.sign);                 // the fascia
-      r(x0 + 0.12, 2.72, x0 + 2.62, 2.76, shade(t.sign, 1.35));
-      r(x0 + 0.12, 0.42, x0 + 2.62, 2.6, t.shop);                  // the window
-      r(x0 + 0.12, 1.6, x0 + 2.62, 2.6, shade(t.shop, 1.18));
+      r(x0, 0.3, x0 + 2.74, 3.32, t.shopFrame);
+      r(x0 + 0.12, 2.72, x0 + 2.62, 3.20, t.sign);
+      r(x0 + 0.12, 2.66, x0 + 2.62, 2.72, shade(t.shopFrame, 0.65));
+      // warm interior gradient behind shop glass
+      const sx = (x0 + 0.12) * X, sy = Sh - 2.66 * Y, sw = 2.50 * X, sh = 2.24 * Y;
+      const sg = g.createLinearGradient(0, sy, 0, sy + sh);
+      sg.addColorStop(0, shade(t.shop, 0.85)); sg.addColorStop(0.55, shade(t.shop, 1.25)); sg.addColorStop(1, shade(t.shop, 0.72));
+      g.fillStyle = sg; g.fillRect(sx, sy, sw, sh);
+      g.fillStyle = "rgba(255,228,175,0.12)";
+      g.fillRect(sx + sw * 0.12, sy + sh * 0.22, sw * 0.76, sh * 0.52);
+      g.fillStyle = "rgba(255,255,255,0.10)";
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw * 0.55, sy); g.lineTo(sx, sy + sh * 0.55); g.closePath(); g.fill();
       r(x0 + 0.12, 0.42, x0 + 2.62, 0.62, t.shopFrame);
     }
-    // a door in the second
     r(5.1, 0.3, 5.96, 2.6, t.shopFrame);
     r(5.2, 0.32, 5.86, 2.5, shade(t.shop, 1.08));
   } else {
-    // a round-headed window
     const wx = 1.59;
     g.fillStyle = t.stuck; g.beginPath(); g.rect((wx - 0.72) * X, Sh - 2.75 * Y, 1.44 * X, 1.8 * Y); g.ellipse(wx * X, Sh - 2.75 * Y, 0.72 * X, 0.6 * Y, 0, Math.PI, 0); g.fill();
     g.fillStyle = t.glass; g.beginPath(); g.rect((wx - 0.56) * X, Sh - 2.75 * Y, 1.12 * X, 1.68 * Y); g.ellipse(wx * X, Sh - 2.75 * Y, 0.56 * X, 0.46 * Y, 0, Math.PI, 0); g.fill();
     r(wx - 0.035, 1.07, wx + 0.035, 3.2, t.frame);
     r(wx - 0.56, 2.2, wx + 0.56, 2.26, t.frame);
-    // the gate: a stucco surround, two wooden leaves with panels, the arch
     const gx = 4.77;
     g.fillStyle = t.stuck; g.beginPath(); g.rect((gx - 1.25) * X, Sh - 2.45 * Y, 2.5 * X, 2.45 * Y); g.ellipse(gx * X, Sh - 2.45 * Y, 1.25 * X, 1.05 * Y, 0, Math.PI, 0); g.fill();
     g.fillStyle = t.gate; g.beginPath(); g.rect((gx - 1.05) * X, Sh - 2.45 * Y, 2.1 * X, 2.45 * Y); g.ellipse(gx * X, Sh - 2.45 * Y, 1.05 * X, 0.88 * Y, 0, Math.PI, 0); g.fill();
-    r(gx - 0.03, 0, gx + 0.03, 2.45, shade(t.gate, 0.6));
-    for (const s of [-1, 1]) for (const [z0, z1] of [[0.25, 1.15], [1.35, 2.25]]) r(gx + s * 0.18 - (s < 0 ? 0.72 : 0), z0, gx + s * 0.18 + (s > 0 ? 0.72 : 0), z1, shade(t.gate, 0.82));
-    r(gx - 1.05, 2.45, gx + 1.05, 2.52, shade(t.gate, 0.6));
+    // glass fanlight in the arch top
+    g.fillStyle = shade(t.glass, 0.9); g.beginPath(); g.ellipse(gx * X, Sh - 2.48 * Y, 0.88 * X, 0.68 * Y, 0, Math.PI, 0); g.fill();
+    r(gx - 0.03, 0, gx + 0.03, 2.45, shade(t.gate, 0.58));
+    for (const s of [-1, 1]) for (const [z0, z1] of [[0.25, 1.15], [1.35, 2.25]]) r(gx + s * 0.18 - (s < 0 ? 0.72 : 0), z0, gx + s * 0.18 + (s > 0 ? 0.72 : 0), z1, shade(t.gate, 0.80));
+    r(gx - 1.05, 2.45, gx + 1.05, 2.52, shade(t.gate, 0.58));
   }
   return c;
 }
@@ -357,10 +387,12 @@ const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
    cell's averaged colours, as a mipmap would, and never a pixel pattern that crawls. Every tile keeps its own copy
    of the patterns it uses, so the far set keeps the overview's memory small. (At zoom 22, on very tall screens, a
    cell is drawn at half its size: the image cannot grow without being laid out again) */
-const RATIO = 1, NEAR = 20;
+// 2x Retina facade texels (pixelRatio: 2 -> identical physical 4 m storey size, 4x sharper windows, zero crawling moiré!)
+const RATIO = 1, FACADE_RATIO = 2, NEAR = 20;
 const nearAt = (z) => z >= NEAR;
 const band = (z) => (nearAt(z) ? "" : "-f");
 const sizeOf = (style, z) => (nearAt(z) ? 128 : 32) * (PERIOD[style] === 8 ? 2 : 1);
+const facadeSizeOf = (style, z) => sizeOf(style, z) * FACADE_RATIO;
 function tile(master, n, W, H, cw = W / n, ch = H / n) {
   const c = canvas(W, H), g = c.getContext("2d");
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
@@ -379,13 +411,14 @@ function facadeImages(look, z) {
   for (const [style, tones] of Object.entries(PAL[look].houses)) tones.forEach((t, i) => {
     const key = `${look}-${style}-${i}`;
     if (!masters.has(key)) masters.set(key, DRAW[style](256, t));
-    out.set(`fas-${style}-${i}${band(z)}`, tile(masters.get(key), cellsAt(z), sizeOf(style, z), sizeOf(style, z)));
+    const S = facadeSizeOf(style, z);
+    out.set(`fas-${style}-${i}${band(z)}`, tile(masters.get(key), cellsAt(z), S, S));
     if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) {
       const k2 = `${key}-${kind}`;
       if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, { ...t, wall: PAL[look].sockel }, kind));
       // (two bays by one storey: twice as wide as tall)
-      const n = cellsAt(z), S = sizeOf("altbau", z);
-      out.set(`eg-${kind}${band(z)}`, tile(masters.get(k2), n, S * 2, S, (S * 2) / n, S / n));
+      const n = cellsAt(z), Se = facadeSizeOf("altbau", z);
+      out.set(`eg-${kind}${band(z)}`, tile(masters.get(k2), n, Se * 2, Se, (Se * 2) / n, Se / n));
     }
   });
   return out;
@@ -547,11 +580,16 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     if (map.hasImage(name)) map.updateImage(name, data); else map.addImage(name, data, { pixelRatio: pr });
   }
   const imgCache = new Map();
-  // the pictures that hold metres at a whole zoom level, cached per (look, z) so rapid zoom-in / zoom-out never
-  // stalls the main thread redrawing 15 canvases; deferred until zooming settles
+  // the pictures that hold metres at a whole zoom level, cached per (look, z) with zoom hysteresis so a tram cab
+  // hovering near z19.0 / z20.0 never pops or swaps facade textures back and forth
   function zoomImages(force) {
-    const z = Math.floor(map.getZoom());
-    if (!force && z === z0) return;
+    const rawZ = map.getZoom(), z = Math.floor(rawZ);
+    if (!force && z0 >= 0) {
+      if (z === z0) return;
+      // require crossing by >= 0.30 zoom past the integer boundary before swapping pattern mip levels
+      if (rawZ > z0 && rawZ < z0 + 1.30) return;
+      if (rawZ < z0 && rawZ > z0 - 0.30) return;
+    }
     const swap = z0 >= 0 && band(z) !== band(z0);
     z0 = z;
     if (!facadesOnly()) {
@@ -564,7 +602,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       const fKey = `f:${curLook}:${z}`;
       let fList = imgCache.get(fKey);
       if (!fList) { fList = [...facadeImages(curLook, z)]; imgCache.set(fKey, fList); }
-      for (const [n, d] of fList) setImage(n, { data: d, pixelRatio: RATIO });
+      for (const [n, d] of fList) setImage(n, { data: d, pixelRatio: FACADE_RATIO });
     }
     if (swap && !force) {
       if (!facadesOnly()) {
@@ -837,10 +875,17 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     facades(want);
   }
   // never redraw/swap pattern atlases synchronously mid-zoom (prevents 60 fps zoom hitches & texture pops)
+  let lastMove = 0;
   const onZoom = () => { if (on && !map.isZooming()) zoomImages(false); };
   const onMoveEnd = () => {
     if (!on) return;
     zoomImages(false);
+    const z = map.getZoom(), wantF = !lowPower() && (facadesOn ? z >= FACADES_OFF : z >= FACADES_FROM);
+    if (wantF !== facadesOn) updateFacades();
+    // throttle zone/sync/crossings checks when a follow camera fires moveend every frame (60 fps tram rides)
+    const now = performance.now();
+    if (now - lastMove < 350) return;
+    lastMove = now;
     // (into another zone: the streets' markings and the houses' styles of that zone)
     const zn = here();
     if (zn !== zone) {
