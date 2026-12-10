@@ -265,5 +265,53 @@
   "deps": true,
   "desc": "Krefeld as a 3D map with a video game look: SWK's trams and buses move by their real-time delays where Transitous has them, else by the timetable. Places, routes and the whole world around it. A map from OpenStreetMap.",
   "source": "DELFI, Transitous"
+ },
+ "berlin": {
+  "name": "Berlin",
+  "tz": "Europe/Berlin",
+  "page": "world",
+  "start": [
+   13.405,
+   52.52
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    13.09,
+    52.34
+   ],
+   [
+    13.76,
+    52.67
+   ]
+  ],
+  "gtfs": "https://www.vbb.de/vbbgtfs",
+  "modes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "licence": "CC BY 4.0",
+  "credit": "VBB Verkehrsverbund Berlin-Brandenburg GmbH, CC BY 4.0",
+  "creditUrl": "https://www.vbb.de/vbb-services/api-open-data/datensaetze/",
+  "colours": {
+   "bus": "#95276E",
+   "tram": "#D82020",
+   "metro": "#003399",
+   "rail": "#006F35"
+  },
+  "rt": {
+   "kind": "gtfsrt-tu",
+   "via": "direct",
+   "url": "https://production.gtfsrt.vbb.de/data",
+   "relay": "/raw/de-vbb",
+   "every": 60,
+   "fresh": 30
+  },
+  "tunnels": true,
+  "deps": true,
+  "desc": "Berlin as a 3D map with a video game look: the U-Bahn, S-Bahn, trams and buses move by their real-time delays from VBB's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "VBB"
  }
 }

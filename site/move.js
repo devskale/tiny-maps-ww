@@ -14,7 +14,7 @@ const KEEP = ["tv-look", "tv-voice", "tv-chime", "tv-veh", "tv-blitzer", "tv-bkm
   "tv-favs", "tv-keys", "tv-charge"];
 // the pages that keep their path (/welt is the world, now at /); everything else (/, /world, an old link) opens the world. scripts/pages.py checks
 // that every capital of site/data/feeds.json is listed here
-const PATHS = ["/welt", "/helsinki", "/oslo", "/london", "/zagreb", "/krefeld", "/wien", "/graz", "/linz", "/salzburg", "/innsbruck", "/klagenfurt", "/stpoelten", "/bregenz", "/eisenstadt"];
+const PATHS = ["/welt", "/helsinki", "/oslo", "/london", "/zagreb", "/krefeld", "/berlin", "/wien", "/graz", "/linz", "/salzburg", "/innsbruck", "/klagenfurt", "/stpoelten", "/bregenz", "/eisenstadt"];
 const DONE = "tv-moved";
 
 const q = new URLSearchParams(location.search);

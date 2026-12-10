@@ -230,6 +230,10 @@ export const FEEDS = {
 // projects "light on our resources" and names "Many requests (> 720 requests / 24h)" of its heavy kinds and automated
 // requests as what to coordinate first: this one is read at most `budget` times a UTC day, paced so the day's budget
 // lasts to its end (gap below; docs/krefeld.md). url: a function of the time, the window moving with it
+// Berlin's U-Bahn, S-Bahn, trams and buses: VBB's official GTFS-Realtime TripUpdates (CC BY 4.0, "VBB Verkehrsverbund
+// Berlin-Brandenburg GmbH", no key, up to 7 compressed requests a minute per IPv4 / IPv6 /64, informative User-Agent).
+// Read once every 30 s (2/min) for everyone together while a Berlin map asks; CORS is also enabled on VBB's own server
+// so a map falls back directly if this relay is unreachable (docs/berlin.md)
 const isoAt = (ms) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(".000Z", "Z");
 export const TRANSITOUS_UA = "tiny-maps-relay/1.0 (maps.nenaj.at; +https://github.com/marselnenaj/tiny-maps)";
 export const RAW = {
@@ -239,6 +243,8 @@ export const RAW = {
   "de-krefeld": { credit: "Transitous (DELFI e.V.)", licence: "CC BY-SA", every: 60000, budget: 700, type: "application/json",
     url: (now) => `https://api.transitous.org/api/v5/map/trips?min=51.27,6.47&max=51.43,6.7&startTime=${isoAt(now - 60000)}&endTime=${isoAt(now + 240000)}&zoom=16&precision=2`,
     headers: { "User-Agent": TRANSITOUS_UA, Accept: "application/json" } },
+  "de-vbb": { credit: "VBB Verkehrsverbund Berlin-Brandenburg GmbH", licence: "CC BY 4.0", every: 30000,
+    url: "https://production.gtfsrt.vbb.de/data", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
 };
 // the pause before a feed with a day's budget (RAW "budget", Krefeld's) is read again: a minute at least, else the
 // seconds left in the UTC day shared evenly among the readings left in it, worked out anew after each reading. So it is
@@ -267,7 +273,7 @@ export async function tflKey() {
   try { return (await Deno.readTextFile(file)).trim(); } catch { return ""; }
 }
 // the hosts the relay reads, for the unit's --allow-net
-export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr", "api.transitous.org"];
+export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr", "api.transitous.org", "production.gtfsrt.vbb.de"];
 
 export function createRailRelay(opts = {}) {
   const O = {

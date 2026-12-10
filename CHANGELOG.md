@@ -27,6 +27,8 @@ How to keep this file current:
 ## 2026-12-09
 
 <!-- highlights
+de: Berlin mit Live-Öffis: U-Bahn, S-Bahn, Tram und Bus bewegen sich nach VBB-Echtzeitdaten, inklusive gelber Doppeldecker-Busse und Tunnel
+en: Berlin with live transit: U-Bahn, S-Bahn, trams and buses move by VBB real-time delays, including yellow double-decker buses and tunnels
 de: Events auf der Karte: Weihnachtsmärkte, Silvesterpfad und große Termine, solange sie laufen
 en: Events on the map: Christmas markets, the New Year's Eve trail and big dates while they are on
 -->
@@ -34,6 +36,7 @@ en: Events on the map: Christmas markets, the New Year's Eve trail and big dates
 Events on the map. Releases from v1.0.86 on.
 
 **Maps**
+- Berlin live public transport (`/berlin`): U-Bahn, S-Bahn, trams and buses across Berlin move by their real-time delays from VBB's open data (CC BY 4.0), with BVG yellow vehicles (including double-decker buses), classic S-Bahn colours, official U-Bahn and S-Bahn line colours, underground tunnel outlines and live stop departure boards
 - Events: Vienna's Christmas and New Year's Eve markets and the Silvesterpfad's stages (Stadt Wien's open data), the
   flea market at the Naschmarkt and a short list of big dates (Christmas markets in Salzburg, Innsbruck and Linz, the
   Wiener Eistraum, the Opernball, the Vienna City Marathon, the Donauinselfest, the Salzburg and Bregenz festivals) each

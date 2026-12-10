@@ -229,6 +229,9 @@ reads it only here and runs by the timetable when the relay does not answer (doc
 Krefeld's trams and buses (`de-krefeld`, Transitous's `/api/v5/map/trips` for the city's box, JSON of about 15 KB,
 DELFI's real time under CC BY-SA) the same way, but within a budget of 700 readings a UTC day: at most once a minute,
 paced so the budget lasts the day; `/health` shows `raw.de-krefeld.today`, `budget` and `every` (docs/krefeld.md).
+Berlin's U-Bahn, S-Bahn, trams and buses (`de-vbb`, VBB's official GTFS-Realtime TripUpdates under CC BY 4.0) the same
+way, every 30 s (2 requests a minute, well within VBB's 7/min compressed limit), with direct CORS fallback when the
+relay does not answer (docs/berlin.md).
 
 London's buses (`GET /tfl?s=<stop>,...`, `TFL` in `relay/rail.mjs`, off with `RAIL_TFL=off`): TfL's arrival
 predictions answer one stop a request (two ids in one are a 404) and are kept 30 s by TfL. Every London map asked TfL

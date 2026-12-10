@@ -3553,6 +3553,12 @@ const LIVERY = {
     bus: { types: [["BUS12P", 0.7], ["BUSGP", 0.3]], c1: "#E2001A", c2: "#E4E7EA", c3: "#E2001A" },
     metro: { types: [["E2C5", 1]], c1: "#E10025", c2: "#E4E7EA", c3: "#E10025" },
   },
+  berlin: {
+    metro: { types: [["V", 1]], c1: "#F0D722", c2: "#3E4146", c3: "#F0D722" },
+    tram: { types: [["FLEXP", 1]], c1: "#F0D722", c2: "#E4E7EA", c3: "#F0D722" },
+    bus: { types: [["BUS12P", 0.45], ["BUSGP", 0.35], ["DD", 0.2]], c1: "#F0D722", c2: "#E4E7EA", c3: "#F0D722" },
+    rail: { types: [["TW500", 1]], c1: "#D69F2A", c2: "#4A4D52", c3: "#9B2326" },
+  },
 };
 // (each of a fleet's types dressed in its colours: the same parts, so the same shapes on the GPU)
 for (const [city, kinds] of Object.entries(LIVERY)) for (const F of Object.values(kinds)) {

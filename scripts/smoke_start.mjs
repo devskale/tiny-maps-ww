@@ -20,8 +20,8 @@ const SETTINGS = [
   { "tv-look": "real", "tv-neu": '{"d":"2026-12-01","n":0}' },
   { "tv-radar": "off", "tv-veh": "on", "tv-air": "on", "tv-fps": "60", "tv-explored": "on" },
 ];
-// (and the cities with live Öffis of their own timetable and real time loading as the page starts: Zagreb, Krefeld)
-const PAGES = ["/wien", "/oesterreich", "/", "/zagreb", "/krefeld"];
+// (and the cities with live Öffis of their own timetable and real time loading as the page starts: Zagreb, Krefeld, Berlin)
+const PAGES = ["/wien", "/oesterreich", "/", "/zagreb", "/krefeld", "/berlin"];
 let bad = 0;
 for (const ls of SETTINGS) for (const path of PAGES) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: "de-AT" });

@@ -172,6 +172,9 @@ export const SOURCES = [
   { id: "transitous", group: "oeffis", name: "Transitous", icon: "tram-front", href: "https://transitous.org/sources/",
     what: "Öffis in Krefeld, live", lic: { name: "CC BY-SA", href: "https://mobilithek.info/offers/858688352316981248" },
     credit: "Real time: DELFI e.V., CC BY-SA, via Transitous (transitous.org/sources)", when: ["city:krefeld"] },
+  // (Berlin: VBB's official GTFS timetable and GTFS-Realtime TripUpdates, both CC BY 4.0; docs/berlin.md)
+  { id: "vbb", group: "oeffis", name: "VBB", icon: "tram-front", href: "https://www.vbb.de/vbb-services/api-open-data/datensaetze/",
+    what: "Öffis in Berlin, live", lic: CC_BY, credit: "VBB Verkehrsverbund Berlin-Brandenburg GmbH", when: ["city:berlin"] },
   // (the train timetables: one row per feed of trains.sources at runtime, RAIL_FALLBACK before; and this one, the
   // whole set's own licence and list)
   { id: "rail-set", group: "oeffis", name: "SOURCES.txt", icon: "file-text", href: "/data/rail-eu/SOURCES.txt",
@@ -326,7 +329,7 @@ export const EN = {
   "Unwetterwarnungen in Österreich": "Weather warnings in Austria", "Pegelstände an Österreichs Flüssen": "River levels in Austria",
   "Feiertage für die Fahrpläne": "Public holidays for the timetables",
   "Abfahrten, Störungen und Öffi-Routen in Wien": "Departures, disruptions and transit routes in Vienna", "Freie Leihräder in Wien": "Free bikes in Vienna",
-  "Öffis in Helsinki, live": "Live transit in Helsinki", "Öffis in Oslo, live": "Live transit in Oslo", "Öffis in London, live": "Live transit in London", "Öffis in Zagreb, live": "Live transit in Zagreb", "Öffis in Krefeld, live": "Live transit in Krefeld",
+  "Öffis in Helsinki, live": "Live transit in Helsinki", "Öffis in Oslo, live": "Live transit in Oslo", "Öffis in London, live": "Live transit in London", "Öffis in Zagreb, live": "Live transit in Zagreb", "Öffis in Krefeld, live": "Live transit in Krefeld", "Öffis in Berlin, live": "Live transit in Berlin",
   "Busse in London": "Buses in London", "Alle Zugfahrpläne mit Zeitraum, die Strecken auf OpenStreetMap gelegt": "Every train timetable with its dates, the courses laid on OpenStreetMap",
   "Zugfahrpläne, verändert": "Train timetables, modified",
   "Positionen der Flugzeuge": "Aircraft positions", "Positionen und frühere Flüge": "Positions and earlier flights",
