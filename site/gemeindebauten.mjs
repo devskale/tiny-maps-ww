@@ -15,6 +15,13 @@ const COL = "#E0502F", INK = "#0A121E", SEL = "#FF3D8F";
 const WIEN = [16.18, 48.11, 16.58, 48.33];   // the city's box: where the layer loads on the pages of Austria and the world
 const FROM_ZOOM = 11;                         // the overview: the whole city's Gemeindebauten at a glance
 const H_ZOOM = 14;                             // from here the tiles carry every house (grouped by height): the roofs
+// how much of a house must lie in a footprint to count as the Anlage's (a share of its area): the link may try
+// another value while the right one is found (#gbo=0.3 or ?gbo=0.3)
+let OVERLAP = 0.5;
+{
+  const v = (location.hash.match(/(?:^|[#&])gbo=([\d.]+)/) || location.search.match(/[?&]gbo=([\d.]+)/) || [])[1];
+  if (v != null && +v >= 0 && +v <= 1) OVERLAP = +v;
+}
 let C = null, data = null, loading = null, fc = null, sel = -1, hTimer = 0;
 
 export function setup(ctx) {
@@ -43,11 +50,12 @@ const ring = (r) => {
   out.push(out[0]);
   return out;
 };
-export const LAYERS = ["gembau", "gembau-line", "gembau-sel", "gembau-3d", "gembau-sel3d", "gembau-p"];
+export const LAYERS = ["gembau", "gembau-line", "gembau-sel", "gembau-3d", "gembau-sel3d", "gembau-p", "gembau-name"];
 let blipH = new Map();     // Anlage -> the height its blip stands on
 let lastHouses = -1;     // the houses there were at the last look: new tiles or cells of the city's model mean another look
+export const all = () => data.a;
 export const partsOf = (i) => fc.features.filter((f) => f.properties.i === i).map((f) => ({ ring: f.geometry.coordinates[0] }));
-export const debug = () => ({ roofs: roofFeats.size, done: fc ? fc.features.filter((f) => f.properties.done).length : -1, parts: fc?.features.length, sample: [...roofFeats.values()].slice(0, 3).map((f) => [f.properties.i, f.properties.h, f.geometry.type]) });
+export const debug = () => ({ overlap: OVERLAP, roofs: roofFeats.size, done: fc ? fc.features.filter((f) => f.properties.done).length : -1, parts: fc?.features.length, sample: [...roofFeats.values()].slice(0, 3).map((f) => [f.properties.i, f.properties.h, f.geometry.type]) });
 let roofFeats = new Map();   // the building model's parts that stand in a Gemeindebau: key -> feature with the Anlage's row "i" and its height "h"
 const ROOF = ["coalesce", ["get", "h"], 0];
 function ensureLayers() {
@@ -67,10 +75,18 @@ function ensureLayers() {
   const img = new Image(64, 64);
   img.onload = () => { try { map.addImage("gembau", img, { pixelRatio: 2 }); } catch {} };
   img.src = iconUrl;
-  map.addSource("gembau-p", { type: "geojson", data: { type: "FeatureCollection", features: data.a.map((a, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: a[6] }, properties: { i } })) } });
+  map.addSource("gembau-p", { type: "geojson", data: { type: "FeatureCollection", features: data.a.map((a, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: a[6] }, properties: { i, name: a[0], named: a[1] ? 1 : 0 } })) } });
   map.addLayer({ id: "gembau-p", type: "symbol", source: "gembau-p", minzoom: 8, maxzoom: 15.5,
     layout: { "icon-image": "gembau", "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .34, 12, .46, 15, .6], "icon-allow-overlap": false, "icon-padding": 1,
               "symbol-sort-key": 30, "symbol-height-offset": ["coalesce", ["get", "h"], 0] } },
+    ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
+  // the name of an Anlage that has one of its own, on its biggest roof from street level; an Anlage under its address
+  // alone stays unnamed (the map's street names say it)
+  map.addLayer({ id: "gembau-name", type: "symbol", source: "gembau-p", minzoom: 15, filter: ["==", ["get", "named"], 1],
+    layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11.5, 17, 13],
+              "text-anchor": "top", "text-offset": [0, 0.9], "text-optional": true, "text-padding": 3, "symbol-height-offset": ["coalesce", ["get", "h"], 0],
+              "symbol-sort-key": 30 },
+    paint: { "text-color": "#FFF3ED", "text-halo-color": INK, "text-halo-width": 1.6, "text-halo-blur": 0.2 } },
     ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
   // the houses of the map tiles that stand in a Gemeindebau (see readRoofs), drawn again in the warm red over the
   // grey ones: the same footprints and heights, 30 cm taller so the roof lies over the grey roof, and translucent so
@@ -238,6 +254,22 @@ function readRoofs() {
       }
       return inside;
     };
+    // a house belongs to a footprint when more than half of it lies in the footprint: a grid of 5 x 5 samples over
+    // the house, those inside the house counted, and of those the ones inside the footprint (the city's outlines and
+    // OpenStreetMap's lie a little apart here and there, so corners alone would misjudge a house on the edge)
+    const mostly = (r, fr, box) => {
+      let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+      for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const n = 5;
+      let inR = 0, both = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const x = x0 + ((x1 - x0) * (i + 0.5)) / n, y = y0 + ((y1 - y0) * (j + 0.5)) / n;
+        if (!inRing(x, y, r)) continue;
+        inR++;
+        if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && inRing(x, y, fr)) both++;
+      }
+      return inR > 0 && both >= inR * OVERLAP;
+    };
     const tall = new Map();   // Anlage -> the tallest house in it (for the blips)
     let added = false;
     for (const bf of houses) {
@@ -256,10 +288,7 @@ function readRoofs() {
           for (const f of grid.get(gx + ":" + gy) || []) {
             if (seen.has(f) || f.box[0] > x1 || f.box[2] < x0 || f.box[1] > y1 || f.box[3] < y0) continue;
             seen.add(f);
-            const fr = f.geometry.coordinates[0];
-            let inside = 0;
-            for (const [x, y] of r) if (x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && inRing(x, y, fr)) inside++;
-            if (inside * 2 < r.length) continue;
+            if (!mostly(r, f.geometry.coordinates[0], f.box)) continue;
             const i = f.properties.i;
             // (a house in two footprints, or in two Anlagen: it keeps the first; the slab is the same)
             // the ring moved 30 cm outwards, so the coloured house lies around the grey one and no two faces coincide

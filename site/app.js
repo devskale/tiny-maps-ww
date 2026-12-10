@@ -131,7 +131,7 @@ function bodenOn() {
 }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events", "tv-gb"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events", "tv-gb", "tv-legend-more"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -379,7 +379,9 @@ const svgUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent
 const w = (stops) => ["interpolate", ["exponential", 1.6], ["zoom"], ...stops.flat()];
 // houses nearly one colour, a little darker the taller they are: the light (strong, from the side) gives them their
 // shape, lit roofs over shaded walls, not a colour per height
-const HOUSE = ["#AEBACB", "#A6B4C7", "#9FAFC4"];
+// (this map is about Wien's Gemeindebauten: the other houses stand back in a pale, almost flat grey, so the coloured
+// ones are the only bodies on the map; the looks of site/stile.mjs give the houses colours of their own again)
+const HOUSE = ["#C4CBD8", "#C1C9D6", "#BEC7D5"];
 const heightRamp = ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 12], 4, HOUSE[0], 30, HOUSE[1], 90, HOUSE[2]];
 function layers({ radar = false } = {}) {
   const fill = (id, layer, filter, color, extra = {}) => ({ id, type: "fill", source: "omt", "source-layer": layer, ...(filter ? { filter } : {}), paint: { "fill-color": color }, ...extra });
@@ -1311,7 +1313,7 @@ function buildLegend() {
   list.append(all, favLegend(), eventsLegend(), gemeindebautenLegend());
   renderFavList();
   const cityLinks = () => {
-    const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
+    const h = document.createElement("li"); h.className = "group is-more"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
     const ORDER = ["welt", "oesterreich", "wien", "graz", "linz", "salzburg", "innsbruck", "klagenfurt", "villach", "wels", "stpoelten", "bregenz", "eisenstadt"];
     const items = Object.values(CITIES).filter((c) => c.slug !== CITY.slug).sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug)).map((c) => {
       const li = document.createElement("li"), a = document.createElement("a");
@@ -1326,16 +1328,16 @@ function buildLegend() {
       });
       const dot = document.createElement("span"); dot.className = "dot";
       const t = document.createElement("span"); t.className = "label"; t.textContent = c.mode === "tiles" ? tr("Ganz Österreich") : c.mode === "world" ? tr("Ganze Welt") : c.name;
-      a.append(dot, t); li.append(a); return li;
+      a.append(dot, t); li.append(a); li.className = "is-more"; return li;
     });
     list.append(h, ...items);
     // the capitals whose Öffis move live (feeds.json): each on maps.nenaj.at/<city>, its dot in its operator's
     // colour, the source's name where the other rows have their counts; on the world page a click flies there
     const live = Object.entries(FEEDS).filter(([, f]) => f.page === "world");
     if (!live.length) return;
-    const lh = document.createElement("li"); lh.className = "group is-live"; lh.textContent = tr("Öffis in Europa");
+    const lh = document.createElement("li"); lh.className = "group is-live is-more"; lh.textContent = tr("Öffis in Europa");
     list.append(lh, ...live.map(([slug, f]) => {
-      const li = document.createElement("li"), a = document.createElement("a");
+      const li = document.createElement("li"), a = document.createElement("a"); li.className = "is-more";
       a.className = "kind city-link is-live"; a.href = `/${slug}`;
       if (FOCUS?.slug === slug) a.dataset.here = "1";
       if (WORLD) a.addEventListener("click", (e) => {
@@ -1352,13 +1354,35 @@ function buildLegend() {
     }));
   };
   if (TILE_MODE) cityLinks();
+  // (this map shows the public transport and the Gemeindebauten by default: the other kinds wait behind the fold
+  // "Weitere Orte", site/app.css .is-more, opened once and kept open)
+  const more = (c) => !PUBLIC_KINDS.includes(c.key);
   GROUPS.forEach((g, gi) => {
     const h = document.createElement("li");
     h.className = "group"; h.textContent = g;
     const kinds = CATS.filter((c) => c.group === gi && c.n !== 0);
-    if (kinds.length) list.append(h, ...kinds.map((c) => row(c.key, c.label, c.n, svgUrl(iconSvg(c)))));
+    if (!kinds.length) return;
+    if (kinds.every(more)) h.classList.add("is-more");
+    list.append(h, ...kinds.map((c) => { const li = row(c.key, c.label, c.n, svgUrl(iconSvg(c))); if (more(c)) li.classList.add("is-more"); return li; }));
   });
   if (!TILE_MODE) cityLinks();
+  {
+    let open = false;
+    try { open = localStorage.getItem("tv-legend-more") === "on"; } catch {}
+    const li = document.createElement("li"); li.className = "legend-fold";
+    const b = document.createElement("button"); b.type = "button"; b.className = "kind fold"; b.setAttribute("aria-expanded", String(open));
+    b.append(Object.assign(document.createElement("span"), { className: "chev", "aria-hidden": "true", textContent: "▸" }),
+      Object.assign(document.createElement("span"), { className: "label", textContent: tr("Weitere Orte") }));
+    b.addEventListener("click", () => {
+      open = !open;
+      list.classList.toggle("show-more", open);
+      b.setAttribute("aria-expanded", String(open));
+      try { localStorage.setItem("tv-legend-more", open ? "on" : "off"); } catch {}
+    });
+    li.append(b);
+    list.append(li);
+    list.classList.toggle("show-more", open);
+  }
 }
 const legend = $("legend");
 legend.dataset.open = innerWidth < 900 ? "false" : "true";
