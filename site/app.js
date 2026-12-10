@@ -749,10 +749,11 @@ const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2
 const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(!ISLE ? ["pois-w", "flughafen-w"] : []);
 // Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
 const NONE = ["==", ["get", "i"], -2];
-let shown = null; // null: all kinds; else a Set of kind keys
+let shown = null; // null: all kinds; empty Set: none; else a Set of kind keys
 {
   const p = hashParams().get("show");
-  if (p) shown = new Set(p.split(",").filter(Boolean));
+  if (p === "none") shown = new Set();
+  else if (p) shown = new Set(p.split(",").filter(Boolean));
 }
 // places come in cells of about 19 x 28 km, loaded for what is on screen; the overview kinds are always there
 const AT = (name) => `/data/at/${name}.json?v=${DV}`;
@@ -1105,13 +1106,14 @@ function poiFilter(i) {
     return ["all", ["has", "iata"], ["match", ["get", "class"], ["international", "public", "regional"], true, false], ["!", ["within", AT_AREA]]];
   }
   if (POI_LAYERS[i] === "pois-w") {
-    if (!AT_AREA) return NONE;
+    if (!AT_AREA || (shown && !shown.size)) return NONE;
     const kinds = shown ? ["in", WORLD_KIND, ["literal", [...shown]]] : ["all", ["!=", WORLD_KIND, ""], ["!", ["in", WORLD_KIND, ["literal", [...DIETS]]]]];
     // a swimming pool in the tiles is mostly someone's garden pool: only named ones (public baths) get a blip
     const notPrivatePool = ["any", ["!=", ["get", "subclass"], "swimming_pool"], ["has", "name"]];
     return ["all", kinds, notPrivatePool, ...(shown ? [] : [WORLD_THIN]), ["!", ["within", AT_AREA]]];
   }
   if (!shown) return ["all", ["==", ["get", "t"], i], ["!", ["in", ["get", "k"], ["literal", [...DIETS]]]], ["any", ["!=", ["get", "k"], "bus"], [">=", ["zoom"], BUS_FROM]]];
+  if (!shown.size) return NONE;
   const pick = ["in", ["get", "k"], ["literal", [...shown]]];
   // with only a few kinds chosen there is room to show them from any distance, all in the top layer
   if (shown.size <= 3) return i === 0 ? pick : NONE;
@@ -1119,7 +1121,7 @@ function poiFilter(i) {
 }
 function writeShowToLink() {
   const p = hashParams();
-  if (shown && shown.size) p.set("show", [...shown].join(",")); else p.delete("show");
+  if (shown) p.set("show", shown.size ? [...shown].join(",") : "none"); else p.delete("show");
   writeHash(p);
 }
 map.on("moveend", () => { if (shown) setTimeout(writeShowToLink, 0); });
@@ -1231,8 +1233,11 @@ map.on("load", async () => {
   map.addLayer({ id: "pois-hover", type: "symbol", source: "hover-blip",
     layout: { "icon-image": ["concat", "cat-", ["get", "k"]], "icon-size": 1.12, "icon-allow-overlap": true, "icon-ignore-placement": true,
               "symbol-height-offset": ["coalesce", ["get", "h"], 0] } });
-  if (shown) for (const k of [...shown]) if (!CATS.some((c) => c.key === k)) shown.delete(k);
-  if (shown && !shown.size) shown = null;
+  if (shown) {
+    const had = shown.size;
+    for (const k of [...shown]) if (!CATS.some((c) => c.key === k)) shown.delete(k);
+    if (had && !shown.size) shown = null;
+  }
   buildLegend();
   setupRadarBlips();
   applyFilters();
@@ -1278,11 +1283,12 @@ function buildLegend() {
     const t = document.createElement("span"); t.className = "label"; t.textContent = label;
     const c = document.createElement("span"); c.className = "n"; c.textContent = n >= 0 ? fmt(n) : "";
     b.append(t, c);
-    // with everything on, a click picks just that kind; later clicks add or drop kinds; "Alle" goes back to everything
+    // with everything on, "Alle" hides all blips (empty Set) and clicking "Alle" again brings them all back;
+    // clicking a single kind picks just that kind (later clicks add or drop kinds)
     b.addEventListener("click", () => {
-      if (!key) shown = null;
+      if (!key) shown = shown === null ? new Set() : null;
       else if (!shown) shown = new Set([key]);
-      else if (shown.has(key)) { shown.delete(key); if (!shown.size) shown = null; }
+      else if (shown.has(key)) shown.delete(key);
       else { shown.add(key); if (shown.size === CATS.length) shown = null; }
       applyFilters();
     });
@@ -2339,7 +2345,7 @@ function shareLink(kind) {
   const now = hashParams(), p = new URLSearchParams(), pv = new URLSearchParams();
   const mine = viewAwayFromMe();
   if (now.get("map")) p.set("map", mine || now.get("map"));
-  if (shown?.size && kind !== "vehicle" && kind !== "ride") p.set("show", [...shown].join(","));
+  if (shown && kind !== "vehicle" && kind !== "ride") p.set("show", shown.size ? [...shown].join(",") : "none");
   let title = document.title, text = "", at = "";
   if (kind === "place") {
     const name = cardPlace.real || cardPlace.name || "", [x, y] = cardPlace.pos;
