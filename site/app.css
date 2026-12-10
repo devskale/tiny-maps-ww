@@ -45,8 +45,33 @@ body { overflow: hidden; color: var(--fg); font-family: var(--font-ui); -webkit-
 /* space around the globe: a dusk sky turning lilac, night above, a pink and orange glow low down, a soft lilac haze around the earth */
 html[data-city="welt"] #map { background:
   radial-gradient(circle farthest-side at 50% 50%, rgba(214, 150, 255, .5) 0%, rgba(214, 150, 255, .32) 32%, rgba(160, 90, 210, .16) 56%, rgba(0, 0, 0, 0) 78%),
-  linear-gradient(180deg, #110B2B 0%, #241449 30%, #4E2470 55%, #8E3486 75%, #D2558E 90%, #F2916E 100%) !important; }
+  linear-gradient(180deg, #110B2B 0%, #241449 30%, #4E2470 55%, #8E3486 75%, #D2558E 90%, #F2916E 100%); }
 html[data-city="welt"], html[data-city="welt"] body { background: #110B2B; }
+/* globe backdrop per map style */
+html[data-city="welt"] body.look-real { background: #02050C; }
+html[data-city="welt"] body.look-real #map { background:
+  radial-gradient(circle farthest-side at 50% 50%, rgba(92, 168, 255, .34) 0%, rgba(44, 102, 186, .18) 38%, rgba(10, 24, 52, .08) 62%, rgba(0, 0, 0, 0) 80%),
+  linear-gradient(180deg, #02040A 0%, #050C1B 52%, #0A1830 100%); }
+html[data-city="welt"] body.look-vektor { background: #020508; }
+html[data-city="welt"] body.look-vektor #map { background:
+  radial-gradient(circle farthest-side at 50% 50%, rgba(53, 208, 140, .28) 0%, rgba(31, 130, 89, .14) 38%, rgba(3, 7, 10, 0) 74%),
+  linear-gradient(180deg, #020508 0%, #030A0E 60%, #041214 100%); }
+html[data-city="welt"] body.look-pergament { background: #DFCFA8; }
+html[data-city="welt"] body.look-pergament #map { background:
+  radial-gradient(circle farthest-side at 50% 50%, rgba(250, 243, 224, .75) 0%, rgba(236, 223, 192, .45) 45%, rgba(196, 174, 130, .25) 75%, rgba(170, 145, 98, 0) 100%),
+  linear-gradient(180deg, #E4D4AE 0%, #ECDFC0 50%, #D9C59A 100%); }
+html[data-city="welt"] body.look-aufbau { background: #89CBF0; }
+html[data-city="welt"] body.look-aufbau #map { background:
+  radial-gradient(circle farthest-side at 50% 50%, rgba(255, 255, 255, .65) 0%, rgba(198, 237, 250, .35) 45%, rgba(137, 203, 240, 0) 78%),
+  linear-gradient(180deg, #74BEEA 0%, #A9DCF6 55%, #DEF2FC 100%); }
+html[data-city="welt"] body.look-kartentisch { background: #9BB1BF; }
+html[data-city="welt"] body.look-kartentisch #map { background:
+  radial-gradient(circle farthest-side at 50% 50%, rgba(251, 250, 241, .45) 0%, rgba(216, 219, 200, .22) 45%, rgba(140, 165, 181, 0) 78%),
+  linear-gradient(180deg, #8FA6B5 0%, #B4C5CF 52%, #C8D2CE 100%); }
+html[data-city="welt"] body.look-pixel { background: #14102A; }
+html[data-city="welt"] body.look-pixel #map { background:
+  radial-gradient(circle farthest-side at 50% 50%, rgba(132, 200, 244, .34) 0%, rgba(60, 140, 220, .16) 40%, rgba(20, 16, 42, 0) 75%),
+  linear-gradient(180deg, #14102A 0%, #241C42 55%, #342862 100%); }
 #map { position: absolute; inset: 0; background: linear-gradient(#8DBBE8, #C6CFDA 42%, var(--land) 42%); }
 /* loading screen until the live map has drawn, the way games do it: the picture full and bright,
    the logo large in the lower left, a tip along the bottom, a small spinner in the lower right */
@@ -2057,4 +2082,12 @@ body:is(.look-pergament, .look-aufbau, .look-kartentisch) .when input {
 }
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.sheet-grip::before, .card::before, .trip::before, .settings::before, .share-menu::before) {
   background: rgb(30 30 28 / .25);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .map-continent {
+  color: color-mix(in srgb, var(--fg) 58%, transparent);
+  text-shadow: 0 1px 6px var(--hud-solid);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .map-county {
+  color: var(--fg);
+  text-shadow: 0 0 4px var(--hud-solid), 0 1px 2px var(--hud-solid);
 }

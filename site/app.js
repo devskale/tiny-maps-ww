@@ -123,11 +123,11 @@ let nearRails = null;   // (the rails from the cab, see railsNear)
 // handed to it through exploredFix, so it never needs a GPS of its own)
 let exploredMod = null;
 function exploredFix(pos) { exploredMod?.then((m) => m?.fromMap(pos)); }
-// (Realistisch and the 5 drawn styles keep their own clean surfaces without procedural street/facade patterns;
-// boden applies to Spiel and Miniatur when switched on)
+// (Realistisch automatically gets procedural architectural facades from boden.mjs without vector road overlays;
+// Spiel and Miniatur load full ground+facades when the user enables tv-boden; the 5 drawn styles stay pure vector)
 function bodenOn() {
   const l = localStorage.getItem("tv-look") || "spiel";
-  return localStorage.getItem("tv-boden") === "on" && (l === "spiel" || l === "mini");
+  return l === "real" || (localStorage.getItem("tv-boden") === "on" && (l === "spiel" || l === "mini"));
 }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
@@ -12643,7 +12643,7 @@ const makeStil = (id, noteId) => ({
   async start() {
     const m = await import(`./stile.mjs?v=${V}`).catch(() => null);
     if (!m) return;
-    stile[id] ??= m.startStil(map, id, { getRadar: () => radar });
+    stile[id] ??= m.startStil(map, id, { getRadar: () => radar, world: WORLD });
   },
 });
 /* the looks, one entry each (the settings' "Kartenstil": a radio button with the entry's name as its value, and its

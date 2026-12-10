@@ -538,6 +538,9 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   const added = new Set();
   const houses = [];   // { id, h, b, filterOf }
   const lowPower = () => tier() === "eco";
+  // Realistisch keeps the real aerial photo as the ground without overlaying vector roads/tracks, while still painting
+  // architectural facades (windows, stucco, ground-floor shops & gates) onto 3D building walls close up
+  const facadesOnly = () => !!curLook?.startsWith("real");
 
   function setImage(name, img) {
     const data = img.data || img, pr = img.pixelRatio || RATIO;
@@ -551,10 +554,12 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     if (!force && z === z0) return;
     const swap = z0 >= 0 && band(z) !== band(z0);
     z0 = z;
-    const gKey = `g:${curLook}:${z}`;
-    let gList = imgCache.get(gKey);
-    if (!gList) { gList = [...groundFills(curLook, z)]; imgCache.set(gKey, gList); }
-    for (const [n, d] of gList) setImage(n, { data: d, pixelRatio: RATIO });
+    if (!facadesOnly()) {
+      const gKey = `g:${curLook}:${z}`;
+      let gList = imgCache.get(gKey);
+      if (!gList) { gList = [...groundFills(curLook, z)]; imgCache.set(gKey, gList); }
+      for (const [n, d] of gList) setImage(n, { data: d, pixelRatio: RATIO });
+    }
     if (facadesOn) {
       const fKey = `f:${curLook}:${z}`;
       let fList = imgCache.get(fKey);
@@ -562,8 +567,10 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       for (const [n, d] of fList) setImage(n, { data: d, pixelRatio: RATIO });
     }
     if (swap && !force) {
-      for (const id of ["boden-gras", "boden-wiese"]) if (map.getLayer(id)) map.setPaintProperty(id, "fill-pattern", "flaeche-gras" + band(z0));
-      if (map.getLayer("boden-platz") && !lowPower()) map.setPaintProperty(id_platz, "fill-pattern", "flaeche-pflaster" + band(z0));
+      if (!facadesOnly()) {
+        for (const id of ["boden-gras", "boden-wiese"]) if (map.getLayer(id)) map.setPaintProperty(id, "fill-pattern", "flaeche-gras" + band(z0));
+        if (map.getLayer("boden-platz") && !lowPower()) map.setPaintProperty(id_platz, "fill-pattern", "flaeche-pflaster" + band(z0));
+      }
       if (facadesOn) facades(true);
     }
   }
@@ -852,26 +859,33 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       if (on && L === curLook && T === curTier) { updateFacades(); return; }
       // (the houses given back under the new look's rules: Miniatur, switched on just before, owns their height)
       curLook = L; curTier = T; z0 = -1; zone = here();
-      if (on) { if (facadesOn) { facades(false); facadesOn = false; } removeAll(); }
+      if (on) { if (facadesOn) { facades(false); facadesOn = false; } removeAll(); oldStreets(false); }
       on = true;
-      groundImages();
-      zoomImages(true);
-      groundLayers();
-      rails();
-      oldStreets(true);
-      trams();
+      if (!facadesOnly()) {
+        groundImages();
+        zoomImages(true);
+        groundLayers();
+        rails();
+        oldStreets(true);
+        trams();
+      } else {
+        zoomImages(true);
+      }
       map.off("zoom", onZoom); map.off("moveend", onMoveEnd); map.off("styledata", onStyle);
       map.on("zoom", onZoom); map.on("moveend", onMoveEnd); map.on("styledata", onStyle);
       facadesOn = false;
       updateFacades();
-      crossings();
+      if (!facadesOnly()) crossings();
     },
     // all of it put away, the map as before (apply brings it back)
     off() {
       if (!on) return;
       if (facadesOn) { facades(false); facadesOn = false; }
-      on = false; trams();
-      removeAll(); oldStreets(false);
+      const wasOnly = facadesOnly();
+      on = false;
+      if (!wasOnly) trams();
+      removeAll();
+      if (!wasOnly) oldStreets(false);
       map.off("zoom", onZoom); map.off("moveend", onMoveEnd); map.off("styledata", onStyle);
       on = false; curLook = null;
     },

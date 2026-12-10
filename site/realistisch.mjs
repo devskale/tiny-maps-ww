@@ -469,7 +469,11 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     if (!world || state.view || state.fly || map.getZoom() > 9) {
       map.setSky?.({ "sky-color": hex(h.sky), "horizon-color": hex(h.horizon), "fog-color": hex(h.fog), "sky-horizon-blend": 0.72, "horizon-fog-blend": 0.82,
         "fog-ground-blend": near ? 0.82 : state.fly ? 0.9 : 0.62, "atmosphere-blend": near ? 0.25 : 0.42 });
-    } else if (sky0 !== undefined) map.setSky?.(sky0 || {});
+    } else {
+      // realistic blue Earth atmosphere halo in space for the globe
+      map.setSky?.({ "sky-color": "#050B18", "horizon-color": "#5DA8FF", "fog-color": "#7CC0FF", "horizon-fog-blend": 0.55, "sky-horizon-blend": 0.82,
+        "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.9, 5, 0.9, 7, 0] });
+    }
     // keep directional light neutral white while photo roof keying is active (ROOF_FS checks c.r == c.b on the magenta
     // key colour; a coloured directional light shifts R away from B during golden hour)
     try { map.setLight({ anchor: "map", color: keyed() ? "#FFFFFF" : hex(h.lightColor), intensity: h.light, position: [1.5, state.sun.az, Math.max(15, Math.min(72, 90 - state.sun.el))] }); } catch { /* as it was */ }

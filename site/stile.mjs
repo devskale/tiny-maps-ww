@@ -47,6 +47,7 @@ const SPECS = {
     text: "#D4FFEE",
     textHalo: "#03070A",
     sky: { "sky-color": "#020508", "horizon-color": "#05141C", "fog-color": "#03070A", "sky-horizon-blend": 0.65, "horizon-fog-blend": 0.8, "fog-ground-blend": 0.72, "atmosphere-blend": 0 },
+    globeSky: { "sky-color": "#030A0E", "horizon-color": "#35D08C", "fog-color": "#1F8259", "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 },
     light: { anchor: "viewport", color: "#9CFFD6", intensity: 0.16, position: [1.4, 215, 42] },
     waterLine: "#4FA8EC",
     parkLine: "#1F8259",
@@ -99,6 +100,7 @@ const SPECS = {
     text: "#2E2018",
     textHalo: "#F6EDD5",
     sky: { "sky-color": "#DFD1AE", "horizon-color": "#ECDFC0", "fog-color": "#ECDFC0", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.75, "fog-ground-blend": 0.58, "atmosphere-blend": 0 },
+    globeSky: { "sky-color": "#D4C196", "horizon-color": "#EFE3C6", "fog-color": "#DFCFA8", "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 },
     light: { anchor: "viewport", color: "#FFF4DF", intensity: 0.48, position: [1.4, 215, 42] },
     roadInk: "#5C4534",
     roadInkOpacity: 0.42,
@@ -148,6 +150,7 @@ const SPECS = {
     text: "#242C36",
     textHalo: "#FFFFFF",
     sky: { "sky-color": "#A9D6F2", "horizon-color": "#DFEEF8", "fog-color": "#E5EFE6", "sky-horizon-blend": 0.62, "horizon-fog-blend": 0.72, "fog-ground-blend": 0.55, "atmosphere-blend": 0 },
+    globeSky: { "sky-color": "#7AC4ED", "horizon-color": "#FFFFFF", "fog-color": "#C6EDFA", "horizon-fog-blend": 0.55, "sky-horizon-blend": 0.8 },
     light: { anchor: "viewport", color: "#FFFFFF", intensity: 0.52, position: [1.4, 215, 44] },
     roadInk: "#D4CFBA",
     roadInkOpacity: 0.9,
@@ -197,6 +200,7 @@ const SPECS = {
     text: "#1E1E1C",
     textHalo: "#FBFAF1",
     sky: { "sky-color": "#B8C8D2", "horizon-color": "#D8DBC8", "fog-color": "#D8DBC8", "sky-horizon-blend": 0.58, "horizon-fog-blend": 0.72, "fog-ground-blend": 0.55, "atmosphere-blend": 0 },
+    globeSky: { "sky-color": "#8CA5B5", "horizon-color": "#ECEBE0", "fog-color": "#C8D5DC", "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 },
     light: { anchor: "viewport", color: "#FFF7E8", intensity: 0.5, position: [1.4, 215, 42] },
     roadInk: "#1E1E1C",
     roadInkOpacity: 0.72,
@@ -246,6 +250,7 @@ const SPECS = {
     text: "#FFF8DC",
     textHalo: "#241C2C",
     sky: { "sky-color": "#4C90DC", "horizon-color": "#94CEF6", "fog-color": "#C6E4F8", "sky-horizon-blend": 0.55, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.5, "atmosphere-blend": 0 },
+    globeSky: { "sky-color": "#1E1838", "horizon-color": "#84C8F4", "fog-color": "#F8D838", "horizon-fog-blend": 0.55, "sky-horizon-blend": 0.75 },
     light: { anchor: "viewport", color: "#FFFFFF", intensity: 0.4, position: [1.4, 215, 45] },
     roadInk: "#241C2C",
     roadInkOpacity: 0.92,
@@ -257,7 +262,7 @@ const SPECS = {
 
 export const STILE_IDS = Object.keys(SPECS);
 
-export function startStil(map, id, { getRadar = () => null } = {}) {
+export function startStil(map, id, { getRadar = () => null, world = false } = {}) {
   const S = SPECS[id];
   if (!S) throw new Error("unknown style: " + id);
   const kept = new Map();
@@ -469,7 +474,11 @@ export function startStil(map, id, { getRadar = () => null } = {}) {
       map.setPixelRatio(Math.min(ratio0, S.pixelRatio));
     }
     applyMain();
-    if (S.sky) { try { map.setSky?.(S.sky); } catch { /* ok */ } }
+    if (world && S.globeSky) {
+      try { map.setSky?.({ ...S.globeSky, "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0] }); } catch { /* ok */ }
+    } else if (S.sky) {
+      try { map.setSky?.(S.sky); } catch { /* ok */ }
+    }
     if (S.light) { try { map.setLight(S.light); } catch { /* ok */ } }
     const r = getRadar();
     if (r) applyRadar(r);
