@@ -4,10 +4,10 @@
   "host": "vienna",
   "name": "Wien",
   "start": [
-   16.37245,
-   48.2085
+   16.3465,
+   48.1815
   ],
-  "zoom": 15.4,
+  "zoom": 14.3,
   "areaWord": "Bezirk",
   "bounds": [
    [

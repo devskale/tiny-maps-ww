@@ -23,7 +23,7 @@ ONLY = sys.argv[2:]  # optional city slugs to build; default all
 
 # Each city: its subdomain, the OSM boundary relation, where the camera starts, how districts are named.
 CITIES = [
-    {"slug": "wien", "host": "vienna", "name": "Wien", "rel": 109166, "start": [16.37245, 48.20850], "zoom": 15.4,
+    {"slug": "wien", "host": "vienna", "name": "Wien", "rel": 109166, "start": [16.3465, 48.1815], "zoom": 14.3,   # over the Reumannplatz's big Anlagen, in 3D: Wiener Wohnen's map opens where its houses are
      "districts": "wien-ogd", "areaWord": "Bezirk", "lines": ["subway"]},
     {"slug": "graz", "host": "graz", "name": "Graz", "rel": 34719, "start": [15.43845, 47.07067], "zoom": 15.6,
      "districts": "osm", "areaWord": "Bezirk", "lines": ["tram"]},
@@ -652,6 +652,79 @@ def bezirke():
     print("districts", len(feats))
 
 
+# ---------- Wiens Gemeindebauten: the footprints of every Anlage from Stadt Wien's open data (Wiener Wohnen, CC BY 4.0;
+# scripts/fetch_gembauten.py) ----------
+GB_EPS = 0.00001  # about a metre: a footprint keeps its shape (the districts' eps would be a whole house front)
+
+
+def gembauten_ring(r):
+    """One ring: simplified, counter-clockwise, without its closing point, as delta-coded millionths of a degree
+    (the first value of each axis absolute) in one flat list, the way bkmDecode in app.js reads the building model."""
+    pts = [[x, y] for x, y in r]
+    if pts[0] != pts[-1]:
+        pts.append(pts[0])
+    half = len(pts) // 2  # a closed ring starts and ends on one point, so simplify it in two halves
+    pts = rdp(pts[: half + 1], GB_EPS)[:-1] + rdp(pts[half:], GB_EPS)[:-1]
+    if len(pts) < 3:
+        return None
+    area = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))
+    if area < 0:
+        pts = pts[::-1]
+    out, px, py = [], 0, 0
+    for x, y in pts:
+        x, y = round(x * 1e6), round(y * 1e6)
+        out.extend([x - px, y - py])
+        px, py = x, y
+    return out
+
+
+def gemeindebauten(pick=None):
+    """site/data/wien/gemeindebauten.json: "a" one row per Anlage (name, address, Bezirk, year built, flats,
+    Wiener Wohnen's data sheet, and a point inside its largest building for the card, a route and sharing) and "p" its
+    footprints ([row, ring, ring ...]: a polygon's outer ring first, then its courtyards). An Anlage without a name of
+    its own is listed under its address alone. pick: only the Anlagen whose name contains one of these strings (for a
+    small start before all of them), case-insensitively."""
+    path = os.path.join(DATA, "gemeindebauten.ogd.json")
+    if not os.path.exists(path):
+        print("gemeindebauten: no data, skipped (scripts/fetch_gembauten.py)")
+        return
+    feats = json.load(open(path))["features"]
+    anlagen, parts, index = [], [], {}
+    for f in sorted(feats, key=lambda f: f["properties"]["OBJECTID"]):
+        p = f["properties"]
+        hof, addr = (p["HOFNAME"] or "").strip(), (p["ADRESSE"] or "").strip()
+        if pick and not any(s.casefold() in hof.casefold() for s in pick):
+            continue
+        named = any(ch.islower() for ch in hof)  # a name of its own ("Karl-Marx-Hof"), else the address in capitals
+        year = int(p["BAUJAHR"]) if str(p["BAUJAHR"]).isdigit() and 1800 <= int(p["BAUJAHR"]) <= 2100 else 0
+        flats = int(p["WOHNUNGSANZAHL"] or 0)
+        g = f["geometry"]
+        polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+        # the middle of the largest part: a point inside the Anlage (the middle of all parts could lie on a street)
+        def mid(ring):
+            a = cx = cy = 0.0
+            for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+                k = x1 * y2 - x2 * y1
+                a += k
+                cx += (x1 + x2) * k
+                cy += (y1 + y2) * k
+            return abs(a), (cx / (3 * a), cy / (3 * a)) if a else (0, 0)
+        big = max((mid(poly[0]) for poly in polys if len(poly[0]) >= 4), default=(0, (0, 0)))
+        if not big[0]:
+            continue
+        row = index.get(p["OBJECTID"])
+        if row is None:
+            row = index[p["OBJECTID"]] = len(anlagen)
+            anlagen.append([hof if named else addr, addr if named else "", int(p["BEZIRK"]), year, flats, p["PDFLINK"],
+                            [round(big[1][0], 6), round(big[1][1], 6)]])
+        for poly in polys:
+            rings = [x for x in (gembauten_ring(r) for r in poly) if x]
+            if rings:
+                parts.append([row] + rings)
+    json.dump({"a": anlagen, "p": parts}, open(os.path.join(OUT, "gemeindebauten.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print("gemeindebauten", len(anlagen), "anlagen", len(parts), "parts", os.path.getsize(os.path.join(OUT, "gemeindebauten.json")) // 1024, "KB")
+
+
 LINE_DEFAULT = {"subway": "#1D4E9E", "tram": "#D7263D", "light_rail": "#8E44AD", "trolleybus": "#1E88E5"}
 
 
@@ -965,6 +1038,8 @@ if __name__ == "__main__":
         ubahn()
         pois()
         bezirke()
+        if city["slug"] == "wien":
+            gemeindebauten()
     for slug in ("oesterreich", "welt"):
         out = os.path.join(ROOT, "site", "data", slug)
         os.makedirs(out, exist_ok=True)

@@ -99,7 +99,7 @@ export const SOURCES = [
   // (the landmarks in 3D, site/landmarks.mjs, are built from this building model and OpenStreetMap: these two entries
   // credit them, on Wien's page where they are drawn; docs/landmarks.md)
   { id: "wien", group: "karte", name: "Stadt Wien", icon: "building-complex", href: "https://data.wien.gv.at/",
-    what: "Bezirke, Baustellen und Baukörpermodell in Wien", lic: CC_BY, credit: WIEN, when: ["city:wien", "bkm"] },
+    what: "Bezirke, Baustellen, Gemeindebauten und Baukörpermodell in Wien", lic: CC_BY, credit: WIEN, when: ["city:wien", "bkm"] },
   { id: "polygon", group: "karte", name: "polygon-clipping", icon: "pentagon", href: "https://github.com/mfogel/polygon-clipping",
     what: "Rechnet die Umrisse beim Größenvergleich", lic: MIT("polygon-clipping.txt"), credit: null, when: [] },
   // (the maps to take along, site/offline.mjs, docs/offline.md: built with it the way OpenFreeMap builds its tiles)

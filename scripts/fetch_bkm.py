@@ -20,6 +20,10 @@ CELL = 0.01
 UA = {"User-Agent": "Mozilla/5.0 (compatible; tiny-maps-build/1.0)"}  # the city server answers 500 to a bare tool name
 
 
+TIMEOUT = 300   # seconds: a cell of the dense districts is 2 MB of JSON and the city's server is slow
+PAUSE = 2      # seconds between two requests of a worker
+
+
 def fetch(cx, cy):
     x0, y0 = cx * CELL, cy * CELL
     q = urllib.parse.urlencode({"service": "WFS", "request": "GetFeature", "version": "1.1.0", "typeName": "ogdwien:FMZKBKMOGD",
@@ -27,12 +31,14 @@ def fetch(cx, cy):
                                safe=",:")   # the server answers 500 to an encoded comma or colon
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(urllib.request.Request("https://data.wien.gv.at/daten/geo?" + q, headers=UA), timeout=120) as r:
-                return cx, cy, json.loads(r.read())["features"]
+            with urllib.request.urlopen(urllib.request.Request("https://data.wien.gv.at/daten/geo?" + q, headers=UA), timeout=TIMEOUT) as r:
+                feats = json.loads(r.read())["features"]
+            time.sleep(PAUSE)   # (the city's server drops the connection of a client that asks without a break)
+            return cx, cy, feats
         except Exception as e:  # noqa: BLE001
-            print("cell", cx, cy, e, file=sys.stderr)
-            time.sleep(5 * (attempt + 1))
-    raise SystemExit(f"cell {cx},{cy} kept failing")
+            print("cell", cx, cy, "attempt", attempt + 1, e, file=sys.stderr, flush=True)
+            time.sleep(10 * (attempt + 1))
+    return cx, cy, None   # (kept failing: come back to it at the end, the others go on)
 
 
 def ring(coords):
@@ -52,39 +58,68 @@ def main():
     cells = [(cx, cy) for cx in range(math.floor(W / CELL), math.floor(E / CELL) + 1) for cy in range(math.floor(S / CELL), math.floor(N / CELL) + 1)]
     workers = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     parts = files = 0
+    failed = []
+
+    def write(cx, cy, feats):
+        nonlocal parts, files
+        keep = []
+        for f in feats:
+            p, g = f.get("properties") or {}, f.get("geometry") or {}
+            top, ground, under = p.get("O_KOTE"), p.get("HOEHE_DGM"), p.get("U_KOTE")
+            if top is None or ground is None:
+                continue
+            h = round(top - ground, 1)
+            b = round(under - ground, 1) if under is not None and under > ground else 0
+            if h < 1 or h > 300 or b >= h:
+                continue
+            polys = g.get("coordinates") or []
+            polys = [polys] if g.get("type") == "Polygon" else polys if g.get("type") == "MultiPolygon" else []
+            for poly in polys:
+                if not poly or not poly[0]:
+                    continue
+                # each part in exactly one cell: the one its first corner lies in
+                lon, lat = poly[0][0]
+                if math.floor(lon / CELL) != cx or math.floor(lat / CELL) != cy:
+                    continue
+                rings = [r for r in (ring(rg) for rg in poly) if r]
+                if rings:
+                    keep.append([h, b] + rings)
+        path = os.path.join(OUT, f"{cx}_{cy}.json")
+        if keep:
+            json.dump({"p": keep}, open(path, "w"), separators=(",", ":"))
+            parts += len(keep); files += 1
+        elif os.path.exists(path):
+            os.remove(path)
+
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
         for n, (cx, cy, feats) in enumerate(pool.map(lambda c: fetch(*c), cells), 1):
-            keep = []
-            for f in feats:
-                p, g = f.get("properties") or {}, f.get("geometry") or {}
-                top, ground, under = p.get("O_KOTE"), p.get("HOEHE_DGM"), p.get("U_KOTE")
-                if top is None or ground is None:
-                    continue
-                h = round(top - ground, 1)
-                b = round(under - ground, 1) if under is not None and under > ground else 0
-                if h < 1 or h > 300 or b >= h:
-                    continue
-                polys = g.get("coordinates") or []
-                polys = [polys] if g.get("type") == "Polygon" else polys if g.get("type") == "MultiPolygon" else []
-                for poly in polys:
-                    if not poly or not poly[0]:
-                        continue
-                    # each part in exactly one cell: the one its first corner lies in
-                    lon, lat = poly[0][0]
-                    if math.floor(lon / CELL) != cx or math.floor(lat / CELL) != cy:
-                        continue
-                    rings = [r for r in (ring(rg) for rg in poly) if r]
-                    if rings:
-                        keep.append([h, b] + rings)
-            path = os.path.join(OUT, f"{cx}_{cy}.json")
-            if keep:
-                json.dump({"p": keep}, open(path, "w"), separators=(",", ":"))
-                parts += len(keep); files += 1
-            elif os.path.exists(path):
-                os.remove(path)
+            if feats is None:
+                failed.append((cx, cy))
+            else:
+                write(cx, cy, feats)
             if n % 50 == 0:
-                print(f"{n}/{len(cells)} cells, {parts} parts", flush=True)
+                print(f"{n}/{len(cells)} cells, {parts} parts, {len(failed)} failed so far", flush=True)
+    # the cells that kept failing: once more, one at a time and with patience
+    for rnd in range(3):
+        if not failed:
+            break
+        left, failed = failed, []
+        for cx, cy in left:
+            print("again", cx, cy, flush=True)
+            _, _, feats = fetch(cx, cy)
+            if feats is None:
+                failed.append((cx, cy))
+            else:
+                write(cx, cy, feats)
+        if failed:
+            time.sleep(120)
+    if failed:
+        print("still failed:", failed, file=sys.stderr)
     size = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
+    # the page shows the model only once this is there (app.js bkmUpdate): a checkout without the model, or a run that
+    # is not finished, keeps the map tiles' houses
+    if not failed:
+        json.dump({"cells": files, "parts": parts}, open(os.path.join(OUT, "index.json"), "w"), separators=(",", ":"))
     print(OUT, files, "cells", parts, "parts", size // 1024 // 1024, "MB")
 
 

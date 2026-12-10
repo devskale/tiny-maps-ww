@@ -1,0 +1,283 @@
+// Wiens Gemeindebauten (docs/gemeindebauten.md): the footprints of every Anlage of Wiener Wohnen, from Stadt Wien's
+// open data (scripts/fetch_gembauten.py, scripts/build.py -> site/data/wien/gemeindebauten.json). Drawn as a warm red
+// on the ground under the houses, as a blip per Anlage from afar, and in 3D as thin slabs over the roofs of the city's
+// own building model (see readRoofs), so the Anlagen show from the overview and from the street. A row in the legend
+// and a switch in the settings ("tv-gb", on unless switched off). A tap opens the place card with the Anlage's name,
+// address, year, flats and Wiener Wohnen's data sheet (app.js openGemeindebau prepared it). Loaded once the view
+// reaches Wien.
+//
+// The data: "a" one row per Anlage, [name, address, Bezirk, year, flats, data sheet (PDF), a point inside its largest
+// building]; "p" one row per footprint, [row in "a", ring, ring ...]: a polygon's outer ring first, then its courtyards,
+// each ring delta-coded millionths of a degree in one flat list (the first value of an axis absolute), as bkmDecode in
+// app.js reads the building model. On the map every footprint is a feature of its own with the Anlage's row in "i".
+
+const COL = "#E0502F", INK = "#0A121E", SEL = "#FF3D8F";
+const WIEN = [16.18, 48.11, 16.58, 48.33];   // the city's box: where the layer loads on the pages of Austria and the world
+const FROM_ZOOM = 11;                         // the overview: the whole city's Gemeindebauten at a glance
+const H_ZOOM = 14;                             // from here the tiles carry every house (grouped by height): the roofs
+let C = null, data = null, loading = null, fc = null, sel = -1, hTimer = 0;
+
+export function setup(ctx) {
+  if (C) { Object.assign(C, ctx); return; }
+  C = ctx;
+  if (typeof document === "undefined") return;
+  C.map.on("idle", readRoofs);
+  C.map.on("sourcedata", (e) => { if (e.sourceId === "bkm" && !e.isSourceLoaded) readRoofs(); });
+  // (the start flight begins far out: the layer comes when the camera arrives, and on Austria's and the world's
+  // pages when the view reaches Wien)
+  C.map.on("moveend", update);
+}
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+export function load() {
+  return (loading ??= fetch(C.url).then((r) => (r.ok ? r.json() : null)).then((j) => { data = j && Array.isArray(j.a) ? j : { a: [], p: [] }; return data; })
+    .catch(() => { loading = null; return null; }));
+}
+
+/* ---------- the layer ---------- */
+const ring = (r) => {
+  const out = [];
+  let x = 0, y = 0;
+  for (let i = 0; i < r.length; i += 2) { x = i ? x + r[i] : r[i]; y = i ? y + r[i + 1] : r[i + 1]; out.push([x / 1e6, y / 1e6]); }
+  out.push(out[0]);
+  return out;
+};
+export const LAYERS = ["gembau", "gembau-line", "gembau-sel", "gembau-3d", "gembau-sel3d", "gembau-p"];
+let blipH = new Map();     // Anlage -> the height its blip stands on
+let lastHouses = -1;     // the houses there were at the last look: new tiles or cells of the city's model mean another look
+export const partsOf = (i) => fc.features.filter((f) => f.properties.i === i).map((f) => ({ ring: f.geometry.coordinates[0] }));
+export const debug = () => ({ roofs: roofFeats.size, done: fc ? fc.features.filter((f) => f.properties.done).length : -1, parts: fc?.features.length, sample: [...roofFeats.values()].slice(0, 3).map((f) => [f.properties.i, f.properties.h, f.geometry.type]) });
+let roofFeats = new Map();   // the building model's parts that stand in a Gemeindebau: key -> feature with the Anlage's row "i" and its height "h"
+const ROOF = ["coalesce", ["get", "h"], 0];
+function ensureLayers() {
+  const map = C.map;
+  if (map.getSource("gembau")) return;
+  fc = { type: "FeatureCollection", features: data.p.map((p, n) => ({ type: "Feature", id: n, geometry: { type: "Polygon", coordinates: p.slice(1).map(ring) }, properties: { i: p[0] } })) };
+  map.addSource("gembau", { type: "geojson", data: fc });
+  // on the ground under the houses (above the streets), like a quarter of its own
+  const before = ["haus-3d", "route-casing", "sel-ring"].find((id) => map.getLayer(id));
+  map.addLayer({ id: "gembau", type: "fill", source: "gembau", minzoom: FROM_ZOOM, paint: { "fill-color": COL, "fill-opacity": 0.42 } }, before);
+  map.addLayer({ id: "gembau-line", type: "line", source: "gembau", minzoom: FROM_ZOOM,
+    paint: { "line-color": COL, "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], FROM_ZOOM, 0.6, 15, 1.4, 18, 2.5] } }, before);
+  map.addLayer({ id: "gembau-sel", type: "line", source: "gembau", filter: ["==", ["get", "i"], -1], layout: { "line-join": "round" },
+    paint: { "line-color": SEL, "line-opacity": 0.95, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2, 16, 4] } }, before);
+  // a blip per Anlage from afar, where its footprints are a few pixels: on the biggest building's middle, under the
+  // stations where blips collide (their sort keys are negative), over the shops; from street level the areas speak
+  const img = new Image(64, 64);
+  img.onload = () => { try { map.addImage("gembau", img, { pixelRatio: 2 }); } catch {} };
+  img.src = iconUrl;
+  map.addSource("gembau-p", { type: "geojson", data: { type: "FeatureCollection", features: data.a.map((a, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: a[6] }, properties: { i } })) } });
+  map.addLayer({ id: "gembau-p", type: "symbol", source: "gembau-p", minzoom: 8, maxzoom: 15.5,
+    layout: { "icon-image": "gembau", "icon-size": ["interpolate", ["linear"], ["zoom"], 8, .34, 12, .46, 15, .6], "icon-allow-overlap": false, "icon-padding": 1,
+              "symbol-sort-key": 30, "symbol-height-offset": ["coalesce", ["get", "h"], 0] } },
+    ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
+  // the houses of the map tiles that stand in a Gemeindebau (see readRoofs), drawn again in the warm red over the
+  // grey ones: the same footprints and heights, 30 cm taller so the roof lies over the grey roof, and translucent so
+  // the facade keeps its shading under the colour; it comes in with the houses, which fade in from zoom 14 to 14.4
+  const ids = map.getStyle().layers.map((l) => l.id), k = ids.indexOf("haus-3d");
+  map.addSource("gembau-roof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const slab = (id, colour, opacity, selected) => ({ id, type: "fill-extrusion", source: "gembau-roof", minzoom: H_ZOOM, ...(selected ? { filter: ["==", ["get", "i"], -1] } : {}),
+    paint: { "fill-extrusion-color": colour, "fill-extrusion-opacity": opacity, "fill-extrusion-vertical-gradient": false,
+             "fill-extrusion-base": 0, "fill-extrusion-height": ["+", ROOF, 0.3] } });
+  const afterHouses = k >= 0 ? ids[k + 1] : before;   // (undefined: on top, when the houses are the last layer)
+  map.addLayer(slab("gembau-3d", COL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 0.62], false), afterHouses);
+  map.addLayer(slab("gembau-sel3d", SEL, ["interpolate", ["linear"], ["zoom"], 14, 0, 14.4, 0.92], true), afterHouses);
+}
+function setShown(on) { for (const id of LAYERS) if (C.map.getLayer(id)) C.map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); }
+
+// onto the map when the view reaches Wien; how many Anlagen there are goes to the legend (C.count)
+export async function update() {
+  if (!C) return;
+  const map = C.map;
+  if (!C.on()) { if (map.getSource("gembau")) setShown(false); C.count?.(null); return; }
+  const b = map.getBounds(), view = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  if (!data && !(view[2] > WIEN[0] && view[0] < WIEN[2] && view[3] > WIEN[1] && view[1] < WIEN[3] && map.getZoom() >= FROM_ZOOM - 1)) return;
+  await load();
+  if (!data || !data.a.length || !C.on() || !map.getStyle()) return;
+  ensureLayers();
+  setShown(true);
+  if (sel >= 0) select(sel);
+  C.count?.(data.a.length);
+}
+// the switch: shown or gone at once
+export function apply() { return update(); }
+export const anlage = (i) => (data?.a[i] ? { name: data.a[i][0], addr: data.a[i][1], pos: data.a[i][6] } : null);
+
+// The Anlage under a tap (a finger looks a little round it), -1 when none. In a tilted view MapLibre tests an
+// extrusion by its footprint on the ground, so a tap on a roof lands on the ground far behind the house: the roofs
+// are tested by hand, by their silhouette on screen (the footprint on the ground and the same at its height), and
+// the nearer house wins where two overlap. Then the blip, then the ground.
+export function hit(point, finger = false) {
+  if (!C?.on() || !fc || !C.map.getLayer("gembau")) return -1;
+  const map = C.map, r = finger ? 6 : 2;   // (a bare point made MapLibre answer with every feature of the tile)
+  const box = [[point.x - r, point.y - r], [point.x + r, point.y + r]];
+  const layers = ["gembau-p", "gembau"].filter((id) => map.getLayer(id));
+  if (map.getPitch() > 8) {
+    const i = roofHit(point, r);
+    if (i >= 0) return i;
+  }
+  const f = map.queryRenderedFeatures(box, { layers }).sort((a, b) => layers.indexOf(a.layer.id) - layers.indexOf(b.layer.id))[0];
+  return f ? +f.properties.i : -1;
+}
+// a roof's silhouette on screen: a pinhole camera of MapLibre's vertical field of view, a point at height h over a
+// ground point at the screen's y standing y - h·sin(2φ)/(2·mpp·cos θ) with φ the ray's angle from the vertical there
+function roofHit(point, r) {
+  if (!roofFeats.size) return -1;
+  const map = C.map, H = map.getCanvas().clientHeight, fov = ((map.getVerticalFieldOfView?.() ?? 36.87) * Math.PI) / 180;
+  const f = (H / 2) / Math.tan(fov / 2);   // the focal length in pixels
+  const c = map.getCenter(), mpp = (40075016.686 * Math.cos((c.lat * Math.PI) / 180)) / 2 ** (map.getZoom() + 8), theta = (map.getPitch() * Math.PI) / 180;
+  let best = -1, near = -Infinity;
+  for (const rf of roofFeats.values()) {
+    const ring = rf.geometry.coordinates[0], h = rf.properties.h;
+    const pts = [];
+    let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity;
+    for (const [lng, lat] of ring) {
+      const p = map.project([lng, lat]);
+      const phi = theta - Math.atan((p.y - H / 2) / f);
+      const up = (h * Math.sin(2 * phi)) / (2 * mpp * Math.cos(theta));
+      pts.push([p.x, p.y], [p.x, p.y - up]);
+      minY = Math.min(minY, p.y - up); maxY = Math.max(maxY, p.y); minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+    }
+    if (point.x < minX - r || point.x > maxX + r || point.y < minY - r || point.y > maxY + r) continue;
+    if (!inHull(point, hull(pts))) continue;
+    if (maxY > near) { near = maxY; best = rf.properties.i; }
+  }
+  return best;
+}
+// Andrew's monotone chain: the convex hull of points on screen
+function hull(pts) {
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  upper.pop(); lower.pop();
+  return lower.concat(upper);
+}
+const inHull = (p, h) => {
+  let inside = false;
+  for (let i = 0, j = h.length - 1; i < h.length; j = i++) {
+    const [xi, yi] = h[i], [xj, yj] = h[j];
+    if ((yi > p.y) !== (yj > p.y) && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+// the Anlage whose card is open: its outline on the ground and its roofs in the map's pink
+export function select(i) {
+  sel = i;
+  if (!C.map.getLayer("gembau-sel")) return;
+  for (const id of ["gembau-sel", "gembau-sel3d"]) C.map.setFilter(id, ["==", ["get", "i"], i]);
+}
+export function unselect() {
+  if (sel < 0) return;
+  sel = -1;
+  for (const id of ["gembau-sel", "gembau-sel3d"]) if (C.map.getLayer(id)) C.map.setFilter(id, ["==", ["get", "i"], -1]);
+}
+
+// the houses that stand in the footprints on screen, once the map is idle: the parts of the city's building model
+// when the setting "Detaillierte Gebäude" shows it (site/data/wien/bkm: the same survey as the footprints), else the
+// map tiles' houses. From zoom 14 the tiles (OpenMapTiles) group every house of a height into one feature, so a house
+// is one ring of a feature. A house belongs to a footprint when half of its corners lie in it; each house becomes a
+// roof slab with its own footprint and height (gembau-roof), so every slab lies on the house that is drawn and nothing
+// hovers. A footprint in none of the houses stays on the ground only, and is looked at again when more of the city's
+// model has come (lastHouses). The blips stand on their Anlage's tallest house in 3D
+function readRoofs() {
+  clearTimeout(hTimer);
+  hTimer = setTimeout(() => {
+    const map = C.map;
+    if (!fc || !map.getSource("gembau-roof") || map.getZoom() < H_ZOOM) return;
+    const city = map.getSource("bkm") && map.getLayoutProperty("haus-wien", "visibility") === "visible";
+    const houses = city ? map.querySourceFeatures("bkm") : map.querySourceFeatures("omt", { sourceLayer: "building" });
+    const again = houses.length !== lastHouses;
+    lastHouses = houses.length;
+    const b = map.getBounds(), w = b.getWest(), e = b.getEast(), s = b.getSouth(), n = b.getNorth();
+    const cell = 0.002, grid = new Map(), todo = [];
+    for (const f of fc.features) {
+      if (f.properties.roofed || (f.properties.done && !again)) continue;
+      const r = f.geometry.coordinates[0];
+      let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+      for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 < w || x0 > e || y1 < s || y0 > n) continue;
+      f.box = [x0, y0, x1, y1];
+      todo.push(f);
+      for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++)
+        (grid.get(gx + ":" + gy) || grid.set(gx + ":" + gy, []).get(gx + ":" + gy)).push(f);
+    }
+    if (!todo.length) return;
+    const inRing = (x, y, r) => {
+      let inside = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [xi, yi] = r[i], [xj, yj] = r[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+    const tall = new Map();   // Anlage -> the tallest house in it (for the blips)
+    let added = false;
+    for (const bf of houses) {
+      const h = city ? bf.properties.h : bf.properties.render_height ?? 12;
+      if (!(h > 0) || bf.properties.hide_3d) continue;
+      const g = bf.geometry;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      for (const poly of polys) {
+        const r = poly[0];
+        let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+        for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        const key = (city ? "b" : "t") + bf.id + ":" + x0 + "," + y0;   // (the model's parts have no id)
+        if (roofFeats.has(key)) continue;
+        const seen = new Set();
+        for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++)
+          for (const f of grid.get(gx + ":" + gy) || []) {
+            if (seen.has(f) || f.box[0] > x1 || f.box[2] < x0 || f.box[1] > y1 || f.box[3] < y0) continue;
+            seen.add(f);
+            const fr = f.geometry.coordinates[0];
+            let inside = 0;
+            for (const [x, y] of r) if (x >= f.box[0] && x <= f.box[2] && y >= f.box[1] && y <= f.box[3] && inRing(x, y, fr)) inside++;
+            if (inside * 2 < r.length) continue;
+            const i = f.properties.i;
+            // (a house in two footprints, or in two Anlagen: it keeps the first; the slab is the same)
+            roofFeats.set(key, { type: "Feature", id: roofFeats.size, geometry: { type: "Polygon", coordinates: poly }, properties: { i, h } });
+            added = true;
+            f.properties.roofed = true;
+            tall.set(i, Math.max(tall.get(i) || 0, h));
+            break;
+          }
+      }
+    }
+    for (const f of todo) f.properties.done = true;
+    if (added) map.getSource("gembau-roof").setData({ type: "FeatureCollection", features: [...roofFeats.values()] });
+    if (tall.size && map.getSource("gembau-p")?.updateData) {
+      for (const [i, h] of tall) blipH.set(i, Math.max(blipH.get(i) || 0, h));
+      map.getSource("gembau-p").updateData({ update: [...tall].map(([i]) => ({ id: i, addOrUpdateProperties: [{ key: "h", value: blipH.get(i) }] })) });
+    }
+  }, 300);
+}
+
+/* ---------- the card ---------- */
+// the badge of the legend's row and the card: a house on a warm red square (Lucide building-2 in white)
+const GLYPH = '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>';
+export const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="5" fill="${COL}" stroke="${INK}" stroke-width="2.6"/>` +
+  `<g transform="translate(7.4 7.4) scale(.72)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${GLYPH}</g></svg>`);
+// fills the place card (app.js openGemeindebau prepared it): name, address, the year, the flats and the Bezirk as
+// rows, the credit Stadt Wien's licence asks for word for word (never translated), and the data sheet
+export function showCard(i) {
+  const $ = (id) => document.getElementById(id), t = C.tr, [name, addr, bez, year, flats, pdf] = data.a[i];
+  $("cardIcon").src = iconUrl;
+  $("cardName").textContent = name;
+  $("cardKind").hidden = false; $("cardKind").textContent = t("Gemeindebau");
+  if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
+  const num = new Intl.NumberFormat(C.locale);
+  const rows = [[t("Baujahr"), year ? String(year) : "–"], [t("Wohnungen"), flats ? num.format(flats) : "–"]];
+  if (bez) { const bn = C.bezirkName?.(bez); rows.push([t("Bezirk"), bn ? `${bez}. ${bn}` : `${bez}.`]); }
+  $("cardHours").hidden = false;
+  $("cardHours").replaceChildren(...rows.flatMap(([k, v]) => [el("span", "h-days", k), el("span", "h-times", v)]));
+  $("cardCuisine").hidden = false; $("cardCuisine").textContent = t("Gemeindebau der Stadt Wien (Wiener Wohnen)");
+  if (pdf && /^https?:\/\//.test(pdf)) { $("cardWeb").hidden = false; $("cardWeb").href = pdf; $("cardWeb").textContent = t("Datenblatt von Wiener Wohnen (PDF)"); }
+  const src = $("cardSrc");
+  src.hidden = false;
+  src.replaceChildren(el("span", "", "Datenquelle: Stadt Wien – data.wien.gv.at"), document.createElement("br"), t("Nach Angabe der Stadt Wien, ohne Gewähr."));
+  const credit = src.firstChild;
+  if (credit) credit.lang = "de";
+}

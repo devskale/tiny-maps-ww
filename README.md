@@ -22,6 +22,7 @@ opening hours or the next departures, and get a route there. No ads, no cookies,
 
 <img src="docs/img/map.webp" alt="Vienna's Innere Stadt in 3D with blips for every place, the legend with counts per kind and the minimap in the corner" width="100%">
 
+- **Wiens Gemeindebauten** as a warm red: every Anlage of Wiener Wohnen with its houses whole in the colour from street level, a blip from afar, and a card with the year, the flats and Wiener Wohnen's data sheet ([docs/gemeindebauten.md](docs/gemeindebauten.md)).
 - **56 kinds of places**, from coffee houses, wine taverns and sausage stands to ATMs, pharmacies, toilets, drinking
   fountains, garages, stations and taxi ranks. Filters for vegan, vegetarian, kosher and halal, and every filter lives in the link,
   so a shared map shows the same.

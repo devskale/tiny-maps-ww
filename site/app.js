@@ -131,7 +131,7 @@ function bodenOn() {
 }
 // (asked before the looks' list below is made: by the setting's own word)
 function bodenApply() { if (bodenOn()) boden?.apply(); }
-const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events"];
+const SETTING_KEYS = ["tv-cool", "tv-lang", "tv-look", "tv-voice", "tv-voice-pick", "tv-voice-rate", "tv-chime", "tv-veh", "tv-blitzer", "tv-radar", "tv-boden", "tv-bkm", "tv-air", "tv-names", "tv-text", "tv-fps", "tv-orbit", "tv-favs", "tv-keys", "tv-charge", "tv-nav-ok", "tv-events", "tv-gb"];
 // (its parts: umzug, wfav= the favourites as a favourites link packs them, wset= the settings; ?von=world, see
 // site/move.js, only keeps the address apart from the one browsers may still redirect, and goes at once)
 const MOVED_IN = (() => {
@@ -707,7 +707,7 @@ if (hashAtStart && location.hash !== hashAtStart) {
   writeHash(p);
 }
 if (new URLSearchParams(location.search).has("test")) window.__tv = { get map() { return map; }, svcBit, openNow, get liveAt() { return liveAt.m; }, deepInAustria, camAllowedHere, get boden() { return boden; }, get landmarks() { return landmarks; }, get player() { return player; }, get waypoint() { return waypoint; }, get nav() { return nav; }, get vc() { return voiceCmd; }, get navAfter() { return navAfter; }, stopsAlong, navAddStop, get sug() { return [suggestFor, suggestSel, suggestItems.length]; }, get bg() { return { queue: bg.queue.length, done: bg.done.size, bytes: bg.bytes, visit: bg.visit, tpl: !!bg.tpl, running: bg.running }; },
-  get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; },
+  get nav() { return nav; }, get voice() { return voice; }, get glide() { return glide; }, get gb() { return gbM; }, navShown: () => (nav.on && !glide.hidden ? glide.pos : null), warnCams, routeCams, setPos: (p) => { player.pos = p; },
   // (riding along: the trip ridden and since when its vehicle is not found, see startRide)
   get ride() { return riding ? { key: riding.key, lostAt: riding.lostAt || 0, k: riding.k } : null; } };
 // (the loading screen goes: only a drawn map took it away, and without one the notice sat under its spinner for good)
@@ -748,11 +748,15 @@ const LEVELS = innerWidth <= 640 ? [9.5, 10, 12.3, 13.6] : [10, 10.5, 12.8, 14.2
 // (a city page lies in the world as well: a world city tapped there gets them too, see "pois-w")
 const POI_LAYERS = LEVELS.map((_, i) => "pois-" + i).concat(!ISLE ? ["pois-w", "flughafen-w"] : []);
 // Which kinds are shown lives in the link (#...&show=trafik,heuriger), so a filtered view can be shared.
+// This map is Wiener Wohnen's (Hausbetreuung): the public transport and the Gemeindebauten (site/gemeindebauten.mjs)
+// are on by default; the shops, cafés and the rest wait for a click in the legend, and the link carries the choice
+const PUBLIC_KINDS = ["ubahn", "fernbahnhof", "bahnhof", "tram", "bus", "flughafen", "taxi"];
 const NONE = ["==", ["get", "i"], -2];
-let shown = null; // null: all kinds; empty Set: none; else a Set of kind keys
+let shown = new Set(PUBLIC_KINDS); // null: all kinds; empty Set: none; else a Set of kind keys
 {
   const p = hashParams().get("show");
   if (p === "none") shown = new Set();
+  else if (p === "all") shown = null;
   else if (p) shown = new Set(p.split(",").filter(Boolean));
 }
 // places come in cells of about 19 x 28 km, loaded for what is on screen; the overview kinds are always there
@@ -809,6 +813,10 @@ function refreshPlaces() {
    of a building with its real height (towers, courtyard wings, roof steps, arcades), instead of the map tiles' one
    height per house. Loaded from street level in cells of about 1 km around the view (scripts/fetch_bkm.py) ---------- */
 let bkmOn = localStorage.getItem("tv-bkm") === "on";
+// the city's model is shown only once it is all there: scripts/fetch_bkm.py writes bkm/index.json at the end of its
+// run, and a checkout or a run without it keeps the map tiles' houses (otherwise whole districts stood without houses)
+let bkmReady = false;
+fetch(D("bkm/index")).then((r) => (r.ok ? r.json() : null)).then((j) => { bkmReady = !!j?.cells; bkmUpdate?.(); }).catch(() => {});
 const BKM_CELL = 0.01, bkmCells = new Map();
 let bkmShown = "", bkmSeq = 0;
 function bkmDecode(pack) {
@@ -892,7 +900,7 @@ function houseFilter() {
 let bkmActive = false;
 const bkmIn = new Map();   // the cells now in the map's source, with their parts' ids
 function bkmUpdate() {
-  const z = map.getZoom(), c = map.getCenter(), on = bkmOn && z >= 14.5 && inWien([c.lng, c.lat]);
+  const z = map.getZoom(), c = map.getCenter(), on = bkmOn && bkmReady && z >= 14.5 && inWien([c.lng, c.lat]);
   bkmActive = on;
   // the tiles' houses step aside where the city's model stands; the church models stay (with roofs and spires, finer
   // than the model's blocks), and the model's parts inside a church are left out
@@ -1121,7 +1129,9 @@ function poiFilter(i) {
 }
 function writeShowToLink() {
   const p = hashParams();
-  if (shown) p.set("show", shown.size ? [...shown].join(",") : "none"); else p.delete("show");
+  // (the map's own default, the public kinds alone, is not written: the link stays short)
+  const isDefault = shown && shown.size === PUBLIC_KINDS.length && PUBLIC_KINDS.every((k) => shown.has(k));
+  if (shown && !isDefault) p.set("show", shown.size ? [...shown].join(",") : "none"); else p.delete("show");
   writeHash(p);
 }
 map.on("moveend", () => { if (shown) setTimeout(writeShowToLink, 0); });
@@ -1223,6 +1233,7 @@ map.on("load", async () => {
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
   setupFavs();   // the saved places over the blips (see "the saved places on the map")
   startEvents();   // the events over them (see "events")
+  startGemeindebauten();   // Wien's Gemeindebauten on the ground and over the roofs (see "gemeindebauten")
   // place names from the map tiles, for the readout outside the city districts we know
   map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",
     filter: ["match", ["get", "class"], WORLD ? ["country", "state", "city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"] : ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet"], true, false],
@@ -1297,7 +1308,7 @@ function buildLegend() {
   };
   const all = row(null, tr("Alle"), 0, null);
   all.className = "list-all";
-  list.append(all, favLegend(), eventsLegend());
+  list.append(all, favLegend(), eventsLegend(), gemeindebautenLegend());
   renderFavList();
   const cityLinks = () => {
     const h = document.createElement("li"); h.className = "group"; h.textContent = tr(TILE_MODE ? "Städte mit allen Details" : "Andere Städte");
@@ -1374,7 +1385,11 @@ function blipAt(point, finger = false) {
     const far = (g) => { if (g.geometry.type !== "Point") return 0; const p = map.project(g.geometry.coordinates); return Math.hypot(p.x - point.x, p.y - point.y); };
     const named = (g) => !!(g.properties.name || g.properties["name:de"] || g.properties["name:latin"]);
     f = hits.map((g) => [g, far(g)]).sort((a, b) => named(b[0]) - named(a[0]) || a[1] - b[1])[0]?.[0];
-  } else f = map.queryRenderedFeatures(point, { layers: [...POI_LAYERS, "pois-hover"] })[0];
+  } else {
+    // (a box of a few pixels, as the events' hit test does: a bare point made MapLibre answer with every blip of the tile)
+    const near = map.queryRenderedFeatures([[point.x - 3, point.y - 3], [point.x + 3, point.y + 3]], { layers: [...POI_LAYERS, "pois-hover"] });
+    f = near.sort((a, b) => a.layer.id.localeCompare(b.layer.id))[0];
+  }
   if (f && (f.layer.id === "pois-w" || f.layer.id === "flughafen-w")) {
     const key = f.layer.id === "flughafen-w" ? "flughafen" : worldKind(f.properties), c = CATS.findIndex((x) => x.key === key);
     if (c < 0) return null;
@@ -1840,6 +1855,9 @@ map.on("click", (e) => {
   if (fav) { const x = savedList().filter((y) => samePlace(y.pos, fav.geometry.coordinates)).sort((a, b) => (a.kind === "star") - (b.kind === "star"))[0]; if (x) { openFav(x); cardTapCam(); return; } }
   // a landmark's model (the Parlament, the Rathaus...): its card, unless a blip was tapped
   if (!f && landmarks?.hit(e.point)) { cardTapCam(); return; }
+  // a Gemeindebau's footprint (site/gemeindebauten.mjs): its card, unless a blip was tapped
+  const gb = f ? -1 : gbM?.hit(e.point, lastPointer === "touch") ?? -1;
+  if (gb >= 0) { openGemeindebau(gb); cardTapCam(); return; }
   // a river gauge's dot (site/live-at.mjs): its sheet, unless a blip was tapped
   if (!f && liveAt.m?.hit(e.point, lastPointer === "touch")) return;
   if (f) { if (CATS[f.properties.c]?.key !== "polizei") poke(f); openCard(f); cardTapCam(); }
@@ -3006,6 +3024,7 @@ async function openCard(f) {
 }
 function closeCard() {
   selMark(null);
+  gbM?.unselect();   // (the Gemeindebau whose card was open: its outline and roofs in the map's pink, see "gemeindebauten")
   $("card")._sheet?.leaving();   // (on a phone it slides out at the height it shows now, its content cleared below)
   if (shareFor?.btn === $("cardShare")) closeShare();
   if (riding) stopRide();
@@ -3475,7 +3494,7 @@ map.on("moveend", chargeBlips);
    and a row in the legend ("tv-events", on unless switched off); the card is the place card. Function declarations
    and a var: the map's start calls them ---------- */
 var evM = null, evLoad = null;
-function eventsOn() { try { return localStorage.getItem("tv-events") !== "off"; } catch { return true; } }
+function eventsOn() { try { return localStorage.getItem("tv-events") === "on"; } catch { return false; } }
 function events() {
   return evLoad ??= import(`./events.mjs?v=${V}`).then((m) => {
     m.setup({ map, tr, locale: LOCALE, nowMs, url: `/data/events.json?v=${V}`, on: eventsOn, count: eventsCount });
@@ -3526,7 +3545,72 @@ function openEvent(ev) {
   document.body.classList.add("card-open");
 }
 
-/* ---------- live departures at a Wien station (Wiener Linien open data, through our Worker) ---------- */
+/* ---------- Wiens Gemeindebauten (site/gemeindebauten.mjs, docs/gemeindebauten.md): the footprints of every Anlage
+   from Stadt Wien's open data, a warm red on the ground under the houses and as a slab over the roofs in 3D. A layer
+   of its own with a switch in the settings and a row in the legend ("tv-gb", on unless switched off); the card is
+   the place card. Function declarations and a var: the map's start calls them ---------- */
+var gbM = null, gbLoad = null;
+function gemeindebautenOn() { try { return localStorage.getItem("tv-gb") !== "off"; } catch { return true; } }
+function gemeindebauten() {
+  return gbLoad ??= import(`./gemeindebauten.mjs?v=${V}`).then((m) => {
+    m.setup({ map, tr, locale: LOCALE, url: `/data/wien/gemeindebauten.json?v=${DV}`, on: gemeindebautenOn, count: gemeindebautenCount,
+              bezirkName: (nr) => bezirke.find((b) => b.nr === nr)?.name || "" });
+    gbM = m;
+    return m;
+  }).catch((e) => { console.warn("gemeindebauten", e); gbLoad = null; return null; });
+}
+// on Wien's page at the start, elsewhere once the view reaches the city
+function startGemeindebauten() {
+  if (!gemeindebautenOn()) return;
+  const reach = () => { const b = map.getBounds(); return map.getZoom() >= 10 && b.getEast() > 16.18 && b.getWest() < 16.58 && b.getNorth() > 48.11 && b.getSouth() < 48.33; };
+  if (CITY.slug === "wien" || reach()) gemeindebauten().then((m) => m?.update());
+  else map.on("moveend", function seen() { if (!reach()) return; map.off("moveend", seen); gemeindebauten().then((m) => m?.update()); });
+}
+function gemeindebautenCount(n) { const c = $("gbCount"); if (c) c.textContent = n == null ? "" : fmt(n); }
+function setGemeindebauten(on) {
+  try { localStorage.setItem("tv-gb", on ? "on" : "off"); } catch {}
+  $("setGembauten").checked = on;
+  $("gbHead")?.setAttribute("aria-pressed", String(on));
+  if (!on && $("card").dataset.kind === "gemeindebau") closeCard();
+  if (on || gbM) gemeindebauten().then((m) => m?.apply());
+}
+// the badge of the legend's row (the module's iconUrl, the same picture, which is not loaded yet at this point)
+const GB_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="5" fill="#E0502F" stroke="#0A121E" stroke-width="2.6"/><g transform="translate(7.4 7.4) scale(.72)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></g></svg>');
+function gemeindebautenLegend() {
+  const li = document.createElement("li"), b = document.createElement("button");
+  // (the row where the layer loads: Wien's page and Austria's; on the world's page nothing loads, so no row)
+  if (CITY.slug !== "wien" && !TILE_MODE) return document.createDocumentFragment();
+  b.type = "button"; b.className = "kind gb-head"; b.id = "gbHead";
+  b.setAttribute("aria-pressed", String(gemeindebautenOn()));
+  b.append(Object.assign(document.createElement("img"), { src: GB_ICON, alt: "" }),
+    Object.assign(document.createElement("span"), { className: "label", textContent: tr("Gemeindebauten") }),
+    Object.assign(document.createElement("span"), { className: "n", id: "gbCount" }));
+  b.addEventListener("click", () => setGemeindebauten(!gemeindebautenOn()));
+  li.append(b);
+  return li;
+}
+// a Gemeindebau's card: the place card with the Anlage's rows (gemeindebauten.mjs showCard), the route there and sharing
+function openGemeindebau(i) {
+  const a = gbM?.anlage(i);
+  if (!a) return;
+  liveAt.m?.closeSheet();
+  plainCardHead();
+  const card = $("card");
+  card.dataset.kind = "gemeindebau";
+  map.doubleClickZoom.disable();
+  cardPlace = { pos: a.pos.slice(), name: a.name, report: null };
+  $("cardReport").hidden = true;
+  for (const id of ["cardStatus", "cardHours", "cardAddr", "cardWeb", "cardPhone", "cardLines", "cardCuisine", "cardAccess", "cardSrc", "cardDeps", "cardAir"]) $(id).hidden = true;
+  clearInterval(depTimer); clearInterval(airTimer);
+  gbM.showCard(i);
+  gbM.select(i);
+  selMark(null);
+  $("cardRoute").hidden = false;
+  card.hidden = false;
+  placeCard();
+  renderSave();
+  document.body.classList.add("card-open");
+}
 let depTimer = 0;
 // The aircraft relay's address (see the aircraft further down). On your own computer local/serve.mjs names it on the
 // page (data-air); online the relay runs outside Cloudflare, and its address goes here (and into the pages'
@@ -3538,7 +3622,7 @@ const AIR_BASE = document.documentElement.dataset.air || (/(^|\.)nenaj\.at$/.tes
 // the train relay (relay/rail.mjs, docs/trains-europe.md "Real time"): online at rail.nenaj.at, inside the portable app under /rail
 const RAIL_RT = document.documentElement.dataset.rail || (/(^|\.)nenaj\.at$/.test(location.hostname) ? "https://rail.nenaj.at" : "");
 let air = null, airLoading = false, airTimer = 0;
-const airOn = () => localStorage.getItem("tv-air") !== "off";
+const airOn = () => localStorage.getItem("tv-air") === "on";
 const KIND_COLOUR = { tram: "#D7263D", bus: "#1E88E5", sbahn: "#0072BC", other: "#6B7A90" };
 function lineColour(name) {
   if (/^U\d$/.test(name) && ALL_LINE_COLOURS[name]) return ALL_LINE_COLOURS[name];   // the Wiener Linien's own U-Bahn colours
@@ -3907,7 +3991,7 @@ let blitzerStand = "", blitzerSections = [];
 const loadBlitzer = () => (blitzer ??= fetch(`/data/at/blitzer.json?v=${DV}`).then((r) => (r.ok ? r.json() : {})).then((d) => { blitzerStand = d.stand || ""; blitzerSections = d.sections || []; return d.pts || []; }).catch(() => []));
 let blitzerShown = false;
 // (the speed cameras on the map can be switched off in the settings, "Radarstandorte"; the warning is apart)
-const radarShown = () => localStorage.getItem("tv-radar") !== "off";
+const radarShown = () => localStorage.getItem("tv-radar") === "on";
 function maybeBlitzer() {
   if (blitzerShown || flying || !radarShown() || map.getZoom() < 12.5) return;
   const c = map.getCenter();
@@ -3944,8 +4028,8 @@ map.once("idle", maybeBlitzer);
    while the view's middle lies in one, a line in the route planner) and eHYD's river gauges (dots, a sheet). Both from
    our API, never from the services themselves. Loaded the first time the view reaches Austria with a switch on; the
    state on the function itself (a declaration: safe at any moment of the start) ---------- */
-function warnOn() { try { return localStorage.getItem("tv-warn") !== "off"; } catch { return true; } }
-function gaugeOn() { try { return localStorage.getItem("tv-pegel") !== "off"; } catch { return true; } }
+function warnOn() { try { return localStorage.getItem("tv-warn") === "on"; } catch { return false; } }
+function gaugeOn() { try { return localStorage.getItem("tv-pegel") === "on"; } catch { return false; } }
 function liveAt() {
   return (liveAt.p ??= import(`./live-at.mjs?v=${V}`).then((m) => {
     m.setup({ map, tr, locale: LOCALE, makeSheet, css: `/live-at.css?v=${V}`, app: $("app"), nowMs, warnOn, gaugeOn,
@@ -9368,6 +9452,13 @@ function openFav(x) {
   const set = $("setEvents");
   set.checked = eventsOn();
   set.addEventListener("change", (e) => setEvents(e.target.checked));
+}
+
+// the Gemeindebauten's switch, the same as their row in the legend (see "gemeindebauten")
+{
+  const set = $("setGembauten");
+  set.checked = gemeindebautenOn();
+  set.addEventListener("change", (e) => setGemeindebauten(e.target.checked));
 }
 
 /* ---------- street names, a setting ("tv-names", off: the map stays as clean as it was). From the map tiles: the

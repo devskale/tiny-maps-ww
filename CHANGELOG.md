@@ -26,6 +26,10 @@ How to keep this file current:
 
 ## 2026-12-10
 
+- **Maps:** Wien's Gemeindebauten on the map: every Anlage of Wiener Wohnen as a warm red, a blip from afar, its houses whole in the colour from street level, and a card with name, address, year, flats and the data sheet ([docs/gemeindebauten.md](docs/gemeindebauten.md)). The map opens over the Reumannplatz's Anlagen in 3D and shows the public transport and the Gemeindebauten by default; the other kinds wait for a click in the legend.
+- **Maps:** "Detaillierte Gebäude in Wien" is shown only once the city's building model is all there (a missing or unfinished download keeps the map tiles' houses).
+- **Fixes:** A click on a blip in a tilted view no longer hit a blip far away (a bare point as query made MapLibre answer with every blip of the tile).
+
 <!-- highlights
 big de: Fünf neue Kartenstile: Vektor, Pergament, Aufbau, Kartentisch und Pixel
     en: Five new map styles: Vector, Parchment, Builder, Map table and Pixel
