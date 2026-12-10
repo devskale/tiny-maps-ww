@@ -79,6 +79,81 @@ html[data-city="welt"] body.look-pixel #map { background:
 /* iOS colours the status bar of a home-screen app from what is at the top of the page while it starts, and that is
    this loading screen: sea blue on Austria and the cities, the night sky on the world (was near black) */
 html[data-city="welt"] .poster { background: #110B2B; }
+/* Style-specific loading screens (set synchronously by boot.js via html[data-look]) */
+html[data-look="mini"] .poster { background: linear-gradient(180deg, #5FA3C4 0%, #B8D4C2 46%, #8DB255 100%); }
+html[data-city="welt"][data-look="mini"] .poster { background: linear-gradient(180deg, #110B2B 0%, #241449 38%, #6D2B78 78%, #D2558E 100%); }
+html[data-look="mini"] .intro-sub { background: #3B332C; color: #FFF4DC; }
+html[data-look="mini"] .top-tint { background: #5FA3C4; }
+
+html[data-look="real"], html[data-look="real"] body { background: #4D88C4; }
+html[data-look="real"] .poster { background: linear-gradient(180deg, #4D88C4 0%, #9EC0DF 48%, #56634A 100%); }
+html[data-city="welt"][data-look="real"], html[data-city="welt"][data-look="real"] body { background: #02050C; }
+html[data-city="welt"][data-look="real"] .poster { background: radial-gradient(circle at 50% 48%, rgba(92, 168, 255, .28) 0%, rgba(10, 24, 52, .12) 45%, rgba(2, 5, 12, 0) 75%), linear-gradient(180deg, #02040A 0%, #050C1B 55%, #0A1830 100%); }
+html[data-look="real"] .intro-sub { background: #141A24; color: #F5F8FC; }
+html[data-look="real"] .top-tint { background: #4D88C4; }
+html[data-city="welt"][data-look="real"] .top-tint { background: #02050C; }
+
+html[data-look="vektor"], html[data-look="vektor"] body { background: #03070A; }
+html[data-look="vektor"] .poster {
+  background:
+    radial-gradient(circle at 50% 46%, rgba(53, 208, 140, .18) 0%, rgba(3, 7, 10, 0) 62%),
+    repeating-linear-gradient(0deg, rgba(31, 130, 89, .14) 0 1px, transparent 1px 44px),
+    repeating-linear-gradient(90deg, rgba(31, 130, 89, .14) 0 1px, transparent 1px 44px),
+    #03070A;
+}
+html[data-look="vektor"] .intro-city { color: #9CFFD6; -webkit-text-stroke-color: #03070A; text-shadow: 0 0 26px rgba(53, 208, 140, .55); }
+html[data-look="vektor"] .intro-sub { background: #03070A; color: #35D08C; border: 1.5px solid #35D08C; }
+html[data-look="vektor"] .intro-tip { color: #74DDB2; text-shadow: 0 1px 4px #03070A; }
+html[data-look="vektor"] .intro-spin span { border-color: rgba(53, 208, 140, .24); border-top-color: #35D08C; }
+html[data-look="vektor"] .top-tint { background: #03070A; }
+
+html[data-look="pergament"], html[data-look="pergament"] body { background: #ECDFC0; }
+html[data-look="pergament"] .poster {
+  background: radial-gradient(circle at 46% 44%, #F6EDD5 0%, #ECDFC0 56%, #D7C397 100%);
+  box-shadow: inset 0 0 0 10px #ECDFC0, inset 0 0 0 11.5px rgba(59, 42, 32, .35);
+}
+html[data-look="pergament"] .intro-city { font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #2E2018; -webkit-text-stroke-color: #F6EDD5; text-shadow: 4px 5px 0 rgba(59, 42, 32, .22); }
+html[data-look="pergament"] .intro-sub { background: #A3262A; color: #F6EDD5; }
+html[data-look="pergament"] .intro-tip { color: #2E2018; text-shadow: none; }
+html[data-look="pergament"] .intro-spin span { border-color: rgba(59, 42, 32, .22); border-top-color: #A3262A; }
+html[data-look="pergament"] .top-tint { background: #ECDFC0; }
+
+html[data-look="aufbau"], html[data-look="aufbau"] body { background: #89CBF0; }
+html[data-look="aufbau"] .poster {
+  background: linear-gradient(180deg, #74BEEA 0%, #BDE7FB 48%, #E8EAD2 48%, #DDE2C6 100%);
+}
+html[data-look="aufbau"] .intro-city { color: #FFFFFF; -webkit-text-stroke-color: #1F2937; text-shadow: 4px 6px 0 rgba(31, 41, 55, .24); }
+html[data-look="aufbau"] .intro-sub { background: #F0387F; color: #FFFFFF; border-radius: 6px; }
+html[data-look="aufbau"] .intro-tip { color: #1F2937; text-shadow: none; }
+html[data-look="aufbau"] .intro-spin span { border-color: rgba(31, 41, 55, .18); border-top-color: #F0387F; }
+html[data-look="aufbau"] .top-tint { background: #74BEEA; }
+
+html[data-look="kartentisch"], html[data-look="kartentisch"] body { background: #D8DBC8; }
+html[data-look="kartentisch"] .poster {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(251, 250, 241, .55) 0%, rgba(216, 219, 200, 0) 68%),
+    repeating-linear-gradient(0deg, rgba(30, 30, 28, .06) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, rgba(30, 30, 28, .06) 0 1px, transparent 1px 48px),
+    #D8DBC8;
+}
+html[data-look="kartentisch"] .intro-city { color: #1E1E1C; -webkit-text-stroke-color: #FBFAF1; text-shadow: 4px 4px 0 rgba(30, 30, 28, .25); }
+html[data-look="kartentisch"] .intro-sub { background: #D12F2A; color: #FBFAF1; border: 1.5px solid #1E1E1C; box-shadow: 3px 3px 0 rgba(30, 30, 28, .28); }
+html[data-look="kartentisch"] .intro-tip { color: #1E1E1C; text-shadow: none; }
+html[data-look="kartentisch"] .intro-spin span { border-color: rgba(30, 30, 28, .2); border-top-color: #D12F2A; }
+html[data-look="kartentisch"] .top-tint { background: #D8DBC8; }
+
+html[data-look="pixel"], html[data-look="pixel"] body { background: #1C1638; }
+html[data-look="pixel"] .poster {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 248, 220, .04) 0 2px, transparent 2px 32px),
+    repeating-linear-gradient(90deg, rgba(255, 248, 220, .04) 0 2px, transparent 2px 32px),
+    linear-gradient(180deg, #181234 0%, #2A2248 56%, #3D316A 100%);
+}
+html[data-look="pixel"] .intro-city { color: #F8D838; -webkit-text-stroke-color: #241C2C; text-shadow: 6px 6px 0 #241C2C; }
+html[data-look="pixel"] .intro-sub { background: #2A2248; color: #FFF8DC; border: 2px solid #FFF8DC; box-shadow: 0 0 0 2px #241C2C, 4px 4px 0 #241C2C; }
+html[data-look="pixel"] .intro-tip { color: #FFF8DC; text-shadow: 2px 2px 0 #241C2C; }
+html[data-look="pixel"] .intro-spin span { border-color: rgba(255, 248, 220, .25); border-top-color: #F8D838; }
+html[data-look="pixel"] .top-tint { background: #181234; }
 .poster.gone { opacity: 0; pointer-events: none; }
 .intro { position: absolute; inset: 0; z-index: 1; }
 .intro p { margin: 0; }

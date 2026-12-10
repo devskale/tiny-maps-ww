@@ -12,6 +12,14 @@ const AWAY = (() => {
   return null;
 })();
 if (AWAY) location.replace(AWAY);
+// apply the chosen map style before first paint so the loading screen matches the style (zero flash)
+const KEPT_LOOK = (() => {
+  try {
+    const v = localStorage.getItem("tv-look") || "";
+    return ["mini", "real", "vektor", "pergament", "aufbau", "kartentisch", "pixel"].includes(v) ? v : "";
+  } catch { return ""; }
+})();
+if (KEPT_LOOK) document.documentElement.dataset.look = KEPT_LOOK;
 // a different tip on each visit, as loading screens do
 const TIPS = ["Ein Rechtsklick oder langes Drücken auf die Karte setzt Start oder Ziel.", "Tipp auf ein Symbol: Öffnungszeiten, Adresse und an Stationen die Abfahrten.",
   "Mit 3D kippst du die Stadt; zwei Finger drehen sie.", "Die Filter links landen im Link, so teilst du zum Beispiel alle Trafiken.",

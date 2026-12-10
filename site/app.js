@@ -12700,6 +12700,7 @@ async function applyLook() {
   // City of Vienna's with its photo, the satellite pictures' with theirs, see miniCredits)
   if (!photo) { for (const id of ["miniCredit", "miniCreditWien", "miniCreditS2", "miniCreditBM", "miniCreditDem"]) $(id).hidden = true; for (const a of natLinks.values()) a.hidden = true; miniCredits.last = ""; }
   for (const id of Object.keys(LOOKS)) if (id !== "spiel") document.body.classList.toggle("look-" + id, id === want);
+  if (want === "spiel") delete document.documentElement.dataset.look; else document.documentElement.dataset.look = want;
   // (read by setBuildings, which runs before this list is made, and by app.css)
   document.body.classList.toggle("look-photo", photo);
   if (L.start && !L.on) {
