@@ -78,27 +78,56 @@ const PAL = {
   },
 };
 
-// Realistisch (site/realistisch.mjs): authentic Viennese sandstone, ochre, warm grey and muted plaster tones that
-// harmonize naturally with the real aerial orthophoto roofs and streets (less saturated than Miniatur's toy paint box)
+// Realistisch (site/realistisch.mjs): authentic Viennese sandstone, ochre, brick, Jugendstil, limestone, terracotta and
+// modern infill tones that harmonize with real aerial orthophoto roofs while giving every street rich architectural variety
 PAL.real = { ...PAL.mini,
   asphalt: { motorway: "#55575A", trunk: "#57595C", primary: "#595B5E", secondary: "#5D5F62", tertiary: "#606265", minor: "#646668", service: "#696B6D" },
   mark: "#E9E7DF", kerb: "#B9B6AE", walk: "#A3A09A", bike: "#8E5A52", platform: "#A5A29B", cobble: "#8B8780", cobbleJoint: "#6E6A64", cobbleHi: "#9E9A92",
   sockel: "#C9C0B0", zebra: "#E9E7DF", ballast: "#7C7872", sleeper: "#9C968B", rail: "#3E4046", tramGroove: "#2E3034",
   houses: {
     altbau: [
-      { wall: "#DECBA4", stuck: "#EFE7D5", glass: "#455260", frame: "#EDE8DD", stone: "#A29B90", shop: "#2F3944", shopFrame: "#47372B", sign: "#4A3A2E", gate: "#5D422E" },
-      { wall: "#D2C3AA", stuck: "#EAE2D2", glass: "#44515F", frame: "#EBE6DB", stone: "#9D978C", shop: "#313B46", shopFrame: "#2E4337", sign: "#32493C", gate: "#553B28" },
-      { wall: "#E2DCD0", stuck: "#F3EFE6", glass: "#465463", frame: "#F1ECE2", stone: "#A49E94", shop: "#2F3843", shopFrame: "#48372C", sign: "#5B2E29", gate: "#5F432E" },
-      { wall: "#D6BDB0", stuck: "#EDE4DB", glass: "#44515F", frame: "#EFEAE0", stone: "#9F988E", shop: "#313A45", shopFrame: "#373D47", sign: "#39404A", gate: "#543B29" },
+      // 0: Gründerzeit Klassisch (Schönbrunner Ocker + Dreiecksgiebel)
+      { arch: "gruender", wall: "#DCC699", stuck: "#EFE6D2", glass: "#42505E", frame: "#EDE8DD", stone: "#A29B90", shop: "#2F3944", shopFrame: "#4C342B", sign: "#5B2D28", awning: "#6E332C", gate: "#5D422E" },
+      // 1: Ringstraßen-Historismus (Kalkstein Warmgrau + Quaderputz + Rundbogen)
+      { arch: "historis", wall: "#CFC9BC", stuck: "#E6E1D5", glass: "#3F4C5A", frame: "#3A3F47", stone: "#999389", shop: "#303A45", shopFrame: "#2B4034", sign: "#2F4639", awning: "#2D473A", gate: "#4A3A2E" },
+      // 2: Wiener Jugendstil / Secession (Elfenbein + Salbeigrün/Gold-Streifen)
+      { arch: "jugend", wall: "#E4DFD2", stuck: "#F3EFE5", accent: "#6F826E", gold: "#B89E68", glass: "#455362", frame: "#EFECE4", stone: "#A49E94", shop: "#2F3843", shopFrame: "#3A443E", sign: "#4A564E", awning: "#4E5F50", gate: "#4E4234" },
+      // 3: Biedermeier / Spittelberg (Terrakotta-Ocker + grüne Fensterläden)
+      { arch: "bieder", wall: "#D2AC92", stuck: "#ECE0D4", shutter: "#3F5847", glass: "#424F5D", frame: "#EFEAE0", stone: "#9D958B", shop: "#313A45", shopFrame: "#49372C", sign: "#573B2D", awning: "#5A3829", gate: "#543B29" },
+      // 4: Spätgründerzeit mit Schmiedeeisen-Balkonen (Taubengrau-Sand)
+      { arch: "balkon", wall: "#C4C2BA", stuck: "#E2DFD7", iron: "#32363C", glass: "#404E5C", frame: "#E8E5DC", stone: "#949088", shop: "#2E3843", shopFrame: "#353B44", sign: "#3D444E", awning: "#3E4856", gate: "#453B34" },
+      // 5: Wiener Rohziegel / Klinker-Altbau (Gedämpfter Backstein + Sandstein)
+      { arch: "klinker", wall: "#A86E58", mortar: "#948474", stuck: "#DCD3C2", glass: "#3E4A57", frame: "#EAE5DA", stone: "#9B9186", shop: "#2E3742", shopFrame: "#3F3530", sign: "#4A3B34", awning: "#4C372E", gate: "#4E382A" },
+      // 6: Moderner Lückenbau / Dachgeschoß-Infill (Warmweiß + Anthrazit)
+      { arch: "modern", wall: "#DEDCD5", stuck: "#C8C5BC", iron: "#3B4046", glass: "#3B4B5B", frame: "#383D43", stone: "#8F8D88", shop: "#323D48", shopFrame: "#35393F", sign: "#3C4148", awning: "#434952", gate: "#3B3F45" },
+      // 7: Palais / Neobarock (Cremegold + kannelierte Pilaster + Bronze)
+      { arch: "palais", wall: "#E2D5BC", stuck: "#F2EADF", accent: "#C6B89E", glass: "#3F4B58", frame: "#574B3E", stone: "#A79E90", shop: "#303944", shopFrame: "#46392E", sign: "#524132", awning: "#544130", gate: "#553E2C" },
     ],
-    gb20: [{ wall: "#D4BEA0", accent: "#A35642", glass: "#465361", frame: "#ECE7DC" }],
-    nach: [{ wall: "#D8D4CC", panel: "#BEB8AC", glass: "#485564", frame: "#E8E4DC", loggia: "#635E58" }],
-    glas: [{ glass: "#58788E", glassHi: "#91B2C6", frame: "#C8D0D6", spandrel: "#495B69" }],
+    gb20: [
+      { arch: "karlmarx", wall: "#D2BA98", accent: "#9F4F3E", glass: "#455260", frame: "#ECE7DC" },
+      { arch: "klinker", wall: "#CBB89E", accent: "#834A3C", mortar: "#9C8D7E", glass: "#43505E", frame: "#EAE5DA" },
+      { arch: "gruen30", wall: "#C7C4BB", accent: "#435B4D", glass: "#44515F", frame: "#ECEAE2" },
+    ],
+    nach: [
+      { arch: "loggia60", wall: "#D6D3CB", panel: "#B6B0A4", glass: "#465463", frame: "#E8E4DC", loggia: "#615D57" },
+      { arch: "platte70", wall: "#CEC1AC", panel: "#9D907F", glass: "#43505E", frame: "#4A4540", loggia: "#5C564E" },
+      { arch: "pastell90", wall: "#D6C1B2", panel: "#B09A8C", glass: "#455362", frame: "#EDE8E0", loggia: "#695E57" },
+      { arch: "neubau20", wall: "#DCDAD3", panel: "#494E54", wood: "#A87E56", glass: "#3C4C5C", frame: "#3A3F45", loggia: "#56595E" },
+    ],
+    glas: [
+      { arch: "teal", glass: "#527389", glassHi: "#8EB0C4", frame: "#C4CDD3", spandrel: "#445765" },
+      { arch: "bronze", glass: "#3E4750", glassHi: "#6D7984", frame: "#8B7A66", spandrel: "#343B42" },
+      { arch: "raster", glass: "#6B8292", glassHi: "#9FB5C4", frame: "#D2CFC7", spandrel: "#B5B1A7" },
+    ],
     land: [
       { wall: "#E8E4DA", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#4A6D44" },
       { wall: "#DFD1A8", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#6E4D34" },
+      { wall: "#D8D6CF", plinth: "#96928A", glass: "#465361", frame: "#EEEAE0", shutter: "#4B5D6B" },
     ],
-    tirol: [{ wall: "#EBE7DE", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#4A6D44", paint: "#CCB087", wood: "#7C5434", woodDark: "#5F3E26", flower: "#C5443C" }],
+    tirol: [
+      { wall: "#EBE7DE", plinth: "#A29C92", glass: "#465361", frame: "#EEEAE0", shutter: "#4A6D44", paint: "#CCB087", wood: "#7C5434", woodDark: "#5F3E26", flower: "#C5443C" },
+      { wall: "#E5DBC6", plinth: "#9C968B", glass: "#465361", frame: "#EEEAE0", shutter: "#5E4735", paint: "#C8A67A", wood: "#8D633D", woodDark: "#69482A", flower: "#C95268" },
+    ],
   },
 };
 
@@ -111,12 +140,12 @@ function palOf(name) {
     ? "#" + [1, 3, 5].map((i, j) => Math.round(Math.min(255, parseInt(v.slice(i, i + 2), 16) * f * (j === 0 ? 0.96 : j === 2 ? 1.06 : 1))).toString(16).padStart(2, "0")).join("")
     : Array.isArray(v) ? v.map(dim) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, dim(b)])) : v);
   const P = dim(PAL[base] || PAL.spiel);
-  // Subtle warm evening/night interior glow on shopfronts & ~25% of upper Altbau bays when dusk/night dims Realistisch
-  if (base === "real" && f <= 0.60 && P.houses?.altbau?.length >= 4) {
-    const glow = Math.min(1, (0.65 - f) / 0.40);
+  // Dusk/night glow level (0 by day -> 1 at night) so ALL building styles show varied warm lit interior windows!
+  if (base === "real" && f <= 0.65) {
+    const glow = Math.min(1, (0.70 - f) / 0.45);
+    P._night = glow;
     const mixH = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
-    P.houses.altbau[1].glass = mixH(P.houses.altbau[1].glass, "#7D5E38", 0.55 * glow);
-    for (const a of P.houses.altbau) a.shop = mixH(a.shop, "#9C7542", 0.65 * glow);
+    for (const a of P.houses?.altbau || []) a.shop = mixH(a.shop, "#D8A458", 0.78 * glow);
   }
   PAL[name] = P;
 }
@@ -153,20 +182,37 @@ const inTown = ["any", ["<", ["distance", { type: "Point", coordinates: WIEN }],
 
 // a house's style and tone (an expression over its height h and its id) in a zone
 function styleOf(h, look, zone) {
-  // (the tiles' ids end in a 0: the digits above it)
-  const id = ["%", ["floor", ["/", ["abs", ["to-number", ["id"], 0]], 10]], 1000], d10 = ["%", id, 10];
+  // (the tiles' ids end in a 0: hash with prime multiplier + height so adjacent OSM parcels vary independently!)
+  const rawId = ["floor", ["/", ["abs", ["to-number", ["id"], 0]], 10]];
+  const id = ["%", rawId, 1000];
+  const mix = ["%", ["+", ["*", ["%", rawId, 997], 37], ["floor", ["*", h, 3]]], 997];
+  const d10 = ["%", mix, 10], d20 = ["%", mix, 20];
   const style = {
-    guertel: ["case", [">=", h, 45], "glas", ["all", ["==", d10, 0], [">=", h, 12], ["<", h, 30]], "nach", "altbau"],
-    wien: ["case", [">=", h, 35], "glas", ["<", h, 9], "land", ["<", d10, 4], "altbau", ["<", d10, 7], "gb20", "nach"],
-    stadt: ["case", [">=", h, 30], "glas", [">=", h, 7], "altbau", "land"],
+    guertel: ["case",
+      [">=", h, 40], "glas",
+      ["all", [">=", h, 28], ["==", d20, 19]], "glas",
+      ["all", ["<", d20, 3], [">=", h, 10], ["<", h, 32]], "nach",
+      ["all", ["==", d20, 3], [">=", h, 11], ["<", h, 28]], "gb20",
+      "altbau"],
+    wien: ["case", [">=", h, 34], "glas", ["<", h, 8.5], "land", ["<", d10, 4], "altbau", ["<", d10, 7], "gb20", "nach"],
+    stadt: ["case", [">=", h, 30], "glas", ["all", ["==", d10, 0], [">=", h, 12]], "nach", [">=", h, 7], "altbau", "land"],
     west: ["case", [">=", h, 30], "glas", [">=", h, 13], "nach", "tirol"],
     land: ["case", [">=", h, 30], "glas", [">=", h, 13], "nach", "land"],
-    ausland: ["case", [">=", h, 30], "glas", [">=", h, 10], "nach", "land"],
+    ausland: ["case", [">=", h, 30], "glas", ["<", h, 8.5], "land", ["<", d10, 5], "altbau", ["<", d10, 8], "nach", "gb20"],
   }[zone];
-  const tones = (s) => PAL[look].houses[s].length;
-  // the tone: the id picks one of the style's (Miniatur has four for the Altbau, two for the country)
-  const tone = ["match", style, "altbau", ["%", ["floor", ["/", id, 10]], tones("altbau")], "land", ["%", ["floor", ["/", id, 10]], tones("land")], 0];
-  return { style, tone, id, d10 };
+  const tFor = (s) => {
+    const n = PAL[look].houses[s].length;
+    return n <= 1 ? 0 : ["%", ["floor", ["/", mix, 7]], n];
+  };
+  const tone = ["match", style,
+    "altbau", tFor("altbau"),
+    "gb20", tFor("gb20"),
+    "nach", tFor("nach"),
+    "glas", tFor("glas"),
+    "land", tFor("land"),
+    "tirol", tFor("tirol"),
+    0];
+  return { style, tone, id, d10, mix };
 }
 
 /* ---------- drawing ---------- */
@@ -180,10 +226,29 @@ function cell(S, wm, hm) {
   const r = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(x0 * X, S - z1 * Y, (x1 - x0) * X, (z1 - z0) * Y); };
   return { c, g, X, Y, r };
 }
-// a box window: glass with a white frame, recessed reveal shadow, sky reflection gradient, mullion and transom
-function boxWindow(r, x0, z0, x1, z1, t, transom = true, g = null, X = 0, Y = 0, S = 0) {
+// Warm interior room glow palette for dusk/night windows (2400K amber, 2700K gold, 3100K warm cream, dim hallway)
+const WARM_ROOMS = ["#E8B764", "#D49646", "#F2D28E", "#B67D3C", "#E0AA58"];
+function boxWindow(r, x0, z0, x1, z1, t, transom = true, g = null, X = 0, Y = 0, S = 0, lit = 0) {
   r(x0, z0, x1, z1, t.frame);
   const f = Math.min(0.07, (x1 - x0) * 0.08), mid = (x0 + x1) / 2, tz = z0 + (z1 - z0) * 0.74;
+  if (lit > 0.05) {
+    const roomCol = WARM_ROOMS[Math.floor(lit * 100) % WARM_ROOMS.length];
+    const k = Math.min(1, lit);
+    if (g && X && Y && S) {
+      const gx = (x0 + f) * X, gy = S - (z1 - f) * Y, gw = (x1 - x0 - 2 * f) * X, gh = (z1 - z0 - 2 * f) * Y;
+      const gr = g.createLinearGradient(0, gy, 0, gy + gh);
+      gr.addColorStop(0, shade(roomCol, 0.76 * k + 0.24));
+      gr.addColorStop(0.35, shade(roomCol, 0.96 * k + 0.14));
+      gr.addColorStop(1, shade(roomCol, 0.72 * k + 0.18));
+      g.fillStyle = gr; g.fillRect(gx, gy, gw, gh);
+    } else {
+      r(x0 + f, z0 + f, x1 - f, z1 - f, shade(roomCol, 0.85 * k + 0.15));
+    }
+    const darkMull = shade(t.frame, 0.45);
+    r(mid - f / 2, z0, mid + f / 2, transom ? tz : z1, darkMull);
+    if (transom) r(x0, tz - f / 2, x1, tz + f / 2, darkMull);
+    return;
+  }
   if (g && X && Y && S) {
     const gx = (x0 + f) * X, gy = S - (z1 - f) * Y, gw = (x1 - x0 - 2 * f) * X, gh = (z1 - z0 - 2 * f) * Y;
     const gr = g.createLinearGradient(0, gy, 0, gy + gh);
@@ -193,199 +258,448 @@ function boxWindow(r, x0, z0, x1, z1, t, transom = true, g = null, X = 0, Y = 0,
     gr.addColorStop(1, shade(t.glass, 0.72));
     g.fillStyle = gr;
     g.fillRect(gx, gy, gw, gh);
-    // subtle diagonal sky glint across the upper glass
     g.fillStyle = "rgba(255,255,255,0.09)";
     g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + gw * 0.65, gy); g.lineTo(gx, gy + gh * 0.48); g.closePath(); g.fill();
   } else {
     r(x0 + f, z0 + f, x1 - f, z1 - f, t.glass);
     r(x0 + f, z0 + (z1 - z0) * 0.5, x1 - f, z1 - f, shade(t.glass, 1.15));
   }
-  // recessed reveal shadow at top & left inside the frame
   r(x0 + f, z1 - f - 0.11, x1 - f, z1 - f, shade(t.glass, 0.62));
   r(x0 + f, z0 + f, x0 + f + 0.06, z1 - f, shade(t.glass, 0.74));
   r(mid - f / 2, z0, mid + f / 2, transom ? tz : z1, t.frame);
   if (transom) r(x0, tz - f / 2, x1, tz + f / 2, t.frame);
 }
 
-// the Altbau: one bay (3.18 m) of one storey (4 m): subtle plaster wash, storey cornice, parapet field, sill, stucco
-// surround, recessed box window with sky reflection and soft hood shadow
-function altbau(S, t) {
-  const { c, g, X, Y, r } = cell(S, 3.18, 4), cx = 1.59;
-  const wallGrad = g.createLinearGradient(0, 0, 0, S);
-  wallGrad.addColorStop(0, shade(t.wall, 0.96));
-  wallGrad.addColorStop(0.5, t.wall);
-  wallGrad.addColorStop(1, shade(t.wall, 1.03));
-  g.fillStyle = wallGrad; g.fillRect(0, 0, S, S);
-  // subtle vertical ambient occlusion shading from cornice down
-  const ao = g.createLinearGradient(0, 0, 0, S * 0.18);
-  ao.addColorStop(0, "rgba(15,18,24,0.20)"); ao.addColorStop(1, "rgba(15,18,24,0)");
-  g.fillStyle = ao; g.fillRect(0, 0, S, S * 0.18);
-  r(0, 3.92, 3.18, 4, shade(t.wall, 0.74));            // shadow under the next storey's cornice
-  r(0, 0, 3.18, 0.22, t.stuck);                        // the storey band
-  r(0, 0.22, 3.18, 0.28, shade(t.wall, 0.84));
-  r(cx - 0.56, 0.32, cx + 0.56, 0.82, shade(t.wall, 0.93));   // recessed parapet field
-  r(cx - 0.56, 0.32, cx + 0.56, 0.36, t.stuck);
-  r(cx - 0.72, 0.78, cx + 0.72, 0.86, shade(t.wall, 0.76));   // sill drop shadow
-  r(cx - 0.72, 0.86, cx + 0.72, 0.98, t.stuck);
-  r(cx - 0.68, 0.98, cx + 0.68, 3.36, t.stuck);               // stucco surround (wider solid masonry piers -> cleaner corners)
-  r(cx - 0.68, 0.98, cx - 0.64, 3.36, shade(t.wall, 0.86));   // subtle relief edge
-  boxWindow(r, cx - 0.50, 1.04, cx + 0.50, 3.28, t, true, g, X, Y, S);
-  r(cx - 0.52, 1.04, cx + 0.52, 1.1, shade(t.glass, 0.72));
-  r(cx - 0.80, 3.27, cx + 0.80, 3.36, shade(t.wall, 0.68));   // hood drop shadow
-  r(cx - 0.82, 3.36, cx + 0.82, 3.57, t.stuck);
-  r(cx - 0.82, 3.57, cx + 0.82, 3.62, shade(t.stuck, 0.88));
-  r(cx - 0.76, 3.12, cx - 0.66, 3.36, t.stuck);               // sculpted brackets
-  r(cx + 0.66, 3.12, cx + 0.76, 3.36, t.stuck);
+// Soft band-limited mineral plaster/stucco variation (broad painterly washes: breaks CAD flatness with zero moiré)
+function plasterTex(g, S, seed, alpha = 0.04) {
+  const rand = rng(seed);
+  for (let k = 0; k < 28; k++) {
+    const x = rand() * S, y = rand() * S, rx = S * (0.06 + rand() * 0.14), ry = S * (0.04 + rand() * 0.10);
+    const col = rand() < 0.5 ? "255,250,240" : "25,20,16";
+    const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+    gr.addColorStop(0, `rgba(${col},${(alpha * (0.6 + rand() * 0.8)).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr;
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+      g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+}
+// Authentic Viennese Klinker / Rohziegel running-bond brickwork (soft contrast so it never shimmers from afar)
+function brickTex(g, S, wm, hm, baseCol, mortarCol, seed) {
+  const X = S / wm, Y = S / hm, rand = rng(seed);
+  g.fillStyle = mortarCol; g.fillRect(0, 0, S, S);
+  const bh = 0.125, bw = 0.36, m = 0.018;
+  const rows = Math.round(hm / bh), cols = Math.round(wm / bw);
+  for (let row = 0; row < rows; row++) {
+    const off = (row & 1) ? bw * 0.5 : 0, z0 = row * bh;
+    for (let col = -1; col <= cols; col++) {
+      const x0 = col * bw + off, k = 0.88 + rand() * 0.22;
+      g.fillStyle = shade(baseCol, k);
+      g.fillRect((x0 + m) * X, S - (z0 + bh - m) * Y, (bw - m * 2) * X, (bh - m * 2) * Y);
+    }
+  }
+}
+// the Altbau: 2 bays x 2 storeys (6.36 m x 8 m) across 8 genuinely distinct Viennese architectural archetypes,
+// each with unique geometry, texture, window style, and varied scattered warm lit rooms at night
+const ALTBAU_LIT = [
+  [0.92, 0, 0, 0.74], [0, 0.86, 0.95, 0.58], [0.88, 0.66, 0, 0.90], [0, 0.94, 0.78, 0],
+  [0.84, 0, 0.92, 0.62], [0.70, 0.92, 0, 0], [0, 0.82, 0.68, 0.94], [0.90, 0.64, 0.80, 0],
+];
+function altbau(S, t, night = 0, toneIdx = 0) {
+  const { c, g, X, Y, r } = cell(S, 6.36, 8);
+  const arch = t.arch || "gruender";
+  const pat = ALTBAU_LIT[toneIdx % ALTBAU_LIT.length];
+  // Base wall material (exposed brick for klinker, mineral plaster gradient + texture for all others)
+  if (arch === "klinker") {
+    brickTex(g, S, 6.36, 8, t.wall, t.mortar || shade(t.wall, 0.78), 101 + toneIdx * 17);
+  } else {
+    for (let row = 0; row < 2; row++) {
+      const z0 = row * 4, yTop = S - (z0 + 4) * Y, hPx = 4 * Y;
+      const wallGrad = g.createLinearGradient(0, yTop, 0, yTop + hPx);
+      wallGrad.addColorStop(0, shade(t.wall, 0.96));
+      wallGrad.addColorStop(0.5, t.wall);
+      wallGrad.addColorStop(1, shade(t.wall, 1.03));
+      g.fillStyle = wallGrad; g.fillRect(0, yTop, S, hPx);
+    }
+    plasterTex(g, S, 31 + toneIdx * 29, arch === "modern" ? 0.025 : 0.045);
+  }
+  for (let row = 0; row < 2; row++) {
+    const z0 = row * 4, yTop = S - (z0 + 4) * Y, hPx = 4 * Y;
+    // Soft ambient occlusion under floor cornice
+    const ao = g.createLinearGradient(0, yTop, 0, yTop + hPx * 0.16);
+    ao.addColorStop(0, "rgba(15,18,24,0.19)"); ao.addColorStop(1, "rgba(15,18,24,0)");
+    g.fillStyle = ao; g.fillRect(0, yTop, S, hPx * 0.16);
+    // Horizontal rustication / Quaderputz for Ringstraßen-Historismus
+    if (arch === "historis") {
+      for (let q = 0.48; q < 3.6; q += 0.44) {
+        r(0, z0 + q, 6.36, z0 + q + 0.035, shade(t.wall, 0.78));
+        r(0, z0 + q + 0.035, 6.36, z0 + q + 0.065, shade(t.wall, 1.05));
+      }
+    }
+    // Vertical Secessionist pilasters & frieze for Wiener Jugendstil
+    if (arch === "jugend") {
+      const acc = t.accent || shade(t.wall, 0.85), gld = t.gold || t.stuck;
+      for (const px of [0, 3.06, 6.24]) r(px, z0 + 0.2, px + 0.12, z0 + 3.7, acc);
+      r(0, z0 + 3.68, 6.36, z0 + 3.84, acc);
+      for (let fx = 0.18; fx < 6.2; fx += 0.36) r(fx, z0 + 3.72, fx + 0.14, z0 + 3.80, gld);
+    }
+    // Fluted classical pilasters for Palais / Neobarock
+    if (arch === "palais") {
+      const pil = t.accent || shade(t.wall, 0.90);
+      for (const px of [0.02, 2.98, 6.14]) {
+        r(px, z0 + 0.24, px + 0.20, z0 + 3.72, t.stuck);
+        r(px + 0.04, z0 + 0.32, px + 0.07, z0 + 3.64, pil);
+        r(px + 0.12, z0 + 0.32, px + 0.15, z0 + 3.64, pil);
+        r(px - 0.04, z0 + 3.64, px + 0.24, z0 + 3.78, t.stuck);
+      }
+    }
+    // Floor stringcourse / Gesims (minimal flush reveal for modern infill, profiled stucco for historic)
+    if (arch === "modern") {
+      r(0, z0 + 3.92, 6.36, z0 + 4.0, shade(t.wall, 0.86));
+      r(0, z0, 6.36, z0 + 0.08, shade(t.wall, 0.90));
+    } else {
+      r(0, z0 + 3.92, 6.36, z0 + 4, shade(t.wall, 0.72));
+      r(0, z0, 6.36, z0 + 0.22, t.stuck);
+      r(0, z0 + 0.22, 6.36, z0 + 0.28, shade(t.wall, 0.82));
+    }
+    // Two architectural bays
+    for (let col = 0; col < 2; col++) {
+      const cx = 1.59 + col * 3.18;
+      const lit = night * pat[row * 2 + col];
+      if (arch === "modern") {
+        // Contemporary infill: wide charcoal floor-to-ceiling French windows + dark metal Juliet railing
+        const w0 = col === 0 ? cx - 0.92 : cx - 0.78, w1 = col === 0 ? cx + 0.92 : cx + 0.78;
+        r(w0 - 0.06, z0 + 0.34, w1 + 0.06, z0 + 3.42, shade(t.wall, 0.74));
+        boxWindow(r, w0, z0 + 0.42, w1, z0 + 3.36, t, false, g, X, Y, S, lit);
+        // sleek charcoal Juliet balcony bar & glass balustrade
+        const ir = t.iron || "#383D43";
+        r(w0 - 0.04, z0 + 1.24, w1 + 0.04, z0 + 1.32, ir);
+        for (let bx = w0; bx <= w1; bx += 0.22) r(bx, z0 + 0.42, bx + 0.035, z0 + 1.26, ir);
+      } else if (arch === "bieder") {
+        // Biedermeier: understated sill + dark bottle-green louvered wooden shutters flanking sleeker windows
+        const sh = t.shutter || "#3F5847";
+        r(cx - 0.56, z0 + 0.88, cx + 0.56, z0 + 0.98, lit > 0.2 ? shade("#D6AA62", 0.55) : t.stuck);
+        // left & right wooden shutters with horizontal louver slats
+        for (const [sx0, sx1] of [[cx - 0.96, cx - 0.50], [cx + 0.50, cx + 0.96]]) {
+          r(sx0, z0 + 1.00, sx1, z0 + 3.18, sh);
+          r(sx0, z0 + 1.00, sx0 + 0.04, z0 + 3.18, shade(sh, 0.72));
+          for (let lz = 1.12; lz < 3.10; lz += 0.16) r(sx0 + 0.06, z0 + lz, sx1 - 0.06, z0 + lz + 0.04, shade(sh, 0.78));
+        }
+        r(cx - 0.50, z0 + 0.98, cx + 0.50, z0 + 3.24, t.stuck);
+        boxWindow(r, cx - 0.44, z0 + 1.04, cx + 0.44, z0 + 3.18, t, true, g, X, Y, S, lit);
+        r(cx - 0.58, z0 + 3.24, cx + 0.58, z0 + 3.36, t.stuck);
+      } else if (arch === "historis") {
+        // Ringstraße Historismus: arched window head with stone keystone + recessed iron rail
+        r(cx - 0.66, z0 + 0.82, cx + 0.66, z0 + 0.96, lit > 0.2 ? shade("#D6AA62", 0.55) : t.stuck);
+        r(cx - 0.62, z0 + 0.96, cx + 0.62, z0 + 2.86, t.stuck);
+        g.fillStyle = t.stuck; g.beginPath();
+        g.ellipse(cx * X, S - (z0 + 2.84) * Y, 0.62 * X, 0.58 * Y, 0, Math.PI, 0); g.fill();
+        boxWindow(r, cx - 0.48, z0 + 1.02, cx + 0.48, z0 + 2.86, t, false, g, X, Y, S, lit);
+        // arched transom glass top
+        g.fillStyle = lit > 0.05 ? shade(WARM_ROOMS[Math.floor(lit * 100) % WARM_ROOMS.length], 0.82 * Math.min(1, lit) + 0.18) : shade(t.glass, 0.95);
+        g.beginPath(); g.ellipse(cx * X, S - (z0 + 2.84) * Y, 0.44 * X, 0.42 * Y, 0, Math.PI, 0); g.fill();
+        // keystone at top of arch
+        r(cx - 0.10, z0 + 3.28, cx + 0.10, z0 + 3.54, shade(t.stuck, 1.05));
+        r(cx - 0.10, z0 + 3.26, cx + 0.10, z0 + 3.29, shade(t.wall, 0.72));
+        // dark iron Juliet bar across lower window
+        r(cx - 0.50, z0 + 1.46, cx + 0.50, z0 + 1.52, t.frame);
+        for (let bx = cx - 0.42; bx <= cx + 0.42; bx += 0.16) r(bx, z0 + 1.02, bx + 0.03, z0 + 1.48, t.frame);
+      } else if (arch === "balkon") {
+        // Spätgründerzeit with wrought-iron balcony on alternating bays!
+        const hasBalc = (row + col) % 2 === 1;
+        const ir = t.iron || "#32363C";
+        r(cx - 0.66, z0 + 0.96, cx + 0.66, z0 + 3.36, t.stuck);
+        boxWindow(r, cx - 0.48, z0 + (hasBalc ? 0.54 : 1.04), cx + 0.48, z0 + 3.28, t, true, g, X, Y, S, lit);
+        r(cx - 0.76, z0 + 3.28, cx + 0.76, z0 + 3.36, shade(t.wall, 0.68));
+        r(cx - 0.78, z0 + 3.36, cx + 0.78, z0 + 3.56, t.stuck);
+        if (hasBalc) {
+          // Stone balcony slab + console brackets + wrought-iron spindles
+          r(cx - 0.96, z0 + 0.24, cx + 0.96, z0 + 0.46, shade(t.wall, 0.62));
+          r(cx - 0.98, z0 + 0.44, cx + 0.98, z0 + 0.62, t.stuck);
+          r(cx - 0.86, z0 + 0.10, cx - 0.68, z0 + 0.44, shade(t.stuck, 0.86));
+          r(cx + 0.68, z0 + 0.10, cx + 0.86, z0 + 0.44, shade(t.stuck, 0.86));
+          r(cx - 0.96, z0 + 1.42, cx + 0.96, z0 + 1.50, ir);
+          r(cx - 0.96, z0 + 0.62, cx + 0.96, z0 + 0.68, ir);
+          for (let bx = cx - 0.92; bx <= cx + 0.92; bx += 0.15) r(bx, z0 + 0.64, bx + 0.035, z0 + 1.46, ir);
+        } else {
+          r(cx - 0.70, z0 + 0.84, cx + 0.70, z0 + 0.98, lit > 0.2 ? shade("#D6AA62", 0.55) : t.stuck);
+        }
+      } else if (arch === "klinker") {
+        // Viennese Rohziegel / Klinker: sandstone quoins & heavy lintel framing windows against brick
+        r(cx - 0.68, z0 + 0.82, cx + 0.68, z0 + 0.98, lit > 0.2 ? shade("#D6AA62", 0.55) : t.stuck);
+        r(cx - 0.62, z0 + 0.98, cx + 0.62, z0 + 3.32, t.stuck);
+        // alternating sandstone quoin teeth along jambs
+        for (let qz = 1.08; qz < 3.16; qz += 0.48) {
+          r(cx - 0.74, z0 + qz, cx - 0.62, z0 + qz + 0.22, t.stuck);
+          r(cx + 0.62, z0 + qz, cx + 0.74, z0 + qz + 0.22, t.stuck);
+        }
+        boxWindow(r, cx - 0.48, z0 + 1.04, cx + 0.48, z0 + 3.24, t, true, g, X, Y, S, lit);
+        r(cx - 0.76, z0 + 3.28, cx + 0.76, z0 + 3.56, t.stuck);
+        r(cx - 0.12, z0 + 3.28, cx + 0.12, z0 + 3.64, shade(t.stuck, 1.06));
+      } else if (arch === "jugend") {
+        // Jugendstil: tall clean surrounds + multi-pane upper transom grid + decorative sill medallion
+        const acc = t.accent || shade(t.wall, 0.85);
+        r(cx - 0.60, z0 + 0.40, cx + 0.60, z0 + 0.76, acc);
+        r(cx - 0.48, z0 + 0.48, cx + 0.48, z0 + 0.68, t.stuck);
+        r(cx - 0.66, z0 + 0.84, cx + 0.66, z0 + 0.98, lit > 0.2 ? shade("#D6AA62", 0.55) : t.stuck);
+        r(cx - 0.60, z0 + 0.98, cx + 0.60, z0 + 3.36, t.stuck);
+        boxWindow(r, cx - 0.50, z0 + 1.04, cx + 0.50, z0 + 3.28, t, true, g, X, Y, S, lit);
+        // Jugendstil fine vertical muntins in upper transom
+        const mCol = lit > 0.05 ? shade(t.frame, 0.48) : t.frame;
+        for (const mx of [cx - 0.25, cx, cx + 0.25]) r(mx - 0.025, z0 + 2.70, mx + 0.025, z0 + 3.26, mCol);
+        r(cx - 0.72, z0 + 3.36, cx + 0.72, z0 + 3.52, acc);
+      } else {
+        // gruender (0) & palais (7): classic Viennese stucco pediments + triangular gable hood on upper storey!
+        r(cx - 0.56, z0 + 0.32, cx + 0.56, z0 + 0.82, shade(t.wall, 0.93));
+        r(cx - 0.56, z0 + 0.32, cx + 0.56, z0 + 0.36, t.stuck);
+        r(cx - 0.72, z0 + 0.78, cx + 0.72, z0 + 0.86, shade(t.wall, 0.76));
+        r(cx - 0.72, z0 + 0.86, cx + 0.72, z0 + 0.98, lit > 0.2 ? shade("#D6AA62", 0.55) : t.stuck);
+        r(cx - 0.66, z0 + 0.98, cx + 0.66, z0 + 3.34, t.stuck);
+        r(cx - 0.66, z0 + 0.98, cx - 0.62, z0 + 3.34, shade(t.wall, 0.86));
+        boxWindow(r, cx - 0.48, z0 + 1.04, cx + 0.48, z0 + 3.26, t, true, g, X, Y, S, lit);
+        if (lit <= 0.05) r(cx - 0.50, z0 + 1.04, cx + 0.50, z0 + 1.10, shade(t.glass, 0.72));
+        r(cx - 0.78, z0 + 3.26, cx + 0.78, z0 + 3.34, shade(t.wall, 0.68));
+        r(cx - 0.82, z0 + 3.34, cx + 0.82, z0 + 3.52, t.stuck);
+        if ((row === 0 && arch === "gruender") || arch === "palais") {
+          // Classical triangular pediment (Dreiecksgiebel) over window
+          g.fillStyle = t.stuck;
+          g.beginPath();
+          g.moveTo((cx - 0.84) * X, S - (z0 + 3.50) * Y);
+          g.lineTo(cx * X, S - (z0 + 3.84) * Y);
+          g.lineTo((cx + 0.84) * X, S - (z0 + 3.50) * Y);
+          g.closePath(); g.fill();
+          g.strokeStyle = shade(t.wall, 0.76); g.lineWidth = Math.max(1, 0.05 * X); g.stroke();
+        }
+        r(cx - 0.74, z0 + 3.10, cx - 0.64, z0 + 3.34, t.stuck);
+        r(cx + 0.64, z0 + 3.10, cx + 0.74, z0 + 3.34, t.stuck);
+      }
+    }
+  }
   return c;
 }
-// the Altbau's ground floor, two bays (6.36 m) by 4 m: granite plinth, ashlar rustication with soft bevels, cordon
-// cornice; "laden" warm lit shop fronts with fascia shadow & glass sheen, "tor" round-headed window & arched wood gate
-function altbauEG(Sw, Sh, t, kind) {
+// the Altbau's ground floor, two bays (6.36 m) by 4 m: 4 varied street-level looks (coffeehouse with awning,
+// green-stone boutique, warm sandstone carriage gate, dark slate portal) with glowing night shops & hall lamps
+function altbauEG(Sw, Sh, t, kind, variant = 0, night = 0) {
   const c = canvas(Sw, Sh), g = c.getContext("2d"), X = Sw / 6.36, Y = Sh / 4;
   const r = (x0, z0, x1, z1, col) => { g.fillStyle = col; g.fillRect(x0 * X, Sh - z1 * Y, (x1 - x0) * X, (z1 - z0) * Y); };
-  const base = shade(t.wall, 0.94);
+  const base = variant === 1 ? shade(t.stone, 0.96) : shade(t.wall, 0.94);
   r(0, 0, 6.36, 4, base);
+  plasterTex(g, Math.min(Sw, Sh), 71 + variant * 19, 0.035);
   for (let z = 0.72; z < 3.5; z += 0.44) {
-    r(0, z, 6.36, z + 0.04, shade(t.wall, 0.74));
-    r(0, z + 0.04, 6.36, z + 0.075, shade(t.wall, 1.03));
+    r(0, z, 6.36, z + 0.04, shade(base, 0.76));
+    r(0, z + 0.04, 6.36, z + 0.075, shade(base, 1.04));
   }
-  r(0, 0, 6.36, 0.44, t.stone);
-  r(0, 0.44, 6.36, 0.49, shade(t.stone, 0.76));
-  r(0, 3.53, 6.36, 3.62, shade(t.wall, 0.68));
+  r(0, 0, 6.36, 0.44, shade(t.stone, variant === 1 ? 0.82 : 1.0));
+  r(0, 0.44, 6.36, 0.49, shade(t.stone, 0.72));
+  r(0, 3.53, 6.36, 3.62, shade(base, 0.68));
   r(0, 3.62, 6.36, 3.88, t.stuck);
   r(0, 3.88, 6.36, 4, shade(t.stuck, 0.86));
   if (kind === "laden") {
     for (const x0 of [0.22, 3.4]) {
-      r(x0, 0.3, x0 + 2.74, 3.32, t.shopFrame);
-      r(x0 + 0.12, 2.72, x0 + 2.62, 3.20, t.sign);
+      r(x0, 0.3, x0 + 2.74, 3.34, t.shopFrame);
+      r(x0 + 0.12, 2.72, x0 + 2.62, 3.22, t.sign);
       r(x0 + 0.12, 2.66, x0 + 2.62, 2.72, shade(t.shopFrame, 0.65));
-      // warm interior gradient behind shop glass
       const sx = (x0 + 0.12) * X, sy = Sh - 2.66 * Y, sw = 2.50 * X, sh = 2.24 * Y;
       const sg = g.createLinearGradient(0, sy, 0, sy + sh);
-      sg.addColorStop(0, shade(t.shop, 0.85)); sg.addColorStop(0.55, shade(t.shop, 1.25)); sg.addColorStop(1, shade(t.shop, 0.72));
+      sg.addColorStop(0, shade(t.shop, 0.88)); sg.addColorStop(0.55, shade(t.shop, 1.28)); sg.addColorStop(1, shade(t.shop, 0.74));
       g.fillStyle = sg; g.fillRect(sx, sy, sw, sh);
-      g.fillStyle = "rgba(255,228,175,0.12)";
+      g.fillStyle = night > 0.1 ? "rgba(255,214,138,0.24)" : "rgba(255,228,175,0.12)";
       g.fillRect(sx + sw * 0.12, sy + sh * 0.22, sw * 0.76, sh * 0.52);
       g.fillStyle = "rgba(255,255,255,0.10)";
       g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + sw * 0.55, sy); g.lineTo(sx, sy + sh * 0.55); g.closePath(); g.fill();
       r(x0 + 0.12, 0.42, x0 + 2.62, 0.62, t.shopFrame);
+      // Variant 0: classic striped café/shop fabric awning (Markise)
+      if (variant === 0 && t.awning) {
+        r(x0 + 0.08, 2.40, x0 + 2.66, 2.72, t.awning);
+        for (let ax = x0 + 0.24; ax < x0 + 2.60; ax += 0.34) r(ax, 2.40, ax + 0.14, 2.72, shade(t.stuck, 0.92));
+        r(x0 + 0.08, 2.34, x0 + 2.66, 2.40, "rgba(15,15,18,0.34)");
+      }
     }
     r(5.1, 0.3, 5.96, 2.6, t.shopFrame);
     r(5.2, 0.32, 5.86, 2.5, shade(t.shop, 1.08));
   } else {
-    const wx = 1.59;
+    const wx = 1.59, litWin = night > 0.1 && variant === 1 ? 0.78 * night : 0;
     g.fillStyle = t.stuck; g.beginPath(); g.rect((wx - 0.72) * X, Sh - 2.75 * Y, 1.44 * X, 1.8 * Y); g.ellipse(wx * X, Sh - 2.75 * Y, 0.72 * X, 0.6 * Y, 0, Math.PI, 0); g.fill();
-    g.fillStyle = t.glass; g.beginPath(); g.rect((wx - 0.56) * X, Sh - 2.75 * Y, 1.12 * X, 1.68 * Y); g.ellipse(wx * X, Sh - 2.75 * Y, 0.56 * X, 0.46 * Y, 0, Math.PI, 0); g.fill();
+    g.fillStyle = litWin > 0 ? shade("#E5B460", 0.85) : t.glass; g.beginPath(); g.rect((wx - 0.56) * X, Sh - 2.75 * Y, 1.12 * X, 1.68 * Y); g.ellipse(wx * X, Sh - 2.75 * Y, 0.56 * X, 0.46 * Y, 0, Math.PI, 0); g.fill();
     r(wx - 0.035, 1.07, wx + 0.035, 3.2, t.frame);
     r(wx - 0.56, 2.2, wx + 0.56, 2.26, t.frame);
     const gx = 4.77;
     g.fillStyle = t.stuck; g.beginPath(); g.rect((gx - 1.25) * X, Sh - 2.45 * Y, 2.5 * X, 2.45 * Y); g.ellipse(gx * X, Sh - 2.45 * Y, 1.25 * X, 1.05 * Y, 0, Math.PI, 0); g.fill();
     g.fillStyle = t.gate; g.beginPath(); g.rect((gx - 1.05) * X, Sh - 2.45 * Y, 2.1 * X, 2.45 * Y); g.ellipse(gx * X, Sh - 2.45 * Y, 1.05 * X, 0.88 * Y, 0, Math.PI, 0); g.fill();
-    // glass fanlight in the arch top
-    g.fillStyle = shade(t.glass, 0.9); g.beginPath(); g.ellipse(gx * X, Sh - 2.48 * Y, 0.88 * X, 0.68 * Y, 0, Math.PI, 0); g.fill();
+    // glass fanlight in the arch top (warm hallway lamp glow at night!)
+    g.fillStyle = night > 0.1 ? shade("#E8B866", 0.82 * night + 0.18) : shade(t.glass, 0.9);
+    g.beginPath(); g.ellipse(gx * X, Sh - 2.48 * Y, 0.88 * X, 0.68 * Y, 0, Math.PI, 0); g.fill();
     r(gx - 0.03, 0, gx + 0.03, 2.45, shade(t.gate, 0.58));
     for (const s of [-1, 1]) for (const [z0, z1] of [[0.25, 1.15], [1.35, 2.25]]) r(gx + s * 0.18 - (s < 0 ? 0.72 : 0), z0, gx + s * 0.18 + (s > 0 ? 0.72 : 0), z1, shade(t.gate, 0.80));
     r(gx - 1.05, 2.45, gx + 1.05, 2.52, shade(t.gate, 0.58));
   }
   return c;
 }
-// the Gemeindebau of the 1920s: 8 m (three storeys) by two bays; plain plaster, windows in white frames, a rust-red
-// pilaster at the second bay and the sills of its windows
-function gb20(S, t) {
-  const { c, r } = cell(S, 6.36, 8);
+// the Gemeindebau of the 1920s/30s: 8 m (three storeys) by two bays across 3 authentic Red Vienna archetypes
+function gb20(S, t, night = 0, toneIdx = 0) {
+  const { c, g, X, Y, r } = cell(S, 6.36, 8);
+  const arch = t.arch || "karlmarx";
   r(0, 0, 6.36, 8, t.wall);
+  plasterTex(g, S, 131 + toneIdx * 23, 0.04);
   for (let s = 0; s < 3; s++) {
     const z = s * 8 / 3;
-    r(0, z, 6.36, z + 0.1, shade(t.wall, 0.9));
+    r(0, z, 6.36, z + 0.12, shade(t.wall, 0.88));
+    if (arch === "klinker") {
+      // Horizontal brick-red Klinker spandrel band uniting windows
+      r(0, z + 0.56, 6.36, z + 0.90, t.accent);
+      for (let bx = 0; bx < 6.36; bx += 0.34) r(bx, z + 0.58, bx + 0.03, z + 0.88, shade(t.accent, 0.78));
+    }
     for (const b of [0, 1]) {
       const cx = 1.59 + b * 3.18;
-      r(cx - 0.68, z + 0.78, cx + 0.68, z + 0.88, b ? t.accent : shade(t.wall, 1.06));
-      boxWindow(r, cx - 0.58, z + 0.88, cx + 0.58, z + 2.3, t, false);
+      const lit = night * (((s + b + toneIdx) % 3 === 0) ? 0.88 : ((s * 2 + b + toneIdx) % 5 === 0 ? 0.65 : 0));
+      if (arch === "gruen30") {
+        r(cx - 0.72, z + 0.76, cx + 0.72, z + 2.38, t.accent);
+        boxWindow(r, cx - 0.58, z + 0.88, cx + 0.58, z + 2.28, t, false, g, X, Y, S, lit);
+      } else {
+        r(cx - 0.68, z + 0.78, cx + 0.68, z + 0.88, b ? t.accent : shade(t.wall, 1.06));
+        boxWindow(r, cx - 0.58, z + 0.88, cx + 0.58, z + 2.30, t, false, g, X, Y, S, lit);
+      }
     }
   }
-  r(5.86, 0, 6.36, 8, t.accent);
-  r(5.86, 0, 5.9, 8, shade(t.accent, 0.75));
+  r(5.84, 0, 6.36, 8, t.accent);
+  r(5.84, 0, 5.90, 8, shade(t.accent, 0.74));
   return c;
 }
-// the post-war Gemeindebau: 8 m (three storeys) by two bays; light plaster, wide windows over grey panels, a loggia
-// with its railing in the second bay
-function nach(S, t) {
-  const { c, r } = cell(S, 6.36, 8);
+// post-war & contemporary apartment buildings: 8 m (3 storeys) by 2 bays across 4 distinct eras (60s/70s/90s/2020s)
+function nach(S, t, night = 0, toneIdx = 0) {
+  const { c, g, X, Y, r } = cell(S, 6.36, 8);
+  const arch = t.arch || "loggia60";
   r(0, 0, 6.36, 8, t.wall);
+  plasterTex(g, S, 181 + toneIdx * 19, 0.03);
   for (let s = 0; s < 3; s++) {
     const z = s * 8 / 3;
-    const cx = 1.59;
-    r(cx - 0.85, z + 0.12, cx + 0.85, z + 0.86, t.panel);
-    boxWindow(r, cx - 0.78, z + 0.9, cx + 0.78, z + 2.25, t, false);
-    // the loggia: dark inside, a window at the back, its railing
-    r(3.5, z + 0.05, 6.06, z + 2.5, t.loggia);
-    r(4.2, z + 0.9, 5.4, z + 2.25, shade(t.loggia, 0.8));
-    r(3.5, z + 0.05, 6.06, z + 1.05, t.panel);
-    for (let x = 3.62; x < 6.0; x += 0.24) r(x, z + 0.12, x + 0.05, z + 1.0, shade(t.panel, 0.82));
-    r(3.5, z + 1.0, 6.06, z + 1.08, t.frame);
+    const litL = night * (((s + toneIdx) % 2 === 0) ? 0.86 : 0);
+    const litR = night * (((s + toneIdx) % 3 === 1) ? 0.80 : 0);
+    if (arch === "neubau20") {
+      // 2020s modern urban block: dark charcoal horizontal window band + warm larch-wood balcony alcove
+      r(0, z + 2.52, 6.36, z + 2.66, shade(t.wall, 0.86));
+      r(0.28, z + 0.72, 3.04, z + 2.36, t.panel);
+      boxWindow(r, 0.40, z + 0.84, 2.92, z + 2.26, t, false, g, X, Y, S, litL);
+      // Warm larch-wood recessed balcony with sleek dark handrail
+      r(3.46, z + 0.12, 6.08, z + 2.46, t.wood || "#A87E56");
+      r(4.12, z + 0.62, 5.46, z + 2.26, litR > 0.05 ? shade("#E8B764", 0.85 * litR + 0.15) : shade(t.glass, 0.84));
+      r(3.46, z + 0.12, 6.08, z + 1.06, t.panel);
+      r(3.46, z + 1.04, 6.08, z + 1.12, shade(t.panel, 1.35));
+    } else if (arch === "platte70") {
+      // 1970s warm travertine panel building with horizontal projecting balcony slabs
+      r(0, z + 2.48, 6.36, z + 2.66, shade(t.wall, 0.82));
+      r(0.32, z + 0.10, 6.04, z + 0.96, t.panel);
+      for (const cx of [1.59, 4.77]) {
+        const l = cx < 3 ? litL : litR;
+        boxWindow(r, cx - 1.12, z + 1.02, cx + 1.12, z + 2.28, t, false, g, X, Y, S, l);
+      }
+      // dark metal balcony bar across second bay
+      r(3.38, z + 0.94, 6.12, z + 1.04, t.frame);
+      for (let x = 3.50; x < 6.06; x += 0.28) r(x, z + 0.14, x + 0.05, z + 0.96, shade(t.panel, 0.78));
+    } else if (arch === "pastell90") {
+      // 1990s soft terracotta/apricot render with paired casement windows & French railings
+      r(0, z, 6.36, z + 0.10, shade(t.wall, 0.90));
+      for (const [b, cx] of [[0, 1.59], [1, 4.77]]) {
+        const l = b === 0 ? litL : litR;
+        r(cx - 0.96, z + 0.78, cx + 0.96, z + 2.34, shade(t.wall, 0.92));
+        boxWindow(r, cx - 0.88, z + 0.84, cx - 0.06, z + 2.26, t, false, g, X, Y, S, l);
+        boxWindow(r, cx + 0.06, z + 0.84, cx + 0.88, z + 2.26, t, false, g, X, Y, S, l * 0.8);
+        r(cx - 0.92, z + 1.24, cx + 0.92, z + 1.30, t.frame);
+      }
+    } else {
+      // 1960s Loggia-Wohnhaus
+      const cx = 1.59;
+      r(cx - 0.85, z + 0.12, cx + 0.85, z + 0.86, t.panel);
+      boxWindow(r, cx - 0.78, z + 0.9, cx + 0.78, z + 2.25, t, false, g, X, Y, S, litL);
+      r(3.5, z + 0.05, 6.06, z + 2.5, t.loggia);
+      r(4.2, z + 0.9, 5.4, z + 2.25, litR > 0.05 ? shade("#E5B460", 0.82 * litR + 0.18) : shade(t.loggia, 0.8));
+      r(3.5, z + 0.05, 6.06, z + 1.05, t.panel);
+      for (let x = 3.62; x < 6.0; x += 0.24) r(x, z + 0.12, x + 0.05, z + 1.0, shade(t.panel, 0.82));
+      r(3.5, z + 1.0, 6.06, z + 1.08, t.frame);
+    }
   }
   return c;
 }
-// glass offices: one bay (3.18 m, two panes) of one storey (4 m): a dark spandrel at the floor, sky reflection glint
-function glas(S, t) {
-  const { c, g, r } = cell(S, 3.18, 4);
-  r(0, 0, 3.18, 4, t.glass);
-  const gr = g.createLinearGradient(0, 0, 0, S * (3.05 / 4));
-  gr.addColorStop(0, shade(t.glassHi, 1.12)); gr.addColorStop(0.48, t.glass); gr.addColorStop(1, shade(t.glass, 0.78));
-  g.fillStyle = gr; g.fillRect(0, 0, S, S * (3.05 / 4));
-  // diagonal sky reflection sheen across curtain-wall panes
-  const sheen = g.createLinearGradient(0, 0, S, S * 0.7);
-  sheen.addColorStop(0, "rgba(255,255,255,0.14)"); sheen.addColorStop(0.45, "rgba(255,255,255,0.03)"); sheen.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = sheen; g.fillRect(0, 0, S, S * (3.05 / 4));
-  r(0, 0, 3.18, 0.95, t.spandrel);
-  r(0, 0.92, 3.18, 0.98, t.frame);
-  for (const x of [0, 1.59]) r(x, 0, x + 0.08, 4, t.frame);
+// glass offices: 2 bays x 2 storeys (6.36 m x 8 m) across 3 distinct curtain-wall & stone-grid tower designs
+const GLAS_LIT = [[0.85, 0, 0, 0.72], [0, 0.88, 0.76, 0], [0.80, 0.60, 0, 0.84]];
+function glas(S, t, night = 0, toneIdx = 0) {
+  const { c, g, X, Y, r } = cell(S, 6.36, 8);
+  const arch = t.arch || "teal";
+  const pat = GLAS_LIT[toneIdx % GLAS_LIT.length];
+  r(0, 0, 6.36, 8, t.glass);
+  for (let row = 0; row < 2; row++) {
+    const z0 = row * 4, yTop = S - (z0 + 4) * Y, paneH = 3.05 * Y;
+    const gr = g.createLinearGradient(0, yTop, 0, yTop + paneH);
+    gr.addColorStop(0, shade(t.glassHi, 1.10)); gr.addColorStop(0.5, t.glass); gr.addColorStop(1, shade(t.glass, 0.78));
+    g.fillStyle = gr; g.fillRect(0, yTop, S, paneH);
+    for (let col = 0; col < 2; col++) {
+      const lit = night * pat[row * 2 + col];
+      if (lit > 0.05) {
+        const bx = col * 3.18;
+        const officeCol = (row + col) % 2 === 0 ? "#EED49B" : "#D8DEC8";
+        r(bx + 0.10, z0 + 1.02, bx + 3.08, z0 + 3.74, shade(officeCol, 0.76 * lit + 0.20));
+      }
+    }
+    const sheen = g.createLinearGradient(0, yTop, S, yTop + paneH * 0.8);
+    sheen.addColorStop(0, "rgba(255,255,255,0.13)"); sheen.addColorStop(0.45, "rgba(255,255,255,0.03)"); sheen.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = sheen; g.fillRect(0, yTop, S, paneH);
+    // Floor spandrel (heavier stone/concrete grid for raster, sleek dark spandrel for curtain walls)
+    r(0, z0, 6.36, z0 + (arch === "raster" ? 1.08 : 0.94), t.spandrel);
+    r(0, z0 + (arch === "raster" ? 1.04 : 0.90), 6.36, z0 + (arch === "raster" ? 1.12 : 0.98), t.frame);
+  }
+  const mw = arch === "raster" ? 0.24 : arch === "bronze" ? 0.12 : 0.09;
+  for (const x of [0, 1.59, 3.18, 4.77]) r(x, 0, x + mw, 8, t.frame);
   return c;
 }
-// the country: 8 m by two bays; a grey plinth, two storeys of windows with shutters, the gable wall over them
-function land(S, t) {
-  const { c, r } = cell(S, 6.36, 8);
+// the country: 8 m by two bays; a grey plinth, two storeys of windows with shutters & warm night rooms, the gable over them
+function land(S, t, night = 0, toneIdx = 0) {
+  const { c, g, X, Y, r } = cell(S, 6.36, 8);
   r(0, 0, 6.36, 8, t.wall);
+  plasterTex(g, S, 211 + toneIdx * 17, 0.035);
   r(0, 0, 6.36, 0.45, t.plinth);
-  for (const z of [0, 2.8]) for (const cx of [1.59, 4.77]) {
+  const zs = [0, 2.8], cxs = [1.59, 4.77];
+  zs.forEach((z, row) => cxs.forEach((cx, col) => {
+    const lit = night * (((row + col + toneIdx) % 2 === 0) ? 0.85 : 0);
     r(cx - 1.08, z + 0.92, cx - 0.56, z + 2.3, t.shutter);
     r(cx + 0.56, z + 0.92, cx + 1.08, z + 2.3, t.shutter);
     for (let k = 0; k < 6; k++) { r(cx - 1.06, z + 1.0 + k * 0.22, cx - 0.58, z + 1.04 + k * 0.22, shade(t.shutter, 0.8)); r(cx + 0.58, z + 1.0 + k * 0.22, cx + 1.06, z + 1.04 + k * 0.22, shade(t.shutter, 0.8)); }
-    boxWindow(r, cx - 0.52, z + 0.95, cx + 0.52, z + 2.25, t, false);
-  }
+    boxWindow(r, cx - 0.52, z + 0.95, cx + 0.52, z + 2.25, t, false, g, X, Y, S, lit);
+  }));
   r(1.29, 6.5, 1.89, 7.3, t.frame);
-  r(1.35, 6.56, 1.83, 7.24, t.glass);
+  r(1.35, 6.56, 1.83, 7.24, night > 0.1 && toneIdx % 2 === 0 ? shade("#E5B460", 0.7 * night + 0.2) : t.glass);
   return c;
 }
-// Tyrol: the masonry ground floor with painted window frames and shutters, the wooden balcony with red geraniums
-// along the first floor, the gable in dark boards
-function tirol(S, t) {
-  const { c, r } = cell(S, 6.36, 8);
+// Tyrol: masonry ground floor with painted window frames & shutters, wooden balcony with geraniums, warm night rooms
+function tirol(S, t, night = 0, toneIdx = 0) {
+  const { c, g, X, Y, r } = cell(S, 6.36, 8);
   r(0, 0, 6.36, 8, t.wall);
+  plasterTex(g, S, 241 + toneIdx * 17, 0.035);
   r(0, 0, 6.36, 0.45, t.plinth);
-  for (const [z, top] of [[0, 2.3], [3.1, 5.0]]) for (const cx of [1.59, 4.77]) {
+  [[0, 2.3], [3.1, 5.0]].forEach(([z, top], row) => [1.59, 4.77].forEach((cx, col) => {
+    const lit = night * (((row + col + toneIdx) % 2 === 0) ? 0.86 : 0);
     r(cx - 0.68, z + 0.82, cx + 0.68, z + top - z + 0.08, t.paint);
     r(cx - 1.1, z + 0.92, cx - 0.62, z + top - z, t.shutter);
     r(cx + 0.62, z + 0.92, cx + 1.1, z + top - z, t.shutter);
-    boxWindow(r, cx - 0.55, z + 0.95, cx + 0.55, z + top - z - 0.05, t, false);
-  }
+    boxWindow(r, cx - 0.55, z + 0.95, cx + 0.55, z + top - z - 0.05, t, false, g, X, Y, S, lit);
+  }));
   // the balcony: its floor, the boards of its railing, the flower boxes
   r(0, 2.72, 6.36, 2.92, t.woodDark);
   for (let x = 0; x < 6.36; x += 0.2) { r(x, 2.92, x + 0.15, 3.95, t.wood); r(x + 0.15, 2.92, x + 0.2, 3.95, t.woodDark); }
   r(0, 3.95, 6.36, 4.05, t.woodDark);
   r(0, 4.05, 6.36, 4.25, t.wood);
-  const rand = rng(7);
+  const rand = rng(7 + toneIdx * 13);
   for (let x = 0.05; x < 6.3; x += 0.13) { const z = 4.25 + rand() * 0.18; r(x, 4.2, x + 0.1, z, "#4E7A2E"); r(x, z - 0.06, x + 0.1, z + 0.08, t.flower); }
   // the gable's boards
   r(0, 5.55, 6.36, 8, t.woodDark);
   for (let z = 5.75; z < 8; z += 0.28) r(0, z, 6.36, z + 0.04, shade(t.woodDark, 0.75));
   r(2.6, 6.2, 3.76, 7.2, t.paint);
-  r(2.7, 6.3, 3.66, 7.1, t.glass);
+  r(2.7, 6.3, 3.66, 7.1, night > 0.1 ? shade("#E5B460", 0.68 * night + 0.2) : t.glass);
   r(3.17, 6.3, 3.19, 7.1, t.frame);
   return c;
 }
 const DRAW = { altbau, gb20, nach, glas, land, tirol };
-const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
+const PERIOD = { altbau: 8, glas: 8, gb20: 8, nach: 8, land: 8, tirol: 8 };
 
 /* the facade images, one point a pixel (MapLibre takes no pixel ratio under 1 for patterns). Two sets, each laid out
    once: near (zoom 20 and closer, the driver's view) 128 pixels a side for the 4 m styles and 256 for the 8 m ones,
@@ -395,10 +709,20 @@ const PERIOD = { altbau: 4, glas: 4, gb20: 8, nach: 8, land: 8, tirol: 8 };
    cell's averaged colours, as a mipmap would, and never a pixel pattern that crawls. Every tile keeps its own copy
    of the patterns it uses, so the far set keeps the overview's memory small. (At zoom 22, on very tall screens, a
    cell is drawn at half its size: the image cannot grow without being laid out again) */
-// Unified single-band facade atlas (exact 4 m / 8 m storeys across z=14..21 with zero band swaps or tile reloads):
-// 4 m styles: 256x256 physical @ pixelRatio 2 (128x128 display); 8 m styles: 256x256 physical @ pixelRatio 1 (256x256 display)
+// Unified single-band facade atlas (exact 8 m = 2-storey periods across z=14..21 with zero band swaps or reloads):
+// Hero Altbau & street-level EG at 512x512 Retina (pixelRatio 2 = 256x256 display); secondary styles at 256x256 (pixelRatio 1)
+// so the entire multi-archetype GPU ImageAtlas stays compact (<= 2048x2048) for buttery 60fps zoom transitions!
 const RATIO = 1;
-const facadeRatioOf = (style) => (PERIOD[style] === 8 ? 1 : 2);
+const facadeSizeOf = (style) => (style === "altbau" ? 512 : 256);
+const facadeRatioOf = (style) => (style === "altbau" ? 2 : 1);
+const ZONE_STYLES = {
+  guertel: new Set(["altbau", "gb20", "nach", "glas"]),
+  wien: new Set(["altbau", "gb20", "nach", "glas", "land"]),
+  stadt: new Set(["altbau", "nach", "glas", "land"]),
+  west: new Set(["tirol", "nach", "glas"]),
+  land: new Set(["land", "nach", "glas"]),
+  ausland: new Set(["altbau", "gb20", "nach", "glas", "land"]),
+};
 const cellsAt = (z) => 2 ** (21 - Math.max(14, Math.min(21, z)));
 function tile(master, n, W, H, cw = W / n, ch = H / n) {
   const c = canvas(W, H), g = c.getContext("2d");
@@ -416,22 +740,27 @@ function tile(master, n, W, H, cw = W / n, ch = H / n) {
   return g.getImageData(0, 0, W, H);
 }
 
-// every facade image of a look at whole zoom z: name -> { data, pixelRatio }
+// every facade image of a look at whole zoom z: name -> { data, pixelRatio, style }
 const masters = new Map();
 function facadeImages(look, z) {
-  const out = new Map(), n = cellsAt(z);
-  for (const [style, tones] of Object.entries(PAL[look].houses)) tones.forEach((t, i) => {
-    const key = `${look}-${style}-${i}`;
-    if (!masters.has(key)) masters.set(key, DRAW[style](256, t));
-    const pr = facadeRatioOf(style);
-    out.set(`fas-${style}-${i}`, { data: tile(masters.get(key), n, 256, 256), pixelRatio: pr });
-    if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) {
-      const k2 = `${key}-${kind}`;
-      if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, { ...t, wall: PAL[look].sockel }, kind));
-      // (two bays by one storey: twice as wide as tall, 512x256 @ pixelRatio 2 = 256x128 display)
-      out.set(`eg-${kind}`, { data: tile(masters.get(k2), n, 512, 256, 512 / n, 256 / n), pixelRatio: 2 });
-    }
-  });
+  const out = new Map(), n = cellsAt(z), night = PAL[look]._night || 0;
+  for (const [style, tones] of Object.entries(PAL[look].houses)) {
+    const S = facadeSizeOf(style), pr = facadeRatioOf(style);
+    tones.forEach((t, i) => {
+      const key = `${look}-${style}-${i}`;
+      if (!masters.has(key)) masters.set(key, DRAW[style](S, t, night, i));
+      out.set(`fas-${style}-${i}`, { data: tile(masters.get(key), n, S, S), pixelRatio: pr, style });
+      if (style === "altbau" && i === 0) for (const kind of ["laden", "tor"]) {
+        for (let v = 0; v < 2; v++) {
+          const srcTone = tones[v % tones.length];
+          const k2 = `${key}-${kind}-${v}`;
+          if (!masters.has(k2)) masters.set(k2, altbauEG(512, 256, { ...srcTone, wall: v === 0 ? PAL[look].sockel : srcTone.wall }, kind, v, night));
+          const name = v === 0 ? `eg-${kind}` : `eg-${kind}-${v}`;
+          out.set(name, { data: tile(masters.get(k2), n, 512, 256, 512 / n, 256 / n), pixelRatio: 2, style: "altbau" });
+        }
+      }
+    });
+  }
   return out;
 }
 
@@ -606,19 +935,25 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       const fKey = `f:${curLook}:${z}`;
       let fList = imgCache.get(fKey);
       if (!fList) { fList = [...facadeImages(curLook, z)]; imgCache.set(fKey, fList); }
-      for (const [n, img] of fList) setImage(n, img);
+      const active = ZONE_STYLES[zone];
+      for (const [n, img] of fList) {
+        if (!force && active && img.style && !active.has(img.style) && map.hasImage(n)) continue;
+        setImage(n, img);
+      }
     }
   }
   function prewarmCache(lookName) {
-    const zs = [16, 17, 18, 19, 20, 21, 15, 14];
+    const zs = [18, 17, 19, 16, 20, 21, 15, 14];
+    const sched = (fn, ms) => (typeof requestIdleCallback === "function" ? requestIdleCallback(fn) : setTimeout(fn, ms));
     const step = (i) => {
       if (!on || curLook !== lookName || i >= zs.length) return;
+      if (map.isMoving()) { setTimeout(() => step(i), 250); return; }
       const z = zs[i];
       if (!facadesOnly() && !imgCache.has(`g:${lookName}:${z}`)) imgCache.set(`g:${lookName}:${z}`, [...groundFills(lookName, z)]);
       if (facadesOn && !imgCache.has(`f:${lookName}:${z}`)) imgCache.set(`f:${lookName}:${z}`, [...facadeImages(lookName, z)]);
-      setTimeout(() => step(i + 1), 30);
+      sched(() => step(i + 1), 120);
     };
-    setTimeout(() => step(0), 60);
+    sched(() => step(0), 250);
   }
   // Hook MapLibre's zoomHistory.update (runs right before style.update & painter.render on every frame):
   // 1) zeros lastIntegerZoomTime so MapLibre never crossfades fromScale=2/0.5 (which doubled/halved window rows!)
@@ -770,14 +1105,20 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   const wholeTop = (top) => ["max", ["min", EG, top], ["min", top, ["*", 4, ["floor", ["/", ["+", top, 0.38], 4]]]]];
   function attikaColor(style, tone) {
     const H = PAL[curLook].houses;
-    const alt = H.altbau;
+    const pick = (arr, field = "wall", k = 0.92) => {
+      if (arr.length <= 1) return field === "spandrel" ? arr[0][field] : shade(arr[0][field], k);
+      const pairs = [];
+      for (let i = 0; i < arr.length - 1; i++) pairs.push(i, field === "spandrel" ? arr[i][field] : shade(arr[i][field], k));
+      const last = arr[arr.length - 1];
+      return ["match", tone, ...pairs, field === "spandrel" ? last[field] : shade(last[field], k)];
+    };
     return ["match", style,
-      "altbau", ["match", tone, 0, shade(alt[0].wall, 0.92), 1, shade(alt[1 % alt.length].wall, 0.92), 2, shade(alt[2 % alt.length].wall, 0.92), shade(alt[3 % alt.length].wall, 0.92)],
-      "gb20", shade(H.gb20[0].wall, 0.92),
-      "nach", shade(H.nach[0].wall, 0.92),
-      "glas", H.glas[0].spandrel,
-      "tirol", shade(H.tirol[0].wall, 0.92),
-      shade(H.land[0].wall, 0.92)];
+      "altbau", pick(H.altbau),
+      "gb20", pick(H.gb20),
+      "nach", pick(H.nach),
+      "glas", pick(H.glas, "spandrel", 1),
+      "tirol", pick(H.tirol),
+      pick(H.land)];
   }
   function facades(want) {
     houseList();
@@ -792,13 +1133,17 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
         for (const id of [eg, lid, att]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
         continue;
       }
-      const { style, tone, d10 } = styleOf(x.h, curLook, zone);
+      const { style, tone, d10, mix } = styleOf(x.h, curLook, zone);
       const top = lidBase(x), patTop = real ? wholeTop(top) : top;
       map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone]]);
       map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], patTop]);
       if (!mini || real) map.setPaintProperty(x.id, "fill-extrusion-height", patTop);
-      // the ground floor: the Altbau's own band (shops mostly, inside the Gürtel even more), the others go on as above
-      const egImage = ["case", ["==", style, "altbau"], ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden", "eg-tor"],
+      // the ground floor: 4 distinct Altbau street-level storefronts/portals (striped awning café, stone boutique, carriage gate, dark portal)
+      const egVar = ["%", ["floor", ["/", mix, 11]], 2];
+      const egImage = ["case", ["==", style, "altbau"],
+        ["case", ["<", d10, zone === "guertel" ? 7 : 5],
+          ["case", ["==", egVar, 0], "eg-laden", "eg-laden-1"],
+          ["case", ["==", egVar, 0], "eg-tor", "eg-tor-1"]],
         ["concat", "fas-", style, "-", ["to-string", tone]]];
       const order = map.getLayersOrder();
       if (!map.getLayer(eg)) {
@@ -950,7 +1295,7 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     const zn = here();
     if (zn !== zone) {
       zone = zn;
-      if (facadesOn) facades(true);
+      if (facadesOn) { zoomImages(true); facades(true); }
     }
     updateFacades(); crossings();
   };

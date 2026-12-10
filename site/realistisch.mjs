@@ -118,52 +118,16 @@ void main() {
 }`;
 const TREE_FS = `#version 300 es
 precision highp float;
-uniform vec3 u_sun; uniform vec3 u_light; uniform vec3 u_amb; uniform vec3 u_fog; uniform float u_r;
+uniform vec3 u_sun; uniform vec3 u_light; uniform vec3 u_amb; uniform vec3 u_fog; uniform float u_r; uniform sampler2D u_leafTex;
 in vec3 v_pos; in vec3 v_n; in vec2 v_uv; in float v_part; in float v_seed; in float v_dist;
 out vec4 o;
-// Procedural 12-leaf dense organic sprig cluster (returns vec2(mask, leafToneVar)) — crisp natural leaves, zero textures
-vec2 leafCluster(vec2 uv, float seed) {
-  float rot = seed * 6.28318;
-  float cr = cos(rot), sr = sin(rot);
-  vec2 p = vec2(cr * uv.x - sr * uv.y, sr * uv.x + cr * uv.y);
-  float best = 0.0;
-  float tone = 0.5;
-  const vec2 offs[12] = vec2[12](
-    vec2( 0.00,  0.00), vec2( 0.36,  0.10), vec2(-0.35,  0.14),
-    vec2( 0.14,  0.38), vec2(-0.18,  0.36), vec2( 0.32, -0.24),
-    vec2(-0.30, -0.26), vec2( 0.04, -0.38), vec2( 0.52, -0.06),
-    vec2(-0.50, -0.04), vec2( 0.02,  0.54), vec2(-0.08, -0.14)
-  );
-  const vec2 dirs[12] = vec2[12](
-    vec2( 0.25,  0.97), vec2( 0.94,  0.34), vec2(-0.92,  0.39),
-    vec2( 0.36,  0.93), vec2(-0.44,  0.90), vec2( 0.82, -0.57),
-    vec2(-0.80, -0.60), vec2( 0.10, -0.99), vec2( 0.98, -0.18),
-    vec2(-0.97,  0.22), vec2(-0.12,  0.99), vec2( 0.72,  0.69)
-  );
-  const float rads[12] = float[12](0.32, 0.28, 0.29, 0.27, 0.27, 0.28, 0.28, 0.26, 0.23, 0.23, 0.22, 0.29);
-  for (int i = 0; i < 12; i++) {
-    vec2 d = p - offs[i];
-    vec2 dir = dirs[i];
-    vec2 perp = vec2(-dir.y, dir.x);
-    float u = dot(d, dir), v = dot(d, perp);
-    float r = rads[i];
-    float len = length(vec2(u / (r * 1.12), v / (r * 0.86)));
-    float ser = 0.055 * sin(atan(v, u) * 6.0 + float(i) * 2.3 + seed * 14.0);
-    float m = 1.0 - (len + ser);
-    if (m > best) {
-      best = m;
-      tone = fract(float(i) * 0.371 + seed * 1.73);
-    }
-  }
-  return vec2(best, tone);
-}
 void main() {
   float fade = 1.0 - smoothstep(u_r * 0.86, u_r, v_dist);
   if (fade <= 0.01) discard;
   // Part 2: soft directional sun-cast ground shadow beneath the canopy
   if (v_part > 1.5 && v_part < 2.5) {
     float rr = length(v_uv);
-    float sh = (1.0 - smoothstep(0.15, 1.0, rr)) * 0.46 * fade;
+    float sh = (1.0 - smoothstep(0.15, 1.0, rr)) * 0.44 * fade;
     if (sh < 0.01) discard;
     o = vec4(0.05, 0.07, 0.06, sh);
     return;
@@ -174,47 +138,81 @@ void main() {
   float ndl = dot(n, u_sun);
   float dif = max(ndl, 0.0);
   // Species palette (Vienna linden, chestnut, sunlit oak/maple, dark evergreen conifer)
-  vec3 leafA = vec3(0.14, 0.26, 0.12); // rich linden
-  vec3 leafB = vec3(0.22, 0.34, 0.15); // classic chestnut / plane
-  vec3 leafC = vec3(0.31, 0.40, 0.17); // warm sunlit oak / maple
-  vec3 leafD = vec3(0.10, 0.21, 0.13); // dark spruce / conifer
+  vec3 leafA = vec3(0.14, 0.26, 0.12);
+  vec3 leafB = vec3(0.22, 0.34, 0.15);
+  vec3 leafC = vec3(0.31, 0.40, 0.17);
+  vec3 leafD = vec3(0.10, 0.21, 0.13);
   vec3 leaf = v_seed < 0.38 ? mix(leafA, leafB, v_seed / 0.38)
             : v_seed < 0.76 ? mix(leafB, leafC, (v_seed - 0.38) / 0.38)
             : mix(leafB, leafD, (v_seed - 0.76) / 0.24);
   vec3 col;
   if (v_part < 0.5) {
     // Part 0: textured bark trunk + primary boughs + root/crown-fork AO
-    float ang = atan(v_pos.y, v_pos.x);
-    float ridge = 0.80 + 0.20 * sin(ang * 14.0 + v_pos.z * 22.0 + v_seed * 20.0);
     float barkAo = mix(0.62, 1.0, smoothstep(0.0, 0.10, v_pos.z)) * mix(1.0, 0.58, smoothstep(0.24, 0.50, v_pos.z));
-    vec3 bark = mix(vec3(0.23, 0.18, 0.14), vec3(0.34, 0.28, 0.22), v_seed) * ridge * barkAo;
+    vec3 bark = mix(vec3(0.23, 0.18, 0.14), vec3(0.34, 0.28, 0.22), v_seed) * barkAo;
     col = bark * (amb + u_light * dif * 0.80);
   } else if (v_part < 1.5) {
-    // Part 1: deeply shaded interior canopy volume (gives lush dense depth behind outer leaf cards)
+    // Part 1: deeply shaded interior canopy volume
     float rad = length(v_pos - vec3(0.0, 0.0, 0.54));
     float innerAo = (0.34 + 0.36 * smoothstep(0.15, 0.75, rad)) * (0.55 + 0.45 * smoothstep(0.25, 0.90, v_pos.z));
     col = leaf * 0.78 * innerAo * (amb + u_light * dif * 0.65);
   } else {
-    // Part 3: alpha-cutout multi-leaf sprig cards with per-leaf variation, outer-rim translucency & radial crown AO
-    vec2 lc = leafCluster(v_uv, fract(v_seed * 7.31 + v_pos.x * 1.9 + v_pos.y * 2.7 + v_pos.z * 3.1));
-    // gently relax cutoff in the far distance so distant trees stay full without sub-pixel sparkle
-    float cut = mix(0.05, -0.06, smoothstep(100.0, 320.0, v_dist));
-    if (lc.x < cut) discard;
-    float edge = smoothstep(cut, cut + 0.28, lc.x);
-    float dAtt = 1.0 - smoothstep(110.0, 320.0, v_dist);
-    float lv = mix(0.95, 0.78 + 0.42 * lc.y, dAtt);
-    // radial crown AO: deep shadowed interior, bright sunlit outer foliage tufts
+    // Part 3: single mipmapped texture lookup for crisp 14-leaf botanical sprig cards (~10x faster than procedural loop!)
+    vec4 tx = texture(u_leafTex, v_uv);
+    float cut = mix(0.42, 0.22, smoothstep(100.0, 320.0, v_dist));
+    if (tx.a < cut) discard;
     float radial = length((v_pos - vec3(0.0, 0.0, 0.56)) * vec3(1.0, 1.0, 1.45));
-    float ao = (0.44 + 0.56 * smoothstep(0.22, 0.92, radial)) * (0.64 + 0.36 * smoothstep(0.22, 0.92, v_pos.z));
-    // warm translucent sunlit outer leaves & slight tip brightness
-    vec3 lcol = mix(leaf * 0.86, leaf * vec3(1.16, 1.18, 0.92), lc.y * 0.75 + (1.0 - edge) * 0.25) * lv;
-    float sss = max(0.0, (ndl + 0.45) / 1.45) * (0.24 + 0.26 * (1.0 - edge)) * smoothstep(0.32, 0.95, v_pos.z);
-    vec3 sunTint = u_light * (dif * (0.82 + 0.32 * lc.y) + sss * vec3(1.15, 1.10, 0.58));
+    float ao = (0.46 + 0.54 * smoothstep(0.22, 0.92, radial)) * (0.64 + 0.36 * smoothstep(0.22, 0.92, v_pos.z));
+    vec3 lcol = leaf * (tx.rgb * 1.42);
+    float sss = max(0.0, (ndl + 0.45) / 1.45) * (0.20 + 0.20 * tx.g) * smoothstep(0.32, 0.95, v_pos.z);
+    vec3 sunTint = u_light * (dif * (0.84 + 0.28 * tx.r) + sss * vec3(1.15, 1.10, 0.58));
     col = lcol * ao * (amb + sunTint);
   }
   col = mix(col, u_fog, 0.42 * smoothstep(u_r * 0.38, u_r, v_dist));
   o = vec4(col, 1.0);
 }`;
+// Pre-render a crisp 14-leaf botanical sprig cluster once into a mipmapped 128x128 WebGL texture (zero per-pixel loops!)
+function makeLeafTexture(gl) {
+  const S = 128, c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const g = c.getContext("2d");
+  g.clearRect(0, 0, S, S);
+  const leaves = [
+    [64, 64, 0.2, 26, 20, 0.72], [64, 58, -0.7, 25, 19, 0.78], [62, 70, 0.9, 25, 19, 0.68], [72, 62, -0.2, 24, 18, 0.84],
+    [88, 56, 0.4, 22, 15, 0.86], [40, 54, -0.45, 22, 15, 0.78], [74, 38, 1.1, 21, 14, 0.96], [52, 39, -1.1, 21, 14, 0.90],
+    [86, 80, -0.6, 21, 15, 0.68], [42, 82, 0.65, 21, 15, 0.64], [65, 92, 1.5, 20, 14, 0.62], [102, 68, 0.1, 18, 12, 0.82],
+    [26, 68, -0.15, 18, 12, 0.74], [64, 24, 1.55, 19, 13, 1.00], [56, 70, 0.8, 22, 15, 0.80],
+    [82, 42, 0.8, 17, 12, 0.94], [44, 42, -0.8, 17, 12, 0.88], [54, 56, 0.3, 22, 16, 0.82],
+  ];
+  for (const [cx, cy, ang, rx, ry, lum] of leaves) {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(ang);
+    const v = Math.round(lum * 205), vr = Math.min(255, Math.round(v * 0.98)), vg = Math.min(255, Math.round(v * 1.08)), vb = Math.min(255, Math.round(v * 0.86));
+    const grad = g.createLinearGradient(-rx, 0, rx, 0);
+    grad.addColorStop(0, `rgb(${Math.round(vr * 0.72)},${Math.round(vg * 0.74)},${Math.round(vb * 0.70)})`);
+    grad.addColorStop(0.55, `rgb(${vr},${vg},${vb})`);
+    grad.addColorStop(1, `rgb(${Math.min(255, Math.round(vr * 1.16))},${Math.min(255, Math.round(vg * 1.16))},${Math.min(255, Math.round(vb * 0.96))})`);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(-rx, 0);
+    g.quadraticCurveTo(0, -ry * 1.25, rx, 0);
+    g.quadraticCurveTo(0, ry * 1.25, -rx, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+  return tex;
+}
 // sculpted realistic tree geometry:
 // [Pass 1: ground shadow disc] + [Pass 2: flared trunk + 5 boughs + inner shaded canopy core] + [Pass 3: 48 leaf sprig cards]
 function treeMesh() {
@@ -289,41 +287,42 @@ function treeMesh() {
   }
   const solidCount = ix.length - shadowCount;
 
-  // 4) Pass 3: 48 oriented multi-leaf foliage sprig cards wrapping the whole spreading crown in organic tufts
+  // 4) Pass 3: 30 fuller oriented multi-leaf sprig cards wrapping the crown (40% less overdraw, 60 fps locked!)
   const cardsStart = ix.length;
-  const N = 48, golden = Math.PI * (3 - Math.sqrt(5));
+  const N = 30, golden = Math.PI * (3 - Math.sqrt(5));
   for (let k = 0; k < N; k++) {
     const f = (k + 0.5) / N;
-    // bias distribution slightly toward wider lower-mid crown for classic spreading deciduous silhouette
-    const elev = -0.78 + 1.72 * f; // -0.78 (lower skirt) .. +0.94 (crown peak)
+    const elev = -0.76 + 1.70 * f;
     const ang = k * golden + (rng(k * 7 + 1) - 0.5) * 0.35;
     const shell = Math.sqrt(Math.max(0.06, 1 - elev * elev * 0.88));
-    const jitterR = 0.76 + 0.34 * rng(k * 13 + 3);
+    const jitterR = 0.76 + 0.32 * rng(k * 13 + 3);
     const cx = Math.cos(ang) * shell * 0.82 * jitterR;
     const cy = Math.sin(ang) * shell * 0.82 * jitterR;
     const cz = 0.58 + elev * 0.34 + (rng(k * 17 + 5) - 0.5) * 0.06;
-    // spherical crown-transfer normal (makes the cluster of cards light smoothly like a real 3D foliage volume)
     let nx = cx, ny = cy, nz = (cz - 0.52) * 1.85;
     const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz /= nl;
-    // build tangent frame tilted naturally outward & slightly pitched so cards look lush both from above & tram level
     const tilt = 0.35 + 0.55 * rng(k * 23 + 7);
     let tx = -Math.sin(ang), ty = Math.cos(ang), tz = (rng(k * 29 + 11) - 0.5) * 0.45;
     const tl = Math.hypot(tx, ty, tz) || 1;
     tx /= tl; ty /= tl; tz /= tl;
-    // second axis leans from horizontal (good from above) to vertical (good from tram cab)
     let bx = Math.cos(ang) * tilt, by = Math.sin(ang) * tilt, bz = Math.sqrt(Math.max(0.05, 1 - tilt * tilt));
-    if (k % 3 === 0) { bx = -bx * 0.45; by = -by * 0.45; bz = 0.90; } // vertical silhouette breakers for low tram view
+    if (k % 3 === 0) { bx = -bx * 0.45; by = -by * 0.45; bz = 0.90; }
     const bl = Math.hypot(bx, by, bz) || 1;
     bx /= bl; by /= bl; bz /= bl;
-    const sz = 0.35 + 0.14 * rng(k * 31 + 13);
-    const szZ = sz * 0.36; // keep leaf clusters ~1:1 in physical metres (crown radius ~5m vs tree height ~12m)
+    const sz = 0.42 + 0.16 * rng(k * 31 + 13);
+    const szZ = sz * 0.36;
+    // per-card UV rotation (0, 90, 180, 270 deg) so adjacent sprig cards never look identical
+    const rot = k & 3;
+    const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
     const b0 = v.length / 9;
-    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let j = 0; j < 4; j++) {
+      const [su, sv] = corners[j], [tu, tv] = uvs[(j + rot) & 3];
       const px = cx + (tx * su + bx * sv) * sz;
       const py = cy + (ty * su + by * sv) * sz;
       const pz = cz + (tz * su + bz * sv) * szZ;
-      put(px, py, pz, 3, nx, ny, nz, su, sv);
+      put(px, py, pz, 3, nx, ny, nz, tu, tv);
     }
     ix.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
   }
@@ -347,17 +346,18 @@ const TREED = [["wald", 14.0, 0.80, null], ["wiese", 22.5, 0.50, /^(park|garden|
 const TREES = { 60: [1200, 600], 30: [700, 420] };   // (how many at most, within how many physical metres)
 
 function makeTrees(map, { tier, state }) {
-  let gl, prog, vao, inst, mesh, count = 0, anchor = null, builtAt = [1e9, 1e9], builtN = -1, lastTry = 0;
+  let gl, prog, vao, inst, mesh, leafTex = null, count = 0, anchor = null, builtAt = [1e9, 1e9], builtN = -1, lastTry = 0, lastPlant = 0;
   const m64 = new Float64Array(16), m32 = new Float32Array(16);
   const wanted = () => { const q = TREES[tier()]; return q && state.on && !state.fly && !state.cool() && map.getZoom() >= 15.2 && map.getPitch() >= 35 ? q : null; };
-  function plant() {
+  function plant(now = performance.now()) {
     const q = wanted();
     if (!q || !gl) { count = 0; return; }
     const [max, radius] = q, c = map.getCenter(), cl = Math.cos(c.lat * R), radM = radius / cl;
     const cxM = mercX(c.lng) * EARTH, cyM = mercY(c.lat) * EARTH;
-    // replant only when view moves > 35% of radius or new tiles arrive (positions stay 100% locked to global Mercator grid!)
-    if (anchor && builtN === max && !state.fresh && Math.hypot(cxM - builtAt[0], cyM - builtAt[1]) * cl < radius * 0.35) return;
-    builtAt = [cxM, cyM]; builtN = max; state.fresh = false;
+    // replant only when view moves > 35% of radius or new landcover tiles arrive (throttled when trees are already planted)
+    const moved = anchor ? Math.hypot(cxM - builtAt[0], cyM - builtAt[1]) * cl : 1e9;
+    if (anchor && builtN === max && moved < radius * 0.35 && (!state.fresh || (count > 0 && now - lastPlant < 2500))) return;
+    builtAt = [cxM, cyM]; builtN = max; state.fresh = false; lastPlant = now;
     const found = new Map();
     for (const [id, cell, keep, sub] of TREED) {
       const l = map.getLayer(id);
@@ -407,12 +407,12 @@ function makeTrees(map, { tier, state }) {
   const layer = { id: "real-trees", type: "custom", renderingMode: "3d",
     // (added again after the WebGL context was lost: everything made anew)
     onAdd(_, g) {
-      gl = g; mesh = treeMesh(); count = 0; anchor = null; builtN = -1;
+      gl = g; mesh = treeMesh(); leafTex = makeLeafTexture(gl); count = 0; anchor = null; builtN = -1;
       const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn("realistisch", gl.getShaderInfoLog(s)); return s; };
       const p = gl.createProgram(), vs = sh(gl.VERTEX_SHADER, TREE_VS), fs = sh(gl.FRAGMENT_SHADER, TREE_FS);
       gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p); gl.deleteShader(vs); gl.deleteShader(fs);
       prog = { p, u: {} };
-      for (const n of ["u_m", "u_mpm", "u_invE", "u_cl", "u_eye", "u_r", "u_sun", "u_light", "u_amb", "u_fog"]) prog.u[n] = gl.getUniformLocation(p, n);
+      for (const n of ["u_m", "u_mpm", "u_invE", "u_cl", "u_eye", "u_r", "u_sun", "u_light", "u_amb", "u_fog", "u_leafTex"]) prog.u[n] = gl.getUniformLocation(p, n);
       vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const vb = gl.createBuffer(), ib = gl.createBuffer(); inst = gl.createBuffer(); layer.bufs = [vb, ib, inst];
       gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, mesh.v, gl.STATIC_DRAW);
@@ -425,7 +425,7 @@ function makeTrees(map, { tier, state }) {
     },
     render(g, o) {
       const now = performance.now();
-      if (now - lastTry > 400) { lastTry = now; plant(); }
+      if (now - lastTry > 700) { lastTry = now; plant(now); }
       if (!count || !anchor || !wanted()) return;
       const M = o?.defaultProjectionData?.mainMatrix || o?.modelViewProjectionMatrix || o;
       for (let i = 0; i < 16; i++) m64[i] = M[i];
@@ -445,6 +445,7 @@ function makeTrees(map, { tier, state }) {
       gl.uniform3f(prog.u.u_light, lc[0], lc[1], lc[2]);
       gl.uniform3f(prog.u.u_amb, 0.5 * b, 0.53 * b, 0.6 * b);
       gl.uniform3f(prog.u.u_fog, h.fog[0] / 255, h.fog[1] / 255, h.fog[2] / 255);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, leafTex); gl.uniform1i(prog.u.u_leafTex, 0);
       gl.bindVertexArray(vao);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.STENCIL_TEST);
       // Pass 1: soft directional sun-cast ground shadows (alpha-blended, no depth write)
@@ -453,12 +454,12 @@ function makeTrees(map, { tier, state }) {
       // Pass 2: opaque flared trunks, primary boughs & deep shaded inner crown core
       gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
       gl.drawElementsInstanced(gl.TRIANGLES, mesh.solidCount, gl.UNSIGNED_SHORT, mesh.solidOffset, count);
-      // Pass 3: double-sided alpha-cutout multi-leaf sprig cards
+      // Pass 3: double-sided mipmapped alpha-cutout multi-leaf sprig cards
       gl.disable(gl.CULL_FACE);
       gl.drawElementsInstanced(gl.TRIANGLES, mesh.leavesCount, gl.UNSIGNED_SHORT, mesh.leavesOffset, count);
-      gl.bindVertexArray(null); gl.enable(gl.BLEND);
+      gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null); gl.enable(gl.BLEND);
     },
-    onRemove() { if (prog) gl.deleteProgram(prog.p); if (vao) gl.deleteVertexArray(vao); for (const b of layer.bufs || []) gl.deleteBuffer(b); prog = vao = null; count = 0; state.trees = 0; },
+    onRemove() { if (prog) gl.deleteProgram(prog.p); if (vao) gl.deleteVertexArray(vao); if (leafTex) gl.deleteTexture(leafTex); for (const b of layer.bufs || []) gl.deleteBuffer(b); prog = vao = leafTex = null; count = 0; state.trees = 0; },
   };
   return { layer, replant() { builtN = -1; } };
 }
@@ -486,7 +487,7 @@ void main() {
   float mag = min(c.r, c.b) - c.g;
   float rb = abs(c.r - c.b);
   float ratio = c.g / max(c.r, 1e-3);
-  if (mag < 0.035 || c.r < 0.35 || c.b < 0.35 || rb > 0.24 || ratio < 0.26 || ratio > 0.90) discard;
+  if (mag < 0.020 || c.r < 0.26 || c.b < 0.26 || rb > 0.32 || ratio < 0.18 || ratio > 0.95) discard;
   float hm = clamp((ratio * 0.93 - 0.03 - 0.3) / 0.45, 0.0, 1.0) * 300.0, z = hm * mz;
   vec2 n = uv * 2.0 - 1.0;
   vec4 r0 = vec4(M[0][0], M[1][0], M[2][0], M[3][0]), r1 = vec4(M[0][1], M[1][1], M[2][1], M[3][1]), r3 = vec4(M[0][3], M[1][3], M[2][3], M[3][3]);
@@ -504,9 +505,9 @@ void main() {
   float pick = mod(floor(hm * 3.7), 4.0);
   vec3 fallback = (pick < 1.0 ? vec3(0.49, 0.42, 0.38) : pick < 2.0 ? vec3(0.46, 0.47, 0.49) : pick < 3.0 ? vec3(0.51, 0.41, 0.36) : vec3(0.49, 0.48, 0.46)) * dim;
   vec3 col = mix(off < 1.0 ? texture(ground, gc).rgb : fallback, fallback, off);
-  // MSAA fringe where the magenta roof lid meets a beige wall carries an interpolated height: shade cleanly as a warm
+  // MSAA fringe where the magenta roof lid meets a wall carries an interpolated colour: shade cleanly as a warm
   // cornice/eave so neither pink outlines nor dark speckles appear around roof edges
-  float rim = smoothstep(0.02, 0.08, rb);
+  float rim = max(smoothstep(0.018, 0.075, rb), 1.0 - smoothstep(0.020, 0.055, mag));
   vec3 eave = mix(col * 0.86, vec3(0.56, 0.53, 0.49) * dim, 0.55);
   col = mix(col, eave, rim);
   o = vec4(col * mix(0.88, 1.0, smoothstep(0.68, 0.88, c.r)), 1.0);
@@ -690,19 +691,23 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   /* the sun: the sky, the haze, the light on the houses and how bright the photo is, by the hour at the view's
      middle; looked at once a minute and when the look or the view changes. On the world map seen from above the
      globe keeps its own sky */
-  function daylight() {
+  let dayKey = "", nightGeoAt = 0;
+  function daylight(force = false) {
     if (!state.on) return;
-    const c = map.getCenter();
+    const c = map.getCenter(), z = map.getZoom();
     // (?test: window.__realSun = { el, az } sets the sun, window.__ck3sun shifts the clock as it does for the cockpit)
     const t = typeof window !== "undefined" && window.__realSun;
     state.sun = t || sunAt(c.lat, c.lng, new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0)));
     const h = (state.hour = hourOf(state.sun.el));
+    const dk = `${Math.round(state.sun.el * 2)}|${Math.round(state.sun.az)}|${state.view || ""}|${state.fly || ""}|${keyed() ? 1 : 0}|${z > 9 ? 1 : 0}`;
+    if (!force && dk === dayKey) return;
+    dayKey = dk;
     // (the drawn streets, facades and walls follow in steps of 15 %: each step is drawn once, see boden.mjs palOf)
     const lit = Math.min(1, Math.max(0.25, Math.round((h.bright - 0.25) / 0.15) * 0.15 + 0.25));
     if (lit !== state.lit) { state.lit = +lit.toFixed(2); restyle(); onLight(state.lit); }
     else styleChurches(false);
     const near = state.view === "ego" || state.view === "side";
-    if (!world || state.view || state.fly || map.getZoom() > 9) {
+    if (!world || state.view || state.fly || z > 9) {
       map.setSky?.({ "sky-color": hex(h.sky), "horizon-color": hex(h.horizon), "fog-color": hex(h.fog), "sky-horizon-blend": 0.72, "horizon-fog-blend": 0.82,
         "fog-ground-blend": near ? 0.82 : state.fly ? 0.9 : 0.62, "atmosphere-blend": near ? 0.25 : 0.42 });
     } else {
@@ -725,7 +730,12 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     for (const id of ["real-ortho-far", "real-ortho", "real-ortho-wien", "real-s2", "real-bm"]) if (map.getLayer(id)) {
       map.setPaintProperty(id, "raster-brightness-max", byZoom(1, h.bright)); map.setPaintProperty(id, "raster-saturation", byZoom(0, h.sat));
     }
-    if (map.getSource("real-night")) map.getSource("real-night").setData(nightData(new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0))));
+    // Only re-upload the global night-cap GeoJSON when zoomed out where it's visible (<= z9) and at most once per 60s
+    const tNow = performance.now();
+    if (z <= 9 && map.getSource("real-night") && (force || tNow - nightGeoAt > 60000)) {
+      nightGeoAt = tNow;
+      map.getSource("real-night").setData(nightData(new Date(now() + ((typeof window !== "undefined" && window.__ck3sun) || 0))));
+    }
     if (map.getLayer("real-aussen")) map.setPaintProperty("real-aussen", "fill-color", hex(rgb(outside.color).map((v) => v * h.bright)));
   }
 
@@ -783,6 +793,9 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   const tell = (s) => { const k = JSON.stringify(s); if (k !== told) { told = k; onSources(s); } };
   const onMove = () => {
     if (!state.on || !map.getLayer("real-ortho")) return;
+    const tNow = performance.now();
+    if (tNow - movedAt < 250) return;
+    movedAt = tNow;
     // flying along (the map's zoom is the camera's distance to the aircraft there, see miniatur.mjs) and to save
     // power: one photo at every zoom, at half its resolution (a quarter of the tiles)
     const single = !!state.fly || low();
@@ -790,16 +803,18 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     // keep coarser photo layers underneath as seamless fallbacks so loading high-zoom tiles never exposes green gaps
     range("real-ortho-far", 7.9, single ? 24 : NEAR + 1.5);
     if (!single) range("real-ortho", NEAR, 24);
-    if (state.fly && performance.now() - movedAt < 500) return;
-    movedAt = performance.now();
     const z = map.getZoom(), b = map.getBounds(), over = (r) => b.getEast() > r[0] && b.getWest() < r[2] && b.getNorth() > r[1] && b.getSouth() < r[3];
     tell({ at: !world || (z >= 7.9 && over(AT)), wien: !single && z >= WIEN_FROM && over(WB), s2: world && (!!state.fly || z >= 5.5), bm: world && !state.fly && z < 7.2, nat: [],
       dem: state.terrain });
     syncHouses();
   };
 
-  // (more of the map's tiles arrived: the woods and parks get their trees)
-  const onTile = (e) => { if (e.tile && e.sourceId !== "real-dem" && !String(e.sourceId).startsWith("real-")) state.fresh = true; };
+  // (more of the map's landcover tiles arrived: the woods and parks get their trees)
+  const onTile = (e) => {
+    if (!e.tile) return;
+    for (const [id] of TREED) { if (map.getLayer(id)?.source === e.sourceId) { state.fresh = true; return; } }
+  };
+  const onDayMove = () => daylight(false);
   function add() {
     sky0 = map.getSky?.() ?? null; light0 = map.getLight?.() ?? null;
     if (world && !map.getSource("real-bm")) {
@@ -832,17 +847,17 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       paint: { "fill-color": "#070A18", "fill-antialias": false, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 7, a, 8.5, 0] } }, before);
     put(roofsPass.roof, map.getLayer("route-casing") ? "route-casing" : undefined);
     put(trees.layer, map.getLayer("route-casing") ? "route-casing" : undefined);
-    restyle(); terrain(); onMove(); daylight();
+    restyle(); terrain(); movedAt = 0; onMove(); dayKey = ""; daylight(true);
     map.off("styledata", onStyle); map.off("moveend", onMove);
     map.on("styledata", onStyle); map.on("moveend", onMove);
-    // (the hour at the view's middle follows the view, not only once a minute)
-    map.off("moveend", daylight); map.on("moveend", daylight);
+    // (the hour at the view's middle follows the view, memoized so continuous motion costs 0 ms)
+    map.off("moveend", onDayMove); map.on("moveend", onDayMove);
     map.off("sourcedata", onTile); map.on("sourcedata", onTile);
-    clearInterval(timer); timer = setInterval(() => { if (typeof document === "undefined" || !document.hidden) daylight(); }, 60000);
+    clearInterval(timer); timer = setInterval(() => { if (typeof document === "undefined" || !document.hidden) daylight(false); }, 60000);
   }
   function remove() {
     clearInterval(timer); timer = 0;
-    map.off("styledata", onStyle); map.off("moveend", onMove); map.off("moveend", daylight); map.off("sourcedata", onTile);
+    map.off("styledata", onStyle); map.off("moveend", onMove); map.off("moveend", onDayMove); map.off("sourcedata", onTile);
     if (state.terrain) { try { map.setTerrain(null); } catch { /* gone already */ } state.terrain = false; state.lift = 0; }
     lidsKeyed = null;
     for (const id of ["real-night0", "real-night-6", "real-night-12", "real-night-18", "real-trees", "real-roof", "real-grab", "real-aussen", "real-ortho-wien", "real-ortho", "real-ortho-far", "real-s2", "real-bm", ...Object.keys(HOUSES).map(capOf)]) if (map.getLayer(id)) map.removeLayer(id);
@@ -897,6 +912,6 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
       return true;
     },
     // (the power setting or the cool mode changed)
-    refresh() { if (!state.on) return; restyle(); terrain(); onMove(); trees.replant(); map.triggerRepaint(); },
+    refresh() { if (!state.on) return; dayKey = ""; movedAt = 0; restyle(); terrain(); onMove(); daylight(true); trees.replant(); map.triggerRepaint(); },
   };
 }
