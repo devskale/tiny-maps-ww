@@ -104,6 +104,31 @@ export async function update() {
 export function apply() { return update(); }
 export const anlage = (i) => (data?.a[i] ? { name: data.a[i][0], addr: data.a[i][1], pos: data.a[i][6] } : null);
 
+// A ring moved d metres away from the area it encloses, whatever its winding (a hole's ring with -d: towards the
+// hole, so the hole shrinks and the house grows all round): every corner along the bisector of its two edges, the
+// miter of the two edge normals; a very sharp corner gets the first edge's normal alone
+const OUT = 0.3;
+function offsetRing(ring, d) {
+  const KX = 74000, KY = 111000, n = ring.length - 1;   // (a closed ring: the last point is the first)
+  const P = ring.slice(0, n).map(([x, y]) => [x * KX, y * KY]);
+  let area = 0;
+  for (let i = 0; i < n; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % n]; area += x1 * y2 - x2 * y1; }
+  const s = area > 0 ? 1 : -1;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const p = P[i], a = P[(i + n - 1) % n], b = P[(i + 1) % n];
+    let e1 = [p[0] - a[0], p[1] - a[1]], e2 = [b[0] - p[0], b[1] - p[1]];
+    const l1 = Math.hypot(e1[0], e1[1]) || 1, l2 = Math.hypot(e2[0], e2[1]) || 1;
+    const n1 = [(s * e1[1]) / l1, (-s * e1[0]) / l1], n2 = [(s * e2[1]) / l2, (-s * e2[0]) / l2];
+    const dot = n1[0] * n2[0] + n1[1] * n2[1];
+    let mx = n1[0] + n2[0], my = n1[1] + n2[1];
+    let k = 1 + dot;
+    if (k < 0.5) { mx = n1[0]; my = n1[1]; k = 1; }   // sharper than 120 degrees
+    out.push([(p[0] + (d * mx) / k) / KX, (p[1] + (d * my) / k) / KY]);
+  }
+  out.push(out[0]);
+  return out;
+}
 // The Anlage under a tap (a finger looks a little round it), -1 when none. In a tilted view MapLibre tests an
 // extrusion by its footprint on the ground, so a tap on a roof lands on the ground far behind the house: the roofs
 // are tested by hand, by their silhouette on screen (the footprint on the ground and the same at its height), and
@@ -237,7 +262,9 @@ function readRoofs() {
             if (inside * 2 < r.length) continue;
             const i = f.properties.i;
             // (a house in two footprints, or in two Anlagen: it keeps the first; the slab is the same)
-            roofFeats.set(key, { type: "Feature", id: roofFeats.size, geometry: { type: "Polygon", coordinates: poly }, properties: { i, h } });
+            // the ring moved 30 cm outwards, so the coloured house lies around the grey one and no two faces coincide
+            // (coincident faces flicker grey and red by the graphics card's depth precision)
+            roofFeats.set(key, { type: "Feature", id: roofFeats.size, geometry: { type: "Polygon", coordinates: [offsetRing(poly[0], OUT), ...poly.slice(1).map((r) => offsetRing(r, -OUT))] }, properties: { i, h } });
             added = true;
             f.properties.roofed = true;
             tall.set(i, Math.max(tall.get(i) || 0, h));
