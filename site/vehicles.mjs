@@ -3559,6 +3559,46 @@ const LIVERY = {
     bus: { types: [["BUS12P", 0.45], ["BUSGP", 0.35], ["DD", 0.2]], c1: "#F0D722", c2: "#E4E7EA", c3: "#F0D722" },
     rail: { types: [["TW500", 1]], c1: "#D69F2A", c2: "#4A4D52", c3: "#9B2326" },
   },
+  amsterdam: {
+    tram: { types: [["FLEXP", 1]], c1: "#F0F2F5", c2: "#0055A4", c3: "#0055A4" },
+    metro: { types: [["V", 1]], c1: "#D8DCE0", c2: "#3A3E44", c3: "#E60000" },
+    bus: { types: [["BUS12P", 0.6], ["BUSGP", 0.4]], c1: "#F0F2F5", c2: "#0055A4", c3: "#0055A4" },
+    rail: { types: [["TW500", 1]], c1: "#FFC917", c2: "#003082", c3: "#003082" },
+  },
+  rom: {
+    tram: { types: [["FLEXP", 1]], c1: "#2E7D32", c2: "#E4E7EA", c3: "#2E7D32" },
+    metro: { types: [["V", 1]], c1: "#D5D9DE", c2: "#44484E", c3: "#D32F2F" },
+    bus: { types: [["BUS12P", 0.65], ["BUSGP", 0.35]], c1: "#9B1C2E", c2: "#E4E7EA", c3: "#9B1C2E" },
+    rail: { types: [["TW500", 1]], c1: "#E4E7EA", c2: "#44484E", c3: "#1565C0" },
+  },
+  boston: {
+    tram: { types: [["FLEXP", 1]], c1: "#D8DCE0", c2: "#44484E", c3: "#00843D" },
+    metro: { types: [["V", 1]], c1: "#D8DCE0", c2: "#3E4248", c3: "#DA291C" },
+    bus: { types: [["BUS12P", 0.7], ["BUSGP", 0.3]], c1: "#E6E9ED", c2: "#3E4248", c3: "#FFC72C" },
+    rail: { types: [["TW500", 1]], c1: "#D8DCE0", c2: "#3E4248", c3: "#80276C" },
+  },
+  philadelphia: {
+    tram: { types: [["FLEXP", 1]], c1: "#E4E7EA", c2: "#3E4248", c3: "#00853F" },
+    metro: { types: [["V", 1]], c1: "#D5D9DE", c2: "#3E4248", c3: "#004F9F" },
+    bus: { types: [["BUS12P", 0.7], ["BUSGP", 0.3]], c1: "#E8EBEE", c2: "#004F9F", c3: "#D82020" },
+  },
+  denver: {
+    tram: { types: [["FLEXP", 1]], c1: "#E4E7EA", c2: "#3E4248", c3: "#D82020" },
+    rail: { types: [["TW500", 1]], c1: "#D8DCE0", c2: "#3E4248", c3: "#0072CE" },
+    bus: { types: [["BUS12P", 0.7], ["BUSGP", 0.3]], c1: "#E8EBEE", c2: "#0072CE", c3: "#D82020" },
+  },
+  seattle: {
+    tram: { types: [["FLEXP", 1]], c1: "#E4E7EA", c2: "#0078AE", c3: "#0078AE" },
+    bus: { types: [["BUS12P", 0.55], ["BUSGP", 0.45]], c1: "#FDB71A", c2: "#0078AE", c3: "#0078AE" },
+  },
+  atlanta: {
+    tram: { types: [["FLEXP", 1]], c1: "#E4E7EA", c2: "#0072CE", c3: "#FF671F" },
+    metro: { types: [["V", 1]], c1: "#D8DCE0", c2: "#3E4248", c3: "#0072CE" },
+    bus: { types: [["BUS12P", 0.75], ["BUSGP", 0.25]], c1: "#E8EBEE", c2: "#0072CE", c3: "#FDB913" },
+  },
+  "kuala-lumpur": {
+    bus: { types: [["BUS12P", 0.8], ["DD", 0.2]], c1: "#F0F2F5", c2: "#D71920", c3: "#D71920" },
+  },
 };
 // (each of a fleet's types dressed in its colours: the same parts, so the same shapes on the GPU)
 for (const [city, kinds] of Object.entries(LIVERY)) for (const F of Object.values(kinds)) {

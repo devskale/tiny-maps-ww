@@ -313,5 +313,357 @@
   "deps": true,
   "desc": "Berlin as a 3D map with a video game look: the U-Bahn, S-Bahn, trams and buses move by their real-time delays from VBB's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
   "source": "VBB"
+ },
+ "amsterdam": {
+  "name": "Amsterdam",
+  "tz": "Europe/Amsterdam",
+  "page": "world",
+  "start": [
+   4.9003,
+   52.3702
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    4.72,
+    52.28
+   ],
+   [
+    5.08,
+    52.43
+   ]
+  ],
+  "gtfs": "https://gtfs.ovapi.nl/nl/gtfs-nl.zip",
+  "modes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "licence": "CC0 1.0",
+  "credit": "OVapi / NDOV Loket, CC0 1.0",
+  "creditUrl": "https://gtfs.ovapi.nl/",
+  "colours": {
+   "bus": "#0055A4",
+   "tram": "#0055A4",
+   "metro": "#E60000",
+   "rail": "#FFC917"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/nl-ovapi",
+   "every": 60,
+   "fresh": 30
+  },
+  "deps": true,
+  "desc": "Amsterdam as a 3D map with a video game look: trams, the metro, trains and buses move where they really are, live from OVapi's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "OVapi"
+ },
+ "rom": {
+  "name": "Rom",
+  "tz": "Europe/Rome",
+  "page": "world",
+  "start": [
+   12.4964,
+   41.9028
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    12.34,
+    41.78
+   ],
+   [
+    12.64,
+    42.0
+   ]
+  ],
+  "gtfs": "https://romamobilita.it/sites/default/files/rome_static_gtfs.zip",
+  "modes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "licence": "CC BY 4.0",
+  "credit": "Roma Servizi per la Mobilità (ATAC), CC BY 4.0",
+  "creditUrl": "https://romamobilita.it/it/tecnologie/open-data",
+  "colours": {
+   "bus": "#9B1C2E",
+   "tram": "#2E7D32",
+   "metro": "#D32F2F",
+   "rail": "#1565C0"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/it-atac",
+   "every": 30,
+   "fresh": 15
+  },
+  "deps": true,
+  "desc": "Rome as a 3D map with a video game look: trams, the metro and buses move where they really are, live from Roma Mobilità's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "ATAC"
+ },
+ "boston": {
+  "name": "Boston",
+  "tz": "America/New_York",
+  "page": "world",
+  "start": [
+   -71.0589,
+   42.3601
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    -71.22,
+    42.24
+   ],
+   [
+    -70.95,
+    42.45
+   ]
+  ],
+  "gtfs": "https://cdn.mbta.com/MBTA_GTFS.zip",
+  "modes": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "licence": "MassDOT Developers License",
+  "credit": "MBTA / MassDOT Open Data",
+  "creditUrl": "https://www.mbta.com/developers/gtfs-realtime",
+  "colours": {
+   "bus": "#FFC72C",
+   "tram": "#00843D",
+   "metro": "#DA291C",
+   "rail": "#80276C"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/us-mbta",
+   "every": 25,
+   "fresh": 12
+  },
+  "deps": true,
+  "desc": "Boston as a 3D map with a video game look: the T subway, Green Line, commuter rail and buses move where they really are, live from MBTA's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "MBTA"
+ },
+ "philadelphia": {
+  "name": "Philadelphia",
+  "tz": "America/New_York",
+  "page": "world",
+  "start": [
+   -75.1652,
+   39.9526
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    -75.29,
+    39.86
+   ],
+   [
+    -75.01,
+    40.09
+   ]
+  ],
+  "gtfs": "https://www3.septa.org/developer/gtfs_public.zip",
+  "modes": [
+   0,
+   1,
+   3
+  ],
+  "licence": "SEPTA Open Data License",
+  "credit": "SEPTA Open Data",
+  "creditUrl": "https://www3.septa.org/",
+  "colours": {
+   "bus": "#004F9F",
+   "tram": "#00853F",
+   "metro": "#F37021"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/us-septa",
+   "every": 25,
+   "fresh": 12
+  },
+  "deps": true,
+  "desc": "Philadelphia as a 3D map with a video game look: SEPTA's subways, trolleys and buses move where they really are, live from SEPTA's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "SEPTA"
+ },
+ "denver": {
+  "name": "Denver",
+  "tz": "America/Denver",
+  "page": "world",
+  "start": [
+   -104.9903,
+   39.7392
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    -105.16,
+    39.58
+   ],
+   [
+    -104.76,
+    39.88
+   ]
+  ],
+  "gtfs": "https://www.rtd-denver.com/files/gtfs/google_transit.zip",
+  "modes": [
+   0,
+   2,
+   3
+  ],
+  "licence": "RTD Open Data Terms",
+  "credit": "RTD Denver Open Data",
+  "creditUrl": "https://www.rtd-denver.com/open-records/open-spatial-information/real-time-feeds",
+  "colours": {
+   "bus": "#0072CE",
+   "tram": "#00843D",
+   "rail": "#00A9E0"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/us-rtd",
+   "every": 25,
+   "fresh": 12
+  },
+  "deps": true,
+  "desc": "Denver as a 3D map with a video game look: RTD's light rail, commuter trains and buses move where they really are, live from RTD's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "RTD"
+ },
+ "seattle": {
+  "name": "Seattle",
+  "tz": "America/Los_Angeles",
+  "page": "world",
+  "start": [
+   -122.3321,
+   47.6062
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    -122.44,
+    47.48
+   ],
+   [
+    -122.22,
+    47.74
+   ]
+  ],
+  "gtfs": "https://gtfs.sound.obaweb.org/prod/1_gtfs.zip",
+  "modes": [
+   0,
+   3
+  ],
+  "licence": "King County Open Data Terms",
+  "credit": "King County Metro Open Data",
+  "creditUrl": "https://kingcounty.gov/en/dept/metro/rider-tools/mobile-and-web-apps",
+  "colours": {
+   "bus": "#FDB71A",
+   "tram": "#0078AE"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/us-kcm",
+   "every": 25,
+   "fresh": 12
+  },
+  "deps": true,
+  "desc": "Seattle as a 3D map with a video game look: King County Metro's buses and streetcars move where they really are, live from King County's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "King County Metro"
+ },
+ "atlanta": {
+  "name": "Atlanta",
+  "tz": "America/New_York",
+  "page": "world",
+  "start": [
+   -84.388,
+   33.749
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    -84.55,
+    33.63
+   ],
+   [
+    -84.22,
+    33.9
+   ]
+  ],
+  "gtfs": "https://www.itsmarta.com/google_transit_feed/google_transit.zip",
+  "modes": [
+   0,
+   1,
+   3
+  ],
+  "licence": "MARTA Open Data Terms",
+  "credit": "MARTA Open Data",
+  "creditUrl": "https://www.itsmarta.com/app-developer-resources.aspx",
+  "colours": {
+   "bus": "#0072CE",
+   "tram": "#FF671F",
+   "metro": "#FDB913"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/us-marta",
+   "every": 25,
+   "fresh": 12
+  },
+  "deps": true,
+  "desc": "Atlanta as a 3D map with a video game look: MARTA's buses, streetcars and trains move where they really are, live from MARTA's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "MARTA"
+ },
+ "kuala-lumpur": {
+  "name": "Kuala Lumpur",
+  "tz": "Asia/Kuala_Lumpur",
+  "page": "world",
+  "start": [
+   101.6869,
+   3.139
+  ],
+  "zoom": 15.4,
+  "bounds": [
+   [
+    101.55,
+    3.02
+   ],
+   [
+    101.82,
+    3.26
+   ]
+  ],
+  "gtfs": "https://api.data.gov.my/gtfs-static/prasarana?category=rapid-bus-kl",
+  "modes": [
+   3
+  ],
+  "licence": "CC BY 4.0",
+  "credit": "Prasarana / Malaysia Open Data (data.gov.my), CC BY 4.0",
+  "creditUrl": "https://developer.data.gov.my/realtime-api/gtfs-realtime",
+  "colours": {
+   "bus": "#D71920"
+  },
+  "rt": {
+   "kind": "gtfsrt",
+   "via": "relay",
+   "relay": "/raw/my-rapidkl",
+   "every": 30,
+   "fresh": 15
+  },
+  "deps": true,
+  "desc": "Kuala Lumpur as a 3D map with a video game look: Rapid KL's buses move where they really are, live from Malaysia's open data. Places, routes and the whole world around it. A map from OpenStreetMap.",
+  "source": "Rapid KL"
  }
 }

@@ -22,8 +22,10 @@ const FS = `#version 300 es
 precision highp float;
 uniform vec3 u_pal[16]; uniform vec3 u_light; uniform float u_sign;
 uniform vec4 u_win; uniform vec4 u_rows[2]; uniform float u_key; uniform vec3 u_tint; uniform float u_spiel; uniform float u_alpha;
+uniform float u_real; uniform vec3 u_sun; uniform vec3 u_lightCol; uniform vec3 u_amb; uniform vec3 u_fog; uniform float u_night; uniform vec2 u_cam;
 in vec3 v_p; flat in int v_mat; out vec4 o;
 float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float pane(float x, float z, float z0, float z1, float hw, float style, float wu, float wz) {
   float inx = band(x, -hw, hw, wu);
   if (style < 0.5) return inx * band(z, z0, z1, wz);
@@ -54,26 +56,72 @@ void main() {
     else if (v_mat == 2 || v_mat == 13 || v_mat == 15) c = mix(c, vec3(0.62, 0.68, 0.77), 0.78);
     else if (v_mat == 3) c = mix(c, vec3(0.56, 0.72, 0.70), 0.45);
   }
+  float winLit = 0.0, glassMask = 0.0;
   if (v_mat == 1 && wall) {
     vec2 t = normalize(vec2(-N.y, N.x));
     float u = dot(v_p.xy, t), z = v_p.z, bay = u_win.x, hw = u_win.y * 0.5;
     float wu = fwidth(u) * 0.7 + 1e-3, wz = fwidth(z) * 0.7 + 1e-3;
+    float bayId = floor((u + bay * 0.5) / bay);
     float x = mod(u + bay * 0.5, bay) - bay * 0.5;
     float w = 0.0;
-    w = max(w, pane(x, z, u_rows[0].x, u_rows[0].y, hw, u_win.w, wu, wz));
-    w = max(w, pane(x, z, u_rows[0].z, u_rows[0].w, hw, u_win.w, wu, wz));
-    w = max(w, pane(x, z, u_rows[1].x, u_rows[1].y, hw, u_win.w, wu, wz));
-    w = max(w, pane(x, z, u_rows[1].z, u_rows[1].w, hw, u_win.w, wu, wz));
+    float r0 = pane(x, z, u_rows[0].x, u_rows[0].y, hw, u_win.w, wu, wz);
+    float r1 = pane(x, z, u_rows[0].z, u_rows[0].w, hw, u_win.w, wu, wz);
+    float r2 = pane(x, z, u_rows[1].x, u_rows[1].y, hw, u_win.w, wu, wz);
+    float r3 = pane(x, z, u_rows[1].z, u_rows[1].w, hw, u_win.w, wu, wz);
+    w = max(max(r0, r1), max(r2, r3));
+    float rowId = r0 > 0.5 ? 1.0 : r1 > 0.5 ? 2.0 : r2 > 0.5 ? 3.0 : 4.0;
     // (small on screen: an even shade, the windows' share of the wall)
     float far = smoothstep(0.12, 0.35, wu / hw);
     float glass = mix(w, u_spiel > 0.5 ? 0.10 : 0.22, far);
+    glassMask = glass;
+    // scattered warm interior lights on landmark windows at dusk/night (never uniform)
+    winLit = w * step(0.48, hash2(vec2(bayId + floor(N.x * 5.0), rowId * 3.7 + floor(N.y * 5.0))));
     // the rusticated ground floor a little darker, its joints faint
     if (z < u_win.z) c *= (u_spiel > 0.5 ? 0.95 : 0.9) - 0.05 * (1.0 - far) * (1.0 - band(mod(z, 0.62), 0.04, 0.58, wz));
     // a cornice line over each row of windows
     c = mix(c, c * 1.07, (1.0 - far) * max(band(z, u_rows[0].y + 0.25, u_rows[0].y + 0.45, wz), band(z, u_rows[0].w + 0.25, u_rows[0].w + 0.45, wz)));
-    c = mix(c, u_spiel > 0.5 ? vec3(0.48, 0.55, 0.65) : vec3(0.20, 0.25, 0.31), glass);
+    c = mix(c, u_spiel > 0.5 ? vec3(0.48, 0.55, 0.65) : vec3(0.18, 0.23, 0.29), glass);
   }
-  if (v_mat == 4) c = mix(c, vec3(0.86, 0.92, 0.97), 0.25 * (1.0 - abs(N.z)));
+  if (v_mat == 4) { c = mix(c, vec3(0.86, 0.92, 0.97), 0.25 * (1.0 - abs(N.z))); glassMask = 1.0; }
+  // Realistisch PBR-light architectural shader: unified sun + hemisphere sky/ground ambient + weathered stone/copper
+  // micro-detail + ground contact AO + warm 2700K architectural uplighting & glowing windows at night + distance fog
+  if (u_real > 0.5) {
+    float camDist = length(v_p.xy - u_cam);
+    float dAtt = 1.0 - smoothstep(140.0, 420.0, camDist);
+    // Tame overly bright/pastel materials into authentic Viennese limestone, weathered copper patina & dark slate
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    if (v_mat == 3) {
+      // Historic weathered copper patina with subtle vertical standing-seam ribs
+      float seam = 0.92 + 0.08 * sin(atan(v_p.y, v_p.x) * 32.0 + v_p.x * 2.5 + v_p.y * 2.5);
+      c = mix(vec3(lum), c, 0.62) * vec3(0.76, 0.86, 0.80) * mix(1.0, seam, dAtt);
+    } else if (v_mat == 0 || v_mat == 1 || v_mat == 7 || v_mat == 9 || v_mat == 10 || v_mat == 14) {
+      // Viennese limestone / sandstone ashlar courses (0.55 m) & subtle pore grain
+      float course = 0.95 + 0.05 * sin(v_p.z * 11.4);
+      float grain = 0.96 + 0.08 * sin(v_p.x * 2.3 + cos(v_p.y * 2.1 + v_p.z * 1.9));
+      c = mix(vec3(lum), c, 0.72) * vec3(0.95, 0.93, 0.87) * mix(1.0, course * grain, dAtt * (1.0 - glassMask));
+    } else if (v_mat == 2 || v_mat == 13 || v_mat == 15) {
+      // Slate / tile roof with subtle horizontal courses when seen from tram/low angle
+      float tileRow = 0.93 + 0.07 * sin(v_p.z * 16.0 + (v_p.x + v_p.y) * 2.0);
+      c = mix(vec3(lum), c, 0.65) * 0.84 * mix(1.0, tileRow, dAtt);
+    }
+    // Ground contact ambient occlusion (z = 0..2.8 m) so landmarks sit anchored on the orthophoto
+    float baseAo = mix(0.68, 1.0, smoothstep(0.0, 2.8, v_p.z));
+    float wallAo = wall ? mix(0.84, 1.0, clamp(v_p.z / 32.0, 0.0, 1.0)) : 1.0;
+    float hemi = N.z * 0.5 + 0.5;
+    vec3 amb = mix(u_amb * vec3(0.56, 0.58, 0.54), u_amb * vec3(0.98, 1.02, 1.12), hemi);
+    float ndl = max(dot(N, u_sun), 0.0);
+    vec3 col = c * baseAo * wallAo * (amb + u_lightCol * ndl * 0.92);
+    // Architectural night lighting: warm 2700K ground floodlight fading up facades + warm lit landmark windows
+    if (u_night > 0.01) {
+      float up = exp(-max(0.0, v_p.z) / 24.0) * (wall ? 0.42 : 0.14) * (1.0 - glassMask * 0.7);
+      col += c * vec3(1.18, 0.82, 0.44) * up * u_night;
+      if (winLit > 0.05) col = mix(col, vec3(0.96, 0.74, 0.38) * (0.65 + 0.35 * u_night), winLit * u_night * 0.82);
+    }
+    // Distance atmospheric fog matching trees & sky
+    col = mix(col, u_fog, 0.42 * smoothstep(320.0, 1400.0, camDist));
+    o = vec4(clamp(col, 0.0, 1.0) * u_alpha, u_alpha);
+    return;
+  }
   // MapLibre's fill-extrusion light: dimmer away from the light, walls a shade darker than roofs, darker low down
   float cv = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float d = clamp(dot(N, u_light), 0.0, 1.0);
@@ -201,7 +249,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       const p = gl.createProgram();
       gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p);
       prog = { p, a_pos: gl.getAttribLocation(p, "a_pos"), a_mat: gl.getAttribLocation(p, "a_mat") };
-      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint", "u_spiel", "u_alpha"]) prog[u] = gl.getUniformLocation(p, u);
+      for (const u of ["u_matrix", "u_m", "u_q", "u_pal", "u_light", "u_sign", "u_win", "u_rows", "u_key", "u_tint", "u_spiel", "u_alpha", "u_real", "u_sun", "u_lightCol", "u_amb", "u_fog", "u_night", "u_cam"]) prog[u] = gl.getUniformLocation(p, u);
     },
     onRemove() {
       for (const e of items) for (const k of ["gFar", "gNear", "gLo"]) if (e[k]) { gl.deleteVertexArray(e[k].vao); e[k].bufs.forEach((b) => gl.deleteBuffer(b)); }
@@ -241,6 +289,19 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
       // lids, instead of taking it for a roof far higher and painting it with the photo of somewhere else)
       const lit = st.lit ?? 1, w = st.photo ? [1, 0.97, 0.85] : [1, 1, 1];
       gl.uniform3f(prog.u_tint, w[0] * (lit < 1 ? lit * 0.96 : 1), w[1] * (lit < 1 ? lit : 1), w[2] * (lit < 1 ? lit * 1.06 : 1));
+      const isReal = !!(st.real && st.sun && st.hour);
+      gl.uniform1f(prog.u_real, isReal ? 1 : 0);
+      const centerM = isReal ? maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0) : null;
+      if (isReal) {
+        const s = st.sun, h = st.hour;
+        const el = Math.max(6, s.el) * R, az = s.az * R;
+        gl.uniform3f(prog.u_sun, Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el));
+        const lc = h.lightColor.map((v) => (v / 255) * (0.28 + h.light)), br = h.bright;
+        gl.uniform3f(prog.u_lightCol, lc[0], lc[1], lc[2]);
+        gl.uniform3f(prog.u_amb, 0.56 * br, 0.59 * br, 0.66 * br);
+        gl.uniform3f(prog.u_fog, h.fog[0] / 255, h.fog[1] / 255, h.fog[2] / 255);
+        gl.uniform1f(prog.u_night, Math.max(0, Math.min(1, (2 - s.el) / 8)));
+      }
       const terrain = !!map.getTerrain?.();
       const drawOne = (e) => {
         draw(e.gFar);
@@ -256,6 +317,7 @@ export function startLandmarks(map, maplibregl, { index, file, beforeId, onReady
         for (let i = 0; i < 4; i++) m[12 + i] = M[i] * e.mx + M[4 + i] * e.my + M[8 + i] * up + M[12 + i];
         gl.uniformMatrix4fv(prog.u_matrix, false, new Float32Array(m));
         gl.uniform1f(prog.u_m, e.mm); gl.uniform1f(prog.u_q, e.model.q);
+        if (isReal && centerM) gl.uniform2f(prog.u_cam, (centerM.x - e.mx) / e.mm, -(centerM.y - e.my) / e.mm);
         gl.uniform3fv(prog.u_pal, e.pal); gl.uniform4fv(prog.u_win, e.winU); gl.uniform4fv(prog.u_rows, e.rowsU);
         if (fading) {
           // depth pre-pass so translucent fade shows only the front-most surface with no internal bleed

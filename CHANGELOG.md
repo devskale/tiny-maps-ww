@@ -27,6 +27,10 @@ How to keep this file current:
 ## 2026-12-10
 
 <!-- highlights
+big de: Acht weitere Städte mit Live-Öffis: Amsterdam, Rom, Boston, Philadelphia, Denver, Seattle, Atlanta und Kuala Lumpur
+    en: Eight more cities with live public transport: Amsterdam, Rome, Boston, Philadelphia, Denver, Seattle, Atlanta and Kuala Lumpur
+de: Realistisch: neue 3D-Bäume mit Blatt-Shader, ruhige 2×-Fassaden mit sauberer Attika und atmosphärisch beleuchtete Wahrzeichen bei Tag und Nacht
+    en: Realistic: new 3D trees with leaf shaders, steady 2x facades with clean parapets, and atmospherically lit landmarks by day and night
 big de: Fünf neue Kartenstile: Vektor, Pergament, Aufbau, Kartentisch und Pixel
     en: Five new map styles: Vector, Parchment, Builder, Map table and Pixel
 big de: Berlin: U-Bahn, S-Bahn, Tram und Bus fahren live auf der Karte, inklusive gelber Doppeldecker-Busse und Tunnel

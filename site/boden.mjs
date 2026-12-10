@@ -110,7 +110,15 @@ function palOf(name) {
   const dim = (v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)
     ? "#" + [1, 3, 5].map((i, j) => Math.round(Math.min(255, parseInt(v.slice(i, i + 2), 16) * f * (j === 0 ? 0.96 : j === 2 ? 1.06 : 1))).toString(16).padStart(2, "0")).join("")
     : Array.isArray(v) ? v.map(dim) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, dim(b)])) : v);
-  PAL[name] = dim(PAL[base] || PAL.spiel);
+  const P = dim(PAL[base] || PAL.spiel);
+  // Subtle warm evening/night interior glow on shopfronts & ~25% of upper Altbau bays when dusk/night dims Realistisch
+  if (base === "real" && f <= 0.60 && P.houses?.altbau?.length >= 4) {
+    const glow = Math.min(1, (0.65 - f) / 0.40);
+    const mixH = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+    P.houses.altbau[1].glass = mixH(P.houses.altbau[1].glass, "#7D5E38", 0.55 * glow);
+    for (const a of P.houses.altbau) a.shop = mixH(a.shop, "#9C7542", 0.65 * glow);
+  }
+  PAL[name] = P;
 }
 
 /* ---------- where which kind of house stands. The tiles carry a house's height and nothing of its age or use, so
@@ -215,19 +223,19 @@ function altbau(S, t) {
   r(0, 3.92, 3.18, 4, shade(t.wall, 0.74));            // shadow under the next storey's cornice
   r(0, 0, 3.18, 0.22, t.stuck);                        // the storey band
   r(0, 0.22, 3.18, 0.28, shade(t.wall, 0.84));
-  r(cx - 0.64, 0.32, cx + 0.64, 0.82, shade(t.wall, 0.93));   // recessed parapet field
-  r(cx - 0.64, 0.32, cx + 0.64, 0.36, t.stuck);
-  r(cx - 0.84, 0.78, cx + 0.84, 0.86, shade(t.wall, 0.76));   // sill drop shadow
-  r(cx - 0.84, 0.86, cx + 0.84, 0.98, t.stuck);
-  r(cx - 0.80, 0.98, cx + 0.80, 3.36, t.stuck);               // stucco surround
-  r(cx - 0.80, 0.98, cx - 0.76, 3.36, shade(t.wall, 0.86));   // subtle relief edge
-  boxWindow(r, cx - 0.6, 1.04, cx + 0.6, 3.28, t, true, g, X, Y, S);
-  r(cx - 0.62, 1.04, cx + 0.62, 1.1, shade(t.glass, 0.72));
-  r(cx - 0.94, 3.27, cx + 0.94, 3.36, shade(t.wall, 0.68));   // hood drop shadow
-  r(cx - 0.96, 3.36, cx + 0.96, 3.57, t.stuck);
-  r(cx - 0.96, 3.57, cx + 0.96, 3.62, shade(t.stuck, 0.88));
-  r(cx - 0.90, 3.12, cx - 0.78, 3.36, t.stuck);               // sculpted brackets
-  r(cx + 0.78, 3.12, cx + 0.90, 3.36, t.stuck);
+  r(cx - 0.56, 0.32, cx + 0.56, 0.82, shade(t.wall, 0.93));   // recessed parapet field
+  r(cx - 0.56, 0.32, cx + 0.56, 0.36, t.stuck);
+  r(cx - 0.72, 0.78, cx + 0.72, 0.86, shade(t.wall, 0.76));   // sill drop shadow
+  r(cx - 0.72, 0.86, cx + 0.72, 0.98, t.stuck);
+  r(cx - 0.68, 0.98, cx + 0.68, 3.36, t.stuck);               // stucco surround (wider solid masonry piers -> cleaner corners)
+  r(cx - 0.68, 0.98, cx - 0.64, 3.36, shade(t.wall, 0.86));   // subtle relief edge
+  boxWindow(r, cx - 0.50, 1.04, cx + 0.50, 3.28, t, true, g, X, Y, S);
+  r(cx - 0.52, 1.04, cx + 0.52, 1.1, shade(t.glass, 0.72));
+  r(cx - 0.80, 3.27, cx + 0.80, 3.36, shade(t.wall, 0.68));   // hood drop shadow
+  r(cx - 0.82, 3.36, cx + 0.82, 3.57, t.stuck);
+  r(cx - 0.82, 3.57, cx + 0.82, 3.62, shade(t.stuck, 0.88));
+  r(cx - 0.76, 3.12, cx - 0.66, 3.36, t.stuck);               // sculpted brackets
+  r(cx + 0.66, 3.12, cx + 0.76, 3.36, t.stuck);
   return c;
 }
 // the Altbau's ground floor, two bays (6.36 m) by 4 m: granite plinth, ashlar rustication with soft bevels, cordon
@@ -756,25 +764,39 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
     if (map.getLayer("haus-3d")) houses.push({ id: "haus-3d", h: ["coalesce", ["get", "render_height"], 12], b: ["coalesce", ["get", "render_min_height"], 0] });
     if (map.getLayer("haus-wien")) houses.push({ id: "haus-wien", h: ["get", "h"], b: ["get", "b"] });
   }
-  const lidBase = (x) => ["max", x.b, ["-", x.h, LID]];
+  const lidBase = (x) => ["max", x.b, ["-", x.h, facadesOnly() ? 0.30 : LID]];
+  // End patterned walls on exact whole 4 m storeys (with 0.38 m allowance for the top cornice band) and close the
+  // remaining 0..3.6 m up to the roof with a clean plaster parapet (Attika) so no top window is ever sliced in half!
+  const wholeTop = (top) => ["max", ["min", EG, top], ["min", top, ["*", 4, ["floor", ["/", ["+", top, 0.38], 4]]]]];
+  function attikaColor(style, tone) {
+    const H = PAL[curLook].houses;
+    const alt = H.altbau;
+    return ["match", style,
+      "altbau", ["match", tone, 0, shade(alt[0].wall, 0.92), 1, shade(alt[1 % alt.length].wall, 0.92), 2, shade(alt[2 % alt.length].wall, 0.92), shade(alt[3 % alt.length].wall, 0.92)],
+      "gb20", shade(H.gb20[0].wall, 0.92),
+      "nach", shade(H.nach[0].wall, 0.92),
+      "glas", H.glas[0].spandrel,
+      "tirol", shade(H.tirol[0].wall, 0.92),
+      shade(H.land[0].wall, 0.92)];
+  }
   function facades(want) {
     houseList();
-    const mini = curLook !== "spiel";
+    const mini = curLook !== "spiel", real = facadesOnly();
     for (const x of houses) {
-      const eg = x.id + "-eg", lid = x.id + "-deckel";
+      const eg = x.id + "-eg", lid = x.id + "-deckel", att = x.id + "-attika";
       if (!want) {
         map.setPaintProperty(x.id, "fill-extrusion-pattern", undefined);
         map.setPaintProperty(x.id, "fill-extrusion-base", x.b);
         // (Miniatur keeps the height its lids need)
         if (!mini) map.setPaintProperty(x.id, "fill-extrusion-height", x.h);
-        for (const id of [eg, lid]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+        for (const id of [eg, lid, att]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
         continue;
       }
       const { style, tone, d10 } = styleOf(x.h, curLook, zone);
-      const top = lidBase(x);
+      const top = lidBase(x), patTop = real ? wholeTop(top) : top;
       map.setPaintProperty(x.id, "fill-extrusion-pattern", ["concat", "fas-", style, "-", ["to-string", tone]]);
-      map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], top]);
-      if (!mini) map.setPaintProperty(x.id, "fill-extrusion-height", top);
+      map.setPaintProperty(x.id, "fill-extrusion-base", ["min", ["max", x.b, EG], patTop]);
+      if (!mini || real) map.setPaintProperty(x.id, "fill-extrusion-height", patTop);
       // the ground floor: the Altbau's own band (shops mostly, inside the Gürtel even more), the others go on as above
       const egImage = ["case", ["==", style, "altbau"], ["case", ["<", d10, zone === "guertel" ? 7 : 5], "eg-laden", "eg-tor"],
         ["concat", "fas-", style, "-", ["to-string", tone]]];
@@ -787,8 +809,21 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
       }
       map.setPaintProperty(eg, "fill-extrusion-pattern", egImage);
       map.setPaintProperty(eg, "fill-extrusion-base", x.b);
-      map.setPaintProperty(eg, "fill-extrusion-height", ["min", EG, top]);
+      map.setPaintProperty(eg, "fill-extrusion-height", ["min", EG, patTop]);
       map.setLayoutProperty(eg, "visibility", "visible");
+      // clean solid plaster parapet / Attika closing the gap between whole storeys and the roof lid in Realistisch
+      if (real) {
+        if (!map.getLayer(att)) {
+          const L = map.getLayer(x.id);
+          map.addLayer({ id: att, type: "fill-extrusion", source: L.source, ...(L.sourceLayer ? { "source-layer": L.sourceLayer } : {}), minzoom: 14,
+            paint: { "fill-extrusion-vertical-gradient": true } }, order[order.indexOf(x.id) + 1]);
+          added.add(att);
+        }
+        map.setPaintProperty(att, "fill-extrusion-color", attikaColor(style, tone));
+        map.setPaintProperty(att, "fill-extrusion-base", patTop);
+        map.setPaintProperty(att, "fill-extrusion-height", top);
+        map.setLayoutProperty(att, "visibility", "visible");
+      } else if (map.getLayer(att)) map.setLayoutProperty(att, "visibility", "none");
       // the plain lid (the game look; Miniatur has its own)
       if (!mini) {
         if (!map.getLayer(lid)) {
@@ -806,10 +841,12 @@ export function startBoden(map, { look = () => "spiel", tier = () => "30", bimRa
   // churches' parts are left out) and whether it is shown (the flat view puts the houses away)
   function sync() {
     if (!facadesOn) return;
+    const real = facadesOnly();
     for (const x of houses) {
       if (!map.getLayer(x.id)) continue;
       const f = map.getFilter(x.id), vis = map.getLayoutProperty(x.id, "visibility") || "visible";
       const own = [[x.id + "-eg", ["<", x.b, EG - 0.1]]];
+      if (real) own.push([x.id + "-attika", null]);
       if (curLook === "spiel") own.push([x.id + "-deckel", null]);
       for (const [id, extra] of own) {
         if (!map.getLayer(id)) continue;

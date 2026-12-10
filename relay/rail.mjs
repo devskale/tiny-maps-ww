@@ -245,6 +245,22 @@ export const RAW = {
     headers: { "User-Agent": TRANSITOUS_UA, Accept: "application/json" } },
   "de-vbb": { credit: "VBB Verkehrsverbund Berlin-Brandenburg GmbH", licence: "CC BY 4.0", every: 30000,
     url: "https://production.gtfsrt.vbb.de/data", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "nl-ovapi": { credit: "OVapi / NDOV Loket", licence: "CC0 1.0", every: 60000,
+    url: "https://gtfs.ovapi.nl/nl/vehiclePositions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "it-atac": { credit: "Roma Servizi per la Mobilità (ATAC)", licence: "CC BY 4.0", every: 30000,
+    url: "https://romamobilita.it/sites/default/files/rome_rtgtfs_vehicle_positions_feed.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "us-mbta": { credit: "MBTA / MassDOT Open Data", licence: "MassDOT Developers License", every: 25000,
+    url: "https://cdn.mbta.com/realtime/VehiclePositions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "us-septa": { credit: "SEPTA Open Data", licence: "SEPTA Open Data License", every: 25000,
+    url: "https://www3.septa.org/gtfsrt/septa-pa-us/Vehicle/rtVehiclePosition.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "us-rtd": { credit: "RTD Denver Open Data", licence: "RTD Open Data Terms", every: 25000,
+    url: "https://open-data.rtd-denver.com/files/gtfs-rt/rtd/VehiclePosition.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "us-kcm": { credit: "King County Metro Open Data", licence: "King County Open Data Terms", every: 25000,
+    url: "https://s3.amazonaws.com/kcm-alerts-realtime-prod/vehiclepositions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "us-marta": { credit: "MARTA Open Data", licence: "MARTA Open Data Terms", every: 25000,
+    url: "https://gtfs-rt.itsmarta.com/TMGTFSRealTimeWebService/vehicle/vehiclepositions.pb", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
+  "my-rapidkl": { credit: "Prasarana / Malaysia Open Data (data.gov.my)", licence: "CC BY 4.0", every: 30000,
+    url: "https://api.data.gov.my/gtfs-realtime/vehicle-position/prasarana?category=rapid-bus-kl", headers: { "User-Agent": TRANSITOUS_UA, "Accept-Encoding": "gzip" } },
 };
 // the pause before a feed with a day's budget (RAW "budget", Krefeld's) is read again: a minute at least, else the
 // seconds left in the UTC day shared evenly among the readings left in it, worked out anew after each reading. So it is
@@ -273,7 +289,7 @@ export async function tflKey() {
   try { return (await Deno.readTextFile(file)).trim(); } catch { return ""; }
 }
 // the hosts the relay reads, for the unit's --allow-net
-export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr", "api.transitous.org", "production.gtfsrt.vbb.de"];
+export const HOSTS = ["rata.digitraffic.fi", "api.entur.io", "gtfsrt.renfe.com", "proxy.transport.data.gouv.fr", "integration-storage.dm.eurostar.com", "api.tfl.gov.uk", "www.zet.hr", "api.transitous.org", "production.gtfsrt.vbb.de", "gtfs.ovapi.nl", "romamobilita.it", "cdn.mbta.com", "www3.septa.org", "open-data.rtd-denver.com", "s3.amazonaws.com", "gtfs-rt.itsmarta.com", "api.data.gov.my"];
 
 export function createRailRelay(opts = {}) {
   const O = {

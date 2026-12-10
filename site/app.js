@@ -12954,7 +12954,7 @@ onViewIdle(maybeLandmarks);
 function landmarkStyle() {
   const id = lookOn(), L = LOOKS[id]?.on, tilted = navTilt || map.getPitch() > 8;
   if (!L || !LOOKS[id]?.photo) return { draw: tilted };
-  return { photo: true, draw: tilted, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1 };
+  return { photo: true, real: L === real, draw: tilted, key: !!L.keyed, lit: L === real ? L.lit ?? 1 : 1, sun: L === real ? L.sun?.() : null, hour: L === real ? L.hour?.() : null };
 }
 // a landmark's card: the places' own entry of that name and kind close by when there is one (not the stop named
 // after it), else its name and address

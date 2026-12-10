@@ -141,6 +141,8 @@ def main():
             print(tag, "no calendar of its own: the days of feeds.json serviceDays", flush=True)
         gstops = {}
         for r in rows(z, "stops.txt"):
+            if not r.get("stop_lon") or not r.get("stop_lat"):
+                continue
             x, y = float(r["stop_lon"]), float(r["stop_lat"])
             gstops[r["stop_id"]] = (r["stop_name"], x, y)
         groutes = {}
@@ -1134,6 +1136,7 @@ def main():
     out = {"week": monday, "stops": stops, "routes": routes, "patterns": out_patterns, "foot": foot, "enc": 2}
     # (a new name for the new format: a page still open with the code before reads transit.json as it was)
     path = os.path.join(ROOT, "site", "data", slug, "transit2.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     json.dump(out, open(path, "w"), ensure_ascii=False, separators=(",", ":"))
     print(slug, len(stops), "stops", len(routes), "routes", len(out_patterns), "patterns",
           sum(len(t) - 1 for p in out_patterns for t in p["t"]), "trips", len(foot), "footpaths", os.path.getsize(path) // 1024, "KB")

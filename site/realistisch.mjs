@@ -617,6 +617,23 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   const BASES = { "haus-3d": ["coalesce", ["get", "render_min_height"], 0], "haus-wien": ["get", "b"] };
   const lidBase = (id) => ["max", BASES[id], ["-", HOUSES[id], 0.30]];
   const capOf = (id) => "real-" + id + "-dach";
+  // Harmonize & dim church 3D extrusions (Stephansdom, Peterskirche, Michaelerkirche, etc.) dynamically with
+  // hourOf(el): preserves limestone/patina/terracotta distinction, tames bright neon-mint pastels, and prevents
+  // lazily-loaded churches from glowing daylight-white at night
+  let churchesLit = -1;
+  function styleChurches(force) {
+    if (!state.on || !map.getLayer("kirchen")) return;
+    const b = state.hour.bright, night = Math.max(0, Math.min(1, (2 - state.sun.el) / 8));
+    const key = Math.round(b * 100) * 1000 + Math.round(night * 100);
+    if (!force && churchesLit === key) return;
+    churchesLit = key;
+    const rgba = ["to-rgba", ["to-color", ["get", "c"]]];
+    const r0 = ["at", 0, rgba], g0 = ["at", 1, rgba], b0 = ["at", 2, rgba];
+    const lum = ["+", ["*", 0.30, r0], ["*", 0.59, g0], ["*", 0.11, b0]];
+    const sat = 0.50, br = b * (0.86 - 0.08 * night);
+    const ch = (c, k) => ["min", 255, ["max", 0, ["round", ["*", ["+", lum, ["*", sat, ["-", c, lum]]], br * k]]]];
+    keep("kirchen", "paint", "fill-extrusion-color", ["rgb", ch(r0, 1.02 - 0.08 * night), ch(g0, 0.99 - 0.02 * night), ch(b0, 0.93 + 0.12 * night)]);
+  }
   function restyle() {
     if (!state.on) return;
     for (const id of HIDE) keep(id, "layout", "visibility", "none");
@@ -630,13 +647,13 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     keep("strasse", "paint", "line-opacity", state.fly ? 0 : fade(12.5, 0.22, 14.5));
     keep("haupt", "paint", "line-opacity", state.fly ? 0.22 : ["interpolate", ["linear"], ["zoom"], 8, 0.55, 13.5, 0.24, 15.2, 0]);
     keep("ubahn", "paint", "line-opacity", state.fly ? 0 : ["interpolate", ["linear"], ["zoom"], 9.8, 0, 10.5, 0.8, 12, 0.8, 13.2, 0.5, 13.6, 0]);
-    if (map.getLayer("kirchen")) keep("kirchen", "paint", "fill-extrusion-color", tone("#A8A295"));
+    styleChurches(true);
     for (const [id, h] of Object.entries(HOUSES)) {
       if (!map.getLayer(id)) continue;
       keep(id, "paint", "fill-extrusion-color", walls(h));
       if (low()) continue;
-      // (the house ends under its lid, as in Miniatur: two tops in one plane fight over their pixels)
-      keep(id, "paint", "fill-extrusion-height", lidBase(id));
+      // (the house ends under its lid, as in Miniatur: two tops in one plane fight over their pixels; keep boden's whole-storey height when patterned)
+      if (!map.getPaintProperty(id, "fill-extrusion-pattern")) keep(id, "paint", "fill-extrusion-height", lidBase(id));
       const cap = capOf(id);
       if (!map.getLayer(cap)) {
         const l = map.getLayer(id), order = map.getLayersOrder();
@@ -665,6 +682,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
   const onStyle = () => {
     if (!state.on) return;
     for (const id of HIDE) if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") || "visible") !== "none") keep(id, "layout", "visibility", "none");
+    styleChurches(false);
     if (!low() && Object.keys(HOUSES).some((id) => map.getLayer(id) && !map.getLayer(capOf(id)))) restyle(); else syncHouses();
     lifts();
   };
@@ -682,6 +700,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     // (the drawn streets, facades and walls follow in steps of 15 %: each step is drawn once, see boden.mjs palOf)
     const lit = Math.min(1, Math.max(0.25, Math.round((h.bright - 0.25) / 0.15) * 0.15 + 0.25));
     if (lit !== state.lit) { state.lit = +lit.toFixed(2); restyle(); onLight(state.lit); }
+    else styleChurches(false);
     const near = state.view === "ego" || state.view === "side";
     if (!world || state.view || state.fly || map.getZoom() > 9) {
       map.setSky?.({ "sky-color": hex(h.sky), "horizon-color": hex(h.horizon), "fog-color": hex(h.fog), "sky-horizon-blend": 0.72, "horizon-fog-blend": 0.82,
@@ -870,6 +889,7 @@ export function startRealistisch(map, { src, tier = () => "30", cool = () => fal
     // the streets' and facades' palette at this hour (site/boden.mjs: "real", or "real@0.55" toward the night)
     boden: () => (state.lit >= 1 ? "real" : "real@" + state.lit),
     sun: () => state.sun,
+    hour: () => state.hour,
     owns(id, kind, prop, original) {
       const k = `${id}|${kind}|${prop}`;
       if (!state.on || !kept.has(k)) return false;

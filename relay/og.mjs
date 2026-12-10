@@ -122,7 +122,8 @@ const WORDS = {
     auto: "Car", rad: "Bike", fuss: "Walk", oeffi: "Transit", towards: "towards", from: "from", to: "to", start: "Start" },
 };
 const CITY = { wien: "Wien", graz: "Graz", linz: "Linz", salzburg: "Salzburg", innsbruck: "Innsbruck", klagenfurt: "Klagenfurt",
-  stpoelten: "St. Pölten", bregenz: "Bregenz", eisenstadt: "Eisenstadt", helsinki: "Helsinki", oslo: "Oslo", london: "London", zagreb: "Zagreb", krefeld: "Krefeld", berlin: "Berlin" };
+  stpoelten: "St. Pölten", bregenz: "Bregenz", eisenstadt: "Eisenstadt", helsinki: "Helsinki", oslo: "Oslo", london: "London", zagreb: "Zagreb", krefeld: "Krefeld", berlin: "Berlin",
+  amsterdam: "Amsterdam", rom: "Rom", boston: "Boston", philadelphia: "Philadelphia", denver: "Denver", seattle: "Seattle", atlanta: "Atlanta", "kuala-lumpur": "Kuala Lumpur" };
 const CITY_EN = { wien: "Vienna" };
 const fmtNum = (v, hl) => (hl === "de" ? String(v).replace(".", ",") : String(v));
 const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`);
