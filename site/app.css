@@ -816,17 +816,30 @@ noscript .notice { z-index: 9; }
   .foot > .by { display: none; }
   .credit { left: var(--edge-l); right: var(--edge-r); max-width: none; }
 }
+/* desktop windows with moderate or low height: keep the right-side button rail clear of the street/district label
+   (bottom right) and prevent buttons from clipping past the bottom edge */
+@media (max-height: 830px) and (min-width: 641px) {
+  .controls { gap: 3px; }
+  .controls button { width: 36px; height: 36px; }
+  .controls .gap { margin-top: 4px; }
+}
+@media (max-height: 740px) and (min-width: 641px) {
+  .controls { gap: 2px; max-height: calc(100% - var(--top) - var(--foot-b) - var(--foot-h, 22px) - 8px); flex-wrap: wrap-reverse; align-content: flex-start; z-index: 4; }
+  .controls button { width: 34px; height: 34px; }
+  .controls .gap { margin-top: 2px; }
+  .where { right: calc(var(--edge-r) + 46px); max-width: min(56%, calc(100% - var(--edge-l) - var(--edge-r) - 70px)); }
+}
 @media (max-height: 500px) {
   .radar { display: none; }
   .foot { left: var(--edge-l); max-width: calc(100% - var(--edge-l) - var(--edge-r)); }
   .credit { left: var(--edge-l); max-height: calc(100% - 60px); overflow-y: auto; }
   .legend { width: 200px; max-height: calc(100% - 24px); }
   .legend[data-open="true"] ~ .foot { left: calc(var(--edge-l) + 210px); max-width: calc(100% - var(--edge-l) - 210px - var(--edge-r)); }
-  .controls { gap: 3px; }
+  .controls { gap: 3px; max-height: calc(100% - var(--top) - 8px); flex-wrap: wrap-reverse; align-content: flex-start; z-index: 4; }
   .controls button { width: 34px; height: 34px; }
   .controls .gap { margin-top: 0; }
   .controls #orbit, .controls #zin, .controls #zout, .controls #home { display: none; }
-  .where { bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 6px); max-width: 46%; }
+  .where { right: calc(var(--edge-r) + 44px); bottom: calc(var(--foot-b) + var(--foot-h, 22px) + 6px); max-width: 46%; }
   .bezirk { font-size: 32px; -webkit-text-stroke-width: 4px; padding-bottom: 2px; }
   .sign { font-size: 14px; }
   .trip { max-height: calc(100% - 16px); top: 8px; bottom: auto; right: calc(var(--edge-r) + 44px); left: auto; width: min(380px, 55%); border-radius: 0; transform: none; }
