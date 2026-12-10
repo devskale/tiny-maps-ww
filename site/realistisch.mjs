@@ -124,12 +124,13 @@ out vec4 o;
 void main() {
   float fade = 1.0 - smoothstep(u_r * 0.86, u_r, v_dist);
   if (fade <= 0.01) discard;
-  // Part 2: soft directional sun-cast ground shadow beneath the canopy
+  // Part 2: soft directional sun-cast ground shadow beneath the canopy (fades smoothly to 0 at dusk/night)
   if (v_part > 1.5 && v_part < 2.5) {
     float rr = length(v_uv);
-    float sh = (1.0 - smoothstep(0.15, 1.0, rr)) * 0.44 * fade;
+    float sunVis = smoothstep(0.06, 0.35, max(u_light.r, u_light.g));
+    float sh = (1.0 - smoothstep(0.15, 1.0, rr)) * 0.42 * fade * sunVis;
     if (sh < 0.01) discard;
-    o = vec4(0.05, 0.07, 0.06, sh);
+    o = vec4(0.02, 0.03, 0.025, sh);
     return;
   }
   vec3 n = normalize(v_n);
@@ -448,9 +449,11 @@ function makeTrees(map, { tier, state }) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, leafTex); gl.uniform1i(prog.u.u_leafTex, 0);
       gl.bindVertexArray(vao);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.STENCIL_TEST);
-      // Pass 1: soft directional sun-cast ground shadows (alpha-blended, no depth write)
-      gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
-      gl.drawElementsInstanced(gl.TRIANGLES, mesh.shadowCount, gl.UNSIGNED_SHORT, 0, count);
+      // Pass 1: soft directional sun-cast ground shadows (preserve canvas alpha=1 via blendFuncSeparate so page bg never bleeds through!)
+      if (s.el > 0.5) {
+        gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.disable(gl.CULL_FACE);
+        gl.drawElementsInstanced(gl.TRIANGLES, mesh.shadowCount, gl.UNSIGNED_SHORT, 0, count);
+      }
       // Pass 2: opaque flared trunks, primary boughs & deep shaded inner crown core
       gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
       gl.drawElementsInstanced(gl.TRIANGLES, mesh.solidCount, gl.UNSIGNED_SHORT, mesh.solidOffset, count);
