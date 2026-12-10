@@ -7,7 +7,7 @@
     "deploy": "sh scripts/deploy.sh"
   },
   "devDependencies": {
-    "lucide-static": "1.85.0",
+    "lucide-static": "1.88.0",
     "maplibre-gl": "6.20.0",
     "onnxruntime-web": "1.31.1",
     "playwright-core": "1.65.1",
