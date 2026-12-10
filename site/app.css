@@ -139,12 +139,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .legend[data-open="false"] .chev { transform: rotate(-90deg); }
 .legend[data-open="false"] .legend-list { display: none; }
 .legend[data-open="false"] .legend-head { border-bottom: 0; }
-.legend-list { list-style: none; margin: 0; padding: 4px 0 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent; }
+.legend-list { list-style: none; margin: 0; padding: 4px 0 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 28%, transparent) transparent; }
 .kind { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 10px 2px 8px; border: 0; background: none; font: 600 16px/1.3 var(--font-ui); letter-spacing: .05em; text-transform: uppercase; text-align: left; }
-.kind:hover { background: rgb(255 255 255 / .08); }
-.kind[aria-pressed="false"] { color: rgb(245 248 252 / .58); }
-.kind[aria-pressed="false"] img { opacity: .35; filter: grayscale(1); }
-.kind[aria-pressed="false"] .n { color: rgb(174 187 205 / .8); }
+.kind:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.kind[aria-pressed="false"] { color: color-mix(in srgb, var(--fg) 64%, transparent); }
+.kind[aria-pressed="false"] img { opacity: .45; filter: grayscale(1); }
+.kind[aria-pressed="false"] .n { color: color-mix(in srgb, var(--dim) 78%, transparent); }
 .kind img { width: 22px; height: 22px; flex: none; margin: -2px 0; }
 .kind .dot { width: 22px; flex: none; }
 .kind .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -186,7 +186,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .ride-badge { display: flex; align-items: center; gap: 5px; max-width: 240px; padding: 3px 8px 3px 4px; background: var(--hud-solid); color: var(--fg); font: 700 14px/1 var(--font-ui); letter-spacing: .04em; box-shadow: 0 2px 6px rgb(10 18 30 / .4); pointer-events: none; white-space: nowrap; }
 .ride-badge .line { flex: none; min-width: 26px; padding: 3px 5px; font-size: 13px; }
 .ride-badge .ride-time { flex: none; font-variant-numeric: tabular-nums; }
-.ride-badge .ride-stop { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: #E2EAF4; letter-spacing: .02em; }
+.ride-badge .ride-stop { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--fg); letter-spacing: .02em; }
 .ride-badge.is-end { padding: 4px 8px; }
 .ride-badge.is-end .ride-time { color: var(--dim); }
 
@@ -307,9 +307,9 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 .card-hours { margin-top: 6px; font: 500 16px/1.35 var(--font-ui); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 /* the week as a small table: days left, times right, today brighter */
 .card-hours:has(.h-days) { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 2px; }
-.card-hours .h-days, .card-hours .h-times { color: rgb(255 255 255 / .72); }
+.card-hours .h-days, .card-hours .h-times { color: var(--dim); }
 .card-hours .h-times, .card-hours .h-raw { white-space: pre-line; }
-.card-hours .is-today { color: #fff; font-weight: 700; }
+.card-hours .is-today { color: var(--fg); font-weight: 700; }
 .card-row { display: block; margin: 8px 0 0; font: 500 16px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--fg); overflow-wrap: anywhere; }
 /* where a card's details come from, and that they come without guarantee: one quiet line (Bogen "tiny vienna", page "Hinweise") */
 .card-src, .dep-src { margin: 8px 0 0; font: 500 14px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--dim); }
@@ -1976,18 +1976,39 @@ body.look-pixel .settings { --set-surface: rgb(255 248 220 / .08); --set-sep: rg
 body.look-pixel :is(.legend, .controls button, .radar, .card, .trip, .find-bar, .foot a, .foot button, .sign) { border: 2px solid #FFF8DC; box-shadow: 0 0 0 2px #241C2C, 3px 3px 0 #241C2C; }
 body.look-pixel .bezirk { color: #F8D838; -webkit-text-stroke: 6px #241C2C; text-shadow: 4px 4px 0 #241C2C; }
 body.look-pixel .look-pick label:has(input:checked)::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23241C2C' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+/* Pixel uses bright gold (--route: #F8D838): keep dark indigo text on every gold primary button */
+body.look-pixel :is(.card-route, .go, .trip-ask button:first-child, .nav-turn, .nav-recenter, .nav-edge, .nav-take-go, .ctx-done, .land-chip, .land-drop button:hover, .land-drop button:focus, .land-drop button.hi, .land-acts .land-cmp[aria-pressed="true"], .off-ask-yes, .photo-grip, .fly-out, .legal-ask-yes, .charge-stop, .ex-yes, .report-send, .nav-mic, .vs-mic.is-live, .vs-actions button.go, .vs-test button.go, .share-copy, .city-mark:hover .city-name) {
+  color: #241C2C;
+}
 
 /* High-contrast fixes on the three light-surface styles (Pergament, Aufbau, Kartentisch) */
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .switch,
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch,
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .air-switch {
   background-color: rgb(30 30 28 / .24);
 }
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .switch:checked,
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch:checked {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .settings .switch:checked,
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .air-switch:checked {
   background-color: var(--route);
 }
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.legend-title, .legend-btn, .card h2, .card-title, .trip-head, .ride-every b, .settings-head h2, .foot a, .foot button, .neu-pill) {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.legend-title, .legend-btn, .card h2, .card-title, .trip-head, .ride-every b, .settings-head h2, .foot a, .foot button, .neu-pill, .stop.is-next .stop-name, .stop.is-next .stop-time, .stop.is-exit .stop-name, .stop.is-exit .stop-time, .air-sq, .ex-name, .trip-ask button + button) {
   color: var(--fg);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .nav-turn {
+  color: #FFFFFF;
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .end-dot.is-start {
+  background: var(--fg); box-shadow: 0 0 0 2.5px var(--hud-solid), 0 0 0 4px var(--fg);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.fav-note, .fav-take-hint, .off-ask-size, .off-ask-note, .legal-ask-list.is-small, .legal-ask-more, .ex-own small, .ex-lead, .ex-small, .vs-note, .vs-heard, .vs-hint, .vs-head p, .vs-talk.is-listening .vs-q, .vs-talk.is-thinking .vs-q) {
+  color: var(--dim);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .charge-where button:disabled {
+  color: color-mix(in srgb, var(--fg) 38%, transparent);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .radar-n {
+  background: var(--fg); color: var(--hud-solid);
 }
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .foot a,
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .foot button {
@@ -2004,6 +2025,36 @@ body:is(.look-pergament, .look-aufbau, .look-kartentisch) #nearBtn[aria-expanded
 body:is(.look-pergament, .look-aufbau, .look-kartentisch) .legend button.on {
   background: color-mix(in srgb, var(--route) 14%, transparent); color: var(--fg);
 }
-body:is(.look-pergament, .look-aufbau, .look-kartentisch) .sheet-grip::before {
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.card-status[data-open="true"], .air-st.is-soon, .off-ico.off-on, .off-ask-list svg, .near-sub .is-open, .near-sub .is-free, .near-min.is-live, .is-free, .report.is-done h2, .vs-list svg) {
+  color: #157347;
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.card-status[data-open="false"], .dep-late, .stops .stop .stop-time.is-late, .chip.is-late, .air-time.is-moved b.is-off, .air-st.is-off, .air-fresh.is-none, .off-m.off-err, .off-ask-warn svg, .live-note[data-kind="lift"] .live-head, .near-sub .is-closed, .near-sub .is-out, .is-out, .ex-delete, .report-msg b, .vs-mic.is-off, .vs-panel.is-error .vs-title, .vs-signal) {
+  color: #B91C1C;
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.card-status[data-open="soon"], .live-head, .live-notes > summary, .trip-works, .air-time.is-moved b, .air-st.is-moved, .air-state b.is-late, .air-fresh.is-old, .air-usual-text .is-late, .nav-bottom > .nav-gps, .near-sub .is-soon, .near-sub .is-busy, .is-busy, .report-msg.is-hint) {
+  color: #9A5500;
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.card-link, .report-msg a, .report-edit) {
+  color: #1D5FA8;
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.notice-link, .opt-more, .credit a, .update-pill b, .limit-icon, .limit-body a, .key-cap.is-waiting, .neu-pill svg, .charge-go, .at-links a, .at-credit a) {
+  color: var(--route);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.end, .suggest .s-chip, .trip-ask button + button, .when-modes, .when input, .opt, .trip-fold, .trip-modes, .trip-access, .nav-share, .nav-voice, .nav-more, .nav-charge, .nav-take-how span, .nav-take.is-replace .nav-take-close, .land-pick input, .land-acts button, .card-head .card-share, .card-head .card-fav, .end-btn.trip-share, .save-btn, .bike-stat, .chip, .share-url, .take-roles, .take-way, .take-gauge, .gi-step, .gi-run, .gi-run-acts button, .gi-row, .gi-tag, .notice-no, .legal-ask-no, .air-val, .air-usual, .air-usual-note, .air-today-day, .s-day, .day-detail, .air-route-row, .air-sq, .off-ask-ico, .off-ask-note, .off-meter, .off-bar, .take-bar, .stop.is-exit) {
+  background-color: rgb(30 30 28 / .08);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .stop.is-exit {
+  box-shadow: -8px 0 0 rgb(30 30 28 / .08), 8px 0 0 rgb(30 30 28 / .08);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.suggest button:hover, .suggest button[aria-selected="true"], .ctx button:hover, .fav-head[aria-expanded="true"], .fav-item:hover, .fav-item:focus-visible, .city-link[data-here="1"], .trip-fold:hover, .save-btn:hover, .share-more:hover, .take-way:hover:not(:disabled), .take-other:hover:not(:disabled), .air-today-leg:hover, .air-today-day:hover, .s-day:hover, .day-leg:hover, .stop.is-choice:hover, .key-cap:hover, .key-reset:hover, .set-row select:hover, .seg button:hover, .vp-opt:hover) {
+  background-color: rgb(30 30 28 / .12);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.trip-charge, .share-more, .take-other, .key-cap, .air-today-day, .s-day, .air-usual-why, .notice) {
+  border-color: rgb(30 30 28 / .22);
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) .when input {
+  color-scheme: light;
+}
+body:is(.look-pergament, .look-aufbau, .look-kartentisch) :is(.sheet-grip::before, .card::before, .trip::before, .settings::before, .share-menu::before) {
   background: rgb(30 30 28 / .25);
 }
