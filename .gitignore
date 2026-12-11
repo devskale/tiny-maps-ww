@@ -5,6 +5,8 @@ data/**/*.osm.json
 data/**/*.ogd.json
 # Overpass's and the OSM API's answers, kept by the query's hash (scripts/fetch_gembauten_neu.py): fetched again when missing
 data/**/overpass-cache/
+# Wiener Wohnen's list "Wohnen in Wien: Gemeindebauten" and what it matched (scripts/fetch_gembauten_neu.py): fetched again when a week old
+data/**/gemeindebauten.ww*
 data/**/gtfs.zip
 # build output: scripts/pages.py and scripts/seo.py write these on every deploy
 site/c/

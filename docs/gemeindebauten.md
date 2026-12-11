@@ -17,14 +17,13 @@ data sheet, a point inside its largest building]`; `"p"` one row per footprint, 
 delta-coded in millionths of a degree as the building model's are (`bkmDecode` in app.js). An Anlage without a name of
 its own is listed under its address.
 
-## The Anlagen since 2019
+## The other two lists: Wiener Wohnen's and Wikipedia's
 
-The city's list ends with the year 2004, and no open dataset of the city has the Anlagen built since. Their rows come
-from Wikipedia's "Liste der Wiener Gemeindebauten/<Bezirk>" (CC BY-SA 4.0: name, address, year, flats; read 2026-12;
-the 25 rows are in the script, a row is a future one when its year lies ahead), their footprints from OpenStreetMap
-or the city's building model: `scripts/fetch_gembauten_neu.py` writes `data/wien/gemeindebauten.neu.osm.json` in the
-shape of the city's file, and `scripts/build.py` reads it next to the city's. The card names Wikipedia as the source of
-such a row and says where its footprint is from. These rows carry four values more than the city's: OpenStreetMap's
+The city's list is not the list of all Gemeindebauten: it ends with the year 2004, and it has only what Wiener Wohnen
+manages itself, under its own addresses. Two more lists close the gaps, and `scripts/fetch_gembauten_neu.py` joins the
+three into `data/wien/gemeindebauten.neu.osm.json`, in the shape of the city's file, which `scripts/build.py` reads
+next to it. The card names the source of such a row and says where its footprint is from. These rows carry four values
+more than the city's: OpenStreetMap's
 height of the houses (0 when it has none), the footprint's source ("osm", "bkm", "baustelle": OpenStreetMap's building
 site, "punkt": none, the address point alone), the status (0 finished, 1 under construction, 2 planned) and whether
 the Gemeindebau is only a part of the building (1).
@@ -47,7 +46,29 @@ In `scripts/gb_roofs.mjs` a part of the model belongs to one Anlage only (the ne
 counts the new bodies that lie in old ones (0 expected). At Montecuccoliplatz 1-3 (1966) the city's list still has the
 footprint of a house that is gone: it stays as the city has it, beside the Sabine-Oberhauser-Hof.
 
-An address is all a row needs, and the city's address register finds it: **Adressservice Wien**
+**"Wohnen in Wien: Gemeindebauten"** (Wiener Wohnen Kundenservice,
+`wwpipe.at/web-services/rest/ogd/GemeindebautenWien.xml`, monthly, CC BY 3.0 AT; a distribution of the city's dataset on
+data.gv.at): 1,690 objects, each with its number (the data sheet's), its name, its main and its other addresses with a
+point, its years and its flats. It is the most current list — it has eight of the Anlagen built since 2019 and the
+projects still ahead — and it has 86 objects that no other list has (the Otto-Probst-Straße blocks, Heinz-Nittel-Hof,
+Ella-Lingens-Hof: 78 older ones with 11,847 flats). The script matches the city's rows to its objects by address and
+name (1,733 of 1,776; a street the city wrote abbreviated, "KAISER-EBERSDF.-STR.", by its likeness) and keeps the matches
+in `data/wien/gemeindebauten.ww.json`; `build.py` puts the number into `gemeindebauten.json` as `"w": {number: row}`,
+the one key of an Anlage that the lists share. A row of ours that is one of its objects takes its year, its flats and
+its official address from there (Stumpergasse 56: 46 flats; the Wildgarten: Wildgartenallee 5); an object that neither
+the city's list nor ours has becomes a row of its own. A finished object of it that lies in an Anlage of the city's
+list under another address is part of that one and is left out when most of its points, or as many flats, or its street
+say so (Leystraße 23 and Friedrich-Engels-Platz 9 are Friedrich-Engels-Platz 1). An object with neither a year nor
+flats nor a text is one of Wiener Wohnen's projects: planned, a marker.
+
+**Wikipedia's "Liste der Wiener Gemeindebauten/<Bezirk>"** (CC BY-SA 4.0: name, address, year, flats; read 2026-12) and
+Wiener Wohnen's project pages stand for what neither list has: seventeen of the Anlagen built since 2019
+(Barbara-Prammer-Hof, Willi-Resetarits-Hof, Eisring Süd ...) and the ones still ahead (Meischlgasse, Ichagasse,
+Spengergasse 45). Their rows are in the script, with the reason and the source of every exception to the rules in the
+row itself.
+
+An address is all a row needs (every house number of it is asked on its own: "Larwingasse 2-43" all forty-two), and
+the city's address register finds it: **Adressservice Wien**
 (`data.wien.gv.at/daten/OGDAddressService.svc/GetAddressInfo`, CC BY 4.0; the [dataset on data.gv.at](https://www.data.gv.at/datasets/c223b93a-2634-4f06-ac73-8709b9e16888)),
 the service the city's own Stadtplan asks for its address search. It wants "Straße Nummer" as it is: a district or
 "Wien" added makes it answer the street alone. Asked rightly it answers a point a Stiege, with the `AdressID`. Of the
@@ -57,21 +78,26 @@ row carries as the address to look up. Tachyon (`GEOCODER_URL`, docs/geocoder.md
 not answer; a row may carry a point of its own for a house no register knows.
 
 The footprint is OpenStreetMap's building at the address (`QUELLE` "osm"): every building within reach that carries
-the address, or the Hof's name, or holds one of the register's points or an OpenStreetMap address node of the address;
-where none does, the nearest house within 30 m that is not at another street. A relation's ways are joined by their
-ends; a building of the city's list (a new part beside an old Hof) is never taken again. Where OpenStreetMap has no
+the address, or the Hof's name, or holds one of the register's points or an OpenStreetMap address node of the address.
+A house with the entrances of other addresses in it too and no address of its own is not one Anlage's: the model's
+parts at the points say which is this one's (Meldemannstraße 2-4, Dresdner Straße 1-5 and 7-11 share one block in
+OpenStreetMap). Where OpenStreetMap has too few houses for Wiener Wohnen's flats (under 35 m² of floor area per flat),
+the model's parts at the points complete the footprint. A relation's ways are joined by their ends; a building of the
+city's list (a new part beside an old Hof) is never taken again. Where OpenStreetMap has no
 building yet, it is the part of the city's building model at the point (`QUELLE` "bkm"): the copy in
 `site/data/wien/bkm`, or the model as it is now, by the city's WFS (`FMZKBKMOGD`), where the copy lags behind. A part
 under 5 m is no house of flats: a site still under construction has none (Donaustadtstraße 35A, 2026: OpenStreetMap's
-`landuse=construction`, 3 m of foundations in the model) and is left out until a house is there.
+`landuse=construction`, 3 m of foundations in the model) and is shown as its building site, in purple.
 
 Overpass's servers fail for hours at a time (502, 504), so their answers are kept under `data/wien/overpass-cache`
 (`--force` asks again), and when no server answers, OpenStreetMap's own API is asked for the square
-(`api.openstreetmap.org/api/0.6/map`, kept the same way). The city's WFS answers 500 to a User-Agent that is not a
-browser's.
+(`api.openstreetmap.org/api/0.6/map`, kept the same way; `OSM_FIRST=1` asks it before Overpass, a square of 200 m
+around every cell of 250 m that has a register point, for a run over many addresses while Overpass fails). The register's
+and the WFS's answers are kept too (a week for the list of Wiener Wohnen's), every file written in one piece. The city's
+WFS answers 500 to a User-Agent that is not a browser's.
 
-The bodies of these Anlagen (`scripts/gb_roofs.mjs`) stand at OpenStreetMap's height where the model has no house, and
-15 m where nothing is known.
+The bodies of these Anlagen (`scripts/gb_roofs.mjs`) stand at OpenStreetMap's height where the model has no house, 15 m
+where nothing is known, and none at all for one under construction or planned.
 
 OpenStreetMap does not know the Gemeindebauten as such: of its ~970 named apartment buildings in Wien about 40 carry
 an operator like Wiener Wohnen, the famous ones are `tourism=attraction`, the rest plain `building=apartments` or a
@@ -115,6 +141,7 @@ A bare point as query made MapLibre answer with every feature of the tile, so ev
 
 ## Not yet
 
-The rows of "In der Nähe", the search. An Anlage still under construction (Donaustadtstraße 35A) has no footprint and
-comes once a house is mapped; the future ones (Meischlgasse, Spengergasse 45, Weidingergasse 2, Melangasse 1A) come
-with their year.
+The rows of "In der Nähe", the search. The city's list has 25 Anlagen in more than one row (the issue
+"gemeindebauten-doppelte-zeilen"); with Wiener Wohnen's number in `w` they could be one. 43 of the city's rows have no
+number: the oldest Anlagen, and addresses written another way. An Anlage under construction without a captured house
+(Hoefftgasse 8, Ichagasse, Meischlgasse) is a marker until one is mapped.

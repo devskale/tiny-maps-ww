@@ -124,7 +124,7 @@ function ensureLayers() {
   // an Anlage under construction or planned where nothing is captured yet: a purple marker on its address point
   // (after the points' source it reads, and over the houses: under them it stood hidden behind the house in front)
   map.addLayer({ id: "gembau-mark", type: "circle", source: "gembau-p", minzoom: FROM_ZOOM, filter: ["==", ["get", "mark"], 1],
-    paint: { "circle-color": PLAN, "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 15, 7, 17, 10], "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1.5 } },
+    paint: { "circle-color": PLANNED, "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 15, 7, 17, 10], "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1.5 } },
     ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
   // every Anlage's name from street level, under its Bezirk in Roman numerals and the year it was built (there is no
   // id of an Anlage that all sources share, so the three say which one it is); an Anlage under its address alone
@@ -395,7 +395,7 @@ export function showCard(i) {
   // an Anlage under construction or planned: the year it will be finished in instead of the year it was, the flats as
   // planned; and when the Gemeindebau is part of the building that carries the address, a line says so
   const rows = s >= 1
-    ? [[t("Status"), t(s === 1 ? "in Bau, Fertigstellung {year}" : "geplant, Fertigstellung {year}", { year })], [t("Wohnungen"), t("{n} (geplant)", { n: num.format(flats) })]]
+    ? [[t("Status"), t(year ? (s === 1 ? "in Bau, Fertigstellung {year}" : "geplant, Fertigstellung {year}") : "geplant", { year })], [t("Wohnungen"), flats ? t("{n} (geplant)", { n: num.format(flats) }) : t("geplant")]]
     : [[t("Baujahr"), year ? String(year) : "–"], [t("Wohnungen"), flats ? num.format(flats) : "–"]];
   if (bez) { const bn = C.bezirkName?.(bez); rows.push([t("Bezirk"), bn ? `${bez}. ${bn}` : `${bez}.`]); }
   if (teil) rows.push([t("Hinweis"), t("Der Gemeindebau ist ein Teil dieses Gebäudes")]);

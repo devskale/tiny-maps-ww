@@ -739,7 +739,17 @@ def gemeindebauten(pick=None):
             rings = [x for x in (gembauten_ring(r) for r in poly) if x]
             if rings:
                 parts.append([row] + rings)
-    json.dump({"a": anlagen, "p": parts}, open(os.path.join(OUT, "gemeindebauten.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    # the number of Wiener Wohnen's object (its data sheet's number; scripts/fetch_gembauten_neu.py matches the city's
+    # rows to it) as {number: row}, where it is known: the one key of an Anlage that all lists share
+    w = {}
+    wwfile = os.path.join(DATA, "gemeindebauten.ww.json")
+    if os.path.exists(wwfile):
+        by_object = {int(k): v for k, v in json.load(open(wwfile))["ogd"].items()}
+        w = {ww: index[oid] for oid, ww in by_object.items() if oid in index}
+    for f in feats:
+        if f["properties"].get("WW") and f["properties"]["OBJECTID"] in index:
+            w[f["properties"]["WW"]] = index[f["properties"]["OBJECTID"]]
+    json.dump({"a": anlagen, "p": parts, "w": w}, open(os.path.join(OUT, "gemeindebauten.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print("gemeindebauten", len(anlagen), "anlagen", len(parts), "parts", os.path.getsize(os.path.join(OUT, "gemeindebauten.json")) // 1024, "KB")
 
 

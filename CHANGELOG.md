@@ -33,11 +33,14 @@ de: Gemeindebauten in Bau oder Planung stehen in Lila auf der Karte
 en: Municipal housing under construction or planned is on the map in purple
 de: Bei jedem Gemeindebau steht ab Straßennähe Bezirk, Baujahr und Name
 en: From street level every municipal housing estate shows its district, year and name
+big de: 48 weitere Gemeindebauten sind auf der Karte, aus Wiener Wohnens eigener Liste
+big en: 48 more municipal housing estates are on the map, from Wiener Wohnen's own list
 -->
 
 - **Maps:** Wien's Gemeindebauten built since 2019 are on the map too, 17 of them in red (Barbara-Prammer-Hof, Willi-Resetarits-Hof, Lotte-Brainin-Hof, Eisring Süd ...), each with its card: name, address, year, flats, the Bezirk and where the footprint is from. Where the Gemeindebau is only a part of a larger building, the card says so.
 - **Maps:** Gemeindebauten under construction or planned are on the map in purple, eight for now: the house where one is captured, else the building site, else a purple marker at the address; the card says the status and the year it is to be finished, and the legend counts them in a line of their own.
 - **Maps:** From street level every Gemeindebau shows its Bezirk in Roman numerals, the year it was built and its name ("X. 2019 Barbara-Prammer-Hof"); an Anlage without a name of its own shows its address.
+- **Maps:** 48 more Gemeindebauten are on the map, from Wiener Wohnen's own list "Wohnen in Wien" (1,690 objects, updated monthly) where no other list had them: the Otto-Probst-Straße blocks, Heinz-Nittel-Hof, Ernst-Theumer-Hof, Ella-Lingens-Hof, Laaer-Berg-Straße 67-69 and the new Schäffergasse 10 among them: 42 finished in red, 6 under construction or planned in purple (Bernoullistraße 2, to be finished in 2028, among them). The number of Wiener Wohnen's object is now part of every Anlage's data where it is known.
 
 ## 2026-12-10
 
