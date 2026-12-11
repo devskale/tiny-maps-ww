@@ -103,6 +103,24 @@ OpenStreetMap does not know the Gemeindebauten as such: of its ~970 named apartm
 an operator like Wiener Wohnen, the famous ones are `tourism=attraction`, the rest plain `building=apartments` or a
 named `landuse=residential`. So OpenStreetMap is the fallback for the footprints, not the source of the list.
 
+## Tools
+
+Everything the pipeline asks Wien's sources is in `scripts/wien_sources.py`: the address register (a point a Stiege, every
+house number of an address on its own), OpenStreetMap around a point (Overpass, or its own API by squares when Overpass
+fails), the building model (the copy and the WFS), Wiener Wohnen's list, and the words and rings they are read with.
+Every answer is kept under `data/wien/overpass-cache` and asked once. Two tools stand on it:
+
+- `scripts/gb_tool.py address "Fontanastraße 3"` — what the pipeline sees at an address: the register's points (and
+  whether they lie in an Anlage of the city's list), Wiener Wohnen's object, the Anlage in the built data with its
+  number, OpenStreetMap's houses around with id, storeys, height, area, address and distance, the model's heights, and
+  what the fetch made of it. `point <lat> <lon>` is the same around a point; `map "Fontanastraße 3" plan.png [half
+  width in m]` draws a plan of it (houses blue, the model grey with its heights, the city's list orange, ours red);
+  `lists` sets the three lists against each other; `data` reads the built data.
+- `tools/shot.mjs <url> <out.png> --wait 40000 --eval "<js>"` — headless Chrome by the DevTools protocol: a picture
+  of the map and a look into the page (`?test` exposes it as `window.__tv.map`), with `--until` for a condition and
+  `--series` for several; the console's errors and warnings are printed. The site is served by
+  `python3 local/dev_server.py` (port 8790), which the tool does not start.
+
 ## The layers (`site/gemeindebauten.mjs`)
 
 | Layer | What | From |
