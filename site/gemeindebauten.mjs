@@ -171,6 +171,8 @@ const BODIES = ["gembau-3d", "gembau-sel3d"];
 function setShown(on) {
   const up = on && (C.tilted?.() ?? true);
   for (const id of LAYERS) if (C.map.getLayer(id)) C.map.setLayoutProperty(id, "visibility", (BODIES.includes(id) ? up : on) ? "visible" : "none");
+  // (Wiener Wohnen's own houses go and come with the Gemeindebauten's switch)
+  for (const id of ["ww-haus", "ww-orte", "ww-orte-name"]) if (C.map.getLayer(id)) C.map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
   hideModelParts(on && !!roofs);
   if (on && roofs) hideCells(C.cells?.() || []);
   shownNow = on;

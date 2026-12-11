@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261211164209";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211164209";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211164209";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211164209";
-const V = "20261211164209"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261211200638";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211200638";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211200638";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211200638";
+const V = "20261211200638"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "51288afd5d7c";
@@ -1244,8 +1244,10 @@ map.on("load", async () => {
   startEvents();   // the events over them (see "events")
   // a link to one Anlage (?gb=<key>, from the list at /gb/): the map goes there and opens its card
   const gbKey = new URLSearchParams(location.search).get("gb");
-  if (gbKey && gemeindebautenOn()) gemeindebauten().then(async (m) => {
+  if (gbKey) gemeindebauten().then(async (m) => {
     if (!m) return;
+    // (a link to an Anlage shows the Gemeindebauten, also where they were switched off)
+    if (!gemeindebautenOn()) setGemeindebauten(true);
     await m.load();
     const i = m.find(gbKey), a = i >= 0 ? m.anlage(i) : null;
     if (!a) return;
@@ -2411,6 +2413,8 @@ function shareLink(kind) {
   let title = document.title, text = "", at = "";
   if (kind === "place") {
     const name = cardPlace.real || cardPlace.name || "", [x, y] = cardPlace.pos;
+    // (a Gemeindebau's card: the link names the Anlage too, ?gb=, and opens its card again)
+    if ($("card").dataset.kind === "gemeindebau" && gbOpen >= 0 && gbM?.keyOf) u.searchParams.set("gb", gbM.keyOf(gbOpen));
     p.set("ort", `${r5(x)},${r5(y)}`);
     if (name) p.set("name", name);
     // (a card can stay open while the map moves on: the link then looks at the place; so it does when the view is
@@ -3593,7 +3597,7 @@ function openEvent(ev) {
    from Stadt Wien's open data, a warm red on the ground under the houses and as a slab over the roofs in 3D. A layer
    of its own with a switch in the settings and a row in the legend ("tv-gb", on unless switched off); the card is
    the place card. Function declarations and a var: the map's start calls them ---------- */
-var gbM = null, gbLoad = null;
+var gbM = null, gbLoad = null, gbOpen = -1;   // (gbOpen: the Anlage whose card is open, for its link)
 function gemeindebautenOn() { try { return localStorage.getItem("tv-gb") !== "off"; } catch { return true; } }
 function gemeindebauten() {
   return gbLoad ??= import(`./gemeindebauten.mjs?v=${V}`).then((m) => {
@@ -3655,6 +3659,7 @@ function openGemeindebau(i) {
   plainCardHead();
   const card = $("card");
   card.dataset.kind = "gemeindebau";
+  gbOpen = i;
   map.doubleClickZoom.disable();
   cardPlace = { pos: a.pos.slice(), name: a.name, report: null };
   $("cardReport").hidden = true;

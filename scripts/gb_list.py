@@ -4,7 +4,7 @@ the map (?gb=<key>, the key site/gemeindebauten.mjs find() reads: "w" + Wiener W
 Bezirk and name in plain letters) and Wiener Wohnen's data sheet where the city's list has one; Wiener Wohnen's own
 houses (site/data/wien/ww_orte.json) at the end. From the built data, so after scripts/build.py. The page's style and
 its filter are files of their own beside it (site/gb/list.css, list.js): the site's policy allows no inline script."""
-import html, json, os, re
+import html, json, os, re, urllib.parse
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site")
 BEZIRKE = ["Innere Stadt", "Leopoldstadt", "Landstraße", "Wieden", "Margareten", "Mariahilf", "Neubau", "Josefstadt", "Alsergrund", "Favoriten", "Simmering", "Meidling",
            "Hietzing", "Penzing", "Rudolfsheim-Fünfhaus", "Ottakring", "Hernals", "Währing", "Döbling", "Brigittenau", "Floridsdorf", "Donaustadt", "Liesing"]
@@ -35,7 +35,8 @@ for b in sorted(by):
         state = ' <span class="st s1">in Bau</span>' if st == 1 else ' <span class="st s2">geplant</span>' if st == 2 else ""
         addr = f'<br><span class="ad">{e(a[1])}</span>' if a[1] else ""
         sheet = f' · <a href="{e(a[5].replace("http://", "https://"))}" target="_blank" rel="noopener">Datenblatt</a>' if a[5] else ""
-        route = f' · <a href="https://www.google.com/maps/dir/?api=1&amp;destination={a[6][1]},{a[6][0]}" target="_blank" rel="noopener">Route</a>'
+        # (the route in the map itself: its own link for a goal, ?… #ziel=lon,lat&zn=name)
+        route = f' · <a href="../#map=15/{a[6][1]}/{a[6][0]}/0/0&amp;ziel={a[6][0]},{a[6][1]}&amp;zn={e(urllib.parse.quote(a[0]))}">Route</a>'
         # (the view in the link too: the map then starts there, without its flight to the city's middle first)
         link = f'../?gb={e(key)}#map=16.6/{a[6][1]}/{a[6][0]}/0/50'
         out.append(f'<tr><td><a href="{link}">{e(a[0])}</a>{state}{addr}</td><td>{a[3] or ""}</td><td class="n">{nr(a[4]) if a[4] else ""}</td>'
@@ -47,7 +48,7 @@ if os.path.exists(p):
     orte.append('<section id="verwaltung"><h2>Verwaltungsgebäude <small>keine Gemeindebauten</small></h2>\n<table><tbody>')
     for o in json.load(open(p)):
         orte.append(f'<tr><td><a href="../#map=17/{o["pos"][1]}/{o["pos"][0]}/0/50">{e(o["name"])}</a><br><span class="ad">{e(o["addr"])}</span></td>'
-                    f'<td class="l"><a href="../#map=17/{o["pos"][1]}/{o["pos"][0]}/0/50">Karte</a> · <a href="https://www.google.com/maps/dir/?api=1&amp;destination={o["pos"][1]},{o["pos"][0]}" target="_blank" rel="noopener">Route</a></td></tr>')
+                    f'<td class="l"><a href="../#map=17/{o["pos"][1]}/{o["pos"][0]}/0/50">Karte</a> · <a href="../#map=15/{o["pos"][1]}/{o["pos"][0]}/0/0&amp;ziel={o["pos"][0]},{o["pos"][1]}&amp;zn={e(urllib.parse.quote(o["name"]))}">Route</a></td></tr>')
     orte.append("</tbody></table></section>")
 nav = " ".join(f'<a href="#b{b}">{b}.</a>' for b in sorted(by)) + (' <a href="#verwaltung">Verwaltung</a>' if orte else "")
 page = f'''<!doctype html>
