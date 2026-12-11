@@ -1,6 +1,6 @@
 # Wiens Gemeindebauten on the map
 
-Every Anlage of Wiener Wohnen as a warm red on the map: a blip per Anlage from afar, its footprints on the ground from
+Every Anlage of Wiener Wohnen as a clear red on the map: its footprints on the ground from
 the overview, and from street level its houses whole in the colour, roofs and facades. A tap opens the place card with
 the name, the address, the year it was built, the number of flats, the Bezirk and Wiener Wohnen's data sheet. This map
 is Wiener Wohnen's (Hausbetreuung): the public transport and the Gemeindebauten are on by default, the shops, cafés
@@ -25,9 +25,9 @@ named `landuse=residential`. So OpenStreetMap is the fallback for the footprints
 
 | Layer | What | From |
 |---|---|---|
-| `gembau` | the footprints on the ground, `#E0502F` at 0.42, under the houses, above the streets | zoom 11 |
+| `gembau` | the footprints on the ground, `#D81E26` at 0.42, under the houses, above the streets | zoom 11 |
 | `gembau-line` | their outline | zoom 11 |
-| `gembau-p` | a blip per Anlage (the badge with the white house) on the biggest building's middle, under the stations where blips collide | zoom 8 to 15.5 |
+| `gembau-name` | the name of an Anlage that has one, on its biggest building (source `gembau-p`, a point per Anlage; no badge on the map: the badges covered the houses from afar) | zoom 15 |
 | `gembau-3d`, `gembau-sel3d` | the houses that stand in a footprint, drawn again over the map tiles' grey ones in the colour (the selected Anlage in the map's pink), translucent so the facade keeps its shading | zoom 14 |
 | `gembau-sel` | the outline of the Anlage whose card is open | |
 
@@ -45,6 +45,10 @@ coloured house lies exactly on the house that is drawn and nothing hovers (the f
 this: a slab over a courtyard or a garage would hang in the air). The blips stand on their Anlage's tallest house.
 When the setting "Detaillierte Gebäude" shows the city's building model, its parts (same survey as the footprints)
 take the tiles' place.
+
+Where the city's model is not drawn (below zoom 14.5, switched off), the map tiles' grey houses stand inside the bodies
+with OpenStreetMap's heights: each body grows to the tallest tile house in its Anlage (`raise`, a feature state), so no
+grey roof stands out of the red. In the flat view the bodies lie down with the other houses (`houses`).
 
 ### The tap in 3D (`hit`, `roofHit`)
 

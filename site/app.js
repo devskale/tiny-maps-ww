@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261209010526";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261209010526";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261209010526";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261209010526";
-const V = "20261209010526"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261210232317";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261210232317";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261210232317";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261210232317";
+const V = "20261210232317"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "9cae75ae9072";
+const DV = "7b6e072ae7c5";
 // this device was here before this visit (a service worker from an earlier visit, or a setting of the map): what's new
 // after an update is never shown on a first visit (site/neu.mjs). Read before the page writes anything of its own
 const BEEN_HERE = (() => { try { return !!navigator.serviceWorker?.controller || Object.keys(localStorage).some((k) => k.startsWith("tv-")); } catch { return false; } })();
@@ -904,6 +904,7 @@ const bkmIn = new Map();   // the cells now in the map's source, with their part
 function bkmUpdate() {
   const z = map.getZoom(), c = map.getCenter(), on = bkmOn && bkmReady && z >= 14.5 && inWien([c.lng, c.lat]);
   bkmActive = on;
+  gbM?.houses?.();   // (the Gemeindebauten's bodies: over the model as it is, over the tiles' houses grown to their height)
   // the tiles' houses step aside where the city's model stands; the church models stay (with roofs and spires, finer
   // than the model's blocks), and the model's parts inside a church are left out
   if (map.getLayer("haus-3d")) map.setFilter("haus-3d", on ? ["<", ["zoom"], 0] : houseFilter());
@@ -934,7 +935,7 @@ function bkmUpdate() {
     const add = [], remove = [];
     for (const [k, ids] of bkmIn) if (!ready.includes(k)) { remove.push(...ids); bkmIn.delete(k); }
     for (const k of ready) if (!bkmIn.has(k)) { const fs = bkmCells.get(k).filter((f) => !inChurch(f) && !landmarks?.covers(f)); add.push(...fs); bkmIn.set(k, fs.map((f) => f.id)); }
-    if (add.length || remove.length) src.updateData({ add, remove });
+    if (add.length || remove.length) { src.updateData({ add, remove }); gbM?.cellsIn?.(ready); }
     if (bkmCells.size > 120) for (const k of bkmCells.keys()) if (!want.includes(k) && !bkmIn.has(k) && Array.isArray(bkmCells.get(k))) bkmCells.delete(k);
   };
   // (each part an id from its cell and its place in it)
@@ -2126,6 +2127,7 @@ function setBuildings() {
   if (!map.getLayer("haus-3d")) return;
   map.setLayoutProperty("haus-3d", "visibility", tilted ? "visible" : "none");
   if (map.getLayer("haus-wien")) map.setLayoutProperty("haus-wien", "visibility", tilted && bkmActive ? "visible" : "none");
+  gbM?.houses?.();   // (the Gemeindebauten's bodies stand and lie with the houses)
   if (map.getLayer("kirchen")) map.setLayoutProperty("kirchen", "visibility", tilted ? "visible" : "none");
   // (Miniatur: the photo shows the flat roofs itself)
   map.setLayoutProperty("haus", "visibility", tilted || document.body.classList.contains("look-photo") ? "none" : "visible");
@@ -3579,7 +3581,9 @@ var gbM = null, gbLoad = null;
 function gemeindebautenOn() { try { return localStorage.getItem("tv-gb") !== "off"; } catch { return true; } }
 function gemeindebauten() {
   return gbLoad ??= import(`./gemeindebauten.mjs?v=${V}`).then((m) => {
-    m.setup({ map, tr, locale: LOCALE, url: `/data/wien/gemeindebauten.json?v=${DV}`, lib: `/polygon-clipping.min.js?v=${V}`, on: gemeindebautenOn, count: gemeindebautenCount,
+    m.setup({ map, tr, locale: LOCALE, url: `/data/wien/gemeindebauten.json?v=${DV}`, roofs: `/data/wien/gemeindebauten.roofs.json?v=${DV}`, on: gemeindebautenOn, count: gemeindebautenCount,
+              tilted: () => navTilt || map.getPitch() > 8, model: () => bkmActive,
+              cells: () => [...bkmIn.keys()],   // the model's cells in the map: their parts in an Anlage step down under the bodies
               bezirkName: (nr) => bezirke.find((b) => b.nr === nr)?.name || "" });
     gbM = m;
     return m;
@@ -3601,7 +3605,7 @@ function setGemeindebauten(on) {
   if (on || gbM) gemeindebauten().then((m) => m?.apply());
 }
 // the badge of the legend's row (the module's iconUrl, the same picture, which is not loaded yet at this point)
-const GB_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="5" fill="#E0502F" stroke="#0A121E" stroke-width="2.6"/><g transform="translate(7.4 7.4) scale(.72)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></g></svg>');
+const GB_ICON = svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="5" fill="#D81E26" stroke="#0A121E" stroke-width="2.6"/><g transform="translate(7.4 7.4) scale(.72)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></g></svg>');
 function gemeindebautenLegend() {
   const li = document.createElement("li"), b = document.createElement("button");
   // (the row where the layer loads: Wien's page and Austria's; on the world's page nothing loads, so no row)

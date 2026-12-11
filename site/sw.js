@@ -12,9 +12,9 @@
 // - offline packages, downloaded on purpose in the settings (site/offline.mjs): each a cache of its own, never
 //   trimmed and kept across deploys, asked first for what they hold (see "offline packages" below)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261206015553";
-const DATA_VERSION = "5f2e385c5e6c";
-const VOICE_VERSION = "0";
+const VERSION = "20261210232317";
+const DATA_VERSION = "7b6e072ae7c5";
+const VOICE_VERSION = "ff506c5809b4";
 const ASR_VERSION = "0";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache
 // the voice models only when the models do (see VOICE_VERSION in scripts/stamp.py): new data or a pronunciation fix keeps them

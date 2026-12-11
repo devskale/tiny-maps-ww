@@ -354,6 +354,12 @@ html.hunted .radar { animation: siren 1s steps(1) infinite; }
 
 /* legend groups */
 .group { padding: 10px 12px 3px; font: 700 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+/* the kinds this map does not show by default (the shops, cafés, the other cities) wait behind the fold "Weitere Orte"
+   (app.js buildLegend): hidden until the fold is opened once */
+.legend-list:not(.show-more) li.is-more { display: none; }
+.legend-fold .kind { color: var(--dim); text-transform: none; letter-spacing: .04em; }
+.legend-fold .chev { width: 22px; flex: none; text-align: center; color: var(--dim); transition: transform .2s; }
+.legend-fold .kind[aria-expanded="true"] .chev { transform: rotate(90deg); }
 
 /* info card for a place, right side under the camera buttons */
 .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(340px, calc(100% - 140px)); max-height: min(70vh, calc(100% - 120px)); display: flex; flex-direction: column; overflow: hidden; padding: 14px; background: var(--hud-solid); box-shadow: 0 12px 40px rgb(5 8 13 / .55); }
