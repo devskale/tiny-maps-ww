@@ -6,8 +6,9 @@ NOSW = b"""// development: the map's service worker keeps code and modules until
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) await caches.delete(k);
+  // (no clients.claim(): once unregistered this worker is no longer the active one, and claiming threw
+  // "Only the active worker can claim clients" into every console)
   await self.registration.unregister();
-  await self.clients.claim();
 })()));
 """
 

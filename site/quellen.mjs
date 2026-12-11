@@ -120,7 +120,7 @@ function build() {
   const fix = linkOut("src-fix", "https://www.openstreetmap.org/fixthemap", t("Karte verbessern"));
   const say = txt("p", "src-fix-note", t("Ein Fehler in der Karte? Du behebst ihn direkt in OpenStreetMap, für alle."));
   const nav = el("nav", "src-links"); nav.setAttribute("aria-label", t("Quellen"));
-  nav.append(linkOut("", "https://github.com/marselnenaj/tiny-maps/tree/main/site/licenses", t("Lizenztexte")));
+  nav.append(linkOut("", "https://github.com/devskale/tiny-maps-ww/tree/wiener-wohnen/site/licenses", t("Lizenztexte")));
   // (the legal pages and the rest as the footer and the old line have them: a copy without legal pages has none here)
   for (const a of C.links()) nav.append(a);
   end.append(fix, say, nav);

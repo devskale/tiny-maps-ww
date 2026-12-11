@@ -92,6 +92,9 @@ export const SOURCES = [
   { id: "tiles", group: "karte", name: "OpenFreeMap, OpenMapTiles", icon: "grid-3x3", href: "https://openfreemap.org/",
     what: "Die Kartenkacheln", lic: { name: "BSD-3, CC BY 4.0", href: "https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md" },
     credit: "©︎ OpenMapTiles", when: ["always"] },
+  // the map itself: this is a variant of tiny maps (MIT: the copyright notice ships in site/licenses)
+  { id: "tinymaps", group: "karte", name: "tiny maps von Marsel Nenaj", icon: "map", href: "https://github.com/marselnenaj/tiny-maps",
+    what: "Die Karte, auf der diese Variante aufbaut", lic: MIT("tiny-maps-LICENSE.txt"), credit: null, when: [] },
   { id: "maplibre", group: "karte", name: "MapLibre GL JS", icon: "map", href: "https://maplibre.org/",
     what: "Zeichnet die Karte im Browser", lic: { name: "BSD-3", href: "/licenses/maplibre-gl.txt" }, credit: null, when: [] },
   { id: "naturalearth", group: "karte", name: "Natural Earth", icon: "globe", href: "https://www.naturalearthdata.com/",
@@ -141,7 +144,7 @@ export const SOURCES = [
     what: "Unwetterwarnungen in Österreich", lic: CC_BY, credit: "Datenquelle: GeoSphere Austria - https://data.hub.geosphere.at", when: ["warn"], only: "austria" },
   { id: "ehyd", group: "karte", name: "eHYD (BMLUK und Länder)", icon: "waves-horizontal", href: "https://ehyd.gv.at/",
     what: "Pegelstände an Österreichs Flüssen", lic: CC_BY, credit: "Datenquelle: ehyd.gv.at", when: ["pegel"], only: "austria" },
-  { id: "radar", group: "routen", name: "OpenStreetMap", icon: "radar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py",
+  { id: "radar", group: "routen", name: "OpenStreetMap", icon: "radar", href: "https://github.com/devskale/tiny-maps-ww/blob/wiener-wohnen/scripts/fetch_speedcams.py",
     what: "Radarstandorte in Österreich", lic: ODBL, credit: null, when: ["radar"], only: "austria" },
 
   /* ---------- Öffis und Züge ---------- */
@@ -183,7 +186,7 @@ export const SOURCES = [
   // (the train timetables: one row per feed of trains.sources at runtime, RAIL_FALLBACK before; and this one, the
   // whole set's own licence and list)
   { id: "rail-set", group: "oeffis", name: "SOURCES.txt", icon: "file-text", href: "/data/rail-eu/SOURCES.txt",
-    what: "Alle Zugfahrpläne mit Zeitraum, die Strecken auf OpenStreetMap gelegt", lic: { name: "ODbL", href: "https://github.com/marselnenaj/tiny-maps/blob/main/docs/trains-europe.md#licences" },
+    what: "Alle Zugfahrpläne mit Zeitraum, die Strecken auf OpenStreetMap gelegt", lic: { name: "ODbL", href: "https://github.com/devskale/tiny-maps-ww/blob/wiener-wohnen/docs/trains-europe.md#licences" },
     credit: null, when: ["trains"] },
 
   /* ---------- Flugzeuge ---------- */
@@ -216,7 +219,7 @@ export const SOURCES = [
   { id: "wien-events", group: "events", name: "Stadt Wien", icon: "calendar", href: "https://data.wien.gv.at/",
     what: "Weihnachtsmärkte, Silvesterpfad und Flohmarkt in Wien", lic: CC_BY, credit: WIEN, when: ["events"], only: "austria" },
   // (the hand-kept list, data/events.json: the dates as facts from each organiser's own page, linked on its card)
-  { id: "events-list", group: "events", name: "tiny maps", icon: "calendar", href: "https://github.com/marselnenaj/tiny-maps/blob/main/data/events.json",
+  { id: "events-list", group: "events", name: "tiny maps", icon: "calendar", href: "https://github.com/devskale/tiny-maps-ww/blob/wiener-wohnen/data/events.json",
     what: "Termine großer Veranstaltungen, von den Seiten der Veranstalter", lic: null, credit: null, when: ["eventsorg"], only: "austria" },
 
   /* ---------- Luftbilder (Miniatur, Realistisch) ---------- */

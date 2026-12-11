@@ -219,6 +219,8 @@ async function ogImage(request, url, env, ctx) {
   const hit = await caches.default.match(key);
   if (hit) return hit;
   if (tooMany(request, "/og")) return slowDown();
+  // (OG_RELAY "off": an instance without the relay draws no previews)
+  if (env.OG_RELAY === "off") return new Response("not here", { status: 404, headers: { "Cache-Control": "no-store" } });
   const relay = String(env.OG_RELAY || "https://api.nenaj.at").replace(/\/+$/, "");
   const up = /^https?:\/\/[a-z0-9.:-]+$/i.test(relay) ? await fetch(relay + path, { signal: AbortSignal.timeout(6000) }).catch(() => null) : null;
   if (up?.ok && up.headers.get("Content-Type") === "image/png" && Number(up.headers.get("Content-Length") || 0) <= 2 << 20) {
@@ -311,6 +313,8 @@ export default {
     // (on Cloudflare the old address /api/live is answered from the files, without the Worker: see wrangler.jsonc)
     if (url.pathname === "/api/live" || url.pathname === "/api/live2") return paced(await liveTimes(url, ctx), env);
     // the plain list pages, sitemap, robots and llms.txt live per city under /p/<city>/
+    // (such an instance is not the public site: it asks the search engines to stay out, and has no sitemap of its own)
+    if (env?.HOME_CITY && url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
     const lists = url.pathname.startsWith("/orte") || url.pathname.startsWith("/en/places");
     if (lists || ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(url.pathname)) {
       const slug = HOSTS[url.hostname.split(".")[0]] || "welt";
@@ -343,6 +347,9 @@ export default {
     if (cityPath === "world" || cityPath === "welt") return Response.redirect(new URL("/" + url.search, url).href, 301);
     // (on Cloudflare only "/" and /index.html get here: the cities' pages are files there, site/wien.html ..., see
     // wrangler.jsonc; the portable app, local/serve.mjs, still asks this for every page)
+    // an instance for one city (HOME_CITY, wrangler.ww.jsonc): its address alone leads to that city's page
+    if (env?.HOME_CITY && CITY_PATHS.includes(env.HOME_CITY) && (url.pathname === "/" || url.pathname === "/index.html"))
+      return Response.redirect(new URL(`/${env.HOME_CITY}${url.search}`, url).href, 302);
     if (url.pathname === "/" || url.pathname === "/index.html" || CITY_PATHS.includes(cityPath)) {
       // ?city= only matters where there is no known host (local testing)
       const sub = url.hostname.split(".")[0];

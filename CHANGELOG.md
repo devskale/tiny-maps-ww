@@ -28,7 +28,7 @@ How to keep this file current:
 
 <!-- highlights
 big de: Wiens Gemeindebauten seit 2019 sind auf der Karte
-big en: Vienna's municipal housing built since 2019 is on the map
+en: Vienna's municipal housing built since 2019 is on the map
 de: Gemeindebauten in Bau oder Planung stehen in Lila auf der Karte
 en: Municipal housing under construction or planned is on the map in purple
 de: Bei jedem Gemeindebau steht ab Straßennähe Bezirk, Baujahr und Name

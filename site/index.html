@@ -11,9 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wien">
 <link rel="canonical" href="https://vienna.nenaj.at/">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/fonts/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/fonts/brand/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Wien, Karte">
@@ -31,8 +30,9 @@
 <link rel="preload" href="/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=20261211102932">
-<link rel="stylesheet" href="/sheet.css?v=20261211102932">
+<link rel="stylesheet" href="/app.css?v=20261211124255">
+<link rel="stylesheet" href="/sheet.css?v=20261211124255">
+<link rel="stylesheet" href="/brand.css?v=20261211124255">
 </head>
 <body>
 <div id="app">
@@ -40,7 +40,7 @@
   <div id="map" role="application" aria-label="Karte von Wien"></div>
   <div class="poster" id="poster">
     <div class="intro" aria-hidden="true">
-      <div class="intro-logo"><p class="intro-city">Wien</p><p class="intro-sub">Karte</p></div>
+      <div class="intro-logo"><div class="brand-plate"><img src="/fonts/brand/logo.svg" alt="Stadt Wien" width="114" height="52"><span>Wiener Wohnen<br>Hausbetreuung</span></div><p class="intro-city">Wien</p><p class="intro-sub">Karte</p></div>
       <p class="intro-tip" id="introTip">Tipp: Ein Rechtsklick oder langes Drücken auf die Karte setzt Start oder Ziel.</p>
       <div class="intro-spin"><span></span></div>
     </div>
@@ -48,6 +48,7 @@
   <div class="tip" id="tip" hidden></div>
 
   <nav class="legend" id="legend" aria-label="Legende">
+    <div class="brand-row"><img src="/fonts/brand/logo.svg" alt="Stadt Wien" width="66" height="30"><span>Wiener Wohnen<br>Hausbetreuung</span></div>
     <button class="legend-head" id="legendToggle" type="button" aria-expanded="true" aria-controls="legendList">
       <span class="legend-title">Wien</span>
       <span class="legend-total" id="legendTotal"></span>
@@ -438,13 +439,13 @@
     <a href="/impressum">Impressum</a>
     <a href="/datenschutz">Datenschutz</a>
     <button class="credit-toggle" id="creditToggle" type="button" aria-expanded="false" aria-controls="sources">Quellen</button>
-    <a class="gh" href="https://github.com/marselnenaj/tiny-maps" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
-    <a class="by" href="https://github.com/marselnenaj" target="_blank" rel="noopener">Von Marsel Nenaj</a>
+    <a class="gh" href="https://github.com/devskale/tiny-maps-ww" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    <a class="by" href="https://github.com/devskale" target="_blank" rel="noopener">devskale</a>
   </div>
   <!-- (Miniatur's sources while a sheet hides the footer on a phone, in the other looks OpenStreetMap's credit alone, see app.css mini-compact) -->
   <div class="mini-compact" aria-hidden="true">&copy;&#xFE0E; OpenStreetMap &middot; Datenquelle: basemap.at</div>
   <p class="credit" id="credit">
-    <a href="https://github.com/marselnenaj" target="_blank" rel="noopener">Von Marsel Nenaj</a>.
+    Karte <a href="https://github.com/marselnenaj/tiny-maps" target="_blank" rel="noopener">tiny maps</a> von Marsel Nenaj (<a href="/licenses/tiny-maps-LICENSE.txt" target="_blank" rel="noopener">MIT</a>).
     <a href="/orte/">Alle Orte als Liste</a>.
     Kartendaten <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>,
     <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>,
@@ -459,8 +460,8 @@
     <span id="wlCredit">Abfahrten, Störungen und Öffi-Routen <a href="https://www.wienerlinien.at/open-data" target="_blank" rel="noopener">Wiener Linien Open Data</a>. Leihräder <a href="https://www.wienmobilrad.at/" target="_blank" rel="noopener">WienMobil Rad</a>.</span>
     Sprachansagen <a href="https://github.com/marselnenaj/tiny-voca-de" target="_blank" rel="noopener">tiny-voca-de</a>, <a href="https://huggingface.co/oddadmix/tiny-voca-english" target="_blank" rel="noopener">tiny-voca-english</a> (<a href="https://github.com/n4ze3m/tiny-voca" target="_blank" rel="noopener">tiny-voca</a>), <a href="https://huggingface.co/ozgurguler/piper-tr-antalia-medium" target="_blank" rel="noopener">Antalia</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium" target="_blank" rel="noopener">gosia</a> (CC0), <a href="https://huggingface.co/phantom9623/piper-serbian-tts" target="_blank" rel="noopener">Marko</a> (MIT).
     <span id="airCredit" hidden>Flugzeuge <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a>), Flugstrecken <a href="https://github.com/vradarserver/standing-data" target="_blank" rel="noopener">standing data</a> (CC0), <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a>.</span>
-    Radarstandorte <a href="https://github.com/marselnenaj/tiny-maps/blob/main/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.
-    <span id="railCredit">Zugfahrpläne <a href="https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~" target="_blank" rel="noopener">ÖBB-Personenverkehr AG</a>, <a href="https://gtfs.de/en/feeds/de_fv/" target="_blank" rel="noopener">DELFI e.V., GTFS.de</a>, <a href="https://www.digitraffic.fi/en/railway-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, <a href="https://www.transportforireland.ie/transitData/PT_Data.html" target="_blank" rel="noopener">National Transport Authority</a>, <a href="https://data.public.lu/fr/datasets/horaires-et-arrets-des-transport-publics-gtfs/" target="_blank" rel="noopener">Administration des transports publics (Luxembourg)</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://developer.entur.org/stops-and-timetable-data" target="_blank" rel="noopener">Entur</a>, <a href="https://data.norge.no/nlod/en/2.0" target="_blank" rel="noopener">NLOD 2.0</a>; <a href="https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel" target="_blank" rel="noopener">Eurostar</a>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a>; <a href="https://transport.data.gouv.fr/datasets/horaires-sncf" target="_blank" rel="noopener">SNCF Voyageurs</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>; verändert. <a href="https://github.com/marselnenaj/tiny-maps/blob/main/docs/trains-europe.md#licences" target="_blank" rel="noopener">ODbL</a>: <a href="/data/rail-eu/SOURCES.txt" target="_blank" rel="noopener">SOURCES.txt</a>.</span>
+    Radarstandorte <a href="https://github.com/devskale/tiny-maps-ww/blob/wiener-wohnen/scripts/fetch_speedcams.py" target="_blank" rel="noopener">OpenStreetMap, ODbL</a>.
+    <span id="railCredit">Zugfahrpläne <a href="https://data.oebb.at/de/datensaetze~soll-fahrplan-gtfs~" target="_blank" rel="noopener">ÖBB-Personenverkehr AG</a>, <a href="https://gtfs.de/en/feeds/de_fv/" target="_blank" rel="noopener">DELFI e.V., GTFS.de</a>, <a href="https://www.digitraffic.fi/en/railway-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, <a href="https://www.transportforireland.ie/transitData/PT_Data.html" target="_blank" rel="noopener">National Transport Authority</a>, <a href="https://data.public.lu/fr/datasets/horaires-et-arrets-des-transport-publics-gtfs/" target="_blank" rel="noopener">Administration des transports publics (Luxembourg)</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://developer.entur.org/stops-and-timetable-data" target="_blank" rel="noopener">Entur</a>, <a href="https://data.norge.no/nlod/en/2.0" target="_blank" rel="noopener">NLOD 2.0</a>; <a href="https://transport.data.gouv.fr/datasets/eurostar-gtfs-plan-de-transport-et-temps-reel" target="_blank" rel="noopener">Eurostar</a>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener">Licence Ouverte 2.0</a>; <a href="https://transport.data.gouv.fr/datasets/horaires-sncf" target="_blank" rel="noopener">SNCF Voyageurs</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>; verändert. <a href="https://github.com/devskale/tiny-maps-ww/blob/wiener-wohnen/docs/trains-europe.md#licences" target="_blank" rel="noopener">ODbL</a>: <a href="/data/rail-eu/SOURCES.txt" target="_blank" rel="noopener">SOURCES.txt</a>.</span>
     <span id="euCredit"><b>Öffis in Europa</b>: Helsinki <a href="https://www.hsl.fi/en/hsl/open-data" target="_blank" rel="noopener">&copy;&#xFE0E; HSL 2026, CC BY 4.0</a>. Oslo <a href="https://developer.entur.org/" target="_blank" rel="noopener">Entur, NLOD</a>. London <a href="https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service" target="_blank" rel="noopener">Powered by TfL Open Data</a>, contains OS data &copy;&#xFE0E; Crown copyright and database rights 2016 and Geomni UK Map data &copy;&#xFE0E; and database rights 2019, <a href="https://www.bus-data.dft.gov.uk/" target="_blank" rel="noopener">Bus Open Data Service, OGL v3.0</a>.</span>
     <span id="districtCredit">Bezirke, Baustellen und Baukörpermodell <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.</span>
     E-Ladestellen in Wien <a href="https://data.wien.gv.at/" target="_blank" rel="noopener">Stadt Wien, CC BY 4.0</a>.
@@ -493,7 +494,7 @@
     </div>
   </section>
 </div>
-<script nomodule src="/old.js?v=20261211102932"></script>
-<script type="module" src="/boot.js?v=20261211102932"></script>
+<script nomodule src="/old.js?v=20261211124255"></script>
+<script type="module" src="/boot.js?v=20261211124255"></script>
 </body>
 </html>

@@ -1,0 +1,48 @@
+/* The corporate design of Wiener Wohnen Hausbetreuung over the map's own (app.css), as hausbetreuung-wien.at wears
+   it: the City of Vienna's typeface Wiener Melange, its palette (Nebelgrau #292929 for the panels, Morgenrot #FF5A64
+   for what is pressed, the warm greys #F3F1EF and #D6D1CA) and the Stadt Wien logo. Font and logo are fetched into
+   /fonts/brand/ (scripts/fetch_brand.py; the City's, not checked in): without them the system's sans-serif and the name as
+   text. Loaded after app.css, it changes nothing but the variables and a few rules the wider typeface needs. The red
+   and the purple of the Gemeindebauten, the route and the selected place on the map keep their colours: they are told
+   apart by them. */
+@font-face { font-family: "WienerMelange"; src: url(/fonts/brand/WienerMelangeVF.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
+:root {
+  --font-ui: "WienerMelange", "Lucida Sans Unicode", "Lucida Grande", "Lucida Sans", sans-serif;
+  --font-script: var(--font-ui);
+  --hud: rgb(41 41 41 / .9);
+  --hud-solid: rgb(41 41 41 / .97);
+  --hud-line: rgb(214 209 202 / .22);
+  --fg: #FFFFFF;
+  --dim: #D6D1CA;
+  --ink: #292929;
+  --hot: #FF5A64;
+}
+/* (Wiener Melange runs wider than the condensed face the map was set in: no extra letter-spacing, a size down) */
+body { letter-spacing: 0; }
+.legend { width: 264px; }
+.legend-list .kind, .legend-title, .group, .tip, .btn, button { letter-spacing: .01em; }
+.legend-list .kind { font-size: 14.5px; }
+.group { font-size: 10.5px; letter-spacing: .08em; }
+/* the district's name and the start screen's city: the script face gives way to the house face, bold */
+.bezirk { font-weight: 800; font-size: 34px; -webkit-text-stroke-width: 5px; letter-spacing: -.01em; }
+.intro-city { font-weight: 800; font-size: clamp(48px, 7vw, 88px); -webkit-text-stroke-width: clamp(6px, .9vw, 10px); letter-spacing: -.01em; }
+.intro-sub { letter-spacing: .12em; }
+/* the logo on its light plate: on the start screen and at the head of the legend */
+.brand-plate { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; margin-bottom: 14px; background: #FFFFFF; color: #292929;
+  font: 700 19px/1.15 var(--font-ui); box-shadow: 0 6px 24px rgb(0 0 0 / .25); }
+.brand-plate img { display: block; height: 52px; width: auto; }
+.brand-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px 8px 8px; background: #FFFFFF; color: #292929; font: 700 13.5px/1.15 var(--font-ui); }
+.brand-row img { display: block; height: 30px; width: auto; }
+@media (max-width: 640px) {
+  .brand-plate { font-size: 16px; padding: 8px 12px 8px 8px; }
+  .brand-plate img { height: 42px; }
+  .legend { width: 232px; }
+  .brand-row { font-size: 12.5px; }
+  .brand-row img { height: 26px; }
+}
+/* the footer's links and the start screen's ground in the house colours (Abendstimmung #4B4B82 under the white name) */
+.foot a, .foot button { background: rgb(41 41 41 / .72); font-size: 11px; letter-spacing: .03em; }
+.poster { background: #4B4B82; }
+/* what is pressed: Morgenrot carries dark text (white on it falls short of the contrast a button needs) */
+.card-route { background: #FF5A64; color: #292929; letter-spacing: .04em; }
+.card-route:hover { background: #FF7A82; }

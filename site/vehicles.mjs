@@ -2366,7 +2366,8 @@ void main() {
 }`;
 const TAG_FS = `#version 300 es
 precision mediump float; uniform sampler2D u_tex; in vec2 v_uv; in float v_alpha; out vec4 o;
-void main() { o = texture(u_tex, v_uv) * v_alpha; }`;
+// (the lines' numbers let the map show through: over a whole district they covered streets and houses)
+void main() { o = texture(u_tex, v_uv) * v_alpha * 0.5; }`;
 // the vehicles' shapes: each corner from its part's frame (i_o: the part's back in the frame's coordinates and its
 // direction east and north; i_s: metres to those coordinates, east, north and up, and its height at the back;
 // i_t: its rise per metre, flags (1: turned round, the lamps red), its display's slot; i_c1-3: its colours, i_c4: its

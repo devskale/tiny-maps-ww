@@ -60,3 +60,6 @@ site/data/*/names.json
 # the geocoder's build and its index files (relay/geocoder, docs/geocoder.md)
 relay/geocoder/target/
 *.idx
+
+# Wiener Wohnen Hausbetreuung's typeface and logo (the City of Vienna's, scripts/fetch_brand.py): not ours to pass on
+site/fonts/brand/

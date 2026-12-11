@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261211102932";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211102932";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211102932";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211102932";
-const V = "20261211102932"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261211124255";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211124255";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211124255";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211124255";
+const V = "20261211124255"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "201a2dde9d64";
+const DV = "cf778f7ab751";
 // this device was here before this visit (a service worker from an earlier visit, or a setting of the map): what's new
 // after an update is never shown on a first visit (site/neu.mjs). Read before the page writes anything of its own
 const BEEN_HERE = (() => { try { return !!navigator.serviceWorker?.controller || Object.keys(localStorage).some((k) => k.startsWith("tv-")); } catch { return false; } })();
@@ -71,7 +71,7 @@ const FOCUS = (() => {
 // place names in the page's language where they have one (Vienna, Vienne, ウィーン); the rest follows the language tables
 if (LANG !== "de") for (const c of Object.values(CITIES)) c.name = placeName(c.name);
 // (also in German: the world's pages are written with an English title for link previews, "World, Map")
-document.title = `${FOCUS ? placeName(FOCUS.name) : CITY.name}, ${tr("Karte")}`;
+document.title = `${FOCUS ? placeName(FOCUS.name) : CITY.name}, ${tr("Karte")} – Wiener Wohnen Hausbetreuung`;
 translatePage();
 document.documentElement.lang = LANG === "de" ? "de-AT" : LANG;
 // the page itself never scrolls: if focus or a script moves it anyway, it goes straight back
@@ -346,7 +346,7 @@ function showDayLimit() {
   const body = document.createElement("div");
   body.className = "limit-body"; body.id = "limitBody";
   body.append(Object.assign(document.createElement("p"), { textContent: tr("Heute waren so viele Leute hier, dass der Server sein Tageslimit erreicht hat. Die Karte selbst funktioniert weiter.") }),
-    Object.assign(document.createElement("a"), { href: "https://github.com/marselnenaj/tiny-maps#run-it-yourself", target: "_blank", rel: "noopener", textContent: tr("tiny maps läuft auch auf deinem eigenen Computer") }));
+    Object.assign(document.createElement("a"), { href: "https://github.com/devskale/tiny-maps-ww#run-it-yourself", target: "_blank", rel: "noopener", textContent: tr("tiny maps läuft auch auf deinem eigenen Computer") }));
   head.addEventListener("click", () => {
     const open = head.getAttribute("aria-expanded") !== "true";
     head.setAttribute("aria-expanded", String(open)); body.hidden = !open;
@@ -357,6 +357,8 @@ function showDayLimit() {
 }
 
 /* ---------- blip pictures ---------- */
+const DOT_STOPS = { tram: "#E2001A", bus: "#1C3F94" };
+const dotSvg = (col) => `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><circle cx="16" cy="16" r="5.2" fill="${col}" stroke="#FFFFFF" stroke-width="2.2"/></svg>`;
 function iconSvg(cat) {
   const icon = CAT_ICON[cat.key];
   let body;
@@ -1176,7 +1178,9 @@ map.on("load", async () => {
     const img = new Image(64, 64);
     img.onload = () => { try { map.addImage("cat-" + cat.key, img, { pixelRatio: 2 }); IMAGES.set(cat.key, img); } catch (err) { console.warn(err); } done(); };
     img.onerror = () => { console.warn("icon failed", cat.key); done(); };
-    img.src = svgUrl(iconSvg(cat));
+    // (tram and bus stops: a dot on the map, the pictogram only in the legend and the card. There are over two
+    // thousand of them in Wien, and their signs papered over the streets and the Gemeindebauten)
+    img.src = svgUrl(DOT_STOPS[cat.key] ? dotSvg(DOT_STOPS[cat.key]) : iconSvg(cat));
   })));
   // FROM is written in desktop zooms; the tier index is what counts, so phones (other LEVELS) work the same way
   const DESK = [0, 12.4, 15, 16.3];
@@ -3955,7 +3959,7 @@ function neu() {
   return (neu.p ??= import(`./neu.mjs?v=${V}`).then((m) => {
     m.setup({ makeSheet, tr, lang: LANG, locale: LOCALE, css: `/neu.css?v=${V}`, app: $("app"), been: BEEN_HERE,
       // (with the code's stamp: a new highlight leaves the map data's version as it is, scripts/stamp.py)
-      data: `/data/whats-new.json?v=${V}`, changelog: "https://github.com/marselnenaj/tiny-maps/blob/main/CHANGELOG.md",
+      data: `/data/whats-new.json?v=${V}`, changelog: "https://github.com/devskale/tiny-maps-ww/blob/wiener-wohnen/CHANGELOG.md",
       moving: () => nav.on || !!riding || !!flying,
       busy: () => nav.on || !!riding || !!flying || sheets.open.some((s) => s.kind === "top" && !s.el.hidden),
       focusMap: () => map.getCanvas().focus({ preventScroll: true }) });

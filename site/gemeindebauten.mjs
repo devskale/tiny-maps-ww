@@ -135,6 +135,24 @@ function ensureLayers() {
               "symbol-sort-key": ["case", ["==", ["get", "named"], 1], 10, 20] },
     paint: { "text-color": ["case", [">=", ["get", "s"], 1], "#EFE4FF", "#FFF3ED"], "text-halo-color": INK, "text-halo-width": 1.6, "text-halo-blur": 0.2 } },
     ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
+  // Wiener Wohnen's own houses, which are no Gemeindebauten: the Hausbetreuung's head office, the Service-Center and
+  // the Wohnberatung, in the same red with a dark point and their name (site/data/wien/ww_orte.json, kept by hand in
+  // scripts/fetch_ww_orte.py: address points from Adressservice Wien, footprints from OpenStreetMap). The body stands
+  // a little over the house's own height, so the grey roof does not show through
+  fetch(C.roofs.replace("gemeindebauten.roofs.json", "ww_orte.json")).then((r) => (r.ok ? r.json() : [])).then((orte) => {
+    if (!orte.length || map.getSource("ww-orte")) return;
+    const top = ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before;
+    map.addSource("ww-haus", { type: "geojson", data: { type: "FeatureCollection", features: orte.filter((o) => o.ring).map((o) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [o.ring] }, properties: { h: (o.h || 20) + 2 } })) } });
+    map.addLayer({ id: "ww-haus", type: "fill-extrusion", source: "ww-haus", minzoom: 13,
+      paint: { "fill-extrusion-color": COL, "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": 0 } }, map.getLayer("gembau-3d") ? "gembau-3d" : top);
+    map.addSource("ww-orte", { type: "geojson", data: { type: "FeatureCollection", features: orte.map((o) => ({ type: "Feature", geometry: { type: "Point", coordinates: o.pos }, properties: { label: o.name + "\n" + o.addr, h: (o.h || 0) + 2 } })) } });
+    map.addLayer({ id: "ww-orte", type: "circle", source: "ww-orte", minzoom: 10, maxzoom: 14,
+      paint: { "circle-color": "#292929", "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 4, 14, 7], "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 2 } }, top);
+    map.addLayer({ id: "ww-orte-name", type: "symbol", source: "ww-orte", minzoom: 12.5,
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 10.5, 17, 13.5], "text-line-height": 1.15, "text-max-width": 9,
+                "text-anchor": "top", "text-offset": [0, 0.4], "text-allow-overlap": true, "text-ignore-placement": true, "symbol-height-offset": ["get", "h"] },
+      paint: { "text-color": "#292929", "text-halo-color": "#FFFFFF", "text-halo-width": 2 } }, top);
+  }).catch(() => {});
   // the bodies: whole houses in the warm red over the grey ones (their parts step down to the height 0), from the
   // ground to 30 cm over the roof; it comes in with the houses, which fade in from zoom 14 to 14.4
   const ids = map.getStyle().layers.map((l) => l.id), k = ids.indexOf("haus-3d");
