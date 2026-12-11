@@ -105,21 +105,26 @@ named `landuse=residential`. So OpenStreetMap is the fallback for the footprints
 
 ## Tools
 
-Everything the pipeline asks Wien's sources is in `scripts/wien_sources.py`: the address register (a point a Stiege, every
+`scripts/wien_sources.py` is the one deep module over Wien's sources: the address register (a point a Stiege, every
 house number of an address on its own), OpenStreetMap around a point (Overpass, or its own API by squares when Overpass
-fails), the building model (the copy and the WFS), Wiener Wohnen's list, and the words and rings they are read with.
-Every answer is kept under `data/wien/overpass-cache` and asked once. Two tools stand on it:
+fails), the building model (the copy and the WFS), Wiener Wohnen's list, Wikipedia's, and the words and rings they are
+read with. Every answer is kept under `data/wien/overpass-cache` and asked once. Two doors:
 
-- `scripts/gb_tool.py address "Fontanastraße 3"` — what the pipeline sees at an address: the register's points (and
-  whether they lie in an Anlage of the city's list), Wiener Wohnen's object, the Anlage in the built data with its
-  number, OpenStreetMap's houses around with id, storeys, height, area, address and distance, the model's heights, and
-  what the fetch made of it. `point <lat> <lon>` is the same around a point; `map "Fontanastraße 3" plan.png [half
-  width in m]` draws a plan of it (houses blue, the model grey with its heights, the city's list orange, ours red);
-  `lists` sets the three lists against each other; `data` reads the built data.
-- `tools/shot.mjs <url> <out.png> --wait 40000 --eval "<js>"` — headless Chrome by the DevTools protocol: a picture
-  of the map and a look into the page (`?test` exposes it as `window.__tv.map`), with `--until` for a condition and
-  `--series` for several; the console's errors and warnings are printed. The site is served by
-  `python3 local/dev_server.py` (port 8790), which the tool does not start.
+- **Looking.** `Place("Fontanastraße 3")` (a name does too: Wiener Wohnen's object or the built data gives the address)
+  or `Place(lat=…, lon=…)` knows `.points`, `.object` (Wiener Wohnen's), `.anlage` (the row in the built data with its
+  number), `.in_city_list`, `.fetch_output`, `.houses()` (OpenStreetMap's buildings around: id, storeys, height, area,
+  address, distance), `.model()` (the building model's parts there), and draws `.plan("plan.png")`; `.report()` says it
+  in words. `Lists.coverage()` sets the three lists against the built data and names what is missing, `Lists.report()`
+  prints it, `summary()` counts the built data. `scripts/gb_tool.py` is the thin command line over them:
+  `address`, `point`, `map`, `coverage`, `summary`.
+- **Building.** The functions the pipeline uses (`city`, `osm_around`, `with_members`, `wfs_parts`, `parts_at`,
+  `floor_area`, `spellings`, `addr_key`, `in_ring`, `sqm`, …), so that `scripts/fetch_gembauten_neu.py` is its rules
+  only. Anything needed ad hoc goes in here, not into a one-off script.
+
+`tools/shot.mjs <url> <out.png> --wait 40000 --eval "<js>"` takes a picture of the map and a look into the page with
+headless Chrome (`?test` exposes it as `window.__tv.map`), with `--until` for a condition and `--series` for several;
+the console's errors and warnings are printed. The site is served by `python3 local/dev_server.py` (port 8790), which
+the tool does not start.
 
 ## The layers (`site/gemeindebauten.mjs`)
 
