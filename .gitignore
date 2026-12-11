@@ -1,6 +1,10 @@
+# the issues board's container link (issues init: .work → ~/code/skaleshare/works/tiny-maps, synced, not in the repo)
+.work
 # raw downloads from Overpass and open data portals (scripts/fetch_*.py), large and easy to fetch again
 data/**/*.osm.json
 data/**/*.ogd.json
+# Overpass's and the OSM API's answers, kept by the query's hash (scripts/fetch_gembauten_neu.py): fetched again when missing
+data/**/overpass-cache/
 data/**/gtfs.zip
 # build output: scripts/pages.py and scripts/seo.py write these on every deploy
 site/c/

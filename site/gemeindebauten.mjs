@@ -7,7 +7,10 @@
 // openGemeindebau prepared it). Loaded once the view reaches Wien.
 //
 // The data: "a" one row per Anlage, [name, address, Bezirk, year, flats, data sheet (PDF), a point inside its largest
-// building]; "p" one row per footprint, [row in "a", ring, ring ...]: a polygon's outer ring first, then its courtyards,
+// building]; the Anlagen built since 2019 (scripts/fetch_gembauten_neu.py, not in the city's open data yet) carry an
+// eighth value, OpenStreetMap's height of their houses, which tells the card their source: Wikipedia's lists for the
+// row, no data sheet, and a ninth, where the footprint is from ("osm" or "bkm": the city's building model). "p" one row
+// per footprint, [row in "a", ring, ring ...]: a polygon's outer ring first, then its courtyards,
 // each ring delta-coded millionths of a degree in one flat list (the first value of an axis absolute), as bkmDecode in
 // app.js reads the building model. On the map every footprint is a feature of its own with the Anlage's row in "i".
 //
@@ -93,6 +96,8 @@ export const partsOf = (i) => fc.features.filter((f) => f.properties.i === i).ma
 export const seenKeys = () => [...hiddenCells];
 export const debug = () => ({ roofs: roofFeats.length, loaded: !!roofs, cells: roofs ? Object.keys(roofs.c).length : -1, hidden: [...hiddenCells].length, paint: paintSet, sample: roofFeats.slice(0, 3).map((f) => [f.i, f.h]) });
 const ROOF = ["coalesce", ["get", "h"], 0];
+const ROMAN = [["M", 1000], ["CM", 900], ["D", 500], ["CD", 400], ["C", 100], ["XC", 90], ["L", 50], ["XL", 40], ["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]];
+const roman = (n) => { let s = ""; for (const [r, v] of ROMAN) while (n >= v) { s += r; n -= v; } return s; };
 function ensureLayers() {
   const map = C.map;
   if (map.getSource("gembau")) return;
@@ -107,13 +112,15 @@ function ensureLayers() {
     paint: { "line-color": SEL, "line-opacity": 0.95, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2, 16, 4] } }, before);
   // (no blip per Anlage on the map: from afar the badges covered the houses they stand for, and the red speaks for
   // itself; the points stay as the source of the names)
-  map.addSource("gembau-p", { type: "geojson", data: { type: "FeatureCollection", features: data.a.map((a, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: a[6] }, properties: { i, name: a[0], named: a[1] ? 1 : 0 } })) } });
-  // the name of an Anlage that has one of its own, on its biggest roof from street level; an Anlage under its address
-  // alone stays unnamed (the map's street names say it)
-  map.addLayer({ id: "gembau-name", type: "symbol", source: "gembau-p", minzoom: 15, filter: ["==", ["get", "named"], 1],
-    layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11.5, 17, 13],
-              "text-anchor": "top", "text-offset": [0, 0.9], "text-optional": true, "text-padding": 3, "symbol-height-offset": ["coalesce", ["get", "h"], 0],
-              "symbol-sort-key": 30 },
+  map.addSource("gembau-p", { type: "geojson", data: { type: "FeatureCollection", features: data.a.map((a, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: a[6] },
+                                                                                                                      properties: { i, named: a[1] ? 1 : 0, label: roman(a[2]) + ". " + (a[3] || "") + "\n" + a[0] } })) } });
+  // every Anlage's name from street level, under its Bezirk in Roman numerals and the year it was built (there is no
+  // id of an Anlage that all sources share, so the three say which one it is); an Anlage under its address alone
+  // shows the address, after the named ones where the names would overlap
+  map.addLayer({ id: "gembau-name", type: "symbol", source: "gembau-p", minzoom: 15,
+    layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11, 17, 12.5],
+              "text-line-height": 1.15, "text-max-width": 16, "text-anchor": "top", "text-offset": [0, 0.9], "text-optional": true, "text-padding": 3, "symbol-height-offset": ["coalesce", ["get", "h"], 0],
+              "symbol-sort-key": ["case", ["==", ["get", "named"], 1], 10, 20] },
     paint: { "text-color": "#FFF3ED", "text-halo-color": INK, "text-halo-width": 1.6, "text-halo-blur": 0.2 } },
     ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
   // the bodies: whole houses in the warm red over the grey ones (their parts step down to the height 0), from the
@@ -344,9 +351,10 @@ export const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="5" fill="${COL}" stroke="${INK}" stroke-width="2.6"/>` +
   `<g transform="translate(7.4 7.4) scale(.72)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${GLYPH}</g></svg>`);
 // fills the place card (app.js openGemeindebau prepared it): name, address, the year, the flats and the Bezirk as
-// rows, the credit Stadt Wien's licence asks for word for word (never translated), and the data sheet
+// rows, the credit the data's licence asks for word for word (never translated): Stadt Wien's, or Wikipedia's for an
+// Anlage built since 2019, and the data sheet where there is one
 export function showCard(i) {
-  const $ = (id) => document.getElementById(id), t = C.tr, [name, addr, bez, year, flats, pdf] = data.a[i];
+  const $ = (id) => document.getElementById(id), t = C.tr, [name, addr, bez, year, flats, pdf, , osm, quelle] = data.a[i];
   $("cardIcon").src = iconUrl;
   $("cardName").textContent = name;
   $("cardKind").hidden = false; $("cardKind").textContent = t("Gemeindebau");
@@ -354,13 +362,17 @@ export function showCard(i) {
   const num = new Intl.NumberFormat(C.locale);
   const rows = [[t("Baujahr"), year ? String(year) : "–"], [t("Wohnungen"), flats ? num.format(flats) : "–"]];
   if (bez) { const bn = C.bezirkName?.(bez); rows.push([t("Bezirk"), bn ? `${bez}. ${bn}` : `${bez}.`]); }
+  // where the footprint is from, for an Anlage the city's open data does not have: OpenStreetMap's building at the
+  // address, or the city's building model
+  if (quelle) rows.push([t("Grundriss"), quelle === "bkm" ? t("Baukörpermodell der Stadt Wien") : "OpenStreetMap"]);
   $("cardHours").hidden = false;
   $("cardHours").replaceChildren(...rows.flatMap(([k, v]) => [el("span", "h-days", k), el("span", "h-times", v)]));
   $("cardCuisine").hidden = false; $("cardCuisine").textContent = t("Gemeindebau der Stadt Wien (Wiener Wohnen)");
   if (pdf && /^https?:\/\//.test(pdf)) { $("cardWeb").hidden = false; $("cardWeb").href = pdf; $("cardWeb").textContent = t("Datenblatt von Wiener Wohnen (PDF)"); }
   const src = $("cardSrc");
   src.hidden = false;
-  src.replaceChildren(el("span", "", "Datenquelle: Stadt Wien – data.wien.gv.at"), document.createElement("br"), t("Nach Angabe der Stadt Wien, ohne Gewähr."));
+  src.replaceChildren(el("span", "", osm === undefined ? "Datenquelle: Stadt Wien – data.wien.gv.at" : "Datenquelle: Wikipedia – Liste der Wiener Gemeindebauten"),
+                      document.createElement("br"), t(osm === undefined ? "Nach Angabe der Stadt Wien, ohne Gewähr." : "Laut Wikipedia, ohne Gewähr."));
   const credit = src.firstChild;
   if (credit) credit.lang = "de";
 }

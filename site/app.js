@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261210232317";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261210232317";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261210232317";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261210232317";
-const V = "20261210232317"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261211093258";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211093258";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211093258";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211093258";
+const V = "20261211093258"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "7b6e072ae7c5";
+const DV = "39f5c21f1064";
 // this device was here before this visit (a service worker from an earlier visit, or a setting of the map): what's new
 // after an update is never shown on a first visit (site/neu.mjs). Read before the page writes anything of its own
 const BEEN_HERE = (() => { try { return !!navigator.serviceWorker?.controller || Object.keys(localStorage).some((k) => k.startsWith("tv-")); } catch { return false; } })();

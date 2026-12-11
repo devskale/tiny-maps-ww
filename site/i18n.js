@@ -225,7 +225,10 @@ const EN = {
   // Wien's Gemeindebauten (site/gemeindebauten.mjs, index.html's settings)
   "Weitere Orte": "More places", "Gemeindebauten": "Municipal housing", "Gemeindebau": "Municipal housing", "Baujahr": "Year built", "Wohnungen": "Flats",
   "Gemeindebau der Stadt Wien (Wiener Wohnen)": "Municipal housing of the City of Vienna (Wiener Wohnen)", "Datenblatt von Wiener Wohnen (PDF)": "Data sheet by Wiener Wohnen (PDF)",
-  "Nach Angabe der Stadt Wien, ohne Gewähr.": "As stated by the City of Vienna, without guarantee.", "Die Flächen der Gemeindebauten in Wien, mit Baujahr und Wohnungszahl bei einem Tipp.": "The footprints of Vienna's municipal housing, with the year built and the number of flats on a tap.",
+  "Nach Angabe der Stadt Wien, ohne Gewähr.": "As stated by the City of Vienna, without guarantee.", "Laut Wikipedia, ohne Gewähr.": "From Wikipedia, without guarantee.",
+  "Grundriss": "Footprint", "Baukörpermodell der Stadt Wien": "The City of Vienna's building model",
+  "Die Wiener Gemeindebauten seit 2019: Namen, Adressen, Baujahre und Wohnungszahlen": "Vienna's municipal housing built since 2019: names, addresses, years built and numbers of flats",
+  "Die Flächen der Gemeindebauten in Wien, mit Baujahr und Wohnungszahl bei einem Tipp.": "The footprints of Vienna's municipal housing, with the year built and the number of flats on a tap.",
 };
 // category names by key, and the Bundesländer
 const CATS = { sehenswert: "Sights", aussicht: "Viewpoints", ubahn: "U-Bahn", fernbahnhof: "Long-distance stations", bahnhof: "S-Bahn, stations", tram: "Trams", bus: "Buses", flughafen: "Airports", taxi: "Taxi ranks", restaurant: "Restaurants",

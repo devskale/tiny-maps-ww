@@ -24,6 +24,18 @@ How to keep this file current:
   deploy.
 -->
 
+## 2026-12-11
+
+<!-- highlights
+big de: Wiens Gemeindebauten seit 2019 sind auf der Karte
+big en: Vienna's municipal housing built since 2019 is on the map
+de: Bei jedem Gemeindebau steht ab Straßennähe Bezirk, Baujahr und Name
+en: From street level every municipal housing estate shows its district, year and name
+-->
+
+- **Maps:** Wien's Gemeindebauten built since 2019 are on the map too, 20 of them (Barbara-Prammer-Hof, Willi-Resetarits-Hof, Lotte-Brainin-Hof, Eisring Süd ...), each with its card: name, address, year, flats, the Bezirk and where the footprint is from. Their addresses come from the city's address register, their footprints from OpenStreetMap or the city's building model; the card names Wikipedia for the row.
+- **Maps:** From street level every Gemeindebau shows its Bezirk in Roman numerals, the year it was built and its name ("X. 2019 Barbara-Prammer-Hof"); an Anlage without a name of its own shows its address.
+
 ## 2026-12-10
 
 - **Maps:** Wien's Gemeindebauten on the map: every Anlage of Wiener Wohnen as a warm red, a blip from afar, its houses whole in the colour from street level, and a card with name, address, year, flats and the data sheet ([docs/gemeindebauten.md](docs/gemeindebauten.md)). The map opens over the Reumannplatz's Anlagen in 3D and shows the public transport and the Gemeindebauten by default; the other kinds wait for a click in the legend.

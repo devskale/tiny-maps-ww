@@ -683,12 +683,22 @@ def gemeindebauten(pick=None):
     Wiener Wohnen's data sheet, and a point inside its largest building for the card, a route and sharing) and "p" its
     footprints ([row, ring, ring ...]: a polygon's outer ring first, then its courtyards). An Anlage without a name of
     its own is listed under its address alone. pick: only the Anlagen whose name contains one of these strings (for a
-    small start before all of them), case-insensitively."""
+    small start before all of them), case-insensitively.
+    The city's list (data/wien/gemeindebauten.ogd.json) ends with the year 2004. The Anlagen built since then come from
+    data/wien/gemeindebauten.neu.osm.json (scripts/fetch_gembauten_neu.py: Wikipedia's lists, a footprint per house from
+    OpenStreetMap), read the same way; their rows carry an eighth value, the height of the Anlage's houses in metres as
+    OpenStreetMap has it (0 when it has none), which tells the page and scripts/gb_roofs.mjs their other source, and a
+    ninth, where the footprint is from ("osm": OpenStreetMap; "bkm": the city's building model) for the card."""
     path = os.path.join(DATA, "gemeindebauten.ogd.json")
     if not os.path.exists(path):
         print("gemeindebauten: no data, skipped (scripts/fetch_gembauten.py)")
         return
     feats = json.load(open(path))["features"]
+    neu = os.path.join(DATA, "gemeindebauten.neu.osm.json")
+    if os.path.exists(neu):
+        more = json.load(open(neu))["features"]
+        feats += more
+        print("gemeindebauten:", len(more), "Anlagen since 2019 from", os.path.basename(neu))
     anlagen, parts, index = [], [], {}
     for f in sorted(feats, key=lambda f: f["properties"]["OBJECTID"]):
         p = f["properties"]
@@ -716,7 +726,9 @@ def gemeindebauten(pick=None):
         if row is None:
             row = index[p["OBJECTID"]] = len(anlagen)
             anlagen.append([hof if named else addr, addr if named else "", int(p["BEZIRK"]), year, flats, p["PDFLINK"],
-                            [round(big[1][0], 6), round(big[1][1], 6)]])
+                            [round(big[1][0], 6), round(big[1][1], 6)]]
+                           + ([round(float(p["HOEHE"] or 0), 1)] if "HOEHE" in p else [])
+                           + ([p["QUELLE"]] if p.get("QUELLE") else []))
         for poly in polys:
             rings = [x for x in (gembauten_ring(r) for r in poly) if x]
             if rings:

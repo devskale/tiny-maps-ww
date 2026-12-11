@@ -14,6 +14,10 @@
 // A part belongs to an Anlage when it touches a footprint in any way (a corner, a sample of its area), so nothing
 // grey stands on red ground; a part that floats above the ground (a storey over a passage, which the footprint
 // leaves out) belongs when it touches a part that belongs, in plan.
+// The Anlagen built since 2019 (scripts/fetch_gembauten_neu.py) have their footprints from OpenStreetMap, one per
+// house, and their row an eighth value, OpenStreetMap's height of their houses. The model has most of them by now; a
+// house it does not have, or has only in part (its survey lags behind), is a body of its own: the footprint at
+// OpenStreetMap's height (15 m where it has none), beside whatever the model has there.
 // usage: node scripts/gb_roofs.mjs
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -105,6 +109,25 @@ for (const fp of floating) {
     }
 }
 console.log("floating placed", placed, (Date.now() - t0) + " ms");
+// the houses from OpenStreetMap that the model lacks (COVERED: the share of a footprint the model's parts must cover)
+const pathsOf = (groups) => { const ps = new C.PathsD(); for (const rings of groups) rings.forEach((ring, k) => { const p = toPath(ring); if (C.IsPositiveD(p) !== (k === 0)) C.ReversePathD(p); ps.push_back(p); }); return ps; };
+const COVERED = 0.9, DEFAULT_H = 15;
+let own = 0;
+for (const f of foot) {
+  const height = gb.a[f.i][7];
+  if (height === undefined) continue;
+  let share = 0;
+  if (f.parts.length) {
+    const a = C.AreaPathsD(pathsOf([f.rings]));
+    share = a > 0 ? C.AreaPathsD(C.IntersectD(pathsOf([f.rings]), pathsOf(f.parts.map((p) => p.rings)), C.FillRule.NonZero, PREC)) / a : 1;
+  }
+  if (COVERED > 0) console.log("  ", f.i, gb.a[f.i][1] || gb.a[f.i][0], "model covers", share.toFixed(2), "of the house;", f.parts.length, "parts, OSM", height, "m");
+  if (share >= COVERED) continue;
+  const g = byAnlage.get(f.i) || byAnlage.set(f.i, { i: f.i, byH: new Map() }).get(f.i), h = height || DEFAULT_H;
+  (g.byH.get(h) || g.byH.set(h, []).get(h)).push(f.rings);
+  own++;
+}
+console.log("houses from OpenStreetMap as bodies of their own", own, "of", foot.filter((f) => gb.a[f.i].length > 7).length, "houses", (Date.now() - t0) + " ms");
 // the bodies: per Anlage and height united, 30 cm outwards with mitred corners (a hole inwards), delta-coded
 const bodies = [];
 let orphans = 0;   // holes without an outer ring around them: not expected

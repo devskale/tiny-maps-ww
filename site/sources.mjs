@@ -100,6 +100,11 @@ export const SOURCES = [
   // credit them, on Wien's page where they are drawn; docs/landmarks.md)
   { id: "wien", group: "karte", name: "Stadt Wien", icon: "building-complex", href: "https://data.wien.gv.at/",
     what: "Bezirke, Baustellen, Gemeindebauten und Baukörpermodell in Wien", lic: CC_BY, credit: WIEN, when: ["city:wien", "bkm"] },
+  // (the Gemeindebauten built since 2019 are not in the city's open data yet: their names, addresses, years and flats
+  // are from Wikipedia's lists per Bezirk, their footprints are OpenStreetMap's, docs/gemeindebauten.md)
+  { id: "wikipedia", group: "karte", name: "Wikipedia", icon: "book-a", href: "https://de.wikipedia.org/wiki/Liste_der_Wiener_Gemeindebauten",
+    what: "Die Wiener Gemeindebauten seit 2019: Namen, Adressen, Baujahre und Wohnungszahlen", lic: { name: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" },
+    credit: null, when: ["city:wien"] },
   { id: "polygon", group: "karte", name: "polygon-clipping", icon: "pentagon", href: "https://github.com/mfogel/polygon-clipping",
     what: "Rechnet die Umrisse beim Größenvergleich", lic: MIT("polygon-clipping.txt"), credit: null, when: [] },
   // (the maps to take along, site/offline.mjs, docs/offline.md: built with it the way OpenFreeMap builds its tiles)
