@@ -76,9 +76,13 @@ for (const name of files) {
     const [h, b] = part, rings = part.slice(2).map(decode);
     if (!(h > 0) || !rings.length || rings[0].length < 4) return;
     const rb = boxOfRing(rings[0]);
+    // a part belongs to one Anlage only: of the footprints it touches, the one latest in the list (the Anlagen built
+    // since 2019 follow the city's) wins, so no part is a body of an old Anlage's and a new one's at the same time
     let hit = null;
-    for (const f of near(rb)) if (belongs(rings[0], rb, f.rings[0], f.box)) { hit = f; break; }
+    for (const f of near(rb)) if (f.i > (hit?.i ?? -1)) { let touches = false; for (const fr of f.rings) { const fb = boxOfRing(fr); if (belongs(rings[0], rb, fr, fb)) { touches = true; break; } } if (touches) hit = f; }
     if (!hit) { if (b > 0) floating.push({ cell, id: base + n, rings, h, box: rb }); return; }
+    // (a part of an Anlage under construction or planned: a house from five metres, not the foundations of its site)
+    if ((gb.a[hit.i][9] || 0) >= 1 && h < 5) return;
     matched++;
     (hidden[cell] || (hidden[cell] = [])).push(base + n);
     hit.parts.push({ h, rings });
@@ -123,7 +127,8 @@ for (const f of foot) {
   }
   if (COVERED > 0) console.log("  ", f.i, gb.a[f.i][1] || gb.a[f.i][0], "model covers", share.toFixed(2), "of the house;", f.parts.length, "parts, OSM", height, "m");
   if (share >= COVERED) continue;
-  const g = byAnlage.get(f.i) || byAnlage.set(f.i, { i: f.i, byH: new Map() }).get(f.i), h = height || DEFAULT_H;
+  const g = byAnlage.get(f.i) || byAnlage.set(f.i, { i: f.i, byH: new Map() }).get(f.i), h = height || ((gb.a[f.i][9] || 0) >= 1 ? 0 : DEFAULT_H);   // (no stand-in height for a house under construction: it stays flat)
+  if (h < 5) continue;
   (g.byH.get(h) || g.byH.set(h, []).get(h)).push(f.rings);
   own++;
 }
@@ -142,6 +147,27 @@ for (const g of byAnlage.values()) for (const [h, parts] of g.byH) {
   const bodiesHere = outers.map((r) => [r]);
   for (const hole of holes) { const [x, y] = hole[0]; const owner = outers.findIndex((r) => inRing(x, y, r)); if (owner >= 0) bodiesHere[owner].push(hole); else orphans++; }
   for (const rings of bodiesHere) bodies.push([g.i, h, ...rings.map((r) => encode([...r, r[0]]))]);
-}const out = { b: bodies, c: hidden };
+}
+const out = { b: bodies, c: hidden };
+// the check: no body of an Anlage built since 2019 lies in a body of one of the city's list (two red bodies at one
+// place flickered, and a tap could open the old Anlage's card)
+const isNew = (i) => gb.a[i].length > 7;
+const olds = bodies.filter((b) => !isNew(b[0])).map((b) => ({ rings: b.slice(2).map(decode) })).map((o) => ({ ...o, box: boxOf(o.rings[0]) }));
+let twins = 0;
+// (by area, a grid of samples in the body: neighbouring bodies overlap by their 30 cm rims, which is no twin, a quarter of a
+// narrow body's area: a body counts when half of it lies in old ones)
+for (const b of bodies) {
+  if (!isNew(b[0])) continue;
+  const rings = b.slice(2).map(decode), bb = boxOf(rings[0]), n = 12;
+  let inside = 0, all = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = bb[0] + ((bb[2] - bb[0]) * (i + 0.5)) / n, y = bb[1] + ((bb[3] - bb[1]) * (j + 0.5)) / n;
+    if (!inRing(x, y, rings[0]) || rings.slice(1).some((h) => inRing(x, y, h))) continue;
+    all++;
+    if (olds.some((o) => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && inRing(x, y, o.rings[0]) && !o.rings.slice(1).some((h) => inRing(x, y, h)))) inside++;
+  }
+  if (all && inside / all >= 0.5) { twins++; console.log("  a new body in an old one:", b[0], gb.a[b[0]][0], inside + "/" + all); }
+}
+console.log("bodies of new Anlagen in bodies of old ones:", twins, "(0 expected)");
 writeFileSync(join(ROOT, "site", "data", "wien", "gemeindebauten.roofs.json"), JSON.stringify(out));
 console.log("bodies", bodies.length, "orphan holes", orphans, "cells with hidden parts", Object.keys(hidden).length, "hidden ids", Object.values(hidden).reduce((s, a) => s + a.length, 0), "size", (JSON.stringify(out).length / 1024 / 1024).toFixed(1), "MB", (Date.now() - t0) + " ms");

@@ -686,9 +686,11 @@ def gemeindebauten(pick=None):
     small start before all of them), case-insensitively.
     The city's list (data/wien/gemeindebauten.ogd.json) ends with the year 2004. The Anlagen built since then come from
     data/wien/gemeindebauten.neu.osm.json (scripts/fetch_gembauten_neu.py: Wikipedia's lists, a footprint per house from
-    OpenStreetMap), read the same way; their rows carry an eighth value, the height of the Anlage's houses in metres as
-    OpenStreetMap has it (0 when it has none), which tells the page and scripts/gb_roofs.mjs their other source, and a
-    ninth, where the footprint is from ("osm": OpenStreetMap; "bkm": the city's building model) for the card."""
+    OpenStreetMap), read the same way; their rows carry four values more: the height of the Anlage's houses in metres as
+    OpenStreetMap has it (0 when it has none), which tells the page and scripts/gb_roofs.mjs their other source; where
+    the footprint is from ("osm", "bkm", "baustelle"); the status (0 finished, 1 under construction, 2 planned); and
+    whether the Gemeindebau is part of the building that carries the address (1). An Anlage under construction without
+    any captured house is a point alone (its row has no footprint, the page draws the marker)."""
     path = os.path.join(DATA, "gemeindebauten.ogd.json")
     if not os.path.exists(path):
         print("gemeindebauten: no data, skipped (scripts/fetch_gembauten.py)")
@@ -709,6 +711,12 @@ def gemeindebauten(pick=None):
         year = int(p["BAUJAHR"]) if str(p["BAUJAHR"]).isdigit() and 1800 <= int(p["BAUJAHR"]) <= 2100 else 0
         flats = int(p["WOHNUNGSANZAHL"] or 0)
         g = f["geometry"]
+        extra = [round(float(p["HOEHE"] or 0), 1), p.get("QUELLE") or "", {"fertig": 0, "in Bau": 1, "geplant": 2}.get(p.get("STATUS"), 0), 1 if p.get("TEIL") else 0] if "HOEHE" in p else []
+        if g["type"] == "Point":   # nothing captured yet: the Anlage is its address point alone
+            named = any(ch.islower() for ch in hof)
+            index[p["OBJECTID"]] = len(anlagen)
+            anlagen.append([hof if named else addr, addr if named else "", int(p["BEZIRK"]), year, flats, p["PDFLINK"], [g["coordinates"][0], g["coordinates"][1]]] + extra)
+            continue
         polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
         # the middle of the largest part: a point inside the Anlage (the middle of all parts could lie on a street)
         def mid(ring):
@@ -726,9 +734,7 @@ def gemeindebauten(pick=None):
         if row is None:
             row = index[p["OBJECTID"]] = len(anlagen)
             anlagen.append([hof if named else addr, addr if named else "", int(p["BEZIRK"]), year, flats, p["PDFLINK"],
-                            [round(big[1][0], 6), round(big[1][1], 6)]]
-                           + ([round(float(p["HOEHE"] or 0), 1)] if "HOEHE" in p else [])
-                           + ([p["QUELLE"]] if p.get("QUELLE") else []))
+                            [round(big[1][0], 6), round(big[1][1], 6)]] + extra)
         for poly in polys:
             rings = [x for x in (gembauten_ring(r) for r in poly) if x]
             if rings:

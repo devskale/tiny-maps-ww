@@ -248,6 +248,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--hot); outline-o
 .kind img { width: 22px; height: 22px; flex: none; margin: -2px 0; }
 .kind .dot { width: 22px; flex: none; }
 .kind .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-plan { display: flex; align-items: center; gap: 8px; padding: 0 10px 5px 38px; font: 500 13px/1.3 var(--font-ui); color: var(--dim); }
+.gb-plan i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #7A3FD9; box-shadow: inset 0 0 0 1.5px #fff; }
+.gb-plan .n { margin-left: auto; }
 .kind .n { margin-left: auto; font-weight: 500; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .list-all .kind { padding-top: 4px; padding-bottom: 4px; }
 .city-link { color: var(--fg); text-decoration: none; }

@@ -24,8 +24,28 @@ from Wikipedia's "Liste der Wiener Gemeindebauten/<Bezirk>" (CC BY-SA 4.0: name,
 the 25 rows are in the script, a row is a future one when its year lies ahead), their footprints from OpenStreetMap
 or the city's building model: `scripts/fetch_gembauten_neu.py` writes `data/wien/gemeindebauten.neu.osm.json` in the
 shape of the city's file, and `scripts/build.py` reads it next to the city's. The card names Wikipedia as the source of
-such a row and says where its footprint is from. These rows carry two values more than the city's: OpenStreetMap's
-height of the houses (0 when it has none), and the footprint's source ("osm", "bkm").
+such a row and says where its footprint is from. These rows carry four values more than the city's: OpenStreetMap's
+height of the houses (0 when it has none), the footprint's source ("osm", "bkm", "baustelle": OpenStreetMap's building
+site, "punkt": none, the address point alone), the status (0 finished, 1 under construction, 2 planned) and whether
+the Gemeindebau is only a part of the building (1).
+
+**Finished in red, the others in purple** (`PLAN`, `#7A3FD9`, apart from the red and from the pink of the selected
+Anlage): footprint, outline, bodies and the label's first line ("XXII. 2026 (in Bau)"). An Anlage under construction or
+planned is drawn as the house where one is captured (from five metres: not the foundations), else as OpenStreetMap's
+building site (`landuse=construction`, flat, no body), else as a purple marker on its address point (`gembau-mark`,
+over the houses, and a tap on it wins over the house behind it). The card says "Status: in Bau, Fertigstellung 2026"
+in place of the year, the legend counts them in a line of their own, and the main count is the finished ones.
+
+**What keeps a wrong house out** (each learned from a wrong one): an address the city's list already has is left out
+(Schäffergasse 10-12); a register point inside an old Anlage with no building of its own at the address gives no
+house, only the point (Hoefftgasse 8: the tower there is Muhrhoferweg 1-5 of 1973); there is no "nearest house"; the
+floor area a flat (35 to 150 m²) is checked for the finished ones and named in the output. A row's exceptions stand in
+the row with their reason and source (`only`: just these buildings, Barbara-Prammer-Hof's three; `parts`: these too,
+Berresgasse 5; `on_old`: the overlap with an old Anlage is known, Handelskai 214A stands where its garage stood;
+`teil`: the Gemeindebau is a part of the building, Eisring Süd and Ödenburger Straße 3b, the card says so).
+In `scripts/gb_roofs.mjs` a part of the model belongs to one Anlage only (the new one wins over the old), and the run
+counts the new bodies that lie in old ones (0 expected). At Montecuccoliplatz 1-3 (1966) the city's list still has the
+footprint of a house that is gone: it stays as the city has it, beside the Sabine-Oberhauser-Hof.
 
 An address is all a row needs, and the city's address register finds it: **Adressservice Wien**
 (`data.wien.gv.at/daten/OGDAddressService.svc/GetAddressInfo`, CC BY 4.0; the [dataset on data.gv.at](https://www.data.gv.at/datasets/c223b93a-2634-4f06-ac73-8709b9e16888)),

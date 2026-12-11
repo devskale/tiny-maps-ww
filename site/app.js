@@ -1,13 +1,13 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261211093258";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211093258";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211093258";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211093258";
-const V = "20261211093258"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261211102932";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211102932";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211102932";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211102932";
+const V = "20261211102932"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
-const DV = "39f5c21f1064";
+const DV = "201a2dde9d64";
 // this device was here before this visit (a service worker from an earlier visit, or a setting of the map): what's new
 // after an update is never shown on a first visit (site/neu.mjs). Read before the page writes anything of its own
 const BEEN_HERE = (() => { try { return !!navigator.serviceWorker?.controller || Object.keys(localStorage).some((k) => k.startsWith("tv-")); } catch { return false; } })();
@@ -3596,7 +3596,12 @@ function startGemeindebauten() {
   if (CITY.slug === "wien" || reach()) gemeindebauten().then((m) => m?.update());
   else map.on("moveend", function seen() { if (!reach()) return; map.off("moveend", seen); gemeindebauten().then((m) => m?.update()); });
 }
-function gemeindebautenCount(n) { const c = $("gbCount"); if (c) c.textContent = n == null ? "" : fmt(n); }
+// the legend's count is that of the finished Anlagen; the ones under construction or planned have a line of their own
+function gemeindebautenCount(n, planned) {
+  const c = $("gbCount"); if (c) c.textContent = n == null ? "" : fmt(n);
+  const row = $("gbPlan"); if (row) row.hidden = !planned;
+  const p = $("gbPlanCount"); if (p) p.textContent = planned ? fmt(planned) : "";
+}
 function setGemeindebauten(on) {
   try { localStorage.setItem("tv-gb", on ? "on" : "off"); } catch {}
   $("setGembauten").checked = on;
@@ -3617,6 +3622,13 @@ function gemeindebautenLegend() {
     Object.assign(document.createElement("span"), { className: "n", id: "gbCount" }));
   b.addEventListener("click", () => setGemeindebauten(!gemeindebautenOn()));
   li.append(b);
+  // under the row: the Anlagen under construction or planned, in the purple of the map, with their own count
+  const plan = document.createElement("div");
+  plan.id = "gbPlan"; plan.className = "gb-plan"; plan.hidden = true;
+  plan.append(Object.assign(document.createElement("i"), { ariaHidden: "true" }),
+    Object.assign(document.createElement("span"), { textContent: tr("in Bau / geplant") }),
+    Object.assign(document.createElement("span"), { className: "n", id: "gbPlanCount" }));
+  li.append(plan);
   return li;
 }
 // a Gemeindebau's card: the place card with the Anlage's rows (gemeindebauten.mjs showCard), the route there and sharing

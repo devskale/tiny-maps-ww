@@ -7,10 +7,13 @@
 // openGemeindebau prepared it). Loaded once the view reaches Wien.
 //
 // The data: "a" one row per Anlage, [name, address, Bezirk, year, flats, data sheet (PDF), a point inside its largest
-// building]; the Anlagen built since 2019 (scripts/fetch_gembauten_neu.py, not in the city's open data yet) carry an
-// eighth value, OpenStreetMap's height of their houses, which tells the card their source: Wikipedia's lists for the
-// row, no data sheet, and a ninth, where the footprint is from ("osm" or "bkm": the city's building model). "p" one row
-// per footprint, [row in "a", ring, ring ...]: a polygon's outer ring first, then its courtyards,
+// building]; the Anlagen built since 2019 (scripts/fetch_gembauten_neu.py, not in the city's open data yet) carry four
+// values more: OpenStreetMap's height of their houses, which tells the card their source: Wikipedia's lists for the
+// row, no data sheet; where the footprint is from ("osm", "bkm": the city's building model, "baustelle": the
+// construction site); the status (0 finished, 1 under construction, 2 planned); and 1 when the Gemeindebau is part of
+// the building that carries the address. One under construction or planned is purple (PLAN), with the year it is
+// finished in in its name; where nothing is captured yet it is a marker on its address point, and its row has no
+// footprint. "p" one row per footprint, [row in "a", ring, ring ...]: a polygon's outer ring first, then its courtyards,
 // each ring delta-coded millionths of a degree in one flat list (the first value of an axis absolute), as bkmDecode in
 // app.js reads the building model. On the map every footprint is a feature of its own with the Anlage's row in "i".
 //
@@ -21,7 +24,7 @@
 // bodies are shown, so nothing grey is drawn under a body. The page used to match the parts itself, at every cell that
 // came, tens of thousands of parts a time, and to unite and offset them in the browser: that is a build step now.
 
-const COL = "#D81E26", INK = "#0A121E", SEL = "#FF3D8F";
+const COL = "#D81E26", INK = "#0A121E", SEL = "#FF3D8F", PLAN = "#7A3FD9";   // the purple of an Anlage under construction or planned
 const WIEN = [16.18, 48.11, 16.58, 48.33];   // the city's box: where the layer loads on the pages of Austria and the world
 const FROM_ZOOM = 11;                         // the overview: the whole city's Gemeindebauten at a glance
 const ROOF_ZOOM = 13;                         // from here the bodies' file loads (3.6 MB raw, 1.2 MB on the wire)
@@ -61,7 +64,7 @@ function loadRoofs() {
     const features = [];
     for (const [i, h, ...rings] of roofs.b) {
       const coords = rings.map(ring);
-      features.push({ type: "Feature", id: features.length, geometry: { type: "Polygon", coordinates: coords }, properties: { i, h } });
+      features.push({ type: "Feature", id: features.length, geometry: { type: "Polygon", coordinates: coords }, properties: { i, h, s: data?.a[i]?.[9] || 0 } });
       const rf = { id: features.length - 1, i, h, ring: coords[0], rings: coords, box: box(coords[0]) };
       roofFeats.push(rf);
       for (let gx = Math.floor(rf.box[0] / GRID); gx <= Math.floor(rf.box[2] / GRID); gx++)
@@ -90,30 +93,39 @@ const ring = (r) => {
   out.push(out[0]);
   return out;
 };
-export const LAYERS = ["gembau", "gembau-line", "gembau-sel", "gembau-3d", "gembau-sel3d", "gembau-name"];
+export const LAYERS = ["gembau", "gembau-line", "gembau-mark", "gembau-sel", "gembau-3d", "gembau-sel3d", "gembau-name"];
 export const all = () => data.a;
 export const partsOf = (i) => fc.features.filter((f) => f.properties.i === i).map((f) => ({ ring: f.geometry.coordinates[0] }));
 export const seenKeys = () => [...hiddenCells];
 export const debug = () => ({ roofs: roofFeats.length, loaded: !!roofs, cells: roofs ? Object.keys(roofs.c).length : -1, hidden: [...hiddenCells].length, paint: paintSet, sample: roofFeats.slice(0, 3).map((f) => [f.i, f.h]) });
 const ROOF = ["coalesce", ["get", "h"], 0];
+const status = (i) => data.a[i][9] || 0;         // 0 finished, 1 under construction, 2 planned (the city's rows: 0)
+const PLANNED = ["case", [">=", ["get", "s"], 1], PLAN, COL];   // the colour by status, in the ground, the outline and the bodies
 const ROMAN = [["M", 1000], ["CM", 900], ["D", 500], ["CD", 400], ["C", 100], ["XC", 90], ["L", 50], ["XL", 40], ["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]];
 const roman = (n) => { let s = ""; for (const [r, v] of ROMAN) while (n >= v) { s += r; n -= v; } return s; };
 function ensureLayers() {
   const map = C.map;
   if (map.getSource("gembau")) return;
-  fc = { type: "FeatureCollection", features: data.p.map((p, n) => ({ type: "Feature", id: n, geometry: { type: "Polygon", coordinates: p.slice(1).map(ring) }, properties: { i: p[0] } })) };
+  fc = { type: "FeatureCollection", features: data.p.map((p, n) => ({ type: "Feature", id: n, geometry: { type: "Polygon", coordinates: p.slice(1).map(ring) }, properties: { i: p[0], s: status(p[0]) } })) };
   map.addSource("gembau", { type: "geojson", data: fc });
   // on the ground under the houses (above the streets), like a quarter of its own
   const before = ["haus-3d", "route-casing", "sel-ring"].find((id) => map.getLayer(id));
-  map.addLayer({ id: "gembau", type: "fill", source: "gembau", minzoom: FROM_ZOOM, paint: { "fill-color": COL, "fill-opacity": 0.42 } }, before);
+  map.addLayer({ id: "gembau", type: "fill", source: "gembau", minzoom: FROM_ZOOM, paint: { "fill-color": PLANNED, "fill-opacity": ["case", [">=", ["get", "s"], 1], 0.3, 0.42] } }, before);
   map.addLayer({ id: "gembau-line", type: "line", source: "gembau", minzoom: FROM_ZOOM,
-    paint: { "line-color": COL, "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], FROM_ZOOM, 0.6, 15, 1.4, 18, 2.5] } }, before);
+    paint: { "line-color": PLANNED, "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], FROM_ZOOM, 0.6, 15, 1.4, 18, 2.5] } }, before);
   map.addLayer({ id: "gembau-sel", type: "line", source: "gembau", filter: ["==", ["get", "i"], -1], layout: { "line-join": "round" },
     paint: { "line-color": SEL, "line-opacity": 0.95, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 2, 16, 4] } }, before);
   // (no blip per Anlage on the map: from afar the badges covered the houses they stand for, and the red speaks for
   // itself; the points stay as the source of the names)
+  const t = C.tr, withFootprint = new Set(data.p.map((p) => p[0]));
+  const state = (s) => (s === 1 ? ` (${t("in Bau")})` : s === 2 ? ` (${t("geplant")})` : "");
   map.addSource("gembau-p", { type: "geojson", data: { type: "FeatureCollection", features: data.a.map((a, i) => ({ type: "Feature", id: i, geometry: { type: "Point", coordinates: a[6] },
-                                                                                                                      properties: { i, named: a[1] ? 1 : 0, label: roman(a[2]) + ". " + (a[3] || "") + "\n" + a[0] } })) } });
+                                                                                                                      properties: { i, s: status(i), named: a[1] ? 1 : 0, mark: withFootprint.has(i) ? 0 : 1, label: roman(a[2]) + ". " + (a[3] || "") + state(status(i)) + "\n" + a[0] } })) } });
+  // an Anlage under construction or planned where nothing is captured yet: a purple marker on its address point
+  // (after the points' source it reads, and over the houses: under them it stood hidden behind the house in front)
+  map.addLayer({ id: "gembau-mark", type: "circle", source: "gembau-p", minzoom: FROM_ZOOM, filter: ["==", ["get", "mark"], 1],
+    paint: { "circle-color": PLAN, "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 15, 7, 17, 10], "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1.5 } },
+    ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
   // every Anlage's name from street level, under its Bezirk in Roman numerals and the year it was built (there is no
   // id of an Anlage that all sources share, so the three say which one it is); an Anlage under its address alone
   // shows the address, after the named ones where the names would overlap
@@ -121,14 +133,14 @@ function ensureLayers() {
     layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11, 17, 12.5],
               "text-line-height": 1.15, "text-max-width": 16, "text-anchor": "top", "text-offset": [0, 0.9], "text-optional": true, "text-padding": 3, "symbol-height-offset": ["coalesce", ["get", "h"], 0],
               "symbol-sort-key": ["case", ["==", ["get", "named"], 1], 10, 20] },
-    paint: { "text-color": "#FFF3ED", "text-halo-color": INK, "text-halo-width": 1.6, "text-halo-blur": 0.2 } },
+    paint: { "text-color": ["case", [">=", ["get", "s"], 1], "#EFE4FF", "#FFF3ED"], "text-halo-color": INK, "text-halo-width": 1.6, "text-halo-blur": 0.2 } },
     ["pois-1", "pois-0", "sel-ring"].find((id) => map.getLayer(id)) || before);
   // the bodies: whole houses in the warm red over the grey ones (their parts step down to the height 0), from the
   // ground to 30 cm over the roof; it comes in with the houses, which fade in from zoom 14 to 14.4
   const ids = map.getStyle().layers.map((l) => l.id), k = ids.indexOf("haus-3d");
   map.addSource("gembau-roof", { type: "geojson", data: roofFC || { type: "FeatureCollection", features: [] } });
   const slab = (id, colour, opacity, selected) => ({ id, type: "fill-extrusion", source: "gembau-roof", minzoom: H_ZOOM, ...(selected ? { filter: ["==", ["get", "i"], -1] } : {}),
-    paint: { "fill-extrusion-color": colour, "fill-extrusion-opacity": opacity, "fill-extrusion-vertical-gradient": false,
+    paint: { "fill-extrusion-color": selected ? colour : PLANNED, "fill-extrusion-opacity": opacity, "fill-extrusion-vertical-gradient": false,
              "fill-extrusion-base": 0, "fill-extrusion-height": ["+", ["max", ROOF, ["coalesce", ["feature-state", "t"], 0]], 0.3] } });
   const afterHouses = k >= 0 ? ids[k + 1] : before;   // (undefined: on top, when the houses are the last layer)
   // (solid: translucent boxes of neighbouring houses doubled at their joints and let the grey glass show through)
@@ -265,7 +277,7 @@ export async function update() {
   ensureLayers();
   setShown(true);
   if (sel >= 0) select(sel);
-  C.count?.(data.a.length);
+  C.count?.(data.a.filter((a, i) => status(i) === 0).length, data.a.filter((a, i) => status(i) !== 0).length);
   if (map.getZoom() >= ROOF_ZOOM && !roofs) loadRoofs();
 }
 // the switch: shown or gone at once
@@ -280,7 +292,9 @@ export function hit(point, finger = false) {
   if (!C?.on() || !fc || !C.map.getLayer("gembau")) return -1;
   const map = C.map, r = finger ? 6 : 2;   // (a bare point made MapLibre answer with every feature of the tile)
   const around = [[point.x - r, point.y - r], [point.x + r, point.y + r]];
-  const layers = ["gembau"].filter((id) => map.getLayer(id));
+  const layers = ["gembau-mark", "gembau"].filter((id) => map.getLayer(id));
+  // (a marker first: it stands for an Anlage without a house of its own, and may lie in front of another's house)
+  if (map.getLayer("gembau-mark")) { const m = map.queryRenderedFeatures(around, { layers: ["gembau-mark"] })[0]; if (m) return +m.properties.i; }
   if (map.getPitch() > 8) {
     const i = roofHit(point, r);
     if (i >= 0) return i;
@@ -354,17 +368,22 @@ export const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
 // rows, the credit the data's licence asks for word for word (never translated): Stadt Wien's, or Wikipedia's for an
 // Anlage built since 2019, and the data sheet where there is one
 export function showCard(i) {
-  const $ = (id) => document.getElementById(id), t = C.tr, [name, addr, bez, year, flats, pdf, , osm, quelle] = data.a[i];
+  const $ = (id) => document.getElementById(id), t = C.tr, [name, addr, bez, year, flats, pdf, , osm, quelle, s = 0, teil] = data.a[i];
   $("cardIcon").src = iconUrl;
   $("cardName").textContent = name;
   $("cardKind").hidden = false; $("cardKind").textContent = t("Gemeindebau");
   if (addr) { $("cardAddr").hidden = false; $("cardAddr").textContent = addr; }
   const num = new Intl.NumberFormat(C.locale);
-  const rows = [[t("Baujahr"), year ? String(year) : "–"], [t("Wohnungen"), flats ? num.format(flats) : "–"]];
+  // an Anlage under construction or planned: the year it will be finished in instead of the year it was, the flats as
+  // planned; and when the Gemeindebau is part of the building that carries the address, a line says so
+  const rows = s >= 1
+    ? [[t("Status"), t(s === 1 ? "in Bau, Fertigstellung {year}" : "geplant, Fertigstellung {year}", { year })], [t("Wohnungen"), t("{n} (geplant)", { n: num.format(flats) })]]
+    : [[t("Baujahr"), year ? String(year) : "–"], [t("Wohnungen"), flats ? num.format(flats) : "–"]];
   if (bez) { const bn = C.bezirkName?.(bez); rows.push([t("Bezirk"), bn ? `${bez}. ${bn}` : `${bez}.`]); }
+  if (teil) rows.push([t("Hinweis"), t("Der Gemeindebau ist ein Teil dieses Gebäudes")]);
   // where the footprint is from, for an Anlage the city's open data does not have: OpenStreetMap's building at the
-  // address, or the city's building model
-  if (quelle) rows.push([t("Grundriss"), quelle === "bkm" ? t("Baukörpermodell der Stadt Wien") : "OpenStreetMap"]);
+  // address, the city's building model, or the construction site in OpenStreetMap
+  if (quelle) rows.push([t("Grundriss"), quelle === "bkm" ? t("Baukörpermodell der Stadt Wien") : quelle === "baustelle" ? t("Baustelle in OpenStreetMap") : quelle === "punkt" ? t("noch nicht erfasst") : "OpenStreetMap"]);
   $("cardHours").hidden = false;
   $("cardHours").replaceChildren(...rows.flatMap(([k, v]) => [el("span", "h-days", k), el("span", "h-times", v)]));
   $("cardCuisine").hidden = false; $("cardCuisine").textContent = t("Gemeindebau der Stadt Wien (Wiener Wohnen)");
