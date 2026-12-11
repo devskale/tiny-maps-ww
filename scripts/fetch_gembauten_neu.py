@@ -45,6 +45,7 @@ OGD = os.path.join(ROOT, "data", "wien", "gemeindebauten.ogd.json")
 UNTIL = 2026   # built by the end of this year
 src.FORCE = FORCE
 WWJSON = os.path.join(ROOT, "data", "wien", "gemeindebauten.ww.json")   # what it matched in the city's list (build.py)
+EDITS = os.path.join(ROOT, "data", "wien", "gemeindebauten.edits.json")     # corrections by hand: add, exclude, edit (with reason, source, date)
 # (the sources, the geometry and the address words are in scripts/wien_sources.py; scripts/gb_tool.py looks at one address)
 
 # name ("" when the Anlage has none of its own), address, Bezirk, the year it is finished or planned to be, flats[, a dict]:
@@ -172,6 +173,42 @@ def rows_with_ww(ogd):
     return rows, ogd_id
 
 
+def rows_with_edits(rows):
+    """the corrections by hand (data/wien/gemeindebauten.edits.json) over the rows of the lists: `exclude` takes rows
+    away (by address, or by the number of Wiener Wohnen's object), `edit` sets fields of a row, `add` is a row of its
+    own. Every entry has its reason, its source and its date; one that hits no row is named, so none goes stale
+    unseen. Returns the rows and the names of those that hit nothing"""
+    if not os.path.exists(EDITS):
+        return rows, []
+    edits = json.load(open(EDITS))
+    missed = []
+
+    def find(entry):
+        k = addr_key(entry.get("address", ""))
+        hits = [r for r in rows if (entry.get("ww") and r[5].get("ww") == str(entry["ww"])) or (k and addr_key(r[1]) == k)]
+        if not hits:
+            missed.append(entry.get("address") or f"Objekt {entry.get('ww')}")
+        return hits
+    for entry in edits.get("exclude", []):
+        rows = [r for r in rows if r not in find(entry)]
+    for entry in edits.get("edit", []):
+        for r in find(entry):
+            for key, value in entry.get("set", {}).items():
+                if key in ("name", "address", "bezirk", "year", "flats"):
+                    r[{"name": 0, "address": 1, "bezirk": 2, "year": 3, "flats": 4}[key]] = value
+                else:
+                    r[5][key] = value
+            r[5].setdefault("weil", {})["edit"] = f"{entry.get('reason', '')} ({entry.get('source', '')}, {entry.get('date', '')})".strip(" ()")
+            r[5]["edit"] = entry
+    more = []
+    for entry in edits.get("add", []):
+        x = {k: v for k, v in entry.items() if k in ("status", "lookup", "point", "only", "parts", "teil", "on_old")}
+        x["hand"], x["edit"] = True, entry
+        x["weil"] = {"row": f"{entry.get('reason', '')} ({entry.get('source', '')}, {entry.get('date', '')})"}
+        more.append([entry.get("name", ""), entry["address"], int(entry["bezirk"]), int(entry["year"]), int(entry.get("flats") or 0), x])
+    return rows + more, missed
+
+
 def main():
     # the old Anlagen: their footprints (a new house must not be taken for theirs) and their addresses
     old, old_addr = [], set()
@@ -198,6 +235,9 @@ def main():
             street, numbers = split_address(f["properties"]["ADRESSE"])
             old_addr.add((int(f["properties"]["BEZIRK"]), street, frozenset(numbers)))
     rows, ogd_id = rows_with_ww(ogd)
+    rows, missed = rows_with_edits(rows)
+    if missed:
+        print("edits without a hit:", "; ".join(missed), flush=True)
     if ogd_id:
         os.makedirs(os.path.dirname(WWJSON), exist_ok=True)
         json.dump({"ogd": ogd_id, "modified": time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(WW)))}, open(WWJSON, "w"))
@@ -339,17 +379,17 @@ def main():
             mq = floor / flats
             if covered < area / 2 and not height:
                 notes.append(f"{addr}: not to check: {area:.0f} m2 of footprint, the model covers {covered:.0f}, OpenStreetMap has no height ({note})")
-            elif not 35 <= mq <= 150 and x.get("ww") and mq > 150:
-                notes.append(f"{addr}: {mq:.0f} m2 of floor area per flat ({area:.0f} m2): the footprint is probably a part of Wiener Wohnen's object {x['ww']}; {note}")
-            elif mq < 35 and x.get("ww") and not blocked and not strict and not model_blocked:
+            elif not 35 <= mq <= 150 and (x.get("ww") or x.get("edit")) and mq > 150:
+                notes.append(f"{addr}: {mq:.0f} m2 of floor area per flat ({area:.0f} m2): the footprint is probably a part of the Anlage; {note}")
+            elif mq < 35 and (x.get("ww") or x.get("edit")) and "only" not in x and not blocked and not strict and not model_blocked:
                 # too few houses for Wiener Wohnen's flats: the model's parts at the points complete them
                 more = [rings for rings, h in model_pts(pts) if not any(in_ring(rings[0][0][0], rings[0][0][1], p[0]) for p in polys)]
                 if more:
                     polys += more
                     print(f"  {addr}: {mq:.0f} m2 of floor area per flat in OpenStreetMap's houses alone: {len(more)} of the model added", flush=True)
                     note += f"; completed by {len(more)} part(s) of the city's model"
-            elif not 35 <= mq <= 150 and x.get("ww"):
-                notes.append(f"{addr}: {mq:.0f} m2 of floor area per flat ({area:.0f} m2): the footprint is probably a part of Wiener Wohnen's object {x['ww']}; {note}")
+            elif not 35 <= mq <= 150 and (x.get("ww") or x.get("edit")):
+                notes.append(f"{addr}: {mq:.0f} m2 of floor area per flat ({area:.0f} m2): the footprint is probably a part of the Anlage; {note}")
             elif not 35 <= mq <= 150:
                 left.append(f"{addr}: {mq:.0f} m2 of floor area per flat ({area:.0f} m2, the model covers {covered:.0f}): a house too many or too few; {note}")
                 continue

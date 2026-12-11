@@ -615,6 +615,13 @@ def fetched():
 
 
 @functools.lru_cache(maxsize=1)
+def edits():
+    """the corrections by hand (data/wien/gemeindebauten.edits.json): add, exclude, edit — each with reason, source, date"""
+    path = os.path.join(ROOT, "data", "wien", "gemeindebauten.edits.json")
+    return json.load(open(path)) if os.path.exists(path) else {"add": [], "exclude": [], "edit": []}
+
+
+@functools.lru_cache(maxsize=1)
 def ww_by_key():
     """Wiener Wohnen's objects by the keys of their addresses and names"""
     by = {}
@@ -637,7 +644,8 @@ class Place:
             if not (k and k[1]):
                 w = ww_by_key().get(k) if k else None
                 row = next((r for r in built()["a"] if r[0] and street_key(r[0]) == street_key(address)), None)
-                address = (w["addr"] if w else None) or (row[5] if row and len(row) > 5 else None) or (row[1] if row else None) or address
+                added = next((e for e in edits().get("add", []) if e.get("name") and street_key(e["name"]) == street_key(address)), None)
+                address = (w["addr"] if w else None) or (added["address"] if added else None) or (row[5] if row and len(row) > 5 else None) or (row[1] if row else None) or address
             self.points = []
             seen = set()
             for a in spellings(address):

@@ -103,6 +103,19 @@ OpenStreetMap does not know the Gemeindebauten as such: of its ~970 named apartm
 an operator like Wiener Wohnen, the famous ones are `tourism=attraction`, the rest plain `building=apartments` or a
 named `landuse=residential`. So OpenStreetMap is the fallback for the footprints, not the source of the list.
 
+## Edits by hand
+
+Where the lists are wrong or have nothing, a correction stands in `data/wien/gemeindebauten.edits.json` and survives
+every build: `add` an Anlage no list knows, `exclude` one (by address, or by the number of Wiener Wohnen's object),
+`edit` fields of one (`name`, `address`, `bezirk`, `year`, `flats`, `status`, `lookup`, `point`, `only`, `parts`, `teil`,
+`on_old`). Every entry carries its reason, its source and its date. `scripts/fetch_gembauten_neu.py` applies the file to
+the rows of the lists and names every entry that hits no row, so none goes stale unseen; a row added by hand is
+checked for its floor area per flat like one of Wiener Wohnen's: a warning, not a leave-out. The first eight entries
+are Gemeindebauten that Wikipedia lists and neither the city's list nor Wiener Wohnen's has (Karl-Swoboda-Hof with
+589 flats, Lobmeyrhof, Engerthstraße 37, Landwehrstraße 3 and 5, Rinnböckstraße 21, Weyringergasse 16-18,
+Steudelgasse 12-18) — another landlord's now, or sold. The Lobmeyrhof's entry names its two houses (`only`): the way
+that carries its name in OpenStreetMap is the whole block.
+
 ## Tools
 
 `scripts/wien_sources.py` is the one deep module over Wien's sources: the address register (a point a Stiege, every
@@ -167,4 +180,6 @@ A bare point as query made MapLibre answer with every feature of the tile, so ev
 The rows of "In der Nähe", the search. The city's list has 25 Anlagen in more than one row (the issue
 "gemeindebauten-doppelte-zeilen"); with Wiener Wohnen's number in `w` they could be one. 43 of the city's rows have no
 number: the oldest Anlagen, and addresses written another way. An Anlage under construction without a captured house
-(Hoefftgasse 8, Ichagasse, Meischlgasse) is a marker until one is mapped.
+(Hoefftgasse 8, Ichagasse, Meischlgasse) is a marker until one is mapped. Engerthstraße 56-58 (20., 1968–1970, 155
+flats) is not on the map: OpenStreetMap has three small houses with the address and one big outline that holds the
+register's points, so its footprint is not to say.

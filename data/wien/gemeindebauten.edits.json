@@ -1,0 +1,91 @@
+{
+ "_": "Korrekturen von Hand an den Gemeindebauten, die den nächsten Build überstehen (docs/gemeindebauten.md, 'Edits by hand'). Jeder Eintrag trägt Grund, Quelle und Datum. add: eine Anlage, die keine Liste kennt. exclude: eine Anlage oder ein Objekt (nach Adresse oder Nummer von Wiener Wohnen), das wegbleibt. edit: Felder einer Anlage überschreiben (name, address, bezirk, year, flats, status, lookup, point, only, parts, teil, on_old). Der Build meldet jeden Eintrag, der nichts mehr trifft. Steudelgasse 12-18: two houses. Nicht aufgenommen, weil der Grundriss nicht sicher ist: Engerthstraße 56-58 (20., 1968–1970, 155 Wohnungen — OpenStreetMap hat dort nur drei kleine Häuser mit der Adresse, ein großer Umriss hält die Adresspunkte).",
+ "add": [
+  {
+   "name": "Karl-Swoboda-Hof",
+   "address": "Florian-Hedorfer-Straße 28-44",
+   "bezirk": 11,
+   "year": 1971,
+   "flats": 589,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's",
+   "source": "Wikipedia, Liste der Wiener Gemeindebauten/Simmering: 1968–1971, 589 Wohnungen",
+   "date": "2026-12-11"
+  },
+  {
+   "name": "Lobmeyrhof",
+   "address": "Lorenz-Mandl-Gasse 10-16",
+   "bezirk": 16,
+   "year": 1901,
+   "flats": 165,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's; only OpenStreetMap's two four-storey houses at the address (the way named Lobmeyrhof is the whole block)",
+   "source": "Wikipedia, Liste Ottakring: 1900–1901, 165 Wohnungen",
+   "date": "2026-12-11",
+   "only": [
+    85798322,
+    85798314
+   ]
+  },
+  {
+   "name": "",
+   "address": "Engerthstraße 37",
+   "bezirk": 20,
+   "year": 1951,
+   "flats": 112,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's",
+   "source": "Wikipedia, Liste Brigittenau: 1949–1951, 112 Wohnungen",
+   "date": "2026-12-11"
+  },
+  {
+   "name": "",
+   "address": "Landwehrstraße 3",
+   "bezirk": 11,
+   "year": 1926,
+   "flats": 36,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's",
+   "source": "Wikipedia, Liste Simmering: 1926, 36 Wohnungen",
+   "date": "2026-12-11"
+  },
+  {
+   "name": "",
+   "address": "Landwehrstraße 5",
+   "bezirk": 11,
+   "year": 1932,
+   "flats": 48,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's",
+   "source": "Wikipedia, Liste Simmering: 1932, 48 Wohnungen",
+   "date": "2026-12-11"
+  },
+  {
+   "name": "",
+   "address": "Rinnböckstraße 21",
+   "bezirk": 11,
+   "year": 1929,
+   "flats": 29,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's",
+   "source": "Wikipedia, Liste Simmering: 1928/29, 29 Wohnungen",
+   "date": "2026-12-11"
+  },
+  {
+   "name": "",
+   "address": "Weyringergasse 16-18",
+   "bezirk": 4,
+   "year": 1929,
+   "flats": 40,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's",
+   "source": "Wikipedia, Liste Wieden: 1928/29, 40 Wohnungen",
+   "date": "2026-12-11"
+  },
+  {
+   "name": "",
+   "address": "Steudelgasse 12-18",
+   "bezirk": 10,
+   "year": 1955,
+   "flats": 35,
+   "reason": "in Wikipedia's list, in neither the city's list nor Wiener Wohnen's (the Steudelgasse 42 of the city's list is the one of 1983–1984)",
+   "source": "Wikipedia, Liste Favoriten: 1955, 35 Wohnungen",
+   "date": "2026-12-11"
+  }
+ ],
+ "exclude": [],
+ "edit": []
+}

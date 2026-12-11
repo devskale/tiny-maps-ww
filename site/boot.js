@@ -76,8 +76,8 @@ window.visualViewport?.addEventListener("resize", () => setTimeout(unshift, 60))
 window.visualViewport?.addEventListener("scroll", () => setTimeout(unshift, 60));
 // Safari: a pinch on the panels would zoom the whole page (the map handles its own pinch on its canvas)
 for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-const V = "20261211150650";
-const DV = "eb6757e85c51";
+const V = "20261211162153";
+const DV = "099f050bf61e";
 // any other language: the same tip and the city name once its small language file is here
 if (EN && !/^en\b/i.test(new URLSearchParams(location.search).get("lang") || KEPT_LANG || (navigator.languages && navigator.languages[0]) || navigator.language || ""))
   import(`/i18n.js?v=${V}`).then((m) => {

@@ -41,6 +41,7 @@ big en: 48 more municipal housing estates are on the map, from Wiener Wohnen's o
 - **Maps:** Gemeindebauten under construction or planned are on the map in purple, eight for now: the house where one is captured, else the building site, else a purple marker at the address; the card says the status and the year it is to be finished, and the legend counts them in a line of their own.
 - **Maps:** From street level every Gemeindebau shows its Bezirk in Roman numerals, the year it was built and its name ("X. 2019 Barbara-Prammer-Hof"); an Anlage without a name of its own shows its address.
 - **Maps:** 48 more Gemeindebauten are on the map, from Wiener Wohnen's own list "Wohnen in Wien" (1,690 objects, updated monthly) where no other list had them: the Otto-Probst-Straße blocks, Heinz-Nittel-Hof, Ernst-Theumer-Hof, Ella-Lingens-Hof, Laaer-Berg-Straße 67-69 and the new Schäffergasse 10 among them: 42 finished in red, 6 under construction or planned in purple (Bernoullistraße 2, to be finished in 2028, among them). The number of Wiener Wohnen's object is now part of every Anlage's data where it is known.
+- **Maps:** Eight Gemeindebauten that no official list has are on the map too (Karl-Swoboda-Hof with 589 flats, Lobmeyrhof, Engerthstraße 37, Landwehrstraße 3 and 5, Rinnböckstraße 21, Weyringergasse 16-18, Steudelgasse 12-18): corrections by hand now live in a file with their reason and source and survive every build.
 
 ## 2026-12-10
 
