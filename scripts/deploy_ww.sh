@@ -15,6 +15,8 @@ if [ -f .env ]; then set -a; . ./.env; set +a; fi
 python3 -I scripts/whatsnew.py || echo "what's new not written" >&2
 python3 -I scripts/stamp.py
 python3 -I scripts/pages.py
+# the list of the Gemeindebauten as a page (site/gb/)
+python3 -I scripts/gb_list.py
 node scripts/sprite.mjs
 node --check site/app.js
 node --check worker.js

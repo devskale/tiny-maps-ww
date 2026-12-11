@@ -1,10 +1,10 @@
 // tiny maps: the real world as an open-world game map. MapLibre GL, OpenFreeMap vector tiles (OpenMapTiles schema),
 // blips from OpenStreetMap, Bezirke from Stadt Wien, routes over an OSM street graph.
-import * as maplibregl from "./maplibre-gl.mjs?v=20261211163558";
-import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211163558";
-import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211163558";
-import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211163558";
-const V = "20261211163558"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
+import * as maplibregl from "./maplibre-gl.mjs?v=20261211164209";
+import { LANG, LANGS, LOCALE, RTL, HAS_VOICE, NAME_KEYS, nav as navText, voiceText as vt, voiceCount, continent, t as tr, catLabel, catEn, cuisineText, placeName, translatePage } from "./i18n.js?v=20261211164209";
+import { ICONS, BADGES, CAT_ICON, TINTS } from "./icons.js?v=20261211164209";
+import { SHEET_EASE, sheetPhone, sheetStill, sheetMs, makeSheet, sheets } from "./sheet.mjs?v=20261211164209";
+const V = "20261211164209"; // build stamp, set by scripts/stamp.py so a new deploy never mixes with cached code
 // data, pictures, sounds and voices carry their own version (a hash of their content): a deploy that only changes
 // code leaves them in every cache
 const DV = "51288afd5d7c";
@@ -1242,6 +1242,18 @@ map.on("load", async () => {
   if (map.getLayer("player")) { map.moveLayer("player-shadow"); map.moveLayer("player"); }
   setupFavs();   // the saved places over the blips (see "the saved places on the map")
   startEvents();   // the events over them (see "events")
+  // a link to one Anlage (?gb=<key>, from the list at /gb/): the map goes there and opens its card
+  const gbKey = new URLSearchParams(location.search).get("gb");
+  if (gbKey && gemeindebautenOn()) gemeindebauten().then(async (m) => {
+    if (!m) return;
+    await m.load();
+    const i = m.find(gbKey), a = i >= 0 ? m.anlage(i) : null;
+    if (!a) return;
+    // (a link from the list names the view itself, #map=: the map started there. A bare ?gb= goes there now)
+    if (!/(^|[#&])map=/.test(hashAtStart)) map.jumpTo({ center: a.pos, zoom: 16.6 });
+    await m.update();
+    openGemeindebau(i);
+  });
   startGemeindebauten();   // Wien's Gemeindebauten on the ground and over the roofs (see "gemeindebauten")
   // place names from the map tiles, for the readout outside the city districts we know
   map.addLayer({ id: "places-q", type: "circle", source: "omt", "source-layer": "place",

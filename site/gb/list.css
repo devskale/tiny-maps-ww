@@ -1,0 +1,39 @@
+@font-face { font-family: WienerMelange; src: url("/fonts/brand/WienerMelangeVF.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 400 16px/1.4 WienerMelange, "Lucida Sans Unicode", "Lucida Grande", sans-serif; color: #292929; background: #F3F1EF; }
+header, main, footer { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 20px; }
+.plate { display: inline-flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; background: #fff; font-size: 15px; line-height: 1.2; }
+.plate span { border-left: 1.5px solid #FF0000; padding: 3px 0 3px 12px; }
+.plate img { display: block; height: 40px; width: auto; }
+h1 { font-size: 34px; line-height: 1.1; margin: 18px 0 4px; font-weight: 800; }
+.sum { margin: 0 0 14px; }
+a { color: #4B4B82; }
+a:hover { color: #910000; }
+#q { width: 100%; max-width: 420px; padding: 10px 12px; font: inherit; border: 2px solid #292929; background: #fff; border-radius: 0; }
+nav { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px; margin: 14px -16px 0; padding: 8px 16px; background: #292929; }
+nav a { padding: 4px 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 14px; }
+nav a:hover { background: #FF5A64; color: #292929; }
+section { scroll-margin-top: 80px; }
+h2 { font-size: 22px; margin: 30px 0 8px; font-weight: 800; }
+h2 small { font-weight: 400; font-size: 14px; color: #5a5a5a; margin-left: 6px; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th { text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5a5a5a; padding: 8px 10px; border-bottom: 2px solid #292929; }
+td { padding: 8px 10px; border-bottom: 1px solid #D6D1CA; vertical-align: top; }
+td:first-child a { font-weight: 700; color: #292929; text-decoration: none; }
+td:first-child a:hover { color: #910000; text-decoration: underline; }
+td.n, th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+td.l { white-space: nowrap; font-size: 14px; }
+.ad { font-size: 14px; color: #5a5a5a; }
+.st { font-size: 12px; font-weight: 700; padding: 1px 6px; color: #fff; background: #7A3FD9; margin-left: 4px; }
+footer { padding: 28px 16px 40px; font-size: 13px; color: #5a5a5a; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  h1 { font-size: 26px; }
+  th:nth-child(2), td:nth-child(2) { display: none; }
+  td.l { white-space: normal; }
+}
+table { table-layout: fixed; }
+th:nth-child(1) { width: 46%; } th:nth-child(2) { width: 12%; } th:nth-child(3) { width: 14%; }
+#verwaltung td:first-child { width: 72%; }
+@media (max-width: 640px) { th:nth-child(1) { width: 52%; } th:nth-child(3) { width: 22%; } }

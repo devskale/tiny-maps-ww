@@ -300,6 +300,20 @@ export async function update() {
 }
 // the switch: shown or gone at once
 export function apply() { return update(); }
+// an Anlage's key for a link (?gb=, the list at /gb/, scripts/gb_list.py makes the same): "w" and Wiener Wohnen's number
+// of the object where the lists have one, else its Bezirk and its name in plain letters
+const slug = (t) => String(t).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export function find(key) {
+  if (!data) return -1;
+  const w = /^w(\d+)$/.exec(key);
+  if (w) return data.w && w[1] in data.w ? data.w[w[1]] : -1;
+  return data.a.findIndex((a) => `${a[2]}-${slug(a[0])}` === key);
+}
+export function keyOf(i) {
+  const a = data?.a[i]; if (!a) return "";
+  const w = data.w && Object.keys(data.w).find((n) => data.w[n] === i);
+  return w ? "w" + w : `${a[2]}-${slug(a[0])}`;
+}
 export const anlage = (i) => (data?.a[i] ? { name: data.a[i][0], addr: data.a[i][1], pos: data.a[i][6] } : null);
 
 // The Anlage under a tap (a finger looks a little round it), -1 when none. In a tilted view MapLibre tests an
