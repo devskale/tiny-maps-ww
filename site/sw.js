@@ -12,8 +12,8 @@
 // - offline packages, downloaded on purpose in the settings (site/offline.mjs): each a cache of its own, never
 //   trimmed and kept across deploys, asked first for what they hold (see "offline packages" below)
 // - /api/ (routes, departures, search): always live, never kept here
-const VERSION = "20261211162153";
-const DATA_VERSION = "099f050bf61e";
+const VERSION = "20261211163558";
+const DATA_VERSION = "51288afd5d7c";
 const VOICE_VERSION = "ff506c5809b4";
 const ASR_VERSION = "0";
 // code changes with every deploy; data, pictures and voices only when their content does, so they keep their cache

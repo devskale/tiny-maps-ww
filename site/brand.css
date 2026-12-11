@@ -46,3 +46,12 @@ body { letter-spacing: 0; }
 /* what is pressed: Morgenrot carries dark text (white on it falls short of the contrast a button needs) */
 .card-route { background: #FF5A64; color: #292929; letter-spacing: .04em; }
 .card-route:hover { background: #FF7A82; }
+/* the lockup as the house draws it (logo.png): a thin red rule between "Stadt Wien" and the unit's name, the name in
+   the regular weight */
+.brand-plate span, .brand-row span { font-weight: 400; border-left: 1.5px solid #FF0000; padding: 4px 0 4px 12px; line-height: 1.2; }
+.brand-row span { padding: 2px 0 2px 9px; border-left-width: 1px; }
+/* skale.dev's logo beside the house's, at the plate's far end */
+.brand-plate img.skale { margin-left: 6px; }
+.brand-row img.skale { height: 26px; margin-left: auto; }
+.brand-row { font-size: 12.5px; }
+@media (max-width: 640px) { .brand-row img.skale { height: 22px; } }

@@ -7,7 +7,9 @@ import json, math, os, sys, time, urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ORTE = [
     ["Wiener Wohnen Hausbetreuung, Zentrale", "Erdbergstraße 200", [16.41293, 48.19157]],
-    ["Wiener Wohnen Service-Center", "Rosa-Fischer-Gasse 2", [16.41631, 48.18578]],
+    ["Wiener Wohnen Direktion, Service-Center", "Rosa-Fischer-Gasse 2", [16.41631, 48.18578]],
+    # (the city's own list of Wiener Wohnen's offices, ogdwien:WIENERWOHNENOGD, has two: the Direktion above and this one)
+    ["Wiener Wohnen Baumanagement", "Guglgasse 15", [16.42371, 48.18541]],
     ["Wohnberatung Wien", "Guglgasse 7-9", [16.41901, 48.18579]],
 ]
 KX, KY = 111320 * math.cos(math.radians(48.2)), 110540
